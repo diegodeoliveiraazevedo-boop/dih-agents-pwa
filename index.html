@@ -16,7 +16,8 @@
   <style>
     :root {
       --bg: #0f1016;
-      --bg-elevated: #161822;
+      --surface: #161822;
+      --bg-elevated: var(--surface);
       --bg-surface: #1d202e;
       --bg-hover: #25283a;
       --border: rgba(255, 255, 255, 0.08);
@@ -26,7 +27,18 @@
       --text-dim: #737891;
       --accent: #7c5cff;
       --accent-hover: #8f74ff;
+      --accent-grad-end: #6344e8;
       --accent-soft: rgba(124, 92, 255, 0.16);
+      --accent-badge-text: #c4b5fd;
+      --topbar-bg: rgba(15, 16, 22, 0.92);
+      --composer-bg: rgba(15, 16, 22, 0.94);
+      --overlay-bg: rgba(15, 16, 22, 0.9);
+      --code-bg: #0b0c12;
+      --code-text: #e5e7eb;
+      --inline-code-bg: rgba(255, 255, 255, 0.08);
+      --inline-code-text: #ddd6fe;
+      --subtle-fill: rgba(255, 255, 255, 0.08);
+      --toast-bg: #232638;
       --danger: #f05a6e;
       --danger-soft: rgba(240, 90, 110, 0.15);
       --success: #34d399;
@@ -39,6 +51,11 @@
       --safe-bottom: env(safe-area-inset-bottom, 0px);
       --safe-left: env(safe-area-inset-left, 0px);
       --safe-right: env(safe-area-inset-right, 0px);
+      color-scheme: dark;
+    }
+
+    :root[data-theme="light"] {
+      color-scheme: light;
     }
 
     * {
@@ -92,7 +109,7 @@
       justify-content: space-between;
       gap: 10px;
       padding: calc(10px + var(--safe-top)) calc(14px + var(--safe-right)) 10px calc(14px + var(--safe-left));
-      background: rgba(15, 16, 22, 0.92);
+      background: var(--topbar-bg);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
@@ -152,7 +169,7 @@
       padding: 2px 6px;
       border-radius: var(--radius-pill);
       background: var(--accent-soft);
-      color: #c4b5fd;
+      color: var(--accent-badge-text);
       border: 1px solid rgba(124, 92, 255, 0.35);
       flex-shrink: 0;
     }
@@ -268,7 +285,7 @@
     }
 
     .agent-chip.active {
-      color: #fff;
+      color: var(--text);
       background: rgba(124, 92, 255, 0.14);
       border-color: var(--chip-color, var(--accent));
       box-shadow: 0 0 0 1px color-mix(in srgb, var(--chip-color, var(--accent)) 40%, transparent);
@@ -286,7 +303,7 @@
       font-size: 11px;
       padding: 0 6px;
       border-radius: var(--radius-pill);
-      background: rgba(255, 255, 255, 0.08);
+      background: var(--subtle-fill);
       color: var(--text-muted);
     }
 
@@ -298,7 +315,7 @@
       border-radius: var(--radius-pill);
       border: 1px dashed rgba(124, 92, 255, 0.55);
       background: rgba(124, 92, 255, 0.08);
-      color: #c4b5fd;
+      color: var(--accent-badge-text);
       font-size: 13px;
       font-weight: 600;
       white-space: nowrap;
@@ -500,7 +517,7 @@
     }
 
     .msg-row.user .msg-bubble {
-      background: linear-gradient(135deg, #7c5cff 0%, #6344e8 100%);
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-grad-end) 100%);
       color: #fff;
       border-bottom-right-radius: 5px;
       box-shadow: 0 4px 16px rgba(124, 92, 255, 0.25);
@@ -535,15 +552,15 @@
       margin-bottom: 3px;
     }
     .msg-bubble code {
-      background: rgba(255, 255, 255, 0.08);
+      background: var(--inline-code-bg);
       padding: 1px 5px;
       border-radius: 5px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 13px;
-      color: #ddd6fe;
+      color: var(--inline-code-text);
     }
     .msg-bubble pre {
-      background: #0b0c12;
+      background: var(--code-bg);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 10px 12px;
@@ -553,18 +570,18 @@
     .msg-bubble pre code {
       background: none;
       padding: 0;
-      color: #e5e7eb;
+      color: var(--code-text);
       font-size: 12.5px;
       line-height: 1.5;
     }
     .msg-bubble strong {
-      color: #fff;
+      color: var(--text);
       font-weight: 650;
     }
     .msg-bubble h1, .msg-bubble h2, .msg-bubble h3 {
       margin: 10px 0 6px 0;
       font-size: 15px;
-      color: #fff;
+      color: var(--text);
     }
     .msg-bubble h1:first-child, .msg-bubble h2:first-child, .msg-bubble h3:first-child {
       margin-top: 0;
@@ -591,7 +608,7 @@
 
     .copy-btn:hover {
       color: var(--text);
-      background: rgba(255, 255, 255, 0.06);
+      background: var(--subtle-fill);
     }
 
     /* Typing Indicator */
@@ -634,7 +651,7 @@
     /* Composer */
     .composer-wrap {
       padding: 10px calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left));
-      background: rgba(15, 16, 22, 0.94);
+      background: var(--composer-bg);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border-top: 1px solid var(--border);
@@ -719,7 +736,7 @@
       height: 22px;
       border-radius: 50%;
       border: none;
-      background: rgba(255, 255, 255, 0.08);
+      background: var(--subtle-fill);
       color: var(--text-muted);
       font-size: 14px;
       line-height: 1;
@@ -801,7 +818,7 @@
     }
 
     .attach-btn:hover:not(:disabled) {
-      background: rgba(255, 255, 255, 0.08);
+      background: var(--subtle-fill);
       color: var(--text);
     }
 
@@ -819,7 +836,7 @@
       inset: 10px;
       border-radius: 20px;
       border: 2px dashed var(--accent);
-      background: rgba(15, 16, 22, 0.9);
+      background: var(--overlay-bg);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       display: none;
@@ -844,7 +861,7 @@
     .drop-overlay .drop-title {
       font-size: 18px;
       font-weight: 700;
-      color: #fff;
+      color: var(--text);
     }
 
     .drop-overlay .drop-sub {
@@ -1099,13 +1116,131 @@
       background: rgba(240, 90, 110, 0.25);
     }
 
+    /* Theme Customizer */
+    .settings-section {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .settings-section-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin: 0 0 12px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .theme-base-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .theme-base-btn {
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .theme-base-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text);
+    }
+
+    .theme-base-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .hex-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    @media (min-width: 440px) {
+      .hex-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .hex-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .hex-field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .hex-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 8px 4px 5px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      transition: border-color 0.15s ease;
+    }
+
+    .hex-control:focus-within {
+      border-color: var(--accent);
+    }
+
+    .hex-control input[type="color"] {
+      width: 32px;
+      height: 28px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .hex-control input[type="text"] {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      outline: none;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      padding: 4px 0;
+      text-transform: lowercase;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
     /* Toast */
     .toast {
       position: fixed;
       bottom: calc(82px + var(--safe-bottom));
       left: 50%;
       transform: translateX(-50%) translateY(12px);
-      background: #232638;
+      background: var(--toast-bg);
       color: #fff;
       border: 1px solid var(--border-strong);
       padding: 9px 15px;
@@ -1243,6 +1378,53 @@
           <input type="text" id="customModelInput" placeholder="Ex: gemini-2.5-flash-preview-05-20" />
         </div>
 
+        <div class="settings-section">
+          <div class="settings-section-title">
+            <span>Aparência / Tema</span>
+            <button type="button" class="btn btn-sm" id="resetThemeBtn">Restaurar tema padrão</button>
+          </div>
+
+          <div class="theme-base-toggle" role="group" aria-label="Tema base">
+            <button type="button" class="theme-base-btn active" id="themeDarkBtn" data-theme-base="dark">🌙 Escuro</button>
+            <button type="button" class="theme-base-btn" id="themeLightBtn" data-theme-base="light">☀️ Claro</button>
+          </div>
+
+          <div class="hex-grid">
+            <div class="hex-field">
+              <label for="accentHexInput">Destaque / acento</label>
+              <div class="hex-control">
+                <input type="color" id="accentColorPicker" value="#7c5cff" aria-label="Seletor de cor de destaque" />
+                <input type="text" id="accentHexInput" value="#7c5cff" maxlength="7" placeholder="#7c5cff" spellcheck="false" autocomplete="off" />
+              </div>
+            </div>
+
+            <div class="hex-field">
+              <label for="bgHexInput">Fundo principal</label>
+              <div class="hex-control">
+                <input type="color" id="bgColorPicker" value="#0f1016" aria-label="Seletor de cor de fundo principal" />
+                <input type="text" id="bgHexInput" value="#0f1016" maxlength="7" placeholder="#0f1016" spellcheck="false" autocomplete="off" />
+              </div>
+            </div>
+
+            <div class="hex-field">
+              <label for="surfaceHexInput">Cartões / bolhas / barra</label>
+              <div class="hex-control">
+                <input type="color" id="surfaceColorPicker" value="#161822" aria-label="Seletor de cor de superfície" />
+                <input type="text" id="surfaceHexInput" value="#161822" maxlength="7" placeholder="#161822" spellcheck="false" autocomplete="off" />
+              </div>
+            </div>
+
+            <div class="hex-field">
+              <label for="textHexInput">Texto</label>
+              <div class="hex-control">
+                <input type="color" id="textColorPicker" value="#f3f4f8" aria-label="Seletor de cor do texto" />
+                <input type="text" id="textHexInput" value="#f3f4f8" maxlength="7" placeholder="#f3f4f8" spellcheck="false" autocomplete="off" />
+              </div>
+            </div>
+          </div>
+          <span class="helper-text" style="display:block; margin-top:8px;">As cores aplicam em tempo real e aceitam código HEX de 6 dígitos (<code>#RRGGBB</code>).</span>
+        </div>
+
         <div class="modal-actions split">
           <button type="button" class="btn btn-danger" id="resetDefaultsBtn" title="Restaurar agentes padrão">Restaurar agentes</button>
           <div style="display:flex; gap:8px;">
@@ -1299,10 +1481,28 @@
         histories: 'dih_agents_histories_v1',
         apiKey: 'dih_agents_api_key',
         model: 'dih_agents_model',
-        activeId: 'dih_agents_active_id'
+        activeId: 'dih_agents_active_id',
+        theme: 'dih_agents_theme_v1'
       };
 
       const DEFAULT_MODEL = 'gemini-2.5-flash';
+      const THEME_PRESETS = {
+        dark: {
+          base: 'dark',
+          accent: '#7c5cff',
+          bg: '#0f1016',
+          surface: '#161822',
+          text: '#f3f4f8'
+        },
+        light: {
+          base: 'light',
+          accent: '#6d4aff',
+          bg: '#f4f5f9',
+          surface: '#ffffff',
+          text: '#141621'
+        }
+      };
+      const HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
       const MAX_HISTORY_SENT = 12;
       const MAX_FILE_SIZE_MB = 15;
       const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
@@ -1403,6 +1603,7 @@
       let selectedColor = COLOR_PRESETS[0];
       let pendingAttachments = [];
       let dragDepth = 0;
+      let theme = { ...THEME_PRESETS.dark };
 
       // DOM refs
       const el = {
@@ -1433,6 +1634,18 @@
         modelSelect: document.getElementById('modelSelect'),
         customModelField: document.getElementById('customModelField'),
         customModelInput: document.getElementById('customModelInput'),
+        resetThemeBtn: document.getElementById('resetThemeBtn'),
+        themeDarkBtn: document.getElementById('themeDarkBtn'),
+        themeLightBtn: document.getElementById('themeLightBtn'),
+        accentColorPicker: document.getElementById('accentColorPicker'),
+        accentHexInput: document.getElementById('accentHexInput'),
+        bgColorPicker: document.getElementById('bgColorPicker'),
+        bgHexInput: document.getElementById('bgHexInput'),
+        surfaceColorPicker: document.getElementById('surfaceColorPicker'),
+        surfaceHexInput: document.getElementById('surfaceHexInput'),
+        textColorPicker: document.getElementById('textColorPicker'),
+        textHexInput: document.getElementById('textHexInput'),
+        metaThemeColor: document.querySelector('meta[name="theme-color"]'),
         resetDefaultsBtn: document.getElementById('resetDefaultsBtn'),
         agentModal: document.getElementById('agentModal'),
         agentModalTitle: document.getElementById('agentModalTitle'),
@@ -1474,6 +1687,121 @@
         model = localStorage.getItem(STORAGE_KEYS.model) || DEFAULT_MODEL;
         const savedActive = localStorage.getItem(STORAGE_KEYS.activeId);
         activeAgentId = agents.some((a) => a.id === savedActive) ? savedActive : 'dih';
+
+        try {
+          const savedTheme = JSON.parse(localStorage.getItem(STORAGE_KEYS.theme) || 'null');
+          if (savedTheme && typeof savedTheme === 'object') {
+            const base = savedTheme.base === 'light' ? 'light' : 'dark';
+            const fallback = THEME_PRESETS[base];
+            theme = {
+              base,
+              accent: isValidHex(savedTheme.accent) ? savedTheme.accent.toLowerCase() : fallback.accent,
+              bg: isValidHex(savedTheme.bg) ? savedTheme.bg.toLowerCase() : fallback.bg,
+              surface: isValidHex(savedTheme.surface) ? savedTheme.surface.toLowerCase() : fallback.surface,
+              text: isValidHex(savedTheme.text) ? savedTheme.text.toLowerCase() : fallback.text
+            };
+          } else {
+            theme = { ...THEME_PRESETS.dark };
+          }
+        } catch {
+          theme = { ...THEME_PRESETS.dark };
+        }
+        applyTheme(theme);
+      }
+
+      // Theme helpers
+      function isValidHex(value) {
+        return typeof value === 'string' && HEX_REGEX.test(value.trim());
+      }
+
+      function hexToRgb(hex) {
+        const clean = hex.replace('#', '');
+        return {
+          r: parseInt(clean.slice(0, 2), 16),
+          g: parseInt(clean.slice(2, 4), 16),
+          b: parseInt(clean.slice(4, 6), 16)
+        };
+      }
+
+      function rgbToHex(r, g, b) {
+        const clamp = (n) => Math.max(0, Math.min(255, Math.round(n)));
+        return (
+          '#' +
+          [clamp(r), clamp(g), clamp(b)]
+            .map((v) => v.toString(16).padStart(2, '0'))
+            .join('')
+        );
+      }
+
+      function hexToRgba(hex, alpha) {
+        const { r, g, b } = hexToRgb(hex);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+
+      function mixHex(hex1, hex2, ratio) {
+        const a = hexToRgb(hex1);
+        const b = hexToRgb(hex2);
+        return rgbToHex(
+          a.r + (b.r - a.r) * ratio,
+          a.g + (b.g - a.g) * ratio,
+          a.b + (b.b - a.b) * ratio
+        );
+      }
+
+      function saveTheme() {
+        localStorage.setItem(STORAGE_KEYS.theme, JSON.stringify(theme));
+      }
+
+      function applyTheme(t) {
+        const root = document.documentElement;
+        const isLight = t.base === 'light';
+        root.dataset.theme = isLight ? 'light' : 'dark';
+
+        root.style.setProperty('--bg', t.bg);
+        root.style.setProperty('--surface', t.surface);
+        root.style.setProperty('--bg-elevated', t.surface);
+        root.style.setProperty('--bg-surface', mixHex(t.surface, t.text, isLight ? 0.045 : 0.055));
+        root.style.setProperty('--bg-hover', mixHex(t.surface, t.text, isLight ? 0.095 : 0.105));
+        root.style.setProperty('--border', isLight ? 'rgba(0, 0, 0, 0.09)' : 'rgba(255, 255, 255, 0.08)');
+        root.style.setProperty('--border-strong', isLight ? 'rgba(0, 0, 0, 0.16)' : 'rgba(255, 255, 255, 0.14)');
+        root.style.setProperty('--text', t.text);
+        root.style.setProperty('--text-muted', mixHex(t.text, t.bg, 0.34));
+        root.style.setProperty('--text-dim', mixHex(t.text, t.bg, 0.52));
+        root.style.setProperty('--accent', t.accent);
+        root.style.setProperty('--accent-hover', mixHex(t.accent, isLight ? '#000000' : '#ffffff', 0.12));
+        root.style.setProperty('--accent-grad-end', mixHex(t.accent, '#000000', 0.16));
+        root.style.setProperty('--accent-soft', hexToRgba(t.accent, isLight ? 0.12 : 0.16));
+        root.style.setProperty('--accent-badge-text', isLight ? mixHex(t.accent, '#000000', 0.25) : mixHex(t.accent, '#ffffff', 0.45));
+        root.style.setProperty('--topbar-bg', hexToRgba(t.bg, 0.92));
+        root.style.setProperty('--composer-bg', hexToRgba(t.bg, 0.94));
+        root.style.setProperty('--overlay-bg', hexToRgba(t.bg, 0.90));
+        root.style.setProperty('--code-bg', isLight ? mixHex(t.bg, '#000000', 0.05) : '#0b0c12');
+        root.style.setProperty('--code-text', isLight ? '#1e2030' : '#e5e7eb');
+        root.style.setProperty('--inline-code-bg', isLight ? 'rgba(0, 0, 0, 0.07)' : 'rgba(255, 255, 255, 0.08)');
+        root.style.setProperty('--inline-code-text', isLight ? mixHex(t.accent, '#000000', 0.25) : mixHex(t.accent, '#ffffff', 0.55));
+        root.style.setProperty('--subtle-fill', isLight ? 'rgba(0, 0, 0, 0.06)' : 'rgba(255, 255, 255, 0.08)');
+        root.style.setProperty('--toast-bg', isLight ? '#1f2333' : mixHex(t.surface, '#ffffff', 0.08));
+
+        if (el.metaThemeColor) {
+          el.metaThemeColor.setAttribute('content', t.bg);
+        }
+      }
+
+      function syncThemeControls(t) {
+        if (!el.themeDarkBtn) return;
+        el.themeDarkBtn.classList.toggle('active', t.base === 'dark');
+        el.themeLightBtn.classList.toggle('active', t.base === 'light');
+
+        const pairs = [
+          ['accent', el.accentColorPicker, el.accentHexInput],
+          ['bg', el.bgColorPicker, el.bgHexInput],
+          ['surface', el.surfaceColorPicker, el.surfaceHexInput],
+          ['text', el.textColorPicker, el.textHexInput]
+        ];
+        pairs.forEach(([key, picker, hexInput]) => {
+          picker.value = t[key];
+          hexInput.value = t[key];
+        });
       }
 
       function saveAgents() {
@@ -2325,6 +2653,7 @@
           el.customModelInput.value = model;
         }
 
+        syncThemeControls(theme);
         openModal('settingsModal');
       }
 
@@ -2476,6 +2805,57 @@
         el.customModelField.style.display = el.modelSelect.value === '__custom__' ? 'flex' : 'none';
       });
 
+      // Theme customization listeners (real-time + localStorage)
+      [el.themeDarkBtn, el.themeLightBtn].forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const base = btn.getAttribute('data-theme-base') === 'light' ? 'light' : 'dark';
+          theme = { ...THEME_PRESETS[base] };
+          applyTheme(theme);
+          syncThemeControls(theme);
+          saveTheme();
+        });
+      });
+
+      [
+        ['accent', el.accentColorPicker, el.accentHexInput],
+        ['bg', el.bgColorPicker, el.bgHexInput],
+        ['surface', el.surfaceColorPicker, el.surfaceHexInput],
+        ['text', el.textColorPicker, el.textHexInput]
+      ].forEach(([key, picker, hexInput]) => {
+        picker.addEventListener('input', () => {
+          const value = picker.value.toLowerCase();
+          if (!isValidHex(value)) return;
+          theme[key] = value;
+          hexInput.value = value;
+          applyTheme(theme);
+          saveTheme();
+        });
+
+        hexInput.addEventListener('input', () => {
+          const raw = hexInput.value.trim().toLowerCase();
+          // Strictly validate #RRGGBB; ignore incomplete values while typing
+          if (!isValidHex(raw)) return;
+          theme[key] = raw;
+          picker.value = raw;
+          applyTheme(theme);
+          saveTheme();
+        });
+
+        hexInput.addEventListener('blur', () => {
+          if (!isValidHex(hexInput.value.trim())) {
+            hexInput.value = theme[key];
+          }
+        });
+      });
+
+      el.resetThemeBtn.addEventListener('click', () => {
+        theme = { ...THEME_PRESETS.dark };
+        applyTheme(theme);
+        syncThemeControls(theme);
+        saveTheme();
+        showToast('Tema padrão restaurado');
+      });
+
       el.settingsForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const newKey = el.apiKeyInput.value.trim();
@@ -2488,6 +2868,7 @@
         model = newModel;
         localStorage.setItem(STORAGE_KEYS.apiKey, apiKey);
         localStorage.setItem(STORAGE_KEYS.model, model);
+        saveTheme();
 
         updateApiIndicators();
         closeModal('settingsModal');
