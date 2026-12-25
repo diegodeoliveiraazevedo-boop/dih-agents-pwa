@@ -1351,6 +1351,83 @@
       flex-shrink: 0;
     }
 
+    .sync-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: none;
+      letter-spacing: 0;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      flex-shrink: 0;
+    }
+
+    .sync-status-pill.synced {
+      color: var(--success);
+      border-color: rgba(52, 211, 153, 0.35);
+      background: rgba(52, 211, 153, 0.1);
+    }
+    .sync-status-pill.synced .sync-dot {
+      background: var(--success);
+    }
+
+    .sync-status-pill.syncing {
+      color: var(--warning);
+      border-color: rgba(245, 158, 11, 0.35);
+      background: rgba(245, 158, 11, 0.1);
+    }
+    .sync-status-pill.syncing .sync-dot {
+      background: var(--warning);
+    }
+
+    .sync-status-pill.error {
+      color: var(--danger);
+      border-color: rgba(240, 90, 110, 0.35);
+      background: var(--danger-soft);
+    }
+    .sync-status-pill.error .sync-dot {
+      background: var(--danger);
+    }
+
+    .header-sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      flex-shrink: 0;
+      display: none;
+    }
+    .header-sync-dot.visible {
+      display: inline-block;
+    }
+    .header-sync-dot.synced { background: var(--success); }
+    .header-sync-dot.syncing { background: var(--warning); }
+    .header-sync-dot.error { background: var(--danger); }
+
+    .sync-id-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .sync-id-row input {
+      flex: 1;
+      min-width: 0;
+    }
+
     .backup-actions {
       display: grid;
       grid-template-columns: 1fr;
@@ -1403,6 +1480,7 @@
           <div class="agent-title-row">
             <span class="agent-name" id="headerName">Dih</span>
             <span class="agent-badge" id="headerBadge">Roteador</span>
+            <span class="header-sync-dot" id="headerSyncDot" title="Status da sincronização"></span>
           </div>
           <div class="agent-role" id="headerRole">Diretor Geral</div>
         </div>
@@ -1556,6 +1634,25 @@
 
         <div class="settings-section">
           <div class="settings-section-title">
+            <span>Sincronização em tempo real</span>
+            <span class="sync-status-pill" id="syncStatusPill">
+              <span class="sync-dot"></span>
+              <span id="syncStatusText">Offline</span>
+            </span>
+          </div>
+          <div class="field" style="margin-bottom:8px;">
+            <label for="syncIdInput">Código de Sincronização (Sync ID)</label>
+            <div class="sync-id-row">
+              <input type="text" id="syncIdInput" placeholder="Ex: diego-dih-2026" autocomplete="off" spellcheck="false" maxlength="64" />
+              <button type="button" class="btn btn-primary btn-sm" id="applySyncBtn" style="padding:10px 12px;">Ativar</button>
+              <button type="button" class="btn btn-sm" id="disableSyncBtn" style="padding:10px 10px; display:none;" title="Desativar sincronização">Desligar</button>
+            </div>
+          </div>
+          <span class="helper-text" style="display:block;">Use o mesmo <strong>Sync ID</strong> no PC, Galaxy S22 e Galaxy S9 para sincronizar agentes, históricos e tema via Firestore. A chave da API do Gemini <strong>não</strong> é sincronizada (fica salva só neste aparelho).</span>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-section-title">
             <span>Backup / Sincronização manual</span>
           </div>
           <label class="checkbox-row" for="includeApiKeyBackup">
@@ -1626,6 +1723,10 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <!-- Firebase Compat SDKs (CDN) for real-time Firestore sync -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
   <script>
     (() => {
       const STORAGE_KEYS = {
@@ -1634,8 +1735,23 @@
         apiKey: 'dih_agents_api_key',
         model: 'dih_agents_model',
         activeId: 'dih_agents_active_id',
-        theme: 'dih_agents_theme_v1'
+        theme: 'dih_agents_theme_v1',
+        syncId: 'dih_agents_sync_id_v1'
       };
+
+      const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyB7GtbvRk_1RGBCWLDcb-mn0ofxmlzg85o",
+        authDomain: "dih-agents.firebaseapp.com",
+        projectId: "dih-agents",
+        storageBucket: "dih-agents.firebasestorage.app",
+        messagingSenderId: "647362505329",
+        appId: "1:647362505329:web:d89c68a639f374b09cc9d0"
+      };
+      const FIRESTORE_COLLECTION = 'dih_sync';
+      const MAX_CLOUD_DOC_BYTES = 850 * 1024; // safe margin under Firestore's 1 MiB limit
+      const CLIENT_ID = (typeof crypto !== 'undefined' && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : `client-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
       const DEFAULT_MODEL = 'gemini-2.5-flash';
       const THEME_PRESETS = {
@@ -1756,6 +1872,13 @@
       let pendingAttachments = [];
       let dragDepth = 0;
       let theme = { ...THEME_PRESETS.dark };
+      let syncId = '';
+      let db = null;
+      let unsubMeta = null;
+      let unsubHistories = null;
+      let metaPushTimer = null;
+      let isApplyingRemote = false;
+      let syncStatus = 'offline';
 
       // DOM refs
       const el = {
@@ -1802,6 +1925,12 @@
         exportBackupBtn: document.getElementById('exportBackupBtn'),
         importBackupBtn: document.getElementById('importBackupBtn'),
         importBackupInput: document.getElementById('importBackupInput'),
+        headerSyncDot: document.getElementById('headerSyncDot'),
+        syncStatusPill: document.getElementById('syncStatusPill'),
+        syncStatusText: document.getElementById('syncStatusText'),
+        syncIdInput: document.getElementById('syncIdInput'),
+        applySyncBtn: document.getElementById('applySyncBtn'),
+        disableSyncBtn: document.getElementById('disableSyncBtn'),
         resetDefaultsBtn: document.getElementById('resetDefaultsBtn'),
         agentModal: document.getElementById('agentModal'),
         agentModalTitle: document.getElementById('agentModalTitle'),
@@ -1867,6 +1996,360 @@
           theme = { ...THEME_PRESETS.dark };
         }
         applyTheme(theme);
+        syncId = normalizeSyncId(localStorage.getItem(STORAGE_KEYS.syncId) || '');
+      }
+
+      // Firebase Firestore real-time sync helpers
+      function normalizeSyncId(raw) {
+        return String(raw || '')
+          .trim()
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[̀-ͯ]/g, '')
+          .replace(/[^a-z0-9_-]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 64);
+      }
+
+      function setSyncStatus(status, customLabel = null) {
+        syncStatus = status;
+        const labels = {
+          offline: 'Offline',
+          syncing: 'Sincronizando...',
+          synced: 'Sincronizado',
+          error: 'Erro'
+        };
+        const label = customLabel || labels[status] || 'Offline';
+
+        if (el.syncStatusPill && el.syncStatusText) {
+          el.syncStatusPill.classList.remove('synced', 'syncing', 'error');
+          if (status === 'synced' || status === 'syncing' || status === 'error') {
+            el.syncStatusPill.classList.add(status);
+          }
+          el.syncStatusText.textContent = label;
+        }
+
+        if (el.headerSyncDot) {
+          el.headerSyncDot.classList.remove('synced', 'syncing', 'error');
+          el.headerSyncDot.classList.toggle('visible', Boolean(syncId));
+          if (syncId && (status === 'synced' || status === 'syncing' || status === 'error')) {
+            el.headerSyncDot.classList.add(status);
+          }
+          el.headerSyncDot.title = syncId ? `Sync (${syncId}): ${label}` : 'Sincronização desativada';
+        }
+      }
+
+      function syncSettingsControls() {
+        if (!el.syncIdInput) return;
+        el.syncIdInput.value = syncId;
+        el.disableSyncBtn.style.display = syncId ? 'inline-flex' : 'none';
+        el.applySyncBtn.textContent = syncId ? 'Salvar' : 'Ativar';
+      }
+
+      function initFirebase() {
+        if (db) return true;
+        if (typeof firebase === 'undefined' || !firebase.firestore) {
+          return false;
+        }
+        try {
+          if (!firebase.apps || firebase.apps.length === 0) {
+            firebase.initializeApp(FIREBASE_CONFIG);
+          }
+          db = firebase.firestore();
+          return true;
+        } catch (err) {
+          console.warn('Falha ao inicializar Firebase:', err);
+          return false;
+        }
+      }
+
+      function stopCloudSync() {
+        if (unsubMeta) {
+          unsubMeta();
+          unsubMeta = null;
+        }
+        if (unsubHistories) {
+          unsubHistories();
+          unsubHistories = null;
+        }
+        clearTimeout(metaPushTimer);
+        setSyncStatus('offline');
+      }
+
+      function byteSize(str) {
+        try {
+          return new TextEncoder().encode(str).length;
+        } catch {
+          return str.length;
+        }
+      }
+
+      function sanitizeHistoryForCloud(list) {
+        if (!Array.isArray(list)) return [];
+        // Clone safely without mutating local cache; keep only text + metadata + compressed thumbs
+        const cloned = list.map((m) => {
+          const item = {
+            role: m.role,
+            text: m.text || '',
+            ts: m.ts || Date.now()
+          };
+          if (m.error) item.error = true;
+          if (m.agentName) item.agentName = m.agentName;
+          if (m.routedFrom) item.routedFrom = m.routedFrom;
+          if (m.routedToId) item.routedToId = m.routedToId;
+          if (m.routedToName) item.routedToName = m.routedToName;
+          if (Array.isArray(m.attachments) && m.attachments.length > 0) {
+            item.attachments = m.attachments.map((a) => {
+              const att = {
+                name: a.name,
+                mimeType: a.mimeType,
+                kind: a.kind,
+                size: a.size
+              };
+              if (a.kind === 'image' && typeof a.thumb === 'string' && a.thumb.length < 250000) {
+                att.thumb = a.thumb;
+              }
+              return att;
+            });
+          }
+          return item;
+        });
+
+        // Respect Firestore 1 MiB document limit by stripping oldest thumbnails if needed
+        let serialized = JSON.stringify({ messages: cloned });
+        if (byteSize(serialized) > MAX_CLOUD_DOC_BYTES) {
+          for (let i = 0; i < cloned.length; i++) {
+            if (Array.isArray(cloned[i].attachments)) {
+              cloned[i].attachments.forEach((a) => { delete a.thumb; });
+              serialized = JSON.stringify({ messages: cloned });
+              if (byteSize(serialized) <= MAX_CLOUD_DOC_BYTES) break;
+            }
+          }
+        }
+
+        // Extreme fallback: trim oldest messages if text alone exceeds limit
+        while (cloned.length > 10 && byteSize(JSON.stringify({ messages: cloned })) > MAX_CLOUD_DOC_BYTES) {
+          cloned.shift();
+        }
+        return cloned;
+      }
+
+      function scheduleMetaPush() {
+        if (!syncId || isApplyingRemote || !db) return;
+        clearTimeout(metaPushTimer);
+        metaPushTimer = setTimeout(() => {
+          pushMetaToCloud();
+        }, 350);
+      }
+
+      async function pushMetaToCloud() {
+        if (!syncId || isApplyingRemote || !initFirebase()) return;
+        if (!navigator.onLine) {
+          setSyncStatus('offline');
+          return;
+        }
+        try {
+          setSyncStatus('syncing');
+          await db.collection(FIRESTORE_COLLECTION).doc(syncId).set({
+            agents,
+            theme,
+            updatedAt: Date.now(),
+            clientId: CLIENT_ID
+          }, { merge: true });
+          setSyncStatus('synced');
+        } catch (err) {
+          console.warn('Erro ao sincronizar metadados:', err);
+          setSyncStatus('error');
+        }
+      }
+
+      async function pushHistoryToCloud(agentId) {
+        if (!syncId || !agentId || isApplyingRemote || !initFirebase()) return;
+        if (!navigator.onLine) {
+          setSyncStatus('offline');
+          return;
+        }
+        try {
+          setSyncStatus('syncing');
+          const safeMessages = sanitizeHistoryForCloud(histories[agentId] || []);
+          await db
+            .collection(FIRESTORE_COLLECTION)
+            .doc(syncId)
+            .collection('histories')
+            .doc(agentId)
+            .set({
+              messages: safeMessages,
+              updatedAt: Date.now(),
+              clientId: CLIENT_ID
+            });
+          setSyncStatus('synced');
+        } catch (err) {
+          console.warn('Erro ao sincronizar histórico:', err);
+          setSyncStatus('error');
+        }
+      }
+
+      async function pushAllToCloud() {
+        if (!syncId || !initFirebase() || !navigator.onLine) return;
+        await pushMetaToCloud();
+        const ids = Object.keys(histories);
+        for (const id of ids) {
+          if (Array.isArray(histories[id]) && histories[id].length > 0) {
+            await pushHistoryToCloud(id);
+          }
+        }
+      }
+
+      async function deleteHistoryInCloud(agentId) {
+        if (!syncId || !agentId || isApplyingRemote || !initFirebase() || !navigator.onLine) return;
+        try {
+          await db
+            .collection(FIRESTORE_COLLECTION)
+            .doc(syncId)
+            .collection('histories')
+            .doc(agentId)
+            .delete();
+        } catch (err) {
+          console.warn('Erro ao remover histórico na nuvem:', err);
+        }
+      }
+
+      function startCloudSync(targetSyncId) {
+        stopCloudSync();
+        syncId = normalizeSyncId(targetSyncId);
+        syncSettingsControls();
+
+        if (!syncId) {
+          setSyncStatus('offline');
+          return;
+        }
+
+        if (!initFirebase()) {
+          setSyncStatus('error', 'SDK offline');
+          return;
+        }
+
+        if (!navigator.onLine) {
+          setSyncStatus('offline');
+        } else {
+          setSyncStatus('syncing');
+        }
+
+        const rootDoc = db.collection(FIRESTORE_COLLECTION).doc(syncId);
+        let seededOnMissing = false;
+
+        unsubMeta = rootDoc.onSnapshot(
+          (snap) => {
+            if (!snap.exists) {
+              if (!seededOnMissing) {
+                seededOnMissing = true;
+                pushAllToCloud();
+              }
+              return;
+            }
+
+            const data = snap.data() || {};
+            if (data.clientId === CLIENT_ID) {
+              setSyncStatus('synced');
+              return;
+            }
+
+            isApplyingRemote = true;
+            try {
+              if (Array.isArray(data.agents) && data.agents.length > 0) {
+                agents = data.agents
+                  .filter((a) => a && typeof a.id === 'string' && typeof a.name === 'string')
+                  .map((a) => ({
+                    id: a.id,
+                    name: a.name,
+                    role: typeof a.role === 'string' ? a.role : '',
+                    color: isValidHex(a.color) ? a.color.toLowerCase() : '#7c5cff',
+                    systemPrompt: typeof a.systemPrompt === 'string' ? a.systemPrompt : '',
+                    ...(a.isRouter ? { isRouter: true } : {})
+                  }));
+                if (!agents.some((a) => a.id === 'dih')) {
+                  agents.unshift({ ...DEFAULT_AGENTS[0] });
+                }
+                localStorage.setItem(STORAGE_KEYS.agents, JSON.stringify(agents));
+                if (!agents.some((a) => a.id === activeAgentId)) {
+                  activeAgentId = 'dih';
+                  localStorage.setItem(STORAGE_KEYS.activeId, activeAgentId);
+                }
+                renderHeader();
+                renderAgentsBar();
+              }
+
+              if (data.theme && typeof data.theme === 'object') {
+                const base = data.theme.base === 'light' ? 'light' : 'dark';
+                const fallback = THEME_PRESETS[base];
+                theme = {
+                  base,
+                  accent: isValidHex(data.theme.accent) ? data.theme.accent.toLowerCase() : fallback.accent,
+                  bg: isValidHex(data.theme.bg) ? data.theme.bg.toLowerCase() : fallback.bg,
+                  surface: isValidHex(data.theme.surface) ? data.theme.surface.toLowerCase() : fallback.surface,
+                  text: isValidHex(data.theme.text) ? data.theme.text.toLowerCase() : fallback.text
+                };
+                localStorage.setItem(STORAGE_KEYS.theme, JSON.stringify(theme));
+                applyTheme(theme);
+                syncThemeControls(theme);
+        syncSettingsControls();
+              }
+
+              setSyncStatus('synced');
+            } finally {
+              isApplyingRemote = false;
+            }
+          },
+          (err) => {
+            console.warn('Erro no listener Firestore (meta):', err);
+            setSyncStatus('error');
+          }
+        );
+
+        unsubHistories = rootDoc.collection('histories').onSnapshot(
+          (snap) => {
+            isApplyingRemote = true;
+            let activeChanged = false;
+            let anyChanged = false;
+            try {
+              snap.docChanges().forEach((change) => {
+                const agentId = change.doc.id;
+                if (change.type === 'removed') {
+                  if (histories[agentId] && histories[agentId].length > 0) {
+                    histories[agentId] = [];
+                    anyChanged = true;
+                    if (agentId === activeAgentId) activeChanged = true;
+                  }
+                  return;
+                }
+
+                const data = change.doc.data() || {};
+                if (data.clientId === CLIENT_ID) return;
+
+                if (Array.isArray(data.messages)) {
+                  histories[agentId] = data.messages;
+                  anyChanged = true;
+                  if (agentId === activeAgentId) activeChanged = true;
+                }
+              });
+
+              if (anyChanged) {
+                try {
+                  localStorage.setItem(STORAGE_KEYS.histories, JSON.stringify(histories));
+                } catch {}
+                renderAgentsBar();
+                if (activeChanged) renderChat();
+              }
+              setSyncStatus('synced');
+            } finally {
+              isApplyingRemote = false;
+            }
+          },
+          (err) => {
+            console.warn('Erro no listener Firestore (histories):', err);
+            setSyncStatus('error');
+          }
+        );
       }
 
       // Theme helpers
@@ -1910,6 +2393,7 @@
 
       function saveTheme() {
         localStorage.setItem(STORAGE_KEYS.theme, JSON.stringify(theme));
+        scheduleMetaPush();
       }
 
       function applyTheme(t) {
@@ -1966,9 +2450,10 @@
 
       function saveAgents() {
         localStorage.setItem(STORAGE_KEYS.agents, JSON.stringify(agents));
+        scheduleMetaPush();
       }
 
-      function saveHistories() {
+      function saveHistories(changedAgentId = null) {
         try {
           localStorage.setItem(STORAGE_KEYS.histories, JSON.stringify(histories));
         } catch (err) {
@@ -1987,6 +2472,9 @@
           } catch {
             showToast('Espaço local cheio: algumas miniaturas ficarão apenas nesta sessão.');
           }
+        }
+        if (changedAgentId) {
+          pushHistoryToCloud(changedAgentId);
         }
       }
 
@@ -2889,7 +3377,7 @@
           userMsg.attachments = attachmentsMeta;
         }
         history.push(userMsg);
-        saveHistories();
+        saveHistories(currentAgent.id);
         renderAgentsBar();
         renderChat();
 
@@ -2942,7 +3430,7 @@
           });
         } finally {
           removeTyping();
-          saveHistories();
+          saveHistories(currentAgent.id);
           isSending = false;
           renderAgentsBar();
           renderChat();
@@ -3114,7 +3602,7 @@
         }
         if (confirm(`Limpar todo o histórico de conversa com "${agent.name}"?`)) {
           histories[agent.id] = [];
-          saveHistories();
+          saveHistories(agent.id);
           renderAgentsBar();
           renderChat();
           showToast(`Histórico de ${agent.name} limpo`);
@@ -3333,6 +3821,9 @@
           }
           syncThemeControls(theme);
 
+          if (syncId) {
+            pushAllToCloud();
+          }
           showToast(`Backup importado com sucesso! (${agents.length} agentes)`);
         } catch (err) {
           showToast(err.message || 'Falha ao importar o backup.');
@@ -3436,6 +3927,7 @@
           delete histories[editingId];
           saveAgents();
           saveHistories();
+          deleteHistoryInCloud(editingId);
           if (activeAgentId === editingId) {
             activeAgentId = 'dih';
             localStorage.setItem(STORAGE_KEYS.activeId, activeAgentId);
@@ -3481,6 +3973,39 @@
         });
       }
 
+      // Sync ID controls
+      el.applySyncBtn.addEventListener('click', () => {
+        const nextId = normalizeSyncId(el.syncIdInput.value);
+        if (!nextId || nextId.length < 3) {
+          showToast('Use um Código de Sincronização com pelo menos 3 caracteres.');
+          return;
+        }
+        syncId = nextId;
+        localStorage.setItem(STORAGE_KEYS.syncId, syncId);
+        startCloudSync(syncId);
+        showToast(`Sincronização ativada: ${syncId}`);
+      });
+
+      el.disableSyncBtn.addEventListener('click', () => {
+        syncId = '';
+        localStorage.removeItem(STORAGE_KEYS.syncId);
+        stopCloudSync();
+        syncSettingsControls();
+        showToast('Sincronização em tempo real desativada');
+      });
+
+      window.addEventListener('online', () => {
+        if (syncId) {
+          startCloudSync(syncId);
+        } else {
+          setSyncStatus('offline');
+        }
+      });
+
+      window.addEventListener('offline', () => {
+        setSyncStatus('offline');
+      });
+
       // Initialize app
       loadState();
       updateApiIndicators();
@@ -3488,6 +4013,12 @@
       renderAgentsBar();
       renderChat();
       updateSendButton();
+      syncSettingsControls();
+      if (syncId) {
+        startCloudSync(syncId);
+      } else {
+        setSyncStatus('offline');
+      }
     })();
   </script>
 </body>
