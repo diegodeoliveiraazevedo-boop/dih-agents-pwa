@@ -1,0 +1,30 @@
+name: Dih Agents - Rotinas Agendadas
+
+on:
+  schedule:
+    # Roda a cada 30 minutos (horário em UTC)
+    - cron: '*/30 * * * *'
+  workflow_dispatch: # Permite rodar manualmente pela aba Ações
+
+jobs:
+  run-routines:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Instalar dependências do runner
+        run: npm install firebase-admin @google/generative-ai web-push
+
+      - name: Executar rotinas pendentes
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+        run: node scripts/run-routines.mjs
