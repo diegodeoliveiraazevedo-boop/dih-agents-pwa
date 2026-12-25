@@ -1092,7 +1092,7 @@
     .agent-avatar {
       width: 38px;
       height: 38px;
-      border-radius: 12px;
+      border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1102,6 +1102,109 @@
       flex-shrink: 0;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
       letter-spacing: -0.02em;
+      overflow: hidden;
+      border: 2px solid var(--accent);
+      background: var(--bg-surface);
+    }
+
+    .agent-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .sidebar-agent-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      background: var(--chip-color, var(--accent));
+      border: 2px solid var(--chip-color, var(--accent));
+    }
+
+    .sidebar-agent-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .msg-agent-avatar {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #fff;
+      border: 1.5px solid var(--accent);
+      background: var(--bg-surface);
+    }
+
+    .msg-agent-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .avatar-editor {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+    }
+
+    .avatar-editor-preview {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 700;
+      color: #fff;
+      border: 2.5px solid var(--accent);
+      background: var(--bg);
+    }
+
+    .avatar-editor-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .avatar-editor-controls {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .avatar-editor-buttons {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
     }
 
     .agent-info {
@@ -3596,6 +3699,20 @@
           <textarea id="agentPersonalityInput" style="min-height:66px;" placeholder="Ex: Direto, bem-humorado, organizado em checklists, focado em resultado..."></textarea>
         </div>
         <div class="field">
+          <label>Avatar</label>
+          <div class="avatar-editor">
+            <div class="avatar-editor-preview" id="agentAvatarPreview">D</div>
+            <div class="avatar-editor-controls">
+              <div class="avatar-editor-buttons">
+                <button type="button" class="btn btn-sm" id="generateAvatarBtn">🎲 Gerar novo avatar</button>
+                <button type="button" class="btn btn-sm" id="uploadAvatarBtn">📤 Enviar imagem</button>
+                <input type="file" id="agentAvatarFileInput" accept="image/*" hidden />
+              </div>
+              <input type="text" id="agentAvatarUrlInput" placeholder="Cole uma URL de imagem ou gere automaticamente..." autocomplete="off" spellcheck="false" style="padding:7px 9px; font-size:12px;" />
+            </div>
+          </div>
+        </div>
+        <div class="field">
           <label>Cor do agente</label>
           <div class="color-row" id="colorSwatches"></div>
         </div>
@@ -4117,6 +4234,11 @@
         agentPersonalityInput: document.getElementById('agentPersonalityInput'),
         agentLearnedSection: document.getElementById('agentLearnedSection'),
         agentLearnedList: document.getElementById('agentLearnedList'),
+        agentAvatarPreview: document.getElementById('agentAvatarPreview'),
+        generateAvatarBtn: document.getElementById('generateAvatarBtn'),
+        uploadAvatarBtn: document.getElementById('uploadAvatarBtn'),
+        agentAvatarFileInput: document.getElementById('agentAvatarFileInput'),
+        agentAvatarUrlInput: document.getElementById('agentAvatarUrlInput'),
         agentPromptInput: document.getElementById('agentPromptInput'),
         colorSwatches: document.getElementById('colorSwatches'),
         deleteAgentBtn: document.getElementById('deleteAgentBtn'),
@@ -4782,6 +4904,7 @@
                     role: typeof a.role === 'string' ? a.role : '',
                     color: isValidHex(a.color) ? a.color.toLowerCase() : '#7c5cff',
                     systemPrompt: typeof a.systemPrompt === 'string' ? a.systemPrompt : '',
+                    ...(typeof a.avatarUrl === 'string' && a.avatarUrl.trim() ? { avatarUrl: a.avatarUrl.trim() } : {}),
                     ...(a.isRouter ? { isRouter: true } : {})
                   }));
                 if (!agents.some((a) => a.id === 'dih')) {
@@ -5062,6 +5185,73 @@
       function getAgentDisplayTitle(agent) {
         if (!agent) return 'Dih';
         return (agent.fullName && agent.fullName.trim()) || agent.name || 'Agente';
+      }
+
+      function generateDiceBearAvatar(seed) {
+        const cleanSeed = String(seed || 'Dih Agents').trim() || 'Dih Agents';
+        return `https://api.dicebear.com/9.x/notionists/svg?seed=${encodeURIComponent(cleanSeed)}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf`;
+      }
+
+      function getAgentAvatarUrl(agent) {
+        if (agent && typeof agent.avatarUrl === 'string' && agent.avatarUrl.trim()) {
+          return agent.avatarUrl.trim();
+        }
+        const seed = (agent && (agent.fullName || agent.name || agent.id)) || 'Dih';
+        return generateDiceBearAvatar(seed);
+      }
+
+      function renderAvatarInto(container, agent, borderColor = null) {
+        if (!container) return;
+        const displayName = getAgentDisplayTitle(agent);
+        const initial = displayName.trim().charAt(0).toUpperCase() || 'D';
+        const color = borderColor || (agent && agent.color) || '#7c5cff';
+        const url = getAgentAvatarUrl(agent);
+
+        container.innerHTML = '';
+        container.style.borderColor = color;
+        container.style.background = `linear-gradient(135deg, ${color}, color-mix(in srgb, ${color} 68%, #000))`;
+
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = displayName;
+        img.loading = 'lazy';
+        img.onerror = () => {
+          container.innerHTML = '';
+          container.textContent = initial;
+        };
+        container.appendChild(img);
+      }
+
+      function resizeAvatarUpload(file, maxSize = 256, quality = 0.78) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('Falha ao ler imagem.'));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('Imagem inválida.'));
+            img.onload = () => {
+              try {
+                const w = img.naturalWidth || img.width;
+                const h = img.naturalHeight || img.height;
+                const scale = Math.min(1, maxSize / Math.max(w, h));
+                const tw = Math.max(1, Math.round(w * scale));
+                const th = Math.max(1, Math.round(h * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = tw;
+                canvas.height = th;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, tw, th);
+                ctx.drawImage(img, 0, 0, tw, th);
+                resolve(canvas.toDataURL('image/jpeg', quality));
+              } catch (e) {
+                reject(e);
+              }
+            };
+            img.src = String(reader.result || '');
+          };
+          reader.readAsDataURL(file);
+        });
       }
 
       function archiveFreshChatIfNeeded() {
@@ -5368,8 +5558,7 @@
 
       function renderHeader() {
         if (activeAgentId === HOME_CHAT_ID) {
-          el.headerAvatar.textContent = 'D';
-          el.headerAvatar.style.background = 'linear-gradient(135deg, var(--accent), var(--accent-grad-end))';
+          renderAvatarInto(el.headerAvatar, getAgent('dih'), theme.accent);
           el.headerName.textContent = 'Dih Agents';
           el.headerRole.textContent = 'Novo chat • Pronto para começar';
           el.headerBadge.style.display = 'none';
@@ -5379,8 +5568,7 @@
         }
         const agent = getAgent(activeAgentId);
         const displayName = getAgentDisplayTitle(agent);
-        el.headerAvatar.textContent = displayName.trim().charAt(0).toUpperCase();
-        el.headerAvatar.style.background = `linear-gradient(135deg, ${agent.color || '#7c5cff'}, color-mix(in srgb, ${agent.color || '#7c5cff'} 68%, #000))`;
+        renderAvatarInto(el.headerAvatar, agent, agent.color || '#7c5cff');
         el.headerName.textContent = displayName;
         const roleText = [agent.role, agent.department ? `(${agent.department})` : ''].filter(Boolean).join(' ');
         el.headerRole.textContent = roleText || (agent.age ? `${agent.age} anos` : 'Agente personalizado');
@@ -5406,8 +5594,9 @@
             + (isPaused ? ' paused' : '');
           btn.style.setProperty('--chip-color', agent.color || '#7c5cff');
 
-          const dot = document.createElement('span');
-          dot.className = 'chip-dot';
+          const dot = document.createElement('div');
+          dot.className = 'sidebar-agent-avatar';
+          renderAvatarInto(dot, agent, agent.color || '#7c5cff');
 
           const meta = document.createElement('div');
           meta.className = 'sidebar-agent-meta';
@@ -5563,13 +5752,13 @@
             const header = document.createElement('div');
             header.className = 'msg-header';
 
-            const dot = document.createElement('span');
-            dot.className = 'msg-dot';
+            const avatarEl = document.createElement('span');
+            avatarEl.className = 'msg-agent-avatar';
 
             if (msg.routedFrom && msg.routedToName) {
-              const target = agents.find((a) => a.id === msg.routedToId);
-              dot.style.background = target ? target.color : agent.color;
-              header.appendChild(dot);
+              const target = agents.find((a) => a.id === msg.routedToId) || agent;
+              renderAvatarInto(avatarEl, target, target.color || agent.color);
+              header.appendChild(avatarEl);
 
               const fromSpan = document.createElement('span');
               fromSpan.textContent = msg.routedFrom;
@@ -5580,10 +5769,11 @@
               toSpan.textContent = msg.routedToName;
               header.append(fromSpan, arrow, toSpan);
             } else {
-              dot.style.background = agent.color;
-              header.appendChild(dot);
+              const speaker = agents.find((a) => a.name === msg.agentName || a.fullName === msg.agentName) || agent;
+              renderAvatarInto(avatarEl, speaker, speaker.color || agent.color);
+              header.appendChild(avatarEl);
               const nameSpan = document.createElement('span');
-              nameSpan.textContent = msg.agentName || agent.name;
+              nameSpan.textContent = msg.agentName || getAgentDisplayTitle(agent);
               header.appendChild(nameSpan);
             }
 
@@ -6824,6 +7014,7 @@
               parentAgentId: { type: 'STRING', description: 'ID do agente superior se for um subagente (opcional).' },
               systemPrompt: { type: 'STRING', description: 'Instrução de sistema detalhada do agente.' },
               corHex: { type: 'STRING', description: 'Cor hexadecimal #RRGGBB do agente.' },
+              avatarUrl: { type: 'STRING', description: 'URL de avatar opcional (se omitida, gera automaticamente via DiceBear).' },
               ferramentas: {
                 type: 'ARRAY',
                 items: { type: 'STRING' },
@@ -6849,6 +7040,7 @@
               parentAgentId: { type: 'STRING', description: 'ID do agente pai (use string vazia para tornar agente principal).' },
               systemPrompt: { type: 'STRING', description: 'Novo system prompt.' },
               colorHex: { type: 'STRING', description: 'Nova cor hexadecimal #RRGGBB.' },
+              avatarUrl: { type: 'STRING', description: 'Nova URL de imagem de avatar para o agente.' },
               status: { type: 'STRING', description: 'Use "active" ou "paused".' }
             },
             required: ['agentId']
@@ -7182,6 +7374,7 @@
             parentAgentId: parentRef ? parentRef.id : String(args.parentAgentId || '').trim(),
             role: String(args.role || args.cargo || deptName || 'Especialista criado pelo Dih').trim(),
             color,
+            avatarUrl: (typeof args.avatarUrl === 'string' && args.avatarUrl.trim()) ? args.avatarUrl.trim() : generateDiceBearAvatar(fullName || agentName),
             status: args.status === 'paused' ? 'paused' : 'active',
             systemPrompt: sysPrompt,
             tools: rawTools.map((t) => String(t)),
@@ -7229,6 +7422,7 @@
           if (typeof args.parentAgentId === 'string') target.parentAgentId = args.parentAgentId.trim();
           if (typeof args.systemPrompt === 'string' && args.systemPrompt.trim()) target.systemPrompt = args.systemPrompt.trim();
           if (isValidHex(args.colorHex)) target.color = args.colorHex.toLowerCase();
+          if (typeof args.avatarUrl === 'string' && args.avatarUrl.trim()) target.avatarUrl = args.avatarUrl.trim();
           if (args.status === 'active' || args.status === 'paused') target.status = args.status;
           if (Array.isArray(args.tools)) target.tools = args.tools.map((t) => String(t));
 
@@ -7800,6 +7994,8 @@
           el.agentStatusSelect.value = agentToEdit.status === 'paused' ? 'paused' : 'active';
           el.agentParentSelect.value = agentToEdit.parentAgentId || '';
           el.agentPersonalityInput.value = agentToEdit.personality || '';
+          el.agentAvatarUrlInput.value = agentToEdit.avatarUrl || getAgentAvatarUrl(agentToEdit);
+          renderAvatarInto(el.agentAvatarPreview, { ...agentToEdit, avatarUrl: el.agentAvatarUrlInput.value }, agentToEdit.color || selectedColor);
           el.agentPromptInput.value = agentToEdit.systemPrompt || '';
           selectedColor = agentToEdit.color || COLOR_PRESETS[0];
           el.saveAgentBtn.textContent = 'Salvar alterações';
@@ -7826,6 +8022,8 @@
           el.agentStatusSelect.value = 'active';
           el.agentParentSelect.value = '';
           el.agentPersonalityInput.value = '';
+          el.agentAvatarUrlInput.value = generateDiceBearAvatar(`agente-${Date.now()}`);
+          renderAvatarInto(el.agentAvatarPreview, { name: 'Novo', avatarUrl: el.agentAvatarUrlInput.value }, COLOR_PRESETS[agents.length % COLOR_PRESETS.length]);
           el.agentPromptInput.value = '';
           el.agentLearnedSection.style.display = 'none';
           selectedColor = COLOR_PRESETS[agents.length % COLOR_PRESETS.length];
@@ -8245,6 +8443,40 @@
         }
       });
 
+      el.generateAvatarBtn.addEventListener('click', () => {
+        const baseSeed = el.agentFullNameInput.value.trim() || el.agentNameInput.value.trim() || 'agente';
+        const randomSeed = `${baseSeed}-${Math.floor(Math.random() * 100000)}`;
+        const url = generateDiceBearAvatar(randomSeed);
+        el.agentAvatarUrlInput.value = url;
+        renderAvatarInto(el.agentAvatarPreview, { name: baseSeed, avatarUrl: url }, selectedColor);
+      });
+
+      el.agentAvatarUrlInput.addEventListener('input', () => {
+        const val = el.agentAvatarUrlInput.value.trim();
+        const baseName = el.agentFullNameInput.value.trim() || el.agentNameInput.value.trim() || 'D';
+        renderAvatarInto(el.agentAvatarPreview, { name: baseName, avatarUrl: val }, selectedColor);
+      });
+
+      el.uploadAvatarBtn.addEventListener('click', () => {
+        el.agentAvatarFileInput.click();
+      });
+
+      el.agentAvatarFileInput.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const dataUrl = await resizeAvatarUpload(file, 256, 0.78);
+          el.agentAvatarUrlInput.value = dataUrl;
+          const baseName = el.agentFullNameInput.value.trim() || el.agentNameInput.value.trim() || 'A';
+          renderAvatarInto(el.agentAvatarPreview, { name: baseName, avatarUrl: dataUrl }, selectedColor);
+          showToast('Imagem redimensionada pronta! Clique em Salvar.');
+        } catch (err) {
+          showToast(err.message || 'Erro ao carregar imagem do avatar.');
+        } finally {
+          el.agentAvatarFileInput.value = '';
+        }
+      });
+
       el.agentForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const editingId = el.editingAgentId.value.trim();
@@ -8272,6 +8504,7 @@
             target.parentAgentId = parentAgentId;
             target.personality = personality;
             target.color = selectedColor;
+            target.avatarUrl = el.agentAvatarUrlInput.value.trim() || target.avatarUrl || generateDiceBearAvatar(fullName || name);
             target.systemPrompt = systemPrompt;
             saveAgents();
             if (syncId && initFirebase() && navigator.onLine) {
@@ -8294,6 +8527,7 @@
             parentAgentId,
             personality,
             color: selectedColor,
+            avatarUrl: el.agentAvatarUrlInput.value.trim() || generateDiceBearAvatar(fullName || name),
             systemPrompt,
             learnedInsights: [],
             isCustom: true
