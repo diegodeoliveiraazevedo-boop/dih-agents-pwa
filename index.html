@@ -4380,6 +4380,9 @@
       let unsubDepartments = null;
       let unsubGlobalMemory = null;
       let unsubPurchases = null;
+      let unsubRootPurchases = null;
+      let rootCollectionPurchases = [];
+      let subCollectionPurchases = [];
       let purchases = [];
       let purchaseFilter = 'active';
       let departments = [];
@@ -4852,7 +4855,6 @@
           } catch {}
         }
         updateDriveUI();
-      renderPurchases();
         showToast('Google Drive desconectado');
       }
 
@@ -5367,41 +5369,18 @@
           (err) => console.warn('Erro no listener Firestore (global_memory):', err)
         );
 
-        let initialPurchasesLoaded = false;
+        let initialSubPurchasesLoaded = false;
         unsubPurchases = rootDoc.collection('purchases').onSnapshot(
           (snap) => {
-            const prevStatusById = new Map(purchases.map((p) => [p.id, p.status]));
             const list = [];
             snap.forEach((doc) => {
               const p = doc.data() || {};
-              list.push({
-                id: doc.id,
-                store: p.store || 'Loja',
-                item: p.item || 'Pedido',
-                status: normalizePurchaseStatus(p.status),
-                trackingCode: p.trackingCode || '',
-                trackingUrl: p.trackingUrl || (p.trackingCode ? buildTrackingUrl(p.trackingCode) : ''),
-                lastEvent: p.lastEvent || '',
-                eta: p.eta || '',
-                orderUrl: p.orderUrl || '',
-                updatedAt: p.updatedAt || 0
-              });
+              if (!isPurchaseDocument(p)) return;
+              list.push(mapPurchaseDoc(doc.id, p, 'sub'));
             });
-            list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-
-            if (initialPurchasesLoaded) {
-              list.forEach((p) => {
-                const prev = prevStatusById.get(p.id);
-                if (prev && prev !== p.status) {
-                  notifyPurchaseStatusChange(p);
-                }
-              });
-            }
-            initialPurchasesLoaded = true;
-
-            purchases = list;
-            savePurchasesLocal();
-            renderPurchases();
+            subCollectionPurchases = list;
+            mergeAndApplyPurchases(initialSubPurchasesLoaded);
+            initialSubPurchasesLoaded = true;
           },
           (err) => console.warn('Erro no listener Firestore (purchases):', err)
         );
@@ -10534,6 +10513,86 @@
         entregue: 'Entregue'
       };
 
+      function isPurchaseDocument(data) {
+        if (!data || typeof data !== 'object') return false;
+        const s = (v) => (typeof v === 'string' ? v.trim() : '');
+        return Boolean(
+          s(data.item) ||
+          s(data.store) ||
+          s(data.trackingCode) ||
+          s(data.eta) ||
+          s(data.lastEvent)
+        );
+      }
+
+      function mapPurchaseDoc(docId, data, source = 'root') {
+        const s = (v) => (typeof v === 'string' ? v.trim() : '');
+        const rawStatus = s(data.status);
+        const trackingCode = s(data.trackingCode);
+        const trackingUrl = s(data.trackingUrl) || (trackingCode ? buildTrackingUrl(trackingCode) : '');
+        return {
+          id: docId,
+          store: s(data.store),
+          item: s(data.item),
+          status: rawStatus ? normalizePurchaseStatus(rawStatus) : '',
+          rawStatus,
+          trackingCode,
+          trackingUrl,
+          lastEvent: s(data.lastEvent),
+          eta: s(data.eta),
+          orderUrl: s(data.orderUrl),
+          updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : 0,
+          source
+        };
+      }
+
+      function mergeAndApplyPurchases(notifyChanges = false) {
+        const prevStatusById = new Map(purchases.map((p) => [p.id, p.status]));
+        const byId = new Map();
+
+        // Merge root dih_sync documents first, then subcollection purchases
+        [...rootCollectionPurchases, ...subCollectionPurchases].forEach((item) => {
+          byId.set(item.id, item);
+        });
+
+        const merged = Array.from(byId.values());
+        merged.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+        if (notifyChanges) {
+          merged.forEach((p) => {
+            const prev = prevStatusById.get(p.id);
+            if (prev && p.status && prev !== p.status) {
+              notifyPurchaseStatusChange(p);
+            }
+          });
+        }
+
+        purchases = merged;
+        savePurchasesLocal();
+        renderPurchases();
+      }
+
+      function startRootPurchasesListener() {
+        if (unsubRootPurchases) return;
+        if (!initFirebase()) return;
+        let initialRootLoaded = false;
+        unsubRootPurchases = db.collection(FIRESTORE_COLLECTION).onSnapshot(
+          (snap) => {
+            const list = [];
+            snap.forEach((doc) => {
+              const data = doc.data() || {};
+              // Ignore sync/config documents (e.g., diego-dih-2026) that lack purchase fields
+              if (!isPurchaseDocument(data)) return;
+              list.push(mapPurchaseDoc(doc.id, data, 'root'));
+            });
+            rootCollectionPurchases = list;
+            mergeAndApplyPurchases(initialRootLoaded);
+            initialRootLoaded = true;
+          },
+          (err) => console.warn('Erro no listener Firestore (dih_sync compras):', err)
+        );
+      }
+
       function normalizePurchaseStatus(raw) {
         const s = String(raw || 'pendente').trim().toLowerCase()
           .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -10619,9 +10678,14 @@
         savePurchasesLocal();
         renderPurchases();
 
-        if (syncId && initFirebase() && navigator.onLine) {
+        if (initFirebase() && navigator.onLine) {
           try {
-            await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('purchases').doc(id).set({
+            const targetRef = (existing && existing.source === 'root')
+              ? db.collection(FIRESTORE_COLLECTION).doc(id)
+              : (syncId
+                ? db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('purchases').doc(id)
+                : db.collection(FIRESTORE_COLLECTION).doc(id));
+            await targetRef.set({
               ...record,
               clientId: CLIENT_ID
             }, { merge: true });
@@ -10638,12 +10702,19 @@
 
       async function deletePurchaseRecord(id) {
         if (!confirm('Remover este pedido da lista de acompanhamento?')) return;
+        const removed = purchases.find((p) => p.id === id);
+        rootCollectionPurchases = rootCollectionPurchases.filter((p) => p.id !== id);
+        subCollectionPurchases = subCollectionPurchases.filter((p) => p.id !== id);
         purchases = purchases.filter((p) => p.id !== id);
         savePurchasesLocal();
         renderPurchases();
-        if (syncId && initFirebase() && navigator.onLine) {
+        if (initFirebase() && navigator.onLine) {
           try {
-            await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('purchases').doc(id).delete();
+            if (removed && removed.source === 'root') {
+              await db.collection(FIRESTORE_COLLECTION).doc(id).delete();
+            } else if (syncId) {
+              await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('purchases').doc(id).delete();
+            }
           } catch {}
         }
         showToast('Pedido removido');
@@ -10684,15 +10755,16 @@
           const info = document.createElement('div');
           const storeEl = document.createElement('div');
           storeEl.className = 'purchase-store';
-          storeEl.textContent = p.store || 'Loja';
+          storeEl.textContent = (p.store || '').trim() || 'Loja não informada';
           const itemEl = document.createElement('div');
           itemEl.className = 'purchase-item';
-          itemEl.textContent = p.item || 'Pedido';
+          itemEl.textContent = (p.item || '').trim() || 'Pedido sem título';
           info.append(storeEl, itemEl);
 
+          const statusKey = (p.status || '').trim();
           const badge = document.createElement('span');
-          badge.className = `purchase-status-badge ${p.status}`;
-          badge.textContent = PURCHASE_STATUS_LABELS[p.status] || p.status;
+          badge.className = statusKey ? `purchase-status-badge ${statusKey}` : 'purchase-status-badge';
+          badge.textContent = statusKey ? (PURCHASE_STATUS_LABELS[statusKey] || statusKey) : 'Sem status';
           top.append(info, badge);
 
           // 4-step progress bar
@@ -10713,17 +10785,19 @@
 
           const meta = document.createElement('div');
           meta.className = 'purchase-meta';
-          if (p.eta) {
+          const cleanEta = (p.eta || '').trim();
+          if (cleanEta) {
             const etaEl = document.createElement('span');
-            etaEl.textContent = `Previsão: ${p.eta}`;
+            etaEl.textContent = `Previsão: ${cleanEta}`;
             meta.appendChild(etaEl);
           }
-          if (p.trackingCode) {
+          const cleanTracking = (p.trackingCode || '').trim();
+          if (cleanTracking) {
             const trk = document.createElement('span');
             trk.className = 'purchase-track-code';
-            trk.textContent = p.trackingCode;
+            trk.textContent = cleanTracking;
             trk.title = 'Clique para copiar código de rastreio';
-            trk.addEventListener('click', () => copyText(p.trackingCode));
+            trk.addEventListener('click', () => copyText(cleanTracking));
             meta.appendChild(trk);
           }
 
@@ -10882,6 +10956,8 @@
       updateApiIndicators();
       syncSettingsControls();
       updateDriveUI();
+      renderPurchases();
+      startRootPurchasesListener();
       if (isLoggedIn) {
         completeLogin();
       } else {
