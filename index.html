@@ -785,6 +785,104 @@
       max-width: 180px;
     }
 
+    .msg-images {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .msg-images:last-child {
+      margin-bottom: 0;
+    }
+
+    .msg-img-btn {
+      display: block;
+      padding: 0;
+      margin: 0;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 12px;
+      overflow: hidden;
+      background: rgba(0, 0, 0, 0.18);
+      cursor: zoom-in;
+      max-width: 240px;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    .msg-img-btn:hover {
+      opacity: 0.94;
+      transform: scale(1.01);
+    }
+
+    .msg-img-thumb {
+      display: block;
+      width: 100%;
+      max-width: 240px;
+      max-height: 280px;
+      object-fit: cover;
+      border-radius: 11px;
+    }
+
+    /* Image Lightbox */
+    .lightbox-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 6, 10, 0.88);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 20px;
+      z-index: 180;
+    }
+
+    .lightbox-backdrop.open {
+      display: flex;
+    }
+
+    .lightbox-close {
+      position: fixed;
+      top: calc(14px + var(--safe-top));
+      right: calc(14px + var(--safe-right));
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background: rgba(20, 22, 32, 0.82);
+      color: #fff;
+      font-size: 20px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .lightbox-close:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .lightbox-img {
+      max-width: 94vw;
+      max-height: 82dvh;
+      object-fit: contain;
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .lightbox-caption {
+      font-size: 13px;
+      color: #e5e7eb;
+      text-align: center;
+      max-width: 90vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     .composer {
       display: flex;
       align-items: flex-end;
@@ -1472,6 +1570,13 @@
     </div>
   </div>
 
+  <!-- Image Lightbox Modal -->
+  <div class="lightbox-backdrop" id="imageLightbox" role="dialog" aria-modal="true" aria-label="Visualizar imagem">
+    <button type="button" class="lightbox-close" id="lightboxCloseBtn" aria-label="Fechar imagem">✕</button>
+    <img class="lightbox-img" id="lightboxImg" src="" alt="" />
+    <div class="lightbox-caption" id="lightboxCaption"></div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>
@@ -1657,6 +1762,10 @@
         colorSwatches: document.getElementById('colorSwatches'),
         deleteAgentBtn: document.getElementById('deleteAgentBtn'),
         saveAgentBtn: document.getElementById('saveAgentBtn'),
+        imageLightbox: document.getElementById('imageLightbox'),
+        lightboxCloseBtn: document.getElementById('lightboxCloseBtn'),
+        lightboxImg: document.getElementById('lightboxImg'),
+        lightboxCaption: document.getElementById('lightboxCaption'),
         toast: document.getElementById('toast')
       };
 
@@ -1809,7 +1918,25 @@
       }
 
       function saveHistories() {
-        localStorage.setItem(STORAGE_KEYS.histories, JSON.stringify(histories));
+        try {
+          localStorage.setItem(STORAGE_KEYS.histories, JSON.stringify(histories));
+        } catch (err) {
+          // If storage quota is reached, strip older compressed thumbnails and retry
+          try {
+            const stripped = JSON.parse(JSON.stringify(histories));
+            Object.values(stripped).forEach((list) => {
+              if (!Array.isArray(list)) return;
+              list.forEach((m, idx) => {
+                if (idx < list.length - 4 && Array.isArray(m.attachments)) {
+                  m.attachments.forEach((a) => { delete a.thumb; });
+                }
+              });
+            });
+            localStorage.setItem(STORAGE_KEYS.histories, JSON.stringify(stripped));
+          } catch {
+            showToast('Espaço local cheio: algumas miniaturas ficarão apenas nesta sessão.');
+          }
+        }
       }
 
       function getAgent(id) {
@@ -2088,21 +2215,47 @@
             bubble.innerHTML = renderMarkdown(msg.text);
           } else {
             if (Array.isArray(msg.attachments) && msg.attachments.length > 0) {
-              const attWrap = document.createElement('div');
-              attWrap.className = 'msg-attachments';
-              msg.attachments.forEach((att) => {
-                const pill = document.createElement('div');
-                pill.className = 'msg-att-pill';
-                const icon = document.createElement('span');
-                icon.textContent = getAttachmentIcon(att.kind);
-                const lbl = document.createElement('span');
-                lbl.className = 'att-label';
-                lbl.textContent = att.name;
-                lbl.title = `${att.name} (${formatBytes(att.size)})`;
-                pill.append(icon, lbl);
-                attWrap.appendChild(pill);
-              });
-              bubble.appendChild(attWrap);
+              const imgAtts = msg.attachments.filter((att) => att.kind === 'image' && att.thumb);
+              const otherAtts = msg.attachments.filter((att) => !(att.kind === 'image' && att.thumb));
+
+              if (imgAtts.length > 0) {
+                const imgWrap = document.createElement('div');
+                imgWrap.className = 'msg-images';
+                imgAtts.forEach((att) => {
+                  const btn = document.createElement('button');
+                  btn.type = 'button';
+                  btn.className = 'msg-img-btn';
+                  btn.title = `Ampliar ${att.name}`;
+                  btn.setAttribute('aria-label', `Ampliar ${att.name}`);
+                  const img = document.createElement('img');
+                  img.className = 'msg-img-thumb';
+                  img.src = att.thumb;
+                  img.alt = att.name;
+                  img.loading = 'lazy';
+                  btn.appendChild(img);
+                  btn.addEventListener('click', () => openLightbox(att.thumb, att.name));
+                  imgWrap.appendChild(btn);
+                });
+                bubble.appendChild(imgWrap);
+              }
+
+              if (otherAtts.length > 0) {
+                const attWrap = document.createElement('div');
+                attWrap.className = 'msg-attachments';
+                otherAtts.forEach((att) => {
+                  const pill = document.createElement('div');
+                  pill.className = 'msg-att-pill';
+                  const icon = document.createElement('span');
+                  icon.textContent = getAttachmentIcon(att.kind);
+                  const lbl = document.createElement('span');
+                  lbl.className = 'att-label';
+                  lbl.textContent = att.name;
+                  lbl.title = `${att.name} (${formatBytes(att.size)})`;
+                  pill.append(icon, lbl);
+                  attWrap.appendChild(pill);
+                });
+                bubble.appendChild(attWrap);
+              }
             }
             if (msg.text) {
               const txtNode = document.createElement('div');
@@ -2231,6 +2384,54 @@
         });
       }
 
+      function compressImageThumbnail(dataUrl, maxWidth = 480, quality = 0.7) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const origW = img.naturalWidth || img.width;
+              const origH = img.naturalHeight || img.height;
+              if (!origW || !origH) return resolve(null);
+
+              const scale = origW > maxWidth ? maxWidth / origW : 1;
+              const targetW = Math.max(1, Math.round(origW * scale));
+              const targetH = Math.max(1, Math.round(origH * scale));
+
+              const canvas = document.createElement('canvas');
+              canvas.width = targetW;
+              canvas.height = targetH;
+              const ctx = canvas.getContext('2d');
+              if (!ctx) return resolve(null);
+
+              // Fill background so transparent PNGs don't render black in JPEG
+              ctx.fillStyle = theme.base === 'light' ? '#ffffff' : '#161822';
+              ctx.fillRect(0, 0, targetW, targetH);
+              ctx.drawImage(img, 0, 0, targetW, targetH);
+
+              const jpegUrl = canvas.toDataURL('image/jpeg', quality);
+              resolve(jpegUrl);
+            } catch {
+              resolve(null);
+            }
+          };
+          img.onerror = () => resolve(null);
+          img.src = dataUrl;
+        });
+      }
+
+      function openLightbox(src, name) {
+        if (!src) return;
+        el.lightboxImg.src = src;
+        el.lightboxImg.alt = name || 'Imagem anexada';
+        el.lightboxCaption.textContent = name || '';
+        el.imageLightbox.classList.add('open');
+      }
+
+      function closeLightbox() {
+        el.imageLightbox.classList.remove('open');
+        el.lightboxImg.src = '';
+      }
+
       function renderAttachmentsPreview() {
         el.attachmentsPreview.innerHTML = '';
         el.attachmentsPreview.classList.toggle('has-items', pendingAttachments.length > 0);
@@ -2322,7 +2523,9 @@
               const commaIdx = dataUrl.indexOf(',');
               att.base64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
               if (info.kind === 'image') {
-                att.previewUrl = dataUrl;
+                const thumbUrl = await compressImageThumbnail(dataUrl, 480, 0.7);
+                att.thumbDataUrl = thumbUrl;
+                att.previewUrl = thumbUrl || dataUrl;
               }
             }
 
@@ -2609,13 +2812,19 @@
         const currentAgent = getAgent(activeAgentId);
         const history = getHistory(currentAgent.id);
 
-        // Save only metadata in localStorage (no raw Base64 or huge text blobs)
-        const attachmentsMeta = attachmentsToSend.map((a) => ({
-          name: a.name,
-          mimeType: a.mimeType,
-          kind: a.kind,
-          size: a.size
-        }));
+        // Save metadata + compressed JPEG thumbnail (max 480px, q=0.7) only — never raw full Base64
+        const attachmentsMeta = attachmentsToSend.map((a) => {
+          const meta = {
+            name: a.name,
+            mimeType: a.mimeType,
+            kind: a.kind,
+            size: a.size
+          };
+          if (a.kind === 'image' && a.thumbDataUrl) {
+            meta.thumb = a.thumbDataUrl;
+          }
+          return meta;
+        });
 
         const currentUserParts = buildTurnParts(text, attachmentsToSend);
 
@@ -3031,8 +3240,14 @@
         });
       });
 
+      el.lightboxCloseBtn.addEventListener('click', closeLightbox);
+      el.imageLightbox.addEventListener('click', (e) => {
+        if (e.target === el.imageLightbox) closeLightbox();
+      });
+
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+          closeLightbox();
           el.settingsModal.classList.remove('open');
           el.agentModal.classList.remove('open');
         }
