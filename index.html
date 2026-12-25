@@ -13,6 +13,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <style>
     :root {
       --bg: #0f1016;
@@ -2371,6 +2372,316 @@
       }
     }
 
+    /* Composer Extra Buttons (Web, Mic, Voice Mode) */
+    .composer-tool-btn {
+      height: 36px;
+      min-width: 36px;
+      padding: 0 9px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      flex-shrink: 0;
+      font-size: 15px;
+      font-weight: 600;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .composer-tool-btn:hover:not(:disabled) {
+      background: var(--subtle-fill);
+      color: var(--text);
+    }
+
+    .composer-tool-btn:active:not(:disabled) {
+      transform: scale(0.94);
+    }
+
+    .composer-tool-btn.web-toggle {
+      font-size: 12px;
+      padding: 0 8px;
+      border-color: var(--border);
+      background: var(--bg-surface);
+    }
+
+    .composer-tool-btn.web-toggle.active {
+      color: #fff;
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .composer-tool-btn.listening {
+      color: #fff;
+      background: var(--danger);
+      border-color: var(--danger);
+      animation: pulseRing 1.2s infinite ease-in-out;
+    }
+
+    @keyframes pulseRing {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(240, 90, 110, 0.45); }
+      50% { box-shadow: 0 0 0 7px rgba(240, 90, 110, 0); }
+    }
+
+    @media (max-width: 480px) {
+      .composer-tool-btn.web-toggle .web-label {
+        display: none;
+      }
+      .composer-tool-btn.web-toggle {
+        padding: 0 7px;
+      }
+    }
+
+    /* Grounding Sources List */
+    .grounding-sources {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+      padding: 0 4px;
+    }
+
+    .source-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 11.5px;
+      text-decoration: none;
+      max-width: 240px;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .source-chip:hover {
+      border-color: var(--accent);
+      color: var(--text);
+      background: var(--bg-hover);
+    }
+
+    .source-chip span.src-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Maps / Itinerary Cards */
+    .map-cards-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 8px;
+      width: 100%;
+    }
+
+    .map-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 13px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      flex-wrap: wrap;
+    }
+
+    .map-card-info {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .map-card-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+
+    .map-card-text {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.25;
+    }
+
+    .map-card-title {
+      font-size: 13px;
+      font-weight: 650;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .map-card-sub {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .map-card-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .map-card-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .map-card-btn:hover {
+      background: var(--bg-hover);
+      border-color: var(--accent);
+    }
+
+    .map-card-btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .map-card-btn.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    /* Voice Mode Overlay */
+    .voice-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 11, 18, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      padding: 28px 20px;
+      z-index: 260;
+      text-align: center;
+    }
+
+    .voice-overlay.open {
+      display: flex;
+    }
+
+    .voice-orb {
+      width: 116px;
+      height: 116px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-grad-end) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 42px;
+      color: #fff;
+      box-shadow: 0 0 40px var(--accent-soft);
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .voice-orb.listening {
+      animation: voicePulse 1.3s infinite ease-in-out;
+    }
+
+    .voice-orb.speaking {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      animation: voicePulseGreen 1.2s infinite ease-in-out;
+    }
+
+    @keyframes voicePulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(124, 92, 255, 0.5); }
+      50% { transform: scale(1.08); box-shadow: 0 0 0 22px rgba(124, 92, 255, 0); }
+    }
+
+    @keyframes voicePulseGreen {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
+      50% { transform: scale(1.06); box-shadow: 0 0 0 20px rgba(16, 185, 129, 0); }
+    }
+
+    .voice-status {
+      font-size: 18px;
+      font-weight: 700;
+      color: #f3f4f8;
+    }
+
+    .voice-caption {
+      font-size: 14px;
+      color: #a1a6bc;
+      max-width: 440px;
+      min-height: 44px;
+      line-height: 1.48;
+    }
+
+    .voice-controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    /* Map Preview Modal (Leaflet) */
+    .modal.modal-map {
+      max-width: 720px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .leaflet-map-box {
+      width: 100%;
+      height: 55dvh;
+      min-height: 300px;
+      max-height: 460px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+    }
+
+    .map-modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .map-modal-status {
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
     /* Toast */
     .toast {
       position: fixed;
@@ -2528,6 +2839,14 @@
               title="Anexar arquivos (imagens, PDF, áudio, vídeo, docs, etc.)"
               aria-label="Anexar arquivos"
             >📎</button>
+            <button
+              type="button"
+              class="composer-tool-btn web-toggle"
+              id="webSearchToggle"
+              title="Ativar/desativar busca na internet (Google Search Grounding no Gemini)"
+              aria-pressed="false"
+              aria-label="Busca na internet"
+            ><span>🌐</span><span class="web-label">Web</span></button>
             <textarea
               id="messageInput"
               rows="1"
@@ -2535,6 +2854,20 @@
               autocomplete="off"
               enterkeyhint="send"
             ></textarea>
+            <button
+              type="button"
+              class="composer-tool-btn"
+              id="micBtn"
+              title="Falar mensagem (pt-BR)"
+              aria-label="Falar mensagem"
+            >🎤</button>
+            <button
+              type="button"
+              class="composer-tool-btn"
+              id="voiceModeBtn"
+              title="Modo conversa por voz em tempo real"
+              aria-label="Modo conversa por voz"
+            >🎧</button>
             <button type="submit" class="send-btn" id="sendBtn" aria-label="Enviar mensagem" disabled>
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
             </button>
@@ -2839,7 +3172,36 @@
     </div>
   </div>
 
+  <!-- Voice Mode Overlay -->
+  <div class="voice-overlay" id="voiceModeOverlay" role="dialog" aria-modal="true" aria-label="Modo conversa por voz">
+    <div class="voice-orb" id="voiceOrb" title="Toque para ouvir ou parar">🎧</div>
+    <div class="voice-status" id="voiceStatus">Pronto para conversar</div>
+    <div class="voice-caption" id="voiceCaption">Toque no ícone ou fale normalmente. O app ouve, envia, lê a resposta e volta a ouvir.</div>
+    <div class="voice-controls">
+      <button type="button" class="btn" id="voiceStopSpeakBtn">⏹ Parar fala</button>
+      <button type="button" class="btn btn-danger" id="voiceExitBtn">Encerrar modo voz</button>
+    </div>
+  </div>
+
+  <!-- Map Preview Modal (Leaflet + OpenStreetMap) -->
+  <div class="modal-backdrop" id="mapPreviewModal" role="dialog" aria-modal="true" aria-labelledby="mapPreviewTitle">
+    <div class="modal modal-map">
+      <div class="modal-header" style="margin-bottom:0;">
+        <h2 class="modal-title" id="mapPreviewTitle">🗺️ Prévia no Mapa</h2>
+        <button class="icon-btn" type="button" data-close="mapPreviewModal" aria-label="Fechar mapa">✕</button>
+      </div>
+      <div class="leaflet-map-box" id="leafletMapContainer"></div>
+      <div class="map-modal-footer">
+        <span class="map-modal-status" id="mapModalStatus">OpenStreetMap • Gratuito</span>
+        <a class="map-card-btn primary" id="mapModalExternalLink" href="#" target="_blank" rel="noopener noreferrer">Abrir rota no Google Maps</a>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Leaflet JS (OpenStreetMap preview, no API key needed) -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
 
   <!-- Google Identity Services (OAuth 2.0) for Google Drive API v3 -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -2862,7 +3224,8 @@
         driveFolderId: 'dih_agents_drive_folder_id_v1',
         loggedIn: 'dih_agents_logged_in_v1',
         providers: 'dih_agents_providers_v1',
-        integrations: 'dih_agents_integrations_v1'
+        integrations: 'dih_agents_integrations_v1',
+        webSearch: 'dih_agents_web_search_v1'
       };
 
       const FIREBASE_CONFIG = {
@@ -3087,6 +3450,13 @@
       let pendingGoogleLogin = false;
       let integrationsConfig = {};
       let editingIntegrationId = '';
+      let webSearchEnabled = false;
+      let recognition = null;
+      let isMicListening = false;
+      let voiceModeActive = false;
+      let speakingMessageId = null;
+      let leafletMap = null;
+      let leafletLayerGroup = null;
       let isSending = false;
       let selectedColor = COLOR_PRESETS[0];
       let pendingAttachments = [];
@@ -3154,6 +3524,20 @@
         intTestBtn: document.getElementById('intTestBtn'),
         intClearBtn: document.getElementById('intClearBtn'),
         integrationOutput: document.getElementById('integrationOutput'),
+        webSearchToggle: document.getElementById('webSearchToggle'),
+        micBtn: document.getElementById('micBtn'),
+        voiceModeBtn: document.getElementById('voiceModeBtn'),
+        voiceModeOverlay: document.getElementById('voiceModeOverlay'),
+        voiceOrb: document.getElementById('voiceOrb'),
+        voiceStatus: document.getElementById('voiceStatus'),
+        voiceCaption: document.getElementById('voiceCaption'),
+        voiceStopSpeakBtn: document.getElementById('voiceStopSpeakBtn'),
+        voiceExitBtn: document.getElementById('voiceExitBtn'),
+        mapPreviewModal: document.getElementById('mapPreviewModal'),
+        mapPreviewTitle: document.getElementById('mapPreviewTitle'),
+        leafletMapContainer: document.getElementById('leafletMapContainer'),
+        mapModalStatus: document.getElementById('mapModalStatus'),
+        mapModalExternalLink: document.getElementById('mapModalExternalLink'),
         settingsTabBtns: Array.from(document.querySelectorAll('[data-settings-tab]')),
         settingsTabPanels: {
           api: document.getElementById('settingsTab-api'),
@@ -3312,6 +3696,7 @@
         } catch {
           integrationsConfig = {};
         }
+        webSearchEnabled = localStorage.getItem(STORAGE_KEYS.webSearch) === 'true';
         try {
           const savedDrive = JSON.parse(localStorage.getItem(STORAGE_KEYS.driveToken) || 'null');
           if (savedDrive && typeof savedDrive.token === 'string' && typeof savedDrive.expiresAt === 'number') {
@@ -3683,6 +4068,7 @@
           if (m.routedFrom) item.routedFrom = m.routedFrom;
           if (m.routedToId) item.routedToId = m.routedToId;
           if (m.routedToName) item.routedToName = m.routedToName;
+          if (Array.isArray(m.sources) && m.sources.length > 0) item.sources = m.sources.slice(0, 12);
           if (Array.isArray(m.attachments) && m.attachments.length > 0) {
             item.attachments = m.attachments.map((a) => {
               const att = {
@@ -4616,14 +5002,100 @@
           row.appendChild(bubble);
 
           if (msg.role === 'assistant' && !msg.error) {
+            // Maps / Itinerary cards detected from Google Maps links
+            const mapsLinks = extractGoogleMapsLinks(msg.text);
+            if (mapsLinks.length > 0) {
+              const mapsWrap = document.createElement('div');
+              mapsWrap.className = 'map-cards-wrap';
+              mapsLinks.forEach((info) => {
+                const card = document.createElement('div');
+                card.className = 'map-card';
+
+                const left = document.createElement('div');
+                left.className = 'map-card-info';
+                const icon = document.createElement('div');
+                icon.className = 'map-card-icon';
+                icon.textContent = info.isRoute ? '🧭' : '🗺️';
+                const textWrap = document.createElement('div');
+                textWrap.className = 'map-card-text';
+                const title = document.createElement('span');
+                title.className = 'map-card-title';
+                title.textContent = info.title;
+                const sub = document.createElement('span');
+                sub.className = 'map-card-sub';
+                sub.textContent = info.isRoute ? 'Rota no Google Maps' : 'Local no Google Maps';
+                textWrap.append(title, sub);
+                left.append(icon, textWrap);
+
+                const actions = document.createElement('div');
+                actions.className = 'map-card-actions';
+
+                const previewBtn = document.createElement('button');
+                previewBtn.type = 'button';
+                previewBtn.className = 'map-card-btn';
+                previewBtn.textContent = 'Ver no mapa';
+                previewBtn.addEventListener('click', () => openMapPreview(info));
+
+                const extLink = document.createElement('a');
+                extLink.className = 'map-card-btn primary';
+                extLink.href = info.url;
+                extLink.target = '_blank';
+                extLink.rel = 'noopener noreferrer';
+                extLink.textContent = info.isRoute ? 'Abrir rota no Google Maps' : 'Abrir no Maps';
+
+                actions.append(previewBtn, extLink);
+                card.append(left, actions);
+                mapsWrap.appendChild(card);
+              });
+              row.appendChild(mapsWrap);
+            }
+
+            // Google Search Grounding Sources
+            if (Array.isArray(msg.sources) && msg.sources.length > 0) {
+              const srcWrap = document.createElement('div');
+              srcWrap.className = 'grounding-sources';
+              msg.sources.forEach((src) => {
+                const a = document.createElement('a');
+                a.className = 'source-chip';
+                a.href = src.uri;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                a.title = src.title || src.uri;
+                const icon = document.createElement('span');
+                icon.textContent = '🌐';
+                const t = document.createElement('span');
+                t.className = 'src-title';
+                t.textContent = src.title || src.uri;
+                a.append(icon, t);
+                srcWrap.appendChild(a);
+              });
+              row.appendChild(srcWrap);
+            }
+
             const footer = document.createElement('div');
             footer.className = 'msg-footer';
+
             const copyBtn = document.createElement('button');
             copyBtn.type = 'button';
             copyBtn.className = 'copy-btn';
             copyBtn.textContent = 'Copiar';
             copyBtn.addEventListener('click', () => copyText(msg.text, copyBtn));
-            footer.appendChild(copyBtn);
+
+            const msgKey = String(msg.ts || msg.text.slice(0, 24));
+            const speakBtn = document.createElement('button');
+            speakBtn.type = 'button';
+            speakBtn.className = 'copy-btn';
+            speakBtn.dataset.speakId = msgKey;
+            speakBtn.textContent = speakingMessageId === msgKey ? '⏹ Parar' : '🔊 Ouvir';
+            speakBtn.addEventListener('click', () => {
+              if (speakingMessageId === msgKey) {
+                stopSpeaking();
+              } else {
+                speakText(msg.text, msgKey);
+              }
+            });
+
+            footer.append(copyBtn, speakBtn);
             row.appendChild(footer);
           }
 
@@ -5157,7 +5629,7 @@
         return contents;
       }
 
-      async function callGemini({ systemPrompt, contents, temperature = 0.7, jsonMode = false }) {
+      async function callGemini({ systemPrompt, contents, temperature = 0.7, jsonMode = false, useWebSearch = false, onSources = null }) {
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
 
         const body = {
@@ -5172,6 +5644,8 @@
 
         if (jsonMode) {
           body.generationConfig.responseMimeType = 'application/json';
+        } else if (useWebSearch) {
+          body.tools = [{ google_search: {} }];
         }
 
         const res = await fetch(endpoint, {
@@ -5186,14 +5660,32 @@
           throw new Error(msg);
         }
 
-        const text = data?.candidates?.[0]?.content?.parts
+        const candidate = data?.candidates?.[0];
+        const text = candidate?.content?.parts
           ?.map((p) => p.text || '')
           .join('')
           .trim();
 
         if (!text) {
-          const reason = data?.candidates?.[0]?.finishReason || 'sem conteúdo';
+          const reason = candidate?.finishReason || 'sem conteúdo';
           throw new Error(`Resposta vazia do modelo (${reason}).`);
+        }
+
+        // Extract grounding sources if returned
+        if (onSources && candidate?.groundingMetadata?.groundingChunks) {
+          const seen = new Set();
+          const sources = [];
+          candidate.groundingMetadata.groundingChunks.forEach((chunk) => {
+            const uri = chunk?.web?.uri;
+            if (!uri || seen.has(uri)) return;
+            seen.add(uri);
+            let title = chunk?.web?.title || '';
+            if (!title) {
+              try { title = new URL(uri).hostname; } catch { title = uri; }
+            }
+            sources.push({ uri, title });
+          });
+          if (sources.length > 0) onSources(sources);
         }
 
         return text;
@@ -5375,6 +5867,14 @@
         if (node) node.remove();
       }
 
+      const MAPS_SYSTEM_INSTRUCTION = [
+        '',
+        'Capacidade especial — Mapas, Roteiros e Itinerários:',
+        'Quando o usuário pedir roteiros, itinerários, rotas, passeios ou locais específicos, organize a resposta por dias e/ou horários e inclua links diretos do Google Maps (em URL pura, sem esconder em texto genérico):',
+        '- Para lugares individuais: https://www.google.com/maps/search/?api=1&query=Nome+do+Local+Cidade',
+        '- Para rotas entre pontos: https://www.google.com/maps/dir/?api=1&origin=Origem&destination=Destino&waypoints=Parada1|Parada2'
+      ].join('\n');
+
       const THEME_SYSTEM_INSTRUCTION = [
         '',
         'Capacidade especial — Alteração de tema do app:',
@@ -5532,9 +6032,17 @@
           }
 
           const contents = buildContentsFromHistory(history, currentUserParts);
+          let groundingSources = [];
+          const useWeb = webSearchEnabled && activeProvider === 'gemini';
+          if (useWeb) {
+            updateTypingLabel('🌐 Pesquisando na internet...');
+          }
+
           const rawReply = await callAI({
-            systemPrompt: `${responder.systemPrompt || currentAgent.systemPrompt}${THEME_SYSTEM_INSTRUCTION}`,
-            contents
+            systemPrompt: `${responder.systemPrompt || currentAgent.systemPrompt}${THEME_SYSTEM_INSTRUCTION}${MAPS_SYSTEM_INSTRUCTION}`,
+            contents,
+            useWebSearch: useWeb,
+            onSources: (sources) => { groundingSources = sources; }
           });
 
           const { cleanText: reply, applied: themeApplied } = extractAndApplyThemeTag(rawReply);
@@ -5542,7 +6050,7 @@
             showToast(`Tema atualizado (${theme.base === 'light' ? 'Claro' : 'Escuro'} • ${theme.accent})`);
           }
 
-          history.push({
+          const assistantMsg = {
             role: 'assistant',
             text: reply || (themeApplied ? 'Tema atualizado!' : rawReply),
             ts: Date.now(),
@@ -5550,7 +6058,20 @@
             routedFrom,
             routedToId,
             routedToName
-          });
+          };
+          if (groundingSources.length > 0) {
+            assistantMsg.sources = groundingSources;
+          }
+          history.push(assistantMsg);
+
+          if (voiceModeActive) {
+            setVoiceUIState('speaking', 'Falando resposta...', assistantMsg.text.slice(0, 180));
+            speakText(assistantMsg.text, String(assistantMsg.ts), () => {
+              if (voiceModeActive) {
+                startVoiceModeListening();
+              }
+            });
+          }
         } catch (err) {
           history.push({
             role: 'assistant',
@@ -5951,6 +6472,7 @@
 
           // Reload UI state completely
           updateApiIndicators();
+      updateWebSearchUI();
           renderHeader();
           renderAgentsBar();
           renderChat();
@@ -6112,6 +6634,8 @@
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           closeLightbox();
+          el.mapPreviewModal.classList.remove('open');
+          if (voiceModeActive) exitVoiceMode();
           el.appsModal.classList.remove('open');
           el.settingsModal.classList.remove('open');
           el.agentModal.classList.remove('open');
@@ -6679,6 +7203,390 @@
           showIntegrationOutput(`Erro: ${err.message || 'falha desconhecida'}`);
         }
       });
+
+      // === Feature 1: Web Search Grounding Toggle ===
+      function updateWebSearchUI() {
+        if (!el.webSearchToggle) return;
+        el.webSearchToggle.classList.toggle('active', webSearchEnabled);
+        el.webSearchToggle.setAttribute('aria-pressed', String(webSearchEnabled));
+      }
+
+      el.webSearchToggle.addEventListener('click', () => {
+        webSearchEnabled = !webSearchEnabled;
+        localStorage.setItem(STORAGE_KEYS.webSearch, String(webSearchEnabled));
+        updateWebSearchUI();
+        if (webSearchEnabled && activeProvider !== 'gemini') {
+          showToast('Web ativada (a busca nativa Google Search funciona no provedor Gemini).');
+        } else {
+          showToast(webSearchEnabled ? '🌐 Busca na internet ativada' : 'Busca na internet desativada');
+        }
+      });
+
+      // === Feature 2: Voice (STT + TTS + Real-Time Conversation Mode) ===
+      function getSpeechRecognitionClass() {
+        return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+      }
+
+      function cleanTextForSpeech(raw) {
+        return String(raw || '')
+          .replace(/```[\s\S]*?```/g, ' bloco de código. ')
+          .replace(/https?:\/\/\S+/g, '')
+          .replace(/[*_`#>~]+/g, '')
+          .replace(/\s{2,}/g, ' ')
+          .trim();
+      }
+
+      function selectPtBrVoice() {
+        const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+        if (!voices.length) return null;
+        const ptBr = voices.filter((v) => /pt[-_]BR/i.test(v.lang));
+        const natural = ptBr.find((v) => /google|natural|luciana|francisca|maria|antonio|neural/i.test(v.name));
+        return natural || ptBr[0] || voices.find((v) => /^pt/i.test(v.lang)) || null;
+      }
+
+      function updateSpeakButtons() {
+        document.querySelectorAll('[data-speak-id]').forEach((btn) => {
+          btn.textContent = btn.dataset.speakId === speakingMessageId ? '⏹ Parar' : '🔊 Ouvir';
+        });
+      }
+
+      function stopSpeaking() {
+        if (window.speechSynthesis) {
+          window.speechSynthesis.cancel();
+        }
+        speakingMessageId = null;
+        updateSpeakButtons();
+      }
+
+      function speakText(rawText, msgKey = null, onEnd = null) {
+        if (!window.speechSynthesis) {
+          showToast('Leitura em voz alta não suportada neste navegador.');
+          if (onEnd) onEnd();
+          return;
+        }
+        stopSpeaking();
+        const cleaned = cleanTextForSpeech(rawText);
+        if (!cleaned) {
+          if (onEnd) onEnd();
+          return;
+        }
+
+        const utter = new SpeechSynthesisUtterance(cleaned);
+        utter.lang = 'pt-BR';
+        const voice = selectPtBrVoice();
+        if (voice) utter.voice = voice;
+        utter.rate = 1.03;
+
+        speakingMessageId = msgKey;
+        updateSpeakButtons();
+
+        utter.onend = () => {
+          speakingMessageId = null;
+          updateSpeakButtons();
+          if (onEnd) onEnd();
+        };
+        utter.onerror = () => {
+          speakingMessageId = null;
+          updateSpeakButtons();
+          if (onEnd) onEnd();
+        };
+        window.speechSynthesis.speak(utter);
+      }
+
+      function setVoiceUIState(mode, statusText, captionText = null) {
+        if (!el.voiceOrb) return;
+        el.voiceOrb.classList.remove('listening', 'speaking');
+        if (mode === 'listening') {
+          el.voiceOrb.classList.add('listening');
+          el.voiceOrb.textContent = '🎤';
+        } else if (mode === 'speaking') {
+          el.voiceOrb.classList.add('speaking');
+          el.voiceOrb.textContent = '🔊';
+        } else {
+          el.voiceOrb.textContent = '🎧';
+        }
+        if (el.voiceStatus && statusText) el.voiceStatus.textContent = statusText;
+        if (el.voiceCaption && captionText !== null) el.voiceCaption.textContent = captionText;
+      }
+
+      function stopRecognition() {
+        if (recognition) {
+          try { recognition.abort(); } catch {}
+          recognition = null;
+        }
+        isMicListening = false;
+        if (el.micBtn) el.micBtn.classList.remove('listening');
+      }
+
+      function startMicDictation() {
+        const Rec = getSpeechRecognitionClass();
+        if (!Rec) {
+          showToast('Reconhecimento de voz não suportado neste navegador.');
+          return;
+        }
+        if (isMicListening) {
+          stopRecognition();
+          return;
+        }
+        stopSpeaking();
+        const rec = new Rec();
+        rec.lang = 'pt-BR';
+        rec.interimResults = true;
+        rec.continuous = false;
+        recognition = rec;
+        isMicListening = true;
+        el.micBtn.classList.add('listening');
+        const prefix = el.messageInput.value.trim();
+        const origPlaceholder = el.messageInput.placeholder;
+        el.messageInput.placeholder = '🎤 Ouvindo...';
+
+        rec.onresult = (event) => {
+          let transcript = '';
+          for (let i = 0; i < event.results.length; i++) {
+            transcript += event.results[i][0].transcript;
+          }
+          el.messageInput.value = (prefix ? prefix + ' ' : '') + transcript.trim();
+          autoResize();
+          updateSendButton();
+        };
+        rec.onerror = (e) => {
+          if (e.error !== 'no-speech' && e.error !== 'aborted') {
+            showToast('Erro no microfone: ' + e.error);
+          }
+        };
+        rec.onend = () => {
+          isMicListening = false;
+          recognition = null;
+          el.micBtn.classList.remove('listening');
+          el.messageInput.placeholder = origPlaceholder;
+          el.messageInput.focus();
+        };
+        try {
+          rec.start();
+        } catch {
+          stopRecognition();
+        }
+      }
+
+      function startVoiceModeListening() {
+        if (!voiceModeActive) return;
+        const Rec = getSpeechRecognitionClass();
+        if (!Rec) {
+          showToast('Reconhecimento de voz não suportado neste navegador.');
+          exitVoiceMode();
+          return;
+        }
+        stopRecognition();
+        const rec = new Rec();
+        rec.lang = 'pt-BR';
+        rec.interimResults = true;
+        rec.continuous = false;
+        recognition = rec;
+        isMicListening = true;
+        let finalTranscript = '';
+        setVoiceUIState('listening', 'Ouvindo...', 'Fale agora. Quando parar, envio automaticamente.');
+
+        rec.onresult = (event) => {
+          let interim = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const t = event.results[i][0].transcript;
+            if (event.results[i].isFinal) finalTranscript += t + ' ';
+            else interim += t;
+          }
+          const shown = (finalTranscript + interim).trim();
+          if (shown) el.voiceCaption.textContent = shown;
+        };
+        rec.onerror = (e) => {
+          if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+            showToast('Permissão do microfone negada.');
+            exitVoiceMode();
+          } else if (e.error === 'no-speech' && voiceModeActive) {
+            setVoiceUIState('idle', 'Nenhuma fala detectada', 'Toque no ícone acima para falar novamente.');
+          }
+        };
+        rec.onend = () => {
+          isMicListening = false;
+          recognition = null;
+          if (!voiceModeActive) return;
+          const spoken = finalTranscript.trim();
+          if (spoken) {
+            setVoiceUIState('idle', 'Pensando...', spoken);
+            el.messageInput.value = spoken;
+            autoResize();
+            updateSendButton();
+            sendMessage();
+          }
+        };
+        try {
+          rec.start();
+        } catch {
+          setVoiceUIState('idle', 'Toque para falar', 'Clique no círculo acima para iniciar.');
+        }
+      }
+
+      function enterVoiceMode() {
+        const Rec = getSpeechRecognitionClass();
+        if (!Rec) {
+          showToast('Modo voz não suportado neste navegador.');
+          return;
+        }
+        if (!isProviderConfigured()) {
+          showToast('Configure seu provedor de IA antes de usar o modo voz.');
+          openSettingsModal();
+          return;
+        }
+        stopSpeaking();
+        voiceModeActive = true;
+        el.voiceModeOverlay.classList.add('open');
+        startVoiceModeListening();
+      }
+
+      function exitVoiceMode() {
+        voiceModeActive = false;
+        stopRecognition();
+        stopSpeaking();
+        el.voiceModeOverlay.classList.remove('open');
+      }
+
+      el.micBtn.addEventListener('click', startMicDictation);
+      el.voiceModeBtn.addEventListener('click', enterVoiceMode);
+      el.voiceExitBtn.addEventListener('click', exitVoiceMode);
+      el.voiceStopSpeakBtn.addEventListener('click', () => {
+        stopSpeaking();
+        if (voiceModeActive) startVoiceModeListening();
+      });
+      el.voiceOrb.addEventListener('click', () => {
+        if (!voiceModeActive) return;
+        if (speakingMessageId) {
+          stopSpeaking();
+          startVoiceModeListening();
+        } else if (isMicListening) {
+          stopRecognition();
+          setVoiceUIState('idle', 'Pausado', 'Toque no círculo acima para continuar ouvindo.');
+        } else {
+          startVoiceModeListening();
+        }
+      });
+
+      // === Feature 3: Google Maps Detection + Leaflet/OpenStreetMap Preview ===
+      function extractGoogleMapsLinks(text) {
+        if (!text) return [];
+        const regex = /https?:\/\/(?:www\.)?(?:google\.com\/maps|maps\.google\.com|goo\.gl\/maps|maps\.app\.goo\.gl)[^\s)"'<>]+/gi;
+        const matches = text.match(regex) || [];
+        const seen = new Set();
+        const items = [];
+
+        matches.forEach((rawUrl) => {
+          const url = rawUrl.replace(/[.,;!?]+$/, '');
+          if (seen.has(url)) return;
+          seen.add(url);
+
+          const isRoute = /\/maps\/dir/i.test(url);
+          let title = isRoute ? 'Rota sugerida' : 'Local no mapa';
+          const points = [];
+
+          try {
+            const parsed = new URL(url);
+            if (isRoute) {
+              const origin = parsed.searchParams.get('origin');
+              const dest = parsed.searchParams.get('destination');
+              const waypoints = parsed.searchParams.get('waypoints');
+              if (origin) points.push(origin);
+              if (waypoints) waypoints.split('|').forEach((w) => { if (w.trim()) points.push(w.trim()); });
+              if (dest) points.push(dest);
+              if (origin && dest) title = `${origin} → ${dest}`;
+              else if (dest) title = `Rota até ${dest}`;
+            } else {
+              const q = parsed.searchParams.get('query') || parsed.searchParams.get('q');
+              if (q) {
+                title = q;
+                points.push(q);
+              } else {
+                const coordMatch = url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+                if (coordMatch) {
+                  title = `${coordMatch[1]}, ${coordMatch[2]}`;
+                  points.push(title);
+                }
+              }
+            }
+          } catch {}
+
+          items.push({ url, isRoute, title, points });
+        });
+
+        return items.slice(0, 6);
+      }
+
+      async function geocodePoint(query) {
+        const trimmed = String(query || '').trim();
+        const coord = trimmed.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+        if (coord) {
+          return { lat: parseFloat(coord[1]), lon: parseFloat(coord[2]), label: trimmed };
+        }
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(trimmed)}`);
+        const data = await res.json().catch(() => []);
+        if (Array.isArray(data) && data.length > 0) {
+          return {
+            lat: parseFloat(data[0].lat),
+            lon: parseFloat(data[0].lon),
+            label: trimmed
+          };
+        }
+        return null;
+      }
+
+      async function openMapPreview(info) {
+        el.mapPreviewTitle.textContent = `🗺️ ${info.title}`;
+        el.mapModalExternalLink.href = info.url;
+        el.mapModalExternalLink.textContent = info.isRoute ? 'Abrir rota no Google Maps' : 'Abrir no Google Maps';
+        el.mapModalStatus.textContent = 'Carregando pontos no mapa...';
+        openModal('mapPreviewModal');
+
+        if (typeof L === 'undefined') {
+          el.mapModalStatus.textContent = 'Biblioteca do mapa (Leaflet) não carregada — use o botão do Google Maps.';
+          return;
+        }
+
+        if (!leafletMap) {
+          leafletMap = L.map(el.leafletMapContainer).setView([-14.235, -51.925], 4);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap'
+          }).addTo(leafletMap);
+          leafletLayerGroup = L.layerGroup().addTo(leafletMap);
+        } else {
+          leafletLayerGroup.clearLayers();
+        }
+
+        setTimeout(() => leafletMap.invalidateSize(), 120);
+
+        const toLookup = (info.points && info.points.length > 0) ? info.points : [info.title];
+        const coords = [];
+        for (const p of toLookup.slice(0, 6)) {
+          try {
+            const c = await geocodePoint(p);
+            if (c) coords.push(c);
+          } catch {}
+        }
+
+        if (coords.length === 0) {
+          el.mapModalStatus.textContent = 'Não foi possível localizar coordenadas exatas. Abra no Google Maps.';
+          return;
+        }
+
+        const latLngs = coords.map((c) => [c.lat, c.lon]);
+        coords.forEach((c, idx) => {
+          L.marker([c.lat, c.lon]).addTo(leafletLayerGroup).bindPopup(`${idx + 1}. ${c.label}`);
+        });
+
+        if (latLngs.length >= 2) {
+          L.polyline(latLngs, { color: '#7c5cff', weight: 4, opacity: 0.85 }).addTo(leafletLayerGroup);
+          leafletMap.fitBounds(latLngs, { padding: [32, 32] });
+          el.mapModalStatus.textContent = `${coords.length} pontos exibidos • OpenStreetMap`;
+        } else {
+          leafletMap.setView(latLngs[0], 14);
+          el.mapModalStatus.textContent = `1 ponto exibido • OpenStreetMap`;
+        }
+      }
 
       // Initialize app
       loadState();
