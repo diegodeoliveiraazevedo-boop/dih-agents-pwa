@@ -3386,7 +3386,7 @@
             <div class="update-hero-card">
               <div class="update-hero-top">
                 <div>
-                  <div class="update-hero-version" id="currentVersionDisplay">v1.0.0</div>
+                  <div class="update-hero-version" id="currentVersionDisplay">v1.1.0</div>
                   <div class="update-hero-date" id="buildDateDisplay">Atualizado em 25/12/2026</div>
                 </div>
                 <span class="sync-status-pill synced" id="updateStatusPill">
@@ -3415,7 +3415,7 @@
               <button type="submit" class="btn btn-primary">Salvar</button>
             </div>
           </div>
-          <div class="footer-version-tag" id="footerVersionLabel">Dih Agents v1.0.0</div>
+          <div class="footer-version-tag" id="footerVersionLabel">Dih Agents v1.1.0</div>
         </div>
       </form>
     </div>
@@ -6578,36 +6578,36 @@
         },
         {
           name: 'create_agent',
-          description: 'Cria um novo agente especialista real no Firestore e atualiza a barra lateral MEUS AGENTES em tempo real.',
+          description: 'Cria um novo agente especialista real nas coleções agents e departments do Firestore e atualiza a barra lateral MEUS AGENTES em tempo real.',
           parameters: {
             type: 'OBJECT',
             properties: {
-              name: { type: 'STRING', description: 'Nome curto do agente.' },
-              department: { type: 'STRING', description: 'Nome do departamento (opcional).' },
+              nome: { type: 'STRING', description: 'Nome curto do agente.' },
+              departamento: { type: 'STRING', description: 'Nome do departamento (opcional).' },
               role: { type: 'STRING', description: 'Papel ou área de atuação resumida.' },
               systemPrompt: { type: 'STRING', description: 'Instrução de sistema detalhada do agente.' },
-              colorHex: { type: 'STRING', description: 'Cor hexadecimal #RRGGBB do agente.' },
-              tools: {
+              corHex: { type: 'STRING', description: 'Cor hexadecimal #RRGGBB do agente.' },
+              ferramentas: {
                 type: 'ARRAY',
                 items: { type: 'STRING' },
                 description: 'Lista de ferramentas/integrações permitidas (ex: gmail, calendar, drive, web, webhook).'
               }
             },
-            required: ['name', 'systemPrompt']
+            required: ['nome', 'systemPrompt']
           }
         },
         {
           name: 'save_memory',
-          description: 'Salva uma memória permanente no Firestore: global (compartilhada com todos os agentes) ou exclusiva de um agente.',
+          description: 'Salva uma memória permanente no Firestore: global_memory (escopo "global") ou agents/{agentId}/memory (escopo "agente").',
           parameters: {
             type: 'OBJECT',
             properties: {
-              scope: { type: 'STRING', description: 'Use "global" para contexto geral do usuário ou "agent" para memória exclusiva de um agente.' },
-              agentId: { type: 'STRING', description: 'ID do agente quando scope for "agent".' },
-              key: { type: 'STRING', description: 'Chave curta identificador da memória (ex: perfil_pc, meta_mensal, preferencia_tom).' },
-              content: { type: 'STRING', description: 'Fato, preferência ou instrução permanente a ser memorizada.' }
+              escopo: { type: 'STRING', description: 'Use "global" para contexto global/perfil do usuário ou "agente" para memória exclusiva de um agente.' },
+              agentId: { type: 'STRING', description: 'ID do agente quando escopo for "agente".' },
+              fato: { type: 'STRING', description: 'Fato, preferência ou instrução permanente a ser memorizada.' },
+              key: { type: 'STRING', description: 'Chave curta opcional para identificar a memória.' }
             },
-            required: ['scope', 'key', 'content']
+            required: ['escopo', 'fato']
           }
         },
         {
@@ -6634,15 +6634,15 @@
         },
         {
           name: 'trigger_webhook',
-          description: 'Dispara um payload JSON via POST para um webhook externo (n8n, Discord, Zapier, WhatsApp, Instagram) configurado em Apps & Integrações.',
+          description: 'Dispara um payload JSON via POST para um webhook externo (n8n, Discord, Zapier, WhatsApp, Instagram) cadastrado em Apps & Integrações.',
           parameters: {
             type: 'OBJECT',
             properties: {
-              integrationId: { type: 'STRING', description: 'ID da integração configurada: "automation", "whatsapp" ou "instagram".' },
-              event: { type: 'STRING', description: 'Nome do evento (ex: alerta, resumo_diario, tarefa_concluida).' },
+              nomeIntegracao: { type: 'STRING', description: 'Nome ou ID da integração configurada (ex: "automation", "n8n", "discord", "zapier", "whatsapp", "instagram").' },
+              event: { type: 'STRING', description: 'Nome do evento opcional.' },
               payload: { type: 'OBJECT', description: 'Dados JSON a serem enviados no corpo da requisição.' }
             },
-            required: ['integrationId', 'payload']
+            required: ['nomeIntegracao', 'payload']
           }
         }
       ];
@@ -6793,12 +6793,14 @@
         }
 
         if (name === 'create_agent') {
-          const agentName = String(args.name || '').trim();
+          const agentName = String(args.nome || args.name || '').trim();
           const sysPrompt = String(args.systemPrompt || '').trim();
-          if (!agentName || !sysPrompt) return { ok: false, error: 'name e systemPrompt são obrigatórios.' };
+          if (!agentName || !sysPrompt) return { ok: false, error: 'nome e systemPrompt são obrigatórios.' };
           const id = slugifyId(agentName);
-          const deptName = String(args.department || '').trim();
-          const color = isValidHex(args.colorHex) ? args.colorHex.toLowerCase() : COLOR_PRESETS[agents.length % COLOR_PRESETS.length];
+          const deptName = String(args.departamento || args.department || '').trim();
+          const rawColor = args.corHex || args.colorHex;
+          const color = isValidHex(rawColor) ? rawColor.toLowerCase() : COLOR_PRESETS[agents.length % COLOR_PRESETS.length];
+          const rawTools = Array.isArray(args.ferramentas) ? args.ferramentas : (Array.isArray(args.tools) ? args.tools : []);
           const newAgent = {
             id,
             name: agentName,
@@ -6806,7 +6808,7 @@
             role: String(args.role || deptName || 'Especialista criado pelo Dih').trim(),
             color,
             systemPrompt: sysPrompt,
-            tools: Array.isArray(args.tools) ? args.tools.map((t) => String(t)) : [],
+            tools: rawTools.map((t) => String(t)),
             isCustom: true
           };
 
@@ -6817,19 +6819,35 @@
           agents.push(newAgent);
           saveAgents();
           if (syncId && initFirebase() && navigator.onLine) {
+            // Grava na coleção agents/{agentId} e também atualiza o doc raiz para sync em tempo real
+            try {
+              await db
+                .collection(FIRESTORE_COLLECTION)
+                .doc(syncId)
+                .collection('agents')
+                .doc(id)
+                .set({
+                  ...newAgent,
+                  updatedAt: Date.now(),
+                  clientId: CLIENT_ID
+                }, { merge: true });
+            } catch (err) {
+              console.warn('Erro ao gravar na coleção agents:', err);
+            }
             await pushMetaToCloud();
           }
           renderAgentsBar();
           showToast(`Agente "${agentName}" criado!`);
-          return { ok: true, agent: { id, name: agentName, department: deptName, color } };
+          return { ok: true, agent: { id, name: agentName, department: deptName, color, tools: newAgent.tools } };
         }
 
         if (name === 'save_memory') {
-          const scope = String(args.scope || 'global').toLowerCase() === 'agent' ? 'agent' : 'global';
-          const memKey = String(args.key || '').trim();
-          const content = String(args.content || '').trim();
-          if (!memKey || !content) return { ok: false, error: 'key e content são obrigatórios.' };
-          const docId = normalizeSyncId(memKey) || `mem-${Date.now()}`;
+          const rawScope = String(args.escopo || args.scope || 'global').trim().toLowerCase();
+          const scope = (rawScope === 'agente' || rawScope === 'agent') ? 'agent' : 'global';
+          const content = String(args.fato || args.content || '').trim();
+          const memKey = String(args.key || (content ? content.slice(0, 32) : '')).trim();
+          if (!content) return { ok: false, error: 'O campo fato é obrigatório.' };
+          const docId = normalizeSyncId(args.key || `mem-${Date.now()}`) || `mem-${Date.now()}`;
           const record = { id: docId, key: memKey, content, updatedAt: Date.now(), clientId: CLIENT_ID };
 
           if (scope === 'agent') {
@@ -6960,7 +6978,17 @@
         }
 
         if (name === 'trigger_webhook') {
-          const intId = String(args.integrationId || 'automation').trim().toLowerCase();
+          const rawInt = String(args.nomeIntegracao || args.integrationId || 'automation').trim().toLowerCase();
+          const intAliasMap = {
+            n8n: 'automation',
+            discord: 'automation',
+            zapier: 'automation',
+            make: 'automation',
+            webhook: 'automation',
+            automacao: 'automation',
+            'automação': 'automation'
+          };
+          const intId = intAliasMap[rawInt] || rawInt;
           const eventName = String(args.event || 'dih_action').trim();
           const payload = {
             source: 'dih-agents-pwa',
@@ -7771,7 +7799,7 @@
       });
 
       // === Version, Changelog & Service Worker Updates ===
-      const APP_FALLBACK_VERSION = 'v1.0.0';
+      const APP_FALLBACK_VERSION = 'v1.1.0';
       let currentAppVersion = APP_FALLBACK_VERSION;
       let swRegistration = null;
       let waitingWorker = null;

@@ -1,7 +1,18 @@
 {
-  "version": "v1.0.0",
+  "version": "v1.1.0",
   "buildDate": "2026-12-25",
   "changelog": [
+    {
+      "version": "v1.1.0",
+      "date": "2026-12-25",
+      "title": "Diretor Dih Fase 1: Tools, Coleções Firestore & Webhooks",
+      "changes": [
+        { "type": "novidade", "text": "Criação real de agentes (nome, departamento, systemPrompt, corHex, ferramentas) e departamentos gravados diretamente nas coleções agents e departments do Firestore com atualização em tempo real na sidebar MEUS AGENTES." },
+        { "type": "novidade", "text": "Memória separada e permanente em global_memory e agents/{agentId}/memory via save_memory({ escopo, agentId, fato }), injetada automaticamente junto com agentes e integrações ativas." },
+        { "type": "novidade", "text": "Execução paralela real via delegate_parallel com Promise.all, salvando status (trabalhando / concluido) e resposta de cada agente no Firestore." },
+        { "type": "novidade", "text": "Automação externa via trigger_webhook({ nomeIntegracao, payload }) para disparar POST JSON para n8n, Discord, Zapier, WhatsApp e Instagram." }
+      ]
+    },
     {
       "version": "v1.0.0",
       "date": "2026-12-25",
