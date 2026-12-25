@@ -1,0 +1,99 @@
+{
+  "version": "v1.0.0",
+  "buildDate": "2026-12-25",
+  "changelog": [
+    {
+      "version": "v1.0.0",
+      "date": "2026-12-25",
+      "title": "Dih Diretor Geral, Function Calling & Memória Permanente",
+      "changes": [
+        { "type": "novidade", "text": "Tools nativas do Dih (create_agent, create_department, save_memory, delegate_parallel e trigger_webhook) para Gemini e provedores compatíveis com OpenAI." },
+        { "type": "novidade", "text": "Memória global e exclusiva por agente estruturada no Firebase Firestore com injeção automática no system prompt." },
+        { "type": "novidade", "text": "Execução simultânea de múltiplos agentes via Promise.all com status (trabalhando / concluido) salvo no Firestore." },
+        { "type": "novidade", "text": "Aba Atualizações em Configurações com checagem de nova versão integrada ao Service Worker do PWA." }
+      ]
+    },
+    {
+      "version": "v0.9.0",
+      "date": "2026-12-25",
+      "title": "Gerenciamento de Mensagens",
+      "changes": [
+        { "type": "novidade", "text": "Menu de ações em cada bolha do chat: Editar (com opção Salvar e reenviar), Encaminhar para outro agente com nota opcional e Apagar." },
+        { "type": "melhoria", "text": "Selo discreto (editada) e selo Encaminhada de {agente} sincronizados em tempo real no Firestore." }
+      ]
+    },
+    {
+      "version": "v0.8.0",
+      "date": "2026-12-25",
+      "title": "Internet em Tempo Real, Voz & Mapas",
+      "changes": [
+        { "type": "novidade", "text": "Toggle 🌐 Web na barra de mensagem com Google Search Grounding e lista clicável de fontes." },
+        { "type": "novidade", "text": "Escuta por voz (STT), leitura em voz alta (TTS) e modo conversa contínua em tempo real em pt-BR." },
+        { "type": "novidade", "text": "Cartões automáticos de Google Maps para roteiros e pré-visualização interativa com Leaflet + OpenStreetMap." }
+      ]
+    },
+    {
+      "version": "v0.7.0",
+      "date": "2026-12-25",
+      "title": "Central de Apps & Integrações (26 apps)",
+      "changes": [
+        { "type": "novidade", "text": "Central na barra lateral com Google APIs (OAuth unificado), integrações de terceiros (GitHub, Spotify, WhatsApp, Instagram, Automação/Webhook) e 12 atalhos rápidos." },
+        { "type": "melhoria", "text": "Tokens e URLs de webhook de terceiros armazenados exclusivamente no localStorage por segurança." }
+      ]
+    },
+    {
+      "version": "v0.6.0",
+      "date": "2026-12-25",
+      "title": "Múltiplos Provedores de IA & Lista Dinâmica de Modelos",
+      "changes": [
+        { "type": "novidade", "text": "Suporte a Google Gemini, OpenRouter, OpenAI, Groq e IA Local (Ollama / LM Studio)." },
+        { "type": "melhoria", "text": "Botão 🔄 Atualizar modelos buscando modelos disponíveis diretamente da API de cada provedor." }
+      ]
+    },
+    {
+      "version": "v0.5.0",
+      "date": "2026-12-25",
+      "title": "Nova Interface: Login, Sidebar & Configurações em Abas",
+      "changes": [
+        { "type": "novidade", "text": "Tela de login minimalista com Login com Google (OAuth 2.0) e acesso rápido via Sync ID." },
+        { "type": "melhoria", "text": "Chat inicial sempre limpo, barra lateral esquerda recolhível (gaveta no S22/S9 e fixa/recolhível no PC) e rodapé fixo no modal de Configurações." }
+      ]
+    },
+    {
+      "version": "v0.4.0",
+      "date": "2026-12-25",
+      "title": "Google Drive Sem Perda (5 TB) & Lightbox Original",
+      "changes": [
+        { "type": "novidade", "text": "Upload binário original (multipart e resumable) para a pasta Dih Agents - Anexos sem compressão." },
+        { "type": "novidade", "text": "Lightbox de imagens com carregamento automático da foto original via API v3 e cache em memória." }
+      ]
+    },
+    {
+      "version": "v0.3.0",
+      "date": "2026-12-25",
+      "title": "Sincronização em Tempo Real & Backup",
+      "changes": [
+        { "type": "novidade", "text": "Sincronização em tempo real entre PC, Galaxy S22 e Galaxy S9 via Firebase Firestore (Sync ID) com cache offline no localStorage." },
+        { "type": "novidade", "text": "Exportação e importação de backup local (.json) com opção de omitir a chave da API." }
+      ]
+    },
+    {
+      "version": "v0.2.0",
+      "date": "2026-12-24",
+      "title": "Tema Personalizável HEX & Anexos Multimodais",
+      "changes": [
+        { "type": "novidade", "text": "Tema claro/escuro com 4 seletores de cor HEX em tempo real, theme-color dinâmico e alteração automática via tag SET_THEME." },
+        { "type": "novidade", "text": "Suporte a múltiplos anexos (imagens, PDF, áudio, texto) com drag-and-drop no PC e miniaturas comprimidas na bolha." },
+        { "type": "correcao", "text": "Fallback de MIME type por extensão para melhor compatibilidade no seletor de arquivos do Android." }
+      ]
+    },
+    {
+      "version": "v0.1.0",
+      "date": "2026-12-24",
+      "title": "Lançamento Inicial do Dih Agents PWA",
+      "changes": [
+        { "type": "novidade", "text": "Interface mobile-first em tema escuro com manifest.json, Service Worker e ícone vetorial para instalação no Android e PC." }
+      ]
+    }
+  ]
+}
