@@ -220,6 +220,39 @@ async function main() {
         );
       }
     }
+
+    // Check purchases collection for status changes and notify via Web Push
+    const STATUS_LABELS = {
+      pendente: 'Pendente',
+      enviado: 'Enviado',
+      em_transito: 'Em trânsito',
+      entregue: 'Entregue'
+    };
+    const purchasesSnap = await wsRef.collection('purchases').get();
+    for (const pDoc of purchasesSnap.docs) {
+      const p = pDoc.data() || {};
+      const status = String(p.status || 'pendente').toLowerCase();
+      if (p.lastNotifiedStatus === status) continue;
+
+      const storeLabel = p.store || 'Loja';
+      const itemLabel = p.item || 'Pedido';
+      const statusText = STATUS_LABELS[status] || status;
+      const etaText = p.eta ? ` • Previsão: ${p.eta}` : '';
+      const notifBody = `${itemLabel} → ${statusText}${etaText}`;
+
+      if (p.lastNotifiedStatus !== undefined) {
+        console.log(`[${syncId}] Mudança de status em compra: ${itemLabel} (${p.lastNotifiedStatus} -> ${status})`);
+        await sendPushToWorkspace(
+          wsRef,
+          pushEnabled,
+          `📦 ${storeLabel} • Atualização de entrega`,
+          notifBody,
+          p.orderUrl || './'
+        );
+      }
+
+      await pDoc.ref.set({ lastNotifiedStatus: status }, { merge: true });
+    }
   }
 
   console.log(`Execução concluída. Rotinas executadas: ${executed}`);

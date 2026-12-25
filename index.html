@@ -1066,6 +1066,196 @@
       display: block;
     }
 
+    /* Compras & Entregas Modal */
+    .purchases-filters {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .purchases-filter-btn {
+      padding: 6px 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .purchases-filter-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .purchases-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 50dvh;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .purchase-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .purchase-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .purchase-store {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent-badge-text);
+    }
+
+    .purchase-item {
+      font-size: 14px;
+      font-weight: 650;
+      color: var(--text);
+      margin-top: 2px;
+    }
+
+    .purchase-status-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: var(--radius-pill);
+      white-space: nowrap;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-muted);
+    }
+
+    .purchase-status-badge.pendente {
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.35);
+      background: rgba(245, 158, 11, 0.12);
+    }
+
+    .purchase-status-badge.enviado {
+      color: #60a5fa;
+      border-color: rgba(59, 130, 246, 0.35);
+      background: rgba(59, 130, 246, 0.12);
+    }
+
+    .purchase-status-badge.em_transito {
+      color: var(--accent-badge-text);
+      border-color: rgba(124, 92, 255, 0.4);
+      background: var(--accent-soft);
+    }
+
+    .purchase-status-badge.entregue {
+      color: var(--success);
+      border-color: rgba(52, 211, 153, 0.35);
+      background: rgba(52, 211, 153, 0.12);
+    }
+
+    .purchase-progress {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+    }
+
+    .purchase-step {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 9.5px;
+      color: var(--text-dim);
+      text-align: center;
+    }
+
+    .purchase-step-bar {
+      height: 5px;
+      border-radius: 99px;
+      background: var(--border-strong);
+      transition: background 0.2s ease;
+    }
+
+    .purchase-step.done {
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .purchase-step.done .purchase-step-bar {
+      background: var(--accent);
+    }
+
+    .purchase-step.delivered .purchase-step-bar {
+      background: var(--success);
+    }
+
+    .purchase-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .purchase-track-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 6px;
+      cursor: pointer;
+      color: var(--text);
+      font-size: 11.5px;
+    }
+
+    .purchase-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .purchase-form-panel {
+      display: none;
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      margin-bottom: 12px;
+    }
+
+    .purchase-form-panel.open {
+      display: block;
+    }
+
+    .purchase-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    @media (max-width: 480px) {
+      .purchase-grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
     /* Top Header */
     .topbar {
       display: flex;
@@ -3260,6 +3450,13 @@
       <div class="sidebar-agents-list" id="sidebarAgentsList" role="navigation" aria-label="Agentes personalizados"></div>
 
       <div class="sidebar-footer">
+        <button class="sidebar-footer-btn" id="purchasesBtn" type="button" title="Compras e Entregas" aria-label="Compras e Entregas">
+          <span class="left-group">
+            <span aria-hidden="true">📦</span>
+            <span>Compras</span>
+          </span>
+          <span class="chip-count" id="sidebarPurchasesCount" style="display:none;">0</span>
+        </button>
         <button class="sidebar-footer-btn" id="appsBtn" type="button" title="Apps & Integrações" aria-label="Apps e Integrações">
           <span class="left-group">
             <span aria-hidden="true">🔌</span>
@@ -3588,6 +3785,86 @@
     </div>
   </div>
 
+  <!-- Compras & Entregas Modal -->
+  <div class="modal-backdrop" id="purchasesModal" role="dialog" aria-modal="true" aria-labelledby="purchasesModalTitle">
+    <div class="modal modal-apps" style="max-width:600px;">
+      <div class="modal-header" style="flex-shrink:0; margin-bottom:10px;">
+        <h2 class="modal-title" id="purchasesModalTitle">📦 Compras &amp; Entregas</h2>
+        <button class="icon-btn" type="button" data-close="purchasesModal" aria-label="Fechar">✕</button>
+      </div>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+        <div class="purchases-filters" style="margin-bottom:0;">
+          <button type="button" class="purchases-filter-btn active" data-purchase-filter="active">Ativos</button>
+          <button type="button" class="purchases-filter-btn" data-purchase-filter="all">Todos</button>
+          <button type="button" class="purchases-filter-btn" data-purchase-filter="entregue">Entregues</button>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" id="togglePurchaseJsonBtn">📥 JSON</button>
+          <button type="button" class="btn btn-primary btn-sm" id="togglePurchaseFormBtn">+ Novo pedido</button>
+        </div>
+      </div>
+
+      <!-- Manual Add/Edit Form -->
+      <div class="purchase-form-panel" id="purchaseFormPanel">
+        <form id="purchaseForm">
+          <input type="hidden" id="editingPurchaseId" />
+          <div class="purchase-grid-2">
+            <div class="field" style="margin-bottom:8px;">
+              <label for="purchaseStoreInput">Loja</label>
+              <input type="text" id="purchaseStoreInput" placeholder="Ex: Amazon, Kabum, Mercado Livre" required />
+            </div>
+            <div class="field" style="margin-bottom:8px;">
+              <label for="purchaseStatusSelect">Status</label>
+              <select id="purchaseStatusSelect">
+                <option value="pendente">Pendente</option>
+                <option value="enviado">Enviado</option>
+                <option value="em_transito">Em trânsito</option>
+                <option value="entregue">Entregue</option>
+              </select>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:8px;">
+            <label for="purchaseItemInput">Produto / Pedido</label>
+            <input type="text" id="purchaseItemInput" placeholder="Ex: Memória DDR5 32GB" required />
+          </div>
+          <div class="purchase-grid-2">
+            <div class="field" style="margin-bottom:8px;">
+              <label for="purchaseTrackingInput">Código de rastreio</label>
+              <input type="text" id="purchaseTrackingInput" placeholder="Ex: AA123456789BR" />
+            </div>
+            <div class="field" style="margin-bottom:8px;">
+              <label for="purchaseEtaInput">Previsão de entrega (ETA)</label>
+              <input type="text" id="purchaseEtaInput" placeholder="Ex: 28/12/2026" />
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:10px;">
+            <label for="purchaseUrlInput">Link do pedido / rastreio</label>
+            <input type="text" id="purchaseUrlInput" placeholder="https://..." />
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:6px;">
+            <button type="button" class="btn btn-sm" id="cancelPurchaseFormBtn">Cancelar</button>
+            <button type="submit" class="btn btn-primary btn-sm">Salvar pedido</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- External JSON Import (n8n / Make / Gmail) -->
+      <div class="purchase-form-panel" id="purchaseJsonPanel">
+        <div class="field" style="margin-bottom:8px;">
+          <label for="purchaseJsonInput">Colar JSON externo (n8n / Make / Gmail)</label>
+          <textarea id="purchaseJsonInput" style="min-height:86px; font-family:ui-monospace,monospace; font-size:12px;" placeholder='{"store":"Amazon","item":"SSD 2TB","status":"em_transito","trackingCode":"BR123","eta":"28/12/2026","orderUrl":"https://..."}'></textarea>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:6px;">
+          <button type="button" class="btn btn-sm" id="cancelPurchaseJsonBtn">Fechar</button>
+          <button type="button" class="btn btn-primary btn-sm" id="importPurchaseJsonBtn">Importar / Atualizar</button>
+        </div>
+      </div>
+
+      <div class="purchases-list" id="purchasesList"></div>
+    </div>
+  </div>
+
   <!-- Central de Apps & Integrações Modal -->
   <div class="modal-backdrop" id="appsModal" role="dialog" aria-modal="true" aria-labelledby="appsModalTitle">
     <div class="modal modal-apps">
@@ -3828,7 +4105,8 @@
         webSearch: 'dih_agents_web_search_v1',
         departments: 'dih_agents_departments_v1',
         globalMemory: 'dih_agents_global_memory_v1',
-        agentMemory: 'dih_agents_agent_memory_v1'
+        agentMemory: 'dih_agents_agent_memory_v1',
+        purchases: 'dih_agents_purchases_v1'
       };
 
       const FIREBASE_CONFIG = {
@@ -4079,6 +4357,9 @@
       let unsubHistories = null;
       let unsubDepartments = null;
       let unsubGlobalMemory = null;
+      let unsubPurchases = null;
+      let purchases = [];
+      let purchaseFilter = 'active';
       let departments = [];
       let globalMemory = [];
       let agentMemories = {};
@@ -4120,6 +4401,26 @@
         sidebarHomeBtn: document.getElementById('sidebarHomeBtn'),
         sidebarAgentsList: document.getElementById('sidebarAgentsList'),
         logoutBtn: document.getElementById('logoutBtn'),
+        purchasesBtn: document.getElementById('purchasesBtn'),
+        sidebarPurchasesCount: document.getElementById('sidebarPurchasesCount'),
+        purchasesModal: document.getElementById('purchasesModal'),
+        purchasesList: document.getElementById('purchasesList'),
+        togglePurchaseFormBtn: document.getElementById('togglePurchaseFormBtn'),
+        purchaseFormPanel: document.getElementById('purchaseFormPanel'),
+        purchaseForm: document.getElementById('purchaseForm'),
+        editingPurchaseId: document.getElementById('editingPurchaseId'),
+        purchaseStoreInput: document.getElementById('purchaseStoreInput'),
+        purchaseStatusSelect: document.getElementById('purchaseStatusSelect'),
+        purchaseItemInput: document.getElementById('purchaseItemInput'),
+        purchaseTrackingInput: document.getElementById('purchaseTrackingInput'),
+        purchaseEtaInput: document.getElementById('purchaseEtaInput'),
+        purchaseUrlInput: document.getElementById('purchaseUrlInput'),
+        cancelPurchaseFormBtn: document.getElementById('cancelPurchaseFormBtn'),
+        togglePurchaseJsonBtn: document.getElementById('togglePurchaseJsonBtn'),
+        purchaseJsonPanel: document.getElementById('purchaseJsonPanel'),
+        purchaseJsonInput: document.getElementById('purchaseJsonInput'),
+        cancelPurchaseJsonBtn: document.getElementById('cancelPurchaseJsonBtn'),
+        importPurchaseJsonBtn: document.getElementById('importPurchaseJsonBtn'),
         appsBtn: document.getElementById('appsBtn'),
         sidebarAppsDot: document.getElementById('sidebarAppsDot'),
         appsModal: document.getElementById('appsModal'),
@@ -4353,6 +4654,10 @@
           agentMemories = savedAMem && typeof savedAMem === 'object' ? savedAMem : {};
         } catch { agentMemories = {}; }
         try {
+          const savedPurchases = JSON.parse(localStorage.getItem(STORAGE_KEYS.purchases) || '[]');
+          purchases = Array.isArray(savedPurchases) ? savedPurchases : [];
+        } catch { purchases = []; }
+        try {
           const savedDrive = JSON.parse(localStorage.getItem(STORAGE_KEYS.driveToken) || 'null');
           if (savedDrive && typeof savedDrive.token === 'string' && typeof savedDrive.expiresAt === 'number') {
             driveAccessToken = savedDrive.token;
@@ -4445,6 +4750,10 @@
           unsubGlobalMemory();
           unsubGlobalMemory = null;
         }
+        if (unsubPurchases) {
+          unsubPurchases();
+          unsubPurchases = null;
+        }
         clearTimeout(metaPushTimer);
         setSyncStatus('offline');
       }
@@ -4520,6 +4829,7 @@
           } catch {}
         }
         updateDriveUI();
+      renderPurchases();
         showToast('Google Drive desconectado');
       }
 
@@ -5032,6 +5342,43 @@
             try { localStorage.setItem(STORAGE_KEYS.globalMemory, JSON.stringify(globalMemory)); } catch {}
           },
           (err) => console.warn('Erro no listener Firestore (global_memory):', err)
+        );
+
+        let initialPurchasesLoaded = false;
+        unsubPurchases = rootDoc.collection('purchases').onSnapshot(
+          (snap) => {
+            const prevStatusById = new Map(purchases.map((p) => [p.id, p.status]));
+            const list = [];
+            snap.forEach((doc) => {
+              const p = doc.data() || {};
+              list.push({
+                id: doc.id,
+                store: p.store || 'Loja',
+                item: p.item || 'Pedido',
+                status: normalizePurchaseStatus(p.status),
+                trackingCode: p.trackingCode || '',
+                eta: p.eta || '',
+                orderUrl: p.orderUrl || '',
+                updatedAt: p.updatedAt || 0
+              });
+            });
+            list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+            if (initialPurchasesLoaded) {
+              list.forEach((p) => {
+                const prev = prevStatusById.get(p.id);
+                if (prev && prev !== p.status) {
+                  notifyPurchaseStatusChange(p);
+                }
+              });
+            }
+            initialPurchasesLoaded = true;
+
+            purchases = list;
+            savePurchasesLocal();
+            renderPurchases();
+          },
+          (err) => console.warn('Erro no listener Firestore (purchases):', err)
         );
       }
 
@@ -7107,6 +7454,34 @@
           }
         },
         {
+          name: 'list_purchases',
+          description: 'Lista compras e entregas acompanhadas no Firestore (dih_sync/{syncId}/purchases).',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              status: { type: 'STRING', description: 'Filtro opcional: pendente, enviado, em_transito ou entregue.' },
+              includeDelivered: { type: 'BOOLEAN', description: 'Se true, inclui pedidos já entregues.' }
+            }
+          }
+        },
+        {
+          name: 'upsert_purchase',
+          description: 'Cadastra ou atualiza uma compra/entrega no Firestore (dih_sync/{syncId}/purchases).',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              id: { type: 'STRING', description: 'ID opcional para atualizar um pedido existente.' },
+              store: { type: 'STRING', description: 'Nome da loja (ex: Amazon, Mercado Livre, Kabum, Shopee).' },
+              item: { type: 'STRING', description: 'Descrição do item/pedido.' },
+              status: { type: 'STRING', description: 'pendente, enviado, em_transito ou entregue.' },
+              trackingCode: { type: 'STRING', description: 'Código de rastreio opcional.' },
+              eta: { type: 'STRING', description: 'Previsão de entrega (ex: 28/12/2026).' },
+              orderUrl: { type: 'STRING', description: 'URL do pedido ou página de rastreio.' }
+            },
+            required: ['store', 'item']
+          }
+        },
+        {
           name: 'trigger_webhook',
           description: 'Dispara um payload JSON via POST para um webhook externo (n8n, Discord, Zapier, WhatsApp, Instagram) cadastrado em Apps & Integrações.',
           parameters: {
@@ -7651,6 +8026,22 @@
               response: r.response || r.error
             }))
           };
+        }
+
+        if (name === 'list_purchases') {
+          const filterStatus = args.status ? normalizePurchaseStatus(args.status) : '';
+          const includeDelivered = args.includeDelivered !== false;
+          const items = purchases.filter((p) => {
+            if (filterStatus) return p.status === filterStatus;
+            if (!includeDelivered) return p.status !== 'entregue';
+            return true;
+          });
+          return { ok: true, count: items.length, purchases: items };
+        }
+
+        if (name === 'upsert_purchase') {
+          const saved = await upsertPurchaseRecord(args);
+          return { ok: true, purchase: saved };
         }
 
         if (name === 'trigger_webhook') {
@@ -8601,6 +8992,7 @@
         if (e.key === 'Escape') {
           closeLightbox();
           hideDropOverlay();
+          el.purchasesModal.classList.remove('open');
           el.forwardModal.classList.remove('open');
           el.mapPreviewModal.classList.remove('open');
           if (voiceModeActive) exitVoiceMode();
@@ -10077,6 +10469,317 @@
           }
         });
       });
+
+      // === Compras & Entregas (Firestore dih_sync/{syncId}/purchases) ===
+      const PURCHASE_STEPS = ['pendente', 'enviado', 'em_transito', 'entregue'];
+      const PURCHASE_STATUS_LABELS = {
+        pendente: 'Pendente',
+        enviado: 'Enviado',
+        em_transito: 'Em trânsito',
+        entregue: 'Entregue'
+      };
+
+      function normalizePurchaseStatus(raw) {
+        const s = String(raw || 'pendente').trim().toLowerCase()
+          .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+          .replace(/[\s-]+/g, '_');
+        if (s === 'enviado' || s === 'despachado' || s === 'postado' || s === 'shipped') return 'enviado';
+        if (s === 'em_transito' || s === 'transito' || s === 'in_transit' || s === 'saiu_para_entrega') return 'em_transito';
+        if (s === 'entregue' || s === 'delivered' || s === 'concluido') return 'entregue';
+        return 'pendente';
+      }
+
+      function savePurchasesLocal() {
+        try { localStorage.setItem(STORAGE_KEYS.purchases, JSON.stringify(purchases)); } catch {}
+      }
+
+      function notifyPurchaseStatusChange(purchase) {
+        const label = PURCHASE_STATUS_LABELS[purchase.status] || purchase.status;
+        const msg = `📦 ${purchase.store}: ${purchase.item} → ${label}`;
+        showToast(msg, 'Ver compras', () => {
+          renderPurchases();
+          openModal('purchasesModal');
+        });
+        if ('Notification' in window && Notification.permission === 'granted') {
+          try {
+            new Notification(`📦 ${purchase.store} • Entrega atualizada`, {
+              body: `${purchase.item} → ${label}${purchase.eta ? ` (Previsão: ${purchase.eta})` : ''}`,
+              icon: './icon.svg'
+            });
+          } catch {}
+        }
+      }
+
+      async function upsertPurchaseRecord(input = {}) {
+        const store = String(input.store || input.loja || 'Loja').trim();
+        const item = String(input.item || input.produto || 'Pedido').trim();
+        const status = normalizePurchaseStatus(input.status);
+        const trackingCode = String(input.trackingCode || input.rastreio || '').trim();
+        const eta = String(input.eta || input.previsao || '').trim();
+        const orderUrl = String(input.orderUrl || input.url || '').trim();
+
+        // Find existing by id, trackingCode, or store+item
+        let existing = null;
+        if (input.id) existing = purchases.find((p) => p.id === input.id);
+        if (!existing && trackingCode) existing = purchases.find((p) => p.trackingCode && p.trackingCode.toLowerCase() === trackingCode.toLowerCase());
+        if (!existing) existing = purchases.find((p) => p.store.toLowerCase() === store.toLowerCase() && p.item.toLowerCase() === item.toLowerCase());
+
+        const id = existing ? existing.id : (normalizeSyncId(`${store}-${item}`).slice(0, 40) || `ord-${Date.now()}`);
+        const prevStatus = existing ? existing.status : null;
+        const record = {
+          id,
+          store,
+          item,
+          status,
+          trackingCode,
+          eta,
+          orderUrl,
+          updatedAt: Date.now()
+        };
+
+        if (existing) {
+          Object.assign(existing, record);
+        } else {
+          purchases.unshift(record);
+        }
+        purchases.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        savePurchasesLocal();
+        renderPurchases();
+
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('purchases').doc(id).set({
+              ...record,
+              clientId: CLIENT_ID
+            }, { merge: true });
+          } catch (err) {
+            console.warn('Erro ao salvar compra no Firestore:', err);
+          }
+        }
+
+        if (prevStatus && prevStatus !== status) {
+          notifyPurchaseStatusChange(record);
+        }
+        return record;
+      }
+
+      async function deletePurchaseRecord(id) {
+        if (!confirm('Remover este pedido da lista de acompanhamento?')) return;
+        purchases = purchases.filter((p) => p.id !== id);
+        savePurchasesLocal();
+        renderPurchases();
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('purchases').doc(id).delete();
+          } catch {}
+        }
+        showToast('Pedido removido');
+      }
+
+      function renderPurchases() {
+        const activeCount = purchases.filter((p) => p.status !== 'entregue').length;
+        if (el.sidebarPurchasesCount) {
+          el.sidebarPurchasesCount.textContent = String(activeCount);
+          el.sidebarPurchasesCount.style.display = activeCount > 0 ? 'inline-flex' : 'none';
+        }
+        if (!el.purchasesList) return;
+        el.purchasesList.innerHTML = '';
+
+        const filtered = purchases.filter((p) => {
+          if (purchaseFilter === 'active') return p.status !== 'entregue';
+          if (purchaseFilter === 'entregue') return p.status === 'entregue';
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'sidebar-empty';
+          empty.style.margin = '6px 0';
+          empty.textContent = purchaseFilter === 'active'
+            ? 'Nenhuma compra ativa no momento. Clique em "+ Novo pedido" ou peça ao Dih para registrar!'
+            : 'Nenhum pedido encontrado neste filtro.';
+          el.purchasesList.appendChild(empty);
+          return;
+        }
+
+        filtered.forEach((p) => {
+          const card = document.createElement('div');
+          card.className = 'purchase-card';
+
+          const top = document.createElement('div');
+          top.className = 'purchase-card-top';
+          const info = document.createElement('div');
+          const storeEl = document.createElement('div');
+          storeEl.className = 'purchase-store';
+          storeEl.textContent = p.store || 'Loja';
+          const itemEl = document.createElement('div');
+          itemEl.className = 'purchase-item';
+          itemEl.textContent = p.item || 'Pedido';
+          info.append(storeEl, itemEl);
+
+          const badge = document.createElement('span');
+          badge.className = `purchase-status-badge ${p.status}`;
+          badge.textContent = PURCHASE_STATUS_LABELS[p.status] || p.status;
+          top.append(info, badge);
+
+          // 4-step progress bar
+          const stepIdx = PURCHASE_STEPS.indexOf(p.status);
+          const progress = document.createElement('div');
+          progress.className = 'purchase-progress';
+          PURCHASE_STEPS.forEach((stepKey, idx) => {
+            const stepEl = document.createElement('div');
+            const done = idx <= stepIdx;
+            stepEl.className = 'purchase-step' + (done ? ' done' : '') + (p.status === 'entregue' ? ' delivered' : '');
+            const bar = document.createElement('div');
+            bar.className = 'purchase-step-bar';
+            const lbl = document.createElement('span');
+            lbl.textContent = PURCHASE_STATUS_LABELS[stepKey];
+            stepEl.append(bar, lbl);
+            progress.appendChild(stepEl);
+          });
+
+          const meta = document.createElement('div');
+          meta.className = 'purchase-meta';
+          if (p.eta) {
+            const etaEl = document.createElement('span');
+            etaEl.textContent = `Previsão: ${p.eta}`;
+            meta.appendChild(etaEl);
+          }
+          if (p.trackingCode) {
+            const trk = document.createElement('span');
+            trk.className = 'purchase-track-code';
+            trk.textContent = p.trackingCode;
+            trk.title = 'Clique para copiar código de rastreio';
+            trk.addEventListener('click', () => copyText(p.trackingCode));
+            meta.appendChild(trk);
+          }
+
+          const actions = document.createElement('div');
+          actions.className = 'purchase-actions';
+
+          const trackUrl = p.orderUrl || (p.trackingCode ? `https://www.google.com/search?q=${encodeURIComponent('rastreio ' + p.trackingCode)}` : '');
+          if (trackUrl) {
+            const link = document.createElement('a');
+            link.className = 'btn btn-primary btn-sm';
+            link.href = trackUrl;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.style.textDecoration = 'none';
+            link.textContent = p.orderUrl ? 'Abrir rastreio / pedido' : 'Buscar rastreio';
+            actions.appendChild(link);
+          }
+
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'btn btn-sm';
+          editBtn.textContent = 'Editar';
+          editBtn.addEventListener('click', () => {
+            el.editingPurchaseId.value = p.id;
+            el.purchaseStoreInput.value = p.store || '';
+            el.purchaseStatusSelect.value = p.status || 'pendente';
+            el.purchaseItemInput.value = p.item || '';
+            el.purchaseTrackingInput.value = p.trackingCode || '';
+            el.purchaseEtaInput.value = p.eta || '';
+            el.purchaseUrlInput.value = p.orderUrl || '';
+            el.purchaseJsonPanel.classList.remove('open');
+            el.purchaseFormPanel.classList.add('open');
+          });
+          actions.appendChild(editBtn);
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn-danger btn-sm';
+          delBtn.style.marginLeft = 'auto';
+          delBtn.textContent = 'Excluir';
+          delBtn.addEventListener('click', () => deletePurchaseRecord(p.id));
+          actions.appendChild(delBtn);
+
+          card.append(top, progress);
+          if (meta.childNodes.length > 0) card.appendChild(meta);
+          card.appendChild(actions);
+          el.purchasesList.appendChild(card);
+        });
+      }
+
+      // Wire Compras & Entregas listeners
+      el.purchasesBtn.addEventListener('click', () => {
+        if (isMobileViewport()) closeSidebar();
+        el.purchaseFormPanel.classList.remove('open');
+        el.purchaseJsonPanel.classList.remove('open');
+        renderPurchases();
+        openModal('purchasesModal');
+      });
+
+      document.querySelectorAll('[data-purchase-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          purchaseFilter = btn.getAttribute('data-purchase-filter') || 'active';
+          document.querySelectorAll('[data-purchase-filter]').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+          });
+          renderPurchases();
+        });
+      });
+
+      el.togglePurchaseFormBtn.addEventListener('click', () => {
+        el.purchaseJsonPanel.classList.remove('open');
+        el.editingPurchaseId.value = '';
+        el.purchaseForm.reset();
+        el.purchaseFormPanel.classList.toggle('open');
+      });
+
+      el.cancelPurchaseFormBtn.addEventListener('click', () => {
+        el.purchaseFormPanel.classList.remove('open');
+      });
+
+      el.purchaseForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await upsertPurchaseRecord({
+          id: el.editingPurchaseId.value.trim() || undefined,
+          store: el.purchaseStoreInput.value.trim(),
+          item: el.purchaseItemInput.value.trim(),
+          status: el.purchaseStatusSelect.value,
+          trackingCode: el.purchaseTrackingInput.value.trim(),
+          eta: el.purchaseEtaInput.value.trim(),
+          orderUrl: el.purchaseUrlInput.value.trim()
+        });
+        el.purchaseFormPanel.classList.remove('open');
+        el.purchaseForm.reset();
+        showToast('Pedido salvo!');
+      });
+
+      el.togglePurchaseJsonBtn.addEventListener('click', () => {
+        el.purchaseFormPanel.classList.remove('open');
+        el.purchaseJsonPanel.classList.toggle('open');
+      });
+
+      el.cancelPurchaseJsonBtn.addEventListener('click', () => {
+        el.purchaseJsonPanel.classList.remove('open');
+      });
+
+      el.importPurchaseJsonBtn.addEventListener('click', async () => {
+        const raw = el.purchaseJsonInput.value.trim();
+        if (!raw) return;
+        try {
+          const parsed = JSON.parse(raw);
+          const list = Array.isArray(parsed) ? parsed : [parsed];
+          for (const entry of list) {
+            if (entry && typeof entry === 'object') {
+              await upsertPurchaseRecord(entry);
+            }
+          }
+          el.purchaseJsonInput.value = '';
+          el.purchaseJsonPanel.classList.remove('open');
+          showToast(`${list.length} pedido(s) importado(s)/atualizado(s)!`);
+        } catch {
+          showToast('JSON inválido. Verifique o formato e tente novamente.');
+        }
+      });
+
+      // Expose purchases helpers on window.DihApps
+      if (window.DihApps) {
+        window.DihApps.listPurchases = () => [...purchases];
+        window.DihApps.upsertPurchase = upsertPurchaseRecord;
+      }
 
       // Initialize app
       loadState();
