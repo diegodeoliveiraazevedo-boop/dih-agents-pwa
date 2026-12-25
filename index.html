@@ -1851,6 +1851,8 @@
       text-align: center;
       padding: 20px;
       pointer-events: none;
+      display: inline-flex;
+      align-items: center;
     }
 
     .drop-overlay.active {
@@ -2682,6 +2684,143 @@
       color: var(--text-muted);
     }
 
+    /* Message Management Actions (Edit, Forward, Delete) */
+    .msg-row.user .msg-footer {
+      justify-content: flex-end;
+    }
+
+    .msg-footer {
+      flex-wrap: wrap;
+      transition: opacity 0.16s ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .msg-row .msg-footer {
+        opacity: 0.45;
+      }
+      .msg-row:hover .msg-footer,
+      .msg-row:focus-within .msg-footer {
+        opacity: 1;
+      }
+    }
+
+    .copy-btn.danger-action:hover {
+      color: var(--danger);
+      background: var(--danger-soft);
+    }
+
+    .msg-edited-tag {
+      font-size: 10.5px;
+      color: var(--text-dim);
+      font-style: italic;
+      margin-left: 2px;
+      user-select: none;
+    }
+
+    .msg-forwarded-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      margin-bottom: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: inherit;
+      opacity: 0.92;
+    }
+
+    .msg-row.assistant .msg-forwarded-badge {
+      background: var(--accent-soft);
+      border-color: rgba(124, 92, 255, 0.3);
+      color: var(--accent-badge-text);
+    }
+
+    .msg-edit-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: min(560px, 78vw);
+      max-width: 100%;
+    }
+
+    .msg-edit-box textarea {
+      width: 100%;
+      min-height: 78px;
+      max-height: 260px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(0, 0, 0, 0.22);
+      color: #fff;
+      font-size: 14px;
+      line-height: 1.45;
+      resize: vertical;
+      outline: none;
+    }
+
+    .msg-row.assistant .msg-edit-box textarea {
+      background: var(--bg-surface);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .msg-edit-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .forward-targets {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 240px;
+      overflow-y: auto;
+      margin-bottom: 12px;
+    }
+
+    .forward-target-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .forward-target-btn:hover {
+      background: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
+
+    .forward-target-btn.selected {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .toast-action-btn {
+      background: transparent;
+      border: none;
+      color: var(--accent-badge-text);
+      font-size: 12.5px;
+      font-weight: 700;
+      text-decoration: underline;
+      cursor: pointer;
+      margin-left: 8px;
+      padding: 0 2px;
+    }
+
     /* Toast */
     .toast {
       position: fixed;
@@ -2709,6 +2848,7 @@
     .toast.show {
       opacity: 1;
       transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
     }
   </style>
 </head>
@@ -3172,6 +3312,28 @@
     </div>
   </div>
 
+  <!-- Forward Message Modal -->
+  <div class="modal-backdrop" id="forwardModal" role="dialog" aria-modal="true" aria-labelledby="forwardModalTitle">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <h2 class="modal-title" id="forwardModalTitle">↪️ Encaminhar mensagem</h2>
+        <button class="icon-btn" type="button" data-close="forwardModal" aria-label="Fechar">✕</button>
+      </div>
+      <div class="field" style="margin-bottom:10px;">
+        <label>Escolha o destino</label>
+        <div class="forward-targets" id="forwardTargetsList"></div>
+      </div>
+      <div class="field" style="margin-bottom:12px;">
+        <label for="forwardNoteInput">Nota opcional</label>
+        <input type="text" id="forwardNoteInput" placeholder="Ex: Analise isso sob o ponto de vista de..." maxlength="240" autocomplete="off" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" data-close="forwardModal">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="confirmForwardBtn">Encaminhar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Voice Mode Overlay -->
   <div class="voice-overlay" id="voiceModeOverlay" role="dialog" aria-modal="true" aria-label="Modo conversa por voz">
     <div class="voice-orb" id="voiceOrb" title="Toque para ouvir ou parar">🎧</div>
@@ -3457,6 +3619,9 @@
       let speakingMessageId = null;
       let leafletMap = null;
       let leafletLayerGroup = null;
+      let editingMessageIndex = null;
+      let forwardingMessage = null;
+      let forwardTargetId = HOME_CHAT_ID;
       let isSending = false;
       let selectedColor = COLOR_PRESETS[0];
       let pendingAttachments = [];
@@ -3538,6 +3703,10 @@
         leafletMapContainer: document.getElementById('leafletMapContainer'),
         mapModalStatus: document.getElementById('mapModalStatus'),
         mapModalExternalLink: document.getElementById('mapModalExternalLink'),
+        forwardModal: document.getElementById('forwardModal'),
+        forwardTargetsList: document.getElementById('forwardTargetsList'),
+        forwardNoteInput: document.getElementById('forwardNoteInput'),
+        confirmForwardBtn: document.getElementById('confirmForwardBtn'),
         settingsTabBtns: Array.from(document.querySelectorAll('[data-settings-tab]')),
         settingsTabPanels: {
           api: document.getElementById('settingsTab-api'),
@@ -4069,6 +4238,8 @@
           if (m.routedToId) item.routedToId = m.routedToId;
           if (m.routedToName) item.routedToName = m.routedToName;
           if (Array.isArray(m.sources) && m.sources.length > 0) item.sources = m.sources.slice(0, 12);
+          if (m.edited) item.edited = true;
+          if (m.forwardedFrom) item.forwardedFrom = m.forwardedFrom;
           if (Array.isArray(m.attachments) && m.attachments.length > 0) {
             item.attachments = m.attachments.map((a) => {
               const att = {
@@ -4469,11 +4640,25 @@
 
       // UI helpers
       let toastTimer = null;
-      function showToast(msg) {
-        el.toast.textContent = msg;
+      function showToast(msg, actionLabel = null, onAction = null) {
+        el.toast.innerHTML = '';
+        const span = document.createElement('span');
+        span.textContent = msg;
+        el.toast.appendChild(span);
+        if (actionLabel && typeof onAction === 'function') {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'toast-action-btn';
+          btn.textContent = actionLabel;
+          btn.addEventListener('click', () => {
+            el.toast.classList.remove('show');
+            onAction();
+          });
+          el.toast.appendChild(btn);
+        }
         el.toast.classList.add('show');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2600);
+        toastTimer = setTimeout(() => el.toast.classList.remove('show'), actionLabel ? 5000 : 2600);
       }
 
       function escapeHtml(str) {
@@ -4871,7 +5056,7 @@
           return;
         }
 
-        history.forEach((msg) => {
+        history.forEach((msg, msgIdx) => {
           const row = document.createElement('div');
           row.className = `msg-row ${msg.role}` + (msg.error ? ' error' : '');
 
@@ -4915,8 +5100,74 @@
 
           const bubble = document.createElement('div');
           bubble.className = 'msg-bubble';
-          if (msg.role === 'assistant') {
-            bubble.innerHTML = renderMarkdown(msg.text);
+
+          if (msg.forwardedFrom) {
+            const fwdBadge = document.createElement('div');
+            fwdBadge.className = 'msg-forwarded-badge';
+            fwdBadge.textContent = `↪️ Encaminhada de ${msg.forwardedFrom}`;
+            bubble.appendChild(fwdBadge);
+          }
+
+          if (editingMessageIndex === msgIdx) {
+            const editBox = document.createElement('div');
+            editBox.className = 'msg-edit-box';
+            const ta = document.createElement('textarea');
+            ta.value = msg.text || '';
+            const actRow = document.createElement('div');
+            actRow.className = 'msg-edit-actions';
+
+            const cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.className = 'btn btn-sm';
+            cancelBtn.textContent = 'Cancelar';
+            cancelBtn.addEventListener('click', () => {
+              editingMessageIndex = null;
+              renderChat();
+            });
+
+            const saveBtn = document.createElement('button');
+            saveBtn.type = 'button';
+            saveBtn.className = 'btn btn-sm btn-primary';
+            saveBtn.textContent = 'Salvar';
+            saveBtn.addEventListener('click', () => {
+              const updated = ta.value.trim();
+              if (!updated && !(Array.isArray(msg.attachments) && msg.attachments.length > 0)) {
+                showToast('A mensagem não pode ficar vazia.');
+                return;
+              }
+              msg.text = updated;
+              msg.edited = true;
+              editingMessageIndex = null;
+              if (activeAgentId !== HOME_CHAT_ID) saveHistories(activeAgentId);
+              renderChat();
+              showToast('Mensagem editada');
+            });
+
+            actRow.appendChild(cancelBtn);
+            if (msg.role === 'user') {
+              const resendBtn = document.createElement('button');
+              resendBtn.type = 'button';
+              resendBtn.className = 'btn btn-sm';
+              resendBtn.textContent = 'Salvar e reenviar';
+              resendBtn.addEventListener('click', () => {
+                const updated = ta.value.trim();
+                if (!updated) {
+                  showToast('Digite um texto para reenviar.');
+                  return;
+                }
+                editingMessageIndex = null;
+                saveAndResendMessage(msgIdx, updated);
+              });
+              actRow.appendChild(resendBtn);
+            }
+            actRow.appendChild(saveBtn);
+            editBox.append(ta, actRow);
+            bubble.appendChild(editBox);
+            setTimeout(() => ta.focus(), 20);
+          } else if (msg.role === 'assistant') {
+            const mdWrap = document.createElement('div');
+            mdWrap.innerHTML = renderMarkdown(msg.text);
+            bubble.appendChild(mdWrap);
           } else {
             if (Array.isArray(msg.attachments) && msg.attachments.length > 0) {
               const imgAtts = msg.attachments.filter((att) => att.kind === 'image' && att.thumb);
@@ -5072,30 +5323,71 @@
               row.appendChild(srcWrap);
             }
 
+          }
+
+          if (editingMessageIndex !== msgIdx) {
             const footer = document.createElement('div');
             footer.className = 'msg-footer';
 
-            const copyBtn = document.createElement('button');
-            copyBtn.type = 'button';
-            copyBtn.className = 'copy-btn';
-            copyBtn.textContent = 'Copiar';
-            copyBtn.addEventListener('click', () => copyText(msg.text, copyBtn));
+            if (msg.role === 'assistant' && !msg.error) {
+              const copyBtn = document.createElement('button');
+              copyBtn.type = 'button';
+              copyBtn.className = 'copy-btn';
+              copyBtn.textContent = 'Copiar';
+              copyBtn.addEventListener('click', () => copyText(msg.text, copyBtn));
 
-            const msgKey = String(msg.ts || msg.text.slice(0, 24));
-            const speakBtn = document.createElement('button');
-            speakBtn.type = 'button';
-            speakBtn.className = 'copy-btn';
-            speakBtn.dataset.speakId = msgKey;
-            speakBtn.textContent = speakingMessageId === msgKey ? '⏹ Parar' : '🔊 Ouvir';
-            speakBtn.addEventListener('click', () => {
-              if (speakingMessageId === msgKey) {
-                stopSpeaking();
-              } else {
-                speakText(msg.text, msgKey);
-              }
-            });
+              const msgKey = String(msg.ts || (msg.text || '').slice(0, 24));
+              const speakBtn = document.createElement('button');
+              speakBtn.type = 'button';
+              speakBtn.className = 'copy-btn';
+              speakBtn.dataset.speakId = msgKey;
+              speakBtn.textContent = speakingMessageId === msgKey ? '⏹ Parar' : '🔊 Ouvir';
+              speakBtn.addEventListener('click', () => {
+                if (speakingMessageId === msgKey) {
+                  stopSpeaking();
+                } else {
+                  speakText(msg.text, msgKey);
+                }
+              });
+              footer.append(copyBtn, speakBtn);
+            }
 
-            footer.append(copyBtn, speakBtn);
+            if (!msg.error) {
+              const editBtn = document.createElement('button');
+              editBtn.type = 'button';
+              editBtn.className = 'copy-btn';
+              editBtn.title = 'Editar mensagem';
+              editBtn.textContent = '✏️ Editar';
+              editBtn.addEventListener('click', () => {
+                editingMessageIndex = msgIdx;
+                renderChat();
+              });
+
+              const fwdBtn = document.createElement('button');
+              fwdBtn.type = 'button';
+              fwdBtn.className = 'copy-btn';
+              fwdBtn.title = 'Encaminhar para outro agente';
+              fwdBtn.textContent = '↪️ Encaminhar';
+              fwdBtn.addEventListener('click', () => openForwardModal(msg));
+
+              footer.append(editBtn, fwdBtn);
+            }
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'copy-btn danger-action';
+            delBtn.title = 'Apagar mensagem';
+            delBtn.textContent = '🗑️ Apagar';
+            delBtn.addEventListener('click', () => deleteMessageAtIndex(msgIdx));
+            footer.appendChild(delBtn);
+
+            if (msg.edited) {
+              const editedTag = document.createElement('span');
+              editedTag.className = 'msg-edited-tag';
+              editedTag.textContent = '(editada)';
+              footer.appendChild(editedTag);
+            }
+
             row.appendChild(footer);
           }
 
@@ -5127,6 +5419,7 @@
 
       function selectAgent(id) {
         if (isSending) return;
+        editingMessageIndex = null;
         activeAgentId = id;
         if (id === HOME_CHAT_ID) {
           freshSessionMessages = [];
@@ -6634,6 +6927,7 @@
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           closeLightbox();
+          el.forwardModal.classList.remove('open');
           el.mapPreviewModal.classList.remove('open');
           if (voiceModeActive) exitVoiceMode();
           el.appsModal.classList.remove('open');
@@ -7587,6 +7881,228 @@
           el.mapModalStatus.textContent = `1 ponto exibido • OpenStreetMap`;
         }
       }
+
+      // === Message Management Actions (Edit/Resend, Delete, Forward) ===
+      function deleteMessageAtIndex(idx) {
+        if (isSending) {
+          showToast('Aguarde a resposta atual terminar.');
+          return;
+        }
+        const history = getHistory(activeAgentId);
+        if (idx < 0 || idx >= history.length) return;
+        if (!confirm('Apagar esta mensagem? (Arquivos originais no Google Drive serão mantidos intactos.)')) {
+          return;
+        }
+        history.splice(idx, 1);
+        editingMessageIndex = null;
+        if (activeAgentId !== HOME_CHAT_ID) {
+          saveHistories(activeAgentId);
+        }
+        renderAgentsBar();
+        renderChat();
+        showToast('Mensagem apagada');
+      }
+
+      async function saveAndResendMessage(idx, newText) {
+        if (isSending) {
+          showToast('Aguarde a resposta atual terminar.');
+          return;
+        }
+        if (!isProviderConfigured()) {
+          showToast('Configure seu provedor de IA e chave de API primeiro.');
+          openSettingsModal();
+          return;
+        }
+
+        const isHomeChat = activeAgentId === HOME_CHAT_ID;
+        const currentAgent = isHomeChat ? getAgent('dih') : getAgent(activeAgentId);
+        const history = getHistory(activeAgentId);
+        const msg = history[idx];
+        if (!msg) return;
+
+        // Update edited text and drop subsequent messages to regenerate cleanly
+        msg.text = newText;
+        msg.edited = true;
+        history.splice(idx + 1);
+        if (!isHomeChat) saveHistories(currentAgent.id);
+
+        isSending = true;
+        updateSendButton();
+        renderAgentsBar();
+        renderChat();
+
+        const hasSpecialists = getSidebarAgents().length > 0;
+        const isDihRouter = (isHomeChat || currentAgent.id === 'dih') && hasSpecialists;
+        showTyping(isDihRouter ? 'Dih escolhendo o melhor especialista...' : `${currentAgent.name} pensando...`);
+
+        try {
+          let responder = currentAgent;
+          let routedFrom = null;
+          let routedToId = null;
+          let routedToName = null;
+
+          if (isDihRouter) {
+            responder = await routeWithDih(newText, history.slice(0, -1), msg.attachments || []);
+            if (responder && responder.id !== 'dih') {
+              routedFrom = 'Dih';
+              routedToId = responder.id;
+              routedToName = responder.name;
+              updateTypingLabel(`Dih → ${responder.name} respondendo...`);
+            }
+          }
+
+          const contents = buildContentsFromHistory(history, null);
+          let groundingSources = [];
+          const useWeb = webSearchEnabled && activeProvider === 'gemini';
+          if (useWeb) updateTypingLabel('🌐 Pesquisando na internet...');
+
+          const rawReply = await callAI({
+            systemPrompt: `${responder.systemPrompt || currentAgent.systemPrompt}${THEME_SYSTEM_INSTRUCTION}${MAPS_SYSTEM_INSTRUCTION}`,
+            contents,
+            useWebSearch: useWeb,
+            onSources: (sources) => { groundingSources = sources; }
+          });
+
+          const { cleanText: reply, applied: themeApplied } = extractAndApplyThemeTag(rawReply);
+          if (themeApplied) {
+            showToast(`Tema atualizado (${theme.base === 'light' ? 'Claro' : 'Escuro'} • ${theme.accent})`);
+          }
+
+          const assistantMsg = {
+            role: 'assistant',
+            text: reply || (themeApplied ? 'Tema atualizado!' : rawReply),
+            ts: Date.now(),
+            agentName: responder.name,
+            routedFrom,
+            routedToId,
+            routedToName
+          };
+          if (groundingSources.length > 0) assistantMsg.sources = groundingSources;
+          history.push(assistantMsg);
+        } catch (err) {
+          history.push({
+            role: 'assistant',
+            text: `Erro: ${err.message}`,
+            ts: Date.now(),
+            error: true,
+            agentName: currentAgent.name
+          });
+        } finally {
+          removeTyping();
+          if (!isHomeChat) saveHistories(currentAgent.id);
+          isSending = false;
+          renderAgentsBar();
+          renderChat();
+          updateSendButton();
+        }
+      }
+
+      function openForwardModal(msg) {
+        forwardingMessage = msg;
+        el.forwardNoteInput.value = '';
+        el.forwardTargetsList.innerHTML = '';
+
+        const targets = [
+          { id: HOME_CHAT_ID, name: 'Chat Inicial / Dih', role: 'Nova conversa limpa', color: theme.accent }
+        ];
+        getSidebarAgents().forEach((a) => {
+          targets.push({ id: a.id, name: a.name, role: a.role || 'Agente personalizado', color: a.color });
+        });
+
+        forwardTargetId = targets.find((t) => t.id !== activeAgentId)?.id || targets[0].id;
+
+        const renderTargets = () => {
+          el.forwardTargetsList.innerHTML = '';
+          targets.forEach((t) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'forward-target-btn' + (t.id === forwardTargetId ? ' selected' : '');
+            const dot = document.createElement('span');
+            dot.className = 'chip-dot';
+            dot.style.background = t.color;
+            const meta = document.createElement('div');
+            meta.className = 'sidebar-agent-meta';
+            const n = document.createElement('span');
+            n.className = 'sidebar-agent-name';
+            n.textContent = t.name;
+            const r = document.createElement('span');
+            r.className = 'sidebar-agent-role';
+            r.textContent = t.role;
+            meta.append(n, r);
+            btn.append(dot, meta);
+            btn.addEventListener('click', () => {
+              forwardTargetId = t.id;
+              renderTargets();
+            });
+            el.forwardTargetsList.appendChild(btn);
+          });
+        };
+
+        renderTargets();
+        openModal('forwardModal');
+      }
+
+      el.confirmForwardBtn.addEventListener('click', () => {
+        if (!forwardingMessage) return;
+        const note = el.forwardNoteInput.value.trim();
+        const sourceName = activeAgentId === HOME_CHAT_ID
+          ? 'Chat Inicial'
+          : (getAgent(activeAgentId)?.name || 'Outro agente');
+
+        const baseText = forwardingMessage.text || '';
+        const combinedText = note ? `${note}\n\n${baseText}`.trim() : baseText;
+
+        const forwardedMsg = {
+          role: 'user',
+          text: combinedText,
+          ts: Date.now(),
+          forwardedFrom: sourceName
+        };
+
+        if (Array.isArray(forwardingMessage.attachments) && forwardingMessage.attachments.length > 0) {
+          forwardedMsg.attachments = forwardingMessage.attachments.map((a) => ({
+            name: a.name,
+            mimeType: a.mimeType,
+            kind: a.kind,
+            size: a.size,
+            ...(a.driveFileId ? { driveFileId: a.driveFileId } : {}),
+            ...(a.driveWebViewLink ? { driveWebViewLink: a.driveWebViewLink } : {}),
+            ...(a.driveDownloadLink ? { driveDownloadLink: a.driveDownloadLink } : {}),
+            ...(a.kind === 'image' && a.thumb ? { thumb: a.thumb } : {})
+          }));
+        }
+
+        const targetId = forwardTargetId;
+        const targetName = targetId === HOME_CHAT_ID
+          ? 'Chat Inicial / Dih'
+          : (getAgent(targetId)?.name || targetId);
+
+        if (targetId === HOME_CHAT_ID) {
+          freshSessionMessages.push(forwardedMsg);
+        } else {
+          if (!Array.isArray(histories[targetId])) histories[targetId] = [];
+          histories[targetId].push(forwardedMsg);
+          saveHistories(targetId);
+        }
+
+        closeModal('forwardModal');
+        forwardingMessage = null;
+        renderAgentsBar();
+        if (targetId === activeAgentId) renderChat();
+
+        showToast(`Encaminhada para ${targetName}`, 'Abrir conversa', () => {
+          if (targetId === HOME_CHAT_ID) {
+            // Keep the forwarded message visible in freshSessionMessages when jumping to home
+            activeAgentId = HOME_CHAT_ID;
+            if (isMobileViewport()) closeSidebar();
+            renderHeader();
+            renderAgentsBar();
+            renderChat();
+          } else {
+            selectAgent(targetId);
+          }
+        });
+      });
 
       // Initialize app
       loadState();
