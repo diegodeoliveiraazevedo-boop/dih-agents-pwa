@@ -7637,6 +7637,17 @@
           'ou cadastro/importação JSON na seção 📦 Compras da barra lateral).'
         );
 
+        blocks.push(
+          '\n[PRINTS DE COMPRAS E RASTREIO]:' +
+          '\nQuando o usuário enviar uma imagem/print de pedido ou compra (ex.: Shopee, Mercado Livre, Amazon, Kabum, AliExpress, Shein), ' +
+          'extraia automaticamente da imagem os dados visíveis: store (loja), item (produto), status (pendente, enviado, em_transito ou entregue), ' +
+          'trackingCode (código de rastreio, se houver) e eta (previsão de entrega, se houver). ' +
+          'NÃO invente campos que não estejam visíveis na imagem. ' +
+          'Em seguida, chame IMEDIATAMENTE a tool upsert_purchase para salvar no Firestore (purchases). ' +
+          'Se houver trackingCode, informe o link clicável de rastreio (https://t.17track.net/pt#nums=CODIGO ou Correios se terminar em BR). ' +
+          'Sempre avise de forma clara que a atualização automática em tempo real depende de uma API de rastreio externa (ou do envio de novos prints / webhook n8n/Make).'
+        );
+
         blocks.push(THEME_SYSTEM_INSTRUCTION);
         blocks.push(MAPS_SYSTEM_INSTRUCTION);
         return blocks.join('\n');
@@ -8049,7 +8060,15 @@
 
         if (name === 'upsert_purchase') {
           const saved = await upsertPurchaseRecord(args);
-          return { ok: true, purchase: saved };
+          return {
+            ok: true,
+            purchase: saved,
+            trackingUrl: buildTrackingUrl(saved.trackingCode, saved.orderUrl),
+            correiosUrl: saved.trackingCode && isCorreiosCode(saved.trackingCode)
+              ? 'https://rastreamento.correios.com.br/app/index.php'
+              : null,
+            aviso: 'Atualizações em tempo real dependem de uma API de rastreio externa ou do envio de novos prints.'
+          };
         }
 
         if (name === 'trigger_webhook') {
@@ -8255,7 +8274,7 @@
             systemPrompt: enrichedPrompt,
             contents,
             useWebSearch: useWeb,
-            enableTools: isDirector,
+            enableTools: true,
             onSources: (sources) => { groundingSources = sources; },
             signal: controller.signal
           });
@@ -10518,13 +10537,26 @@
         }
       }
 
+      function isCorreiosCode(code) {
+        return /^[A-Z]{2}\d{9}BR$/i.test(String(code || '').trim());
+      }
+
+      function buildTrackingUrl(trackingCode, orderUrl = '') {
+        const cleanUrl = String(orderUrl || '').trim();
+        if (cleanUrl) return cleanUrl;
+        const code = String(trackingCode || '').trim();
+        if (!code) return '';
+        return `https://t.17track.net/pt#nums=${encodeURIComponent(code)}`;
+      }
+
       async function upsertPurchaseRecord(input = {}) {
         const store = String(input.store || input.loja || 'Loja').trim();
         const item = String(input.item || input.produto || 'Pedido').trim();
         const status = normalizePurchaseStatus(input.status);
         const trackingCode = String(input.trackingCode || input.rastreio || '').trim();
         const eta = String(input.eta || input.previsao || '').trim();
-        const orderUrl = String(input.orderUrl || input.url || '').trim();
+        const rawOrderUrl = String(input.orderUrl || input.url || '').trim();
+        const orderUrl = buildTrackingUrl(trackingCode, rawOrderUrl);
 
         // Find existing by id, trackingCode, or store+item
         let existing = null;
@@ -10665,7 +10697,7 @@
           const actions = document.createElement('div');
           actions.className = 'purchase-actions';
 
-          const trackUrl = p.orderUrl || (p.trackingCode ? `https://www.google.com/search?q=${encodeURIComponent('rastreio ' + p.trackingCode)}` : '');
+          const trackUrl = buildTrackingUrl(p.trackingCode, p.orderUrl);
           if (trackUrl) {
             const link = document.createElement('a');
             link.className = 'btn btn-primary btn-sm';
@@ -10673,8 +10705,18 @@
             link.target = '_blank';
             link.rel = 'noopener noreferrer';
             link.style.textDecoration = 'none';
-            link.textContent = p.orderUrl ? 'Abrir rastreio / pedido' : 'Buscar rastreio';
+            link.textContent = p.trackingCode ? 'Rastrear (17TRACK)' : 'Abrir pedido';
             actions.appendChild(link);
+          }
+          if (p.trackingCode && isCorreiosCode(p.trackingCode)) {
+            const cLink = document.createElement('a');
+            cLink.className = 'btn btn-sm';
+            cLink.href = 'https://rastreamento.correios.com.br/app/index.php';
+            cLink.target = '_blank';
+            cLink.rel = 'noopener noreferrer';
+            cLink.style.textDecoration = 'none';
+            cLink.textContent = 'Correios';
+            actions.appendChild(cLink);
           }
 
           const editBtn = document.createElement('button');
