@@ -384,6 +384,25 @@
       color: var(--text);
     }
 
+    .sidebar-dept-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+      padding: 10px 8px 4px;
+    }
+
+    .sidebar-dept-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
     .sidebar-section-label {
       font-size: 11px;
       font-weight: 700;
@@ -3387,7 +3406,10 @@
         loggedIn: 'dih_agents_logged_in_v1',
         providers: 'dih_agents_providers_v1',
         integrations: 'dih_agents_integrations_v1',
-        webSearch: 'dih_agents_web_search_v1'
+        webSearch: 'dih_agents_web_search_v1',
+        departments: 'dih_agents_departments_v1',
+        globalMemory: 'dih_agents_global_memory_v1',
+        agentMemory: 'dih_agents_agent_memory_v1'
       };
 
       const FIREBASE_CONFIG = {
@@ -3631,6 +3653,11 @@
       let db = null;
       let unsubMeta = null;
       let unsubHistories = null;
+      let unsubDepartments = null;
+      let unsubGlobalMemory = null;
+      let departments = [];
+      let globalMemory = [];
+      let agentMemories = {};
       let metaPushTimer = null;
       let isApplyingRemote = false;
       let syncStatus = 'offline';
@@ -3867,6 +3894,18 @@
         }
         webSearchEnabled = localStorage.getItem(STORAGE_KEYS.webSearch) === 'true';
         try {
+          const savedDepts = JSON.parse(localStorage.getItem(STORAGE_KEYS.departments) || '[]');
+          departments = Array.isArray(savedDepts) ? savedDepts : [];
+        } catch { departments = []; }
+        try {
+          const savedGMem = JSON.parse(localStorage.getItem(STORAGE_KEYS.globalMemory) || '[]');
+          globalMemory = Array.isArray(savedGMem) ? savedGMem : [];
+        } catch { globalMemory = []; }
+        try {
+          const savedAMem = JSON.parse(localStorage.getItem(STORAGE_KEYS.agentMemory) || '{}');
+          agentMemories = savedAMem && typeof savedAMem === 'object' ? savedAMem : {};
+        } catch { agentMemories = {}; }
+        try {
           const savedDrive = JSON.parse(localStorage.getItem(STORAGE_KEYS.driveToken) || 'null');
           if (savedDrive && typeof savedDrive.token === 'string' && typeof savedDrive.expiresAt === 'number') {
             driveAccessToken = savedDrive.token;
@@ -3950,6 +3989,14 @@
         if (unsubHistories) {
           unsubHistories();
           unsubHistories = null;
+        }
+        if (unsubDepartments) {
+          unsubDepartments();
+          unsubDepartments = null;
+        }
+        if (unsubGlobalMemory) {
+          unsubGlobalMemory();
+          unsubGlobalMemory = null;
         }
         clearTimeout(metaPushTimer);
         setSyncStatus('offline');
@@ -4496,6 +4543,48 @@
             setSyncStatus('error');
           }
         );
+
+        unsubDepartments = rootDoc.collection('departments').onSnapshot(
+          (snap) => {
+            const list = [];
+            snap.forEach((doc) => {
+              const d = doc.data() || {};
+              if (d.name) {
+                list.push({
+                  id: doc.id,
+                  name: d.name,
+                  description: d.description || '',
+                  colorHex: isValidHex(d.colorHex) ? d.colorHex.toLowerCase() : '#7c5cff',
+                  updatedAt: d.updatedAt || 0
+                });
+              }
+            });
+            departments = list;
+            try { localStorage.setItem(STORAGE_KEYS.departments, JSON.stringify(departments)); } catch {}
+            renderAgentsBar();
+          },
+          (err) => console.warn('Erro no listener Firestore (departments):', err)
+        );
+
+        unsubGlobalMemory = rootDoc.collection('global_memory').onSnapshot(
+          (snap) => {
+            const list = [];
+            snap.forEach((doc) => {
+              const m = doc.data() || {};
+              if (m.key || m.content) {
+                list.push({
+                  id: doc.id,
+                  key: m.key || doc.id,
+                  content: m.content || '',
+                  updatedAt: m.updatedAt || 0
+                });
+              }
+            });
+            globalMemory = list;
+            try { localStorage.setItem(STORAGE_KEYS.globalMemory, JSON.stringify(globalMemory)); } catch {}
+          },
+          (err) => console.warn('Erro no listener Firestore (global_memory):', err)
+        );
       }
 
       // Theme helpers
@@ -4957,11 +5046,11 @@
           return;
         }
 
-        customAgents.forEach((agent) => {
+        const appendAgentRow = (agent) => {
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'sidebar-agent-item' + (agent.id === activeAgentId ? ' active' : '');
-          btn.style.setProperty('--chip-color', agent.color);
+          btn.style.setProperty('--chip-color', agent.color || '#7c5cff');
 
           const dot = document.createElement('span');
           dot.className = 'chip-dot';
@@ -4973,7 +5062,7 @@
           name.textContent = agent.name;
           const role = document.createElement('span');
           role.className = 'sidebar-agent-role';
-          role.textContent = agent.role || 'Agente personalizado';
+          role.textContent = agent.role || agent.department || 'Agente personalizado';
           meta.append(name, role);
 
           btn.append(dot, meta);
@@ -4988,7 +5077,38 @@
 
           btn.addEventListener('click', () => selectAgent(agent.id));
           el.sidebarAgentsList.appendChild(btn);
+        };
+
+        const grouped = new Map();
+        const ungrouped = [];
+        customAgents.forEach((a) => {
+          const deptName = (a.department || '').trim();
+          if (deptName) {
+            if (!grouped.has(deptName)) grouped.set(deptName, []);
+            grouped.get(deptName).push(a);
+          } else {
+            ungrouped.push(a);
+          }
         });
+
+        if (grouped.size === 0) {
+          ungrouped.forEach(appendAgentRow);
+        } else {
+          ungrouped.forEach(appendAgentRow);
+          grouped.forEach((deptAgents, deptName) => {
+            const deptRecord = departments.find((d) => d.name.toLowerCase() === deptName.toLowerCase());
+            const hdr = document.createElement('div');
+            hdr.className = 'sidebar-dept-header';
+            const dDot = document.createElement('span');
+            dDot.className = 'sidebar-dept-dot';
+            dDot.style.background = deptRecord?.colorHex || 'var(--accent)';
+            const dLbl = document.createElement('span');
+            dLbl.textContent = deptName;
+            hdr.append(dDot, dLbl);
+            el.sidebarAgentsList.appendChild(hdr);
+            deptAgents.forEach(appendAgentRow);
+          });
+        }
       }
 
       function isMobileViewport() {
@@ -5922,66 +6042,94 @@
         return contents;
       }
 
-      async function callGemini({ systemPrompt, contents, temperature = 0.7, jsonMode = false, useWebSearch = false, onSources = null }) {
+      async function callGemini({ systemPrompt, contents, temperature = 0.7, jsonMode = false, useWebSearch = false, onSources = null, enableTools = false }) {
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+        let workingContents = contents.map((c) => ({ ...c, parts: [...(c.parts || [])] }));
+        const maxLoops = (enableTools && !jsonMode && !useWebSearch) ? 4 : 1;
 
-        const body = {
-          system_instruction: {
-            parts: [{ text: systemPrompt }]
-          },
-          contents,
-          generationConfig: {
-            temperature
-          }
-        };
-
-        if (jsonMode) {
-          body.generationConfig.responseMimeType = 'application/json';
-        } else if (useWebSearch) {
-          body.tools = [{ google_search: {} }];
-        }
-
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body)
-        });
-
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          const msg = data?.error?.message || `Erro HTTP ${res.status} na API do Gemini.`;
-          throw new Error(msg);
-        }
-
-        const candidate = data?.candidates?.[0];
-        const text = candidate?.content?.parts
-          ?.map((p) => p.text || '')
-          .join('')
-          .trim();
-
-        if (!text) {
-          const reason = candidate?.finishReason || 'sem conteúdo';
-          throw new Error(`Resposta vazia do modelo (${reason}).`);
-        }
-
-        // Extract grounding sources if returned
-        if (onSources && candidate?.groundingMetadata?.groundingChunks) {
-          const seen = new Set();
-          const sources = [];
-          candidate.groundingMetadata.groundingChunks.forEach((chunk) => {
-            const uri = chunk?.web?.uri;
-            if (!uri || seen.has(uri)) return;
-            seen.add(uri);
-            let title = chunk?.web?.title || '';
-            if (!title) {
-              try { title = new URL(uri).hostname; } catch { title = uri; }
+        for (let step = 0; step < maxLoops; step++) {
+          const body = {
+            system_instruction: {
+              parts: [{ text: systemPrompt }]
+            },
+            contents: workingContents,
+            generationConfig: {
+              temperature
             }
-            sources.push({ uri, title });
-          });
-          if (sources.length > 0) onSources(sources);
-        }
+          };
 
-        return text;
+          if (jsonMode) {
+            body.generationConfig.responseMimeType = 'application/json';
+          } else if (useWebSearch) {
+            body.tools = [{ google_search: {} }];
+          } else if (enableTools) {
+            body.tools = [{ functionDeclarations: DIH_TOOLS_DECLARATIONS }];
+          }
+
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          });
+
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const msg = data?.error?.message || `Erro HTTP ${res.status} na API do Gemini.`;
+            throw new Error(msg);
+          }
+
+          const candidate = data?.candidates?.[0];
+          const parts = candidate?.content?.parts || [];
+
+          // Extract grounding sources if returned
+          if (onSources && candidate?.groundingMetadata?.groundingChunks) {
+            const seen = new Set();
+            const sources = [];
+            candidate.groundingMetadata.groundingChunks.forEach((chunk) => {
+              const uri = chunk?.web?.uri;
+              if (!uri || seen.has(uri)) return;
+              seen.add(uri);
+              let title = chunk?.web?.title || '';
+              if (!title) {
+                try { title = new URL(uri).hostname; } catch { title = uri; }
+              }
+              sources.push({ uri, title });
+            });
+            if (sources.length > 0) onSources(sources);
+          }
+
+          const functionCalls = parts.filter((p) => p.functionCall && p.functionCall.name);
+          if (functionCalls.length > 0 && enableTools && !jsonMode && !useWebSearch && step < maxLoops - 1) {
+            workingContents.push({ role: 'model', parts });
+            const toolResponses = await Promise.all(
+              functionCalls.map(async (p) => {
+                const fc = p.functionCall;
+                updateTypingLabel(`⚙️ Executando ${fc.name}...`);
+                const result = await executeDihTool(fc.name, fc.args || {});
+                return {
+                  functionResponse: {
+                    name: fc.name,
+                    response: { result }
+                  }
+                };
+              })
+            );
+            workingContents.push({ role: 'user', parts: toolResponses });
+            continue;
+          }
+
+          const text = parts
+            .map((p) => p.text || '')
+            .join('')
+            .trim();
+
+          if (!text) {
+            const reason = candidate?.finishReason || 'sem conteúdo';
+            throw new Error(`Resposta vazia do modelo (${reason}).`);
+          }
+          return text;
+        }
+        throw new Error('Limite de chamadas de ferramentas excedido.');
       }
 
       function convertContentsToOpenAIMessages(systemPrompt, contents) {
@@ -6026,7 +6174,7 @@
         return messages;
       }
 
-      async function callOpenAICompatible({ systemPrompt, contents, temperature = 0.7 }) {
+      async function callOpenAICompatible({ systemPrompt, contents, temperature = 0.7, enableTools = false }) {
         const endpointBase = cleanBaseUrl(baseUrl || PROVIDER_META[activeProvider]?.baseUrl || '');
         if (!endpointBase) {
           throw new Error('URL Base (Endpoint) não configurada.');
@@ -6041,31 +6189,73 @@
           headers['X-Title'] = 'Dih Agents';
         }
 
-        const res = await fetch(`${endpointBase}/chat/completions`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            model,
-            messages: convertContentsToOpenAIMessages(systemPrompt, contents),
-            temperature
-          })
-        });
+        const messages = convertContentsToOpenAIMessages(systemPrompt, contents);
+        const tools = enableTools ? toOpenAIToolsFormat() : null;
+        const maxLoops = enableTools ? 4 : 1;
 
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          const msg = data?.error?.message || data?.message || `Erro HTTP ${res.status} na API (${activeProvider}).`;
-          throw new Error(msg);
+        for (let step = 0; step < maxLoops; step++) {
+          const payload = { model, messages, temperature };
+          if (tools && step < maxLoops - 1) {
+            payload.tools = tools;
+          }
+
+          let res = await fetch(`${endpointBase}/chat/completions`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(payload)
+          });
+
+          let data = await res.json().catch(() => ({}));
+          // Fallback gracefully if a local/free model rejects tool schemas
+          if (!res.ok && payload.tools && res.status === 400) {
+            delete payload.tools;
+            res = await fetch(`${endpointBase}/chat/completions`, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify(payload)
+            });
+            data = await res.json().catch(() => ({}));
+          }
+
+          if (!res.ok) {
+            const msg = data?.error?.message || data?.message || `Erro HTTP ${res.status} na API (${activeProvider}).`;
+            throw new Error(msg);
+          }
+
+          const message = data?.choices?.[0]?.message || {};
+          const toolCalls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
+
+          if (toolCalls.length > 0 && enableTools && step < maxLoops - 1) {
+            messages.push(message);
+            const toolResults = await Promise.all(
+              toolCalls.map(async (tc) => {
+                const fnName = tc?.function?.name || '';
+                let fnArgs = {};
+                try { fnArgs = JSON.parse(tc?.function?.arguments || '{}'); } catch {}
+                updateTypingLabel(`⚙️ Executando ${fnName}...`);
+                const result = await executeDihTool(fnName, fnArgs);
+                return {
+                  role: 'tool',
+                  tool_call_id: tc.id,
+                  content: JSON.stringify(result)
+                };
+              })
+            );
+            toolResults.forEach((tr) => messages.push(tr));
+            continue;
+          }
+
+          const content = message.content;
+          const replyText = Array.isArray(content)
+            ? content.map((c) => c.text || '').join('').trim()
+            : String(content || '').trim();
+
+          if (!replyText) {
+            throw new Error('Resposta vazia do modelo.');
+          }
+          return replyText;
         }
-
-        const content = data?.choices?.[0]?.message?.content;
-        const replyText = Array.isArray(content)
-          ? content.map((c) => c.text || '').join('').trim()
-          : String(content || '').trim();
-
-        if (!replyText) {
-          throw new Error('Resposta vazia do modelo.');
-        }
-        return replyText;
+        throw new Error('Limite de chamadas de ferramentas excedido.');
       }
 
       async function callAI(params) {
@@ -6158,6 +6348,426 @@
       function removeTyping() {
         const node = document.getElementById('typingIndicator');
         if (node) node.remove();
+      }
+
+      // === Dih Director Tools (Function Calling + Firestore Memory + Parallel Execution) ===
+      const DIH_TOOLS_DECLARATIONS = [
+        {
+          name: 'create_department',
+          description: 'Cria um novo departamento organizacional no Firestore para agrupar agentes na barra lateral MEUS AGENTES.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              name: { type: 'STRING', description: 'Nome do departamento (ex: Finanças, Operações, Tech).' },
+              description: { type: 'STRING', description: 'Descrição curta da função do departamento.' },
+              colorHex: { type: 'STRING', description: 'Cor hexadecimal #RRGGBB (ex: #10b981).' }
+            },
+            required: ['name']
+          }
+        },
+        {
+          name: 'create_agent',
+          description: 'Cria um novo agente especialista real no Firestore e atualiza a barra lateral MEUS AGENTES em tempo real.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              name: { type: 'STRING', description: 'Nome curto do agente.' },
+              department: { type: 'STRING', description: 'Nome do departamento (opcional).' },
+              role: { type: 'STRING', description: 'Papel ou área de atuação resumida.' },
+              systemPrompt: { type: 'STRING', description: 'Instrução de sistema detalhada do agente.' },
+              colorHex: { type: 'STRING', description: 'Cor hexadecimal #RRGGBB do agente.' },
+              tools: {
+                type: 'ARRAY',
+                items: { type: 'STRING' },
+                description: 'Lista de ferramentas/integrações permitidas (ex: gmail, calendar, drive, web, webhook).'
+              }
+            },
+            required: ['name', 'systemPrompt']
+          }
+        },
+        {
+          name: 'save_memory',
+          description: 'Salva uma memória permanente no Firestore: global (compartilhada com todos os agentes) ou exclusiva de um agente.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              scope: { type: 'STRING', description: 'Use "global" para contexto geral do usuário ou "agent" para memória exclusiva de um agente.' },
+              agentId: { type: 'STRING', description: 'ID do agente quando scope for "agent".' },
+              key: { type: 'STRING', description: 'Chave curta identificador da memória (ex: perfil_pc, meta_mensal, preferencia_tom).' },
+              content: { type: 'STRING', description: 'Fato, preferência ou instrução permanente a ser memorizada.' }
+            },
+            required: ['scope', 'key', 'content']
+          }
+        },
+        {
+          name: 'delegate_parallel',
+          description: 'Aciona 2 ou mais agentes simultaneamente em paralelo via Promise.all, salva status (trabalhando/concluido) e respostas no Firestore e devolve os resultados para o Dih consolidar.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              tasks: {
+                type: 'ARRAY',
+                description: 'Lista de tarefas paralelas (mínimo 1, ideal 2 ou mais).',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    agentId: { type: 'STRING', description: 'ID ou nome do agente destino.' },
+                    prompt: { type: 'STRING', description: 'Tarefa clara enviada ao agente.' }
+                  },
+                  required: ['agentId', 'prompt']
+                }
+              }
+            },
+            required: ['tasks']
+          }
+        },
+        {
+          name: 'trigger_webhook',
+          description: 'Dispara um payload JSON via POST para um webhook externo (n8n, Discord, Zapier, WhatsApp, Instagram) configurado em Apps & Integrações.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              integrationId: { type: 'STRING', description: 'ID da integração configurada: "automation", "whatsapp" ou "instagram".' },
+              event: { type: 'STRING', description: 'Nome do evento (ex: alerta, resumo_diario, tarefa_concluida).' },
+              payload: { type: 'OBJECT', description: 'Dados JSON a serem enviados no corpo da requisição.' }
+            },
+            required: ['integrationId', 'payload']
+          }
+        }
+      ];
+
+      function toOpenAIToolsFormat() {
+        const convertSchema = (schema) => {
+          if (!schema || typeof schema !== 'object') return schema;
+          const out = { ...schema };
+          if (out.type) out.type = String(out.type).toLowerCase();
+          if (out.properties) {
+            const p = {};
+            Object.entries(out.properties).forEach(([k, v]) => { p[k] = convertSchema(v); });
+            out.properties = p;
+          }
+          if (out.items) out.items = convertSchema(out.items);
+          return out;
+        };
+        return DIH_TOOLS_DECLARATIONS.map((fn) => ({
+          type: 'function',
+          function: {
+            name: fn.name,
+            description: fn.description,
+            parameters: convertSchema(fn.parameters)
+          }
+        }));
+      }
+
+      function saveDepartmentsLocal() {
+        try { localStorage.setItem(STORAGE_KEYS.departments, JSON.stringify(departments)); } catch {}
+      }
+
+      function saveGlobalMemoryLocal() {
+        try { localStorage.setItem(STORAGE_KEYS.globalMemory, JSON.stringify(globalMemory)); } catch {}
+      }
+
+      function saveAgentMemoryLocal() {
+        try { localStorage.setItem(STORAGE_KEYS.agentMemory, JSON.stringify(agentMemories)); } catch {}
+      }
+
+      async function loadAgentMemory(agentId) {
+        if (!agentId || agentId === HOME_CHAT_ID) return [];
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            const snap = await db
+              .collection(FIRESTORE_COLLECTION)
+              .doc(syncId)
+              .collection('agents')
+              .doc(agentId)
+              .collection('memory')
+              .get();
+            const list = [];
+            snap.forEach((doc) => {
+              const d = doc.data() || {};
+              if (d.key || d.content) {
+                list.push({ id: doc.id, key: d.key || doc.id, content: d.content || '', updatedAt: d.updatedAt || 0 });
+              }
+            });
+            agentMemories[agentId] = list;
+            saveAgentMemoryLocal();
+            return list;
+          } catch (err) {
+            console.warn('Falha ao carregar memória do agente:', err);
+          }
+        }
+        return Array.isArray(agentMemories[agentId]) ? agentMemories[agentId] : [];
+      }
+
+      async function buildEnrichedSystemPrompt(targetAgent, { includeDihToolsGuide = true } = {}) {
+        const base = (targetAgent && targetAgent.systemPrompt) || DEFAULT_AGENTS[0].systemPrompt;
+        const blocks = [base];
+
+        // 1. Global memory
+        if (globalMemory.length > 0) {
+          const gLines = globalMemory.map((m) => `- ${m.key}: ${m.content}`).join('\n');
+          blocks.push(`\n[Memória Global do Usuário]:\n${gLines}`);
+        }
+
+        // 2. Exclusive agent memory
+        if (targetAgent && targetAgent.id && targetAgent.id !== HOME_CHAT_ID) {
+          const aMem = await loadAgentMemory(targetAgent.id);
+          if (aMem.length > 0) {
+            const aLines = aMem.map((m) => `- ${m.key}: ${m.content}`).join('\n');
+            blocks.push(`\n[Memória Exclusiva de ${targetAgent.name}]:\n${aLines}`);
+          }
+        }
+
+        // 3. Updated list of active departments & agents
+        const activeAgents = getSidebarAgents();
+        if (activeAgents.length > 0 || departments.length > 0) {
+          const deptList = departments.map((d) => `${d.name}${d.description ? ' (' + d.description + ')' : ''}`).join(', ');
+          const agentList = activeAgents
+            .map((a) => `- id="${a.id}" | ${a.name}${a.department ? ' [' + a.department + ']' : ''}: ${a.role || 'especialista'}`)
+            .join('\n');
+          blocks.push(`\n[Equipe Atual]:${deptList ? '\nDepartamentos: ' + deptList : ''}\nAgentes ativos:\n${agentList || '(nenhum)'}`);
+        }
+
+        // 4. Active integrations (NO secret tokens!)
+        const activeInts = [];
+        if (isDriveTokenValid()) activeInts.push('Google OAuth conectado (Drive, Gmail, Agenda/Meet, Planilhas, Docs, Apresentações, Contatos, YouTube, Sala de Aula)');
+        ['github', 'spotify', 'whatsapp', 'instagram', 'automation'].forEach((id) => {
+          if (isThirdPartyConfigured(id)) activeInts.push(id);
+        });
+        blocks.push(`\n[Integrações Ativas]: ${activeInts.length > 0 ? activeInts.join(', ') : 'nenhuma configurada ainda'}`);
+
+        // 5. Dih Function Calling guidance
+        if (includeDihToolsGuide) {
+          blocks.push(
+            '\n[Ferramentas Disponíveis (Function Calling)]:' +
+            '\nVocê tem acesso real às tools create_department, create_agent, save_memory, delegate_parallel e trigger_webhook.' +
+            '\nUse create_agent / create_department quando o usuário pedir para criar agentes ou departamentos.' +
+            '\nUse save_memory quando o usuário pedir para lembrar algo permanentemente (ou revelar uma preferência/contexto duradouro).' +
+            '\nUse delegate_parallel quando a tarefa envolver 2 ou mais agentes especializados em paralelo.' +
+            '\nUse trigger_webhook quando o usuário pedir para acionar uma automação externa (n8n, Discord, Zapier, WhatsApp, Instagram).'
+          );
+        }
+
+        blocks.push(THEME_SYSTEM_INSTRUCTION);
+        blocks.push(MAPS_SYSTEM_INSTRUCTION);
+        return blocks.join('\n');
+      }
+
+      async function executeDihTool(name, rawArgs = {}) {
+        const args = rawArgs && typeof rawArgs === 'object' ? rawArgs : {};
+
+        if (name === 'create_department') {
+          const deptName = String(args.name || '').trim();
+          if (!deptName) return { ok: false, error: 'Nome do departamento obrigatório.' };
+          const id = normalizeSyncId(deptName) || `dept-${Date.now()}`;
+          const record = {
+            id,
+            name: deptName,
+            description: String(args.description || '').trim(),
+            colorHex: isValidHex(args.colorHex) ? args.colorHex.toLowerCase() : theme.accent,
+            updatedAt: Date.now(),
+            clientId: CLIENT_ID
+          };
+          const idx = departments.findIndex((d) => d.id === id);
+          if (idx >= 0) departments[idx] = record;
+          else departments.push(record);
+          saveDepartmentsLocal();
+
+          if (syncId && initFirebase() && navigator.onLine) {
+            await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('departments').doc(id).set(record, { merge: true });
+          }
+          renderAgentsBar();
+          showToast(`Departamento "${deptName}" criado!`);
+          return { ok: true, department: { id, name: deptName, colorHex: record.colorHex } };
+        }
+
+        if (name === 'create_agent') {
+          const agentName = String(args.name || '').trim();
+          const sysPrompt = String(args.systemPrompt || '').trim();
+          if (!agentName || !sysPrompt) return { ok: false, error: 'name e systemPrompt são obrigatórios.' };
+          const id = slugifyId(agentName);
+          const deptName = String(args.department || '').trim();
+          const color = isValidHex(args.colorHex) ? args.colorHex.toLowerCase() : COLOR_PRESETS[agents.length % COLOR_PRESETS.length];
+          const newAgent = {
+            id,
+            name: agentName,
+            department: deptName,
+            role: String(args.role || deptName || 'Especialista criado pelo Dih').trim(),
+            color,
+            systemPrompt: sysPrompt,
+            tools: Array.isArray(args.tools) ? args.tools.map((t) => String(t)) : [],
+            isCustom: true
+          };
+
+          if (deptName && !departments.some((d) => d.name.toLowerCase() === deptName.toLowerCase())) {
+            await executeDihTool('create_department', { name: deptName, colorHex: color });
+          }
+
+          agents.push(newAgent);
+          saveAgents();
+          if (syncId && initFirebase() && navigator.onLine) {
+            await pushMetaToCloud();
+          }
+          renderAgentsBar();
+          showToast(`Agente "${agentName}" criado!`);
+          return { ok: true, agent: { id, name: agentName, department: deptName, color } };
+        }
+
+        if (name === 'save_memory') {
+          const scope = String(args.scope || 'global').toLowerCase() === 'agent' ? 'agent' : 'global';
+          const memKey = String(args.key || '').trim();
+          const content = String(args.content || '').trim();
+          if (!memKey || !content) return { ok: false, error: 'key e content são obrigatórios.' };
+          const docId = normalizeSyncId(memKey) || `mem-${Date.now()}`;
+          const record = { id: docId, key: memKey, content, updatedAt: Date.now(), clientId: CLIENT_ID };
+
+          if (scope === 'agent') {
+            const targetId = String(args.agentId || activeAgentId || '').trim();
+            if (!targetId || targetId === HOME_CHAT_ID) {
+              return { ok: false, error: 'Informe um agentId válido para memória exclusiva.' };
+            }
+            if (!Array.isArray(agentMemories[targetId])) agentMemories[targetId] = [];
+            const idx = agentMemories[targetId].findIndex((m) => m.id === docId);
+            if (idx >= 0) agentMemories[targetId][idx] = record;
+            else agentMemories[targetId].push(record);
+            saveAgentMemoryLocal();
+
+            if (syncId && initFirebase() && navigator.onLine) {
+              await db
+                .collection(FIRESTORE_COLLECTION)
+                .doc(syncId)
+                .collection('agents')
+                .doc(targetId)
+                .collection('memory')
+                .doc(docId)
+                .set({ ...record, agentId: targetId }, { merge: true });
+            }
+            showToast(`Memória salva para ${getAgent(targetId)?.name || targetId}`);
+            return { ok: true, scope: 'agent', agentId: targetId, key: memKey };
+          } else {
+            const idx = globalMemory.findIndex((m) => m.id === docId);
+            if (idx >= 0) globalMemory[idx] = record;
+            else globalMemory.push(record);
+            saveGlobalMemoryLocal();
+
+            if (syncId && initFirebase() && navigator.onLine) {
+              await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('global_memory').doc(docId).set(record, { merge: true });
+            }
+            showToast(`Memória global salva: ${memKey}`);
+            return { ok: true, scope: 'global', key: memKey };
+          }
+        }
+
+        if (name === 'delegate_parallel') {
+          const tasks = Array.isArray(args.tasks) ? args.tasks : [];
+          if (tasks.length === 0) return { ok: false, error: 'Lista de tasks vazia.' };
+
+          const runId = `run-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+          const runRef = (syncId && initFirebase() && navigator.onLine)
+            ? db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('parallel_tasks').doc(runId)
+            : null;
+
+          const stateTasks = tasks.map((t) => {
+            const q = String(t.agentId || '').trim().toLowerCase();
+            const found = agents.find((a) => a.id.toLowerCase() === q || a.name.toLowerCase() === q) || getAgent(q);
+            return {
+              agentId: found ? found.id : q,
+              agentName: found ? found.name : q,
+              prompt: String(t.prompt || '').trim(),
+              status: 'trabalhando',
+              response: '',
+              error: ''
+            };
+          });
+
+          const persistRun = async (overallStatus) => {
+            if (!runRef) return;
+            try {
+              await runRef.set({
+                id: runId,
+                status: overallStatus,
+                tasks: stateTasks,
+                updatedAt: Date.now(),
+                clientId: CLIENT_ID
+              }, { merge: true });
+            } catch (err) {
+              console.warn('Erro ao salvar status paralelo no Firestore:', err);
+            }
+          };
+
+          await persistRun('trabalhando');
+          updateTypingLabel(`⚡ Executando ${stateTasks.length} agentes em paralelo...`);
+
+          const results = await Promise.all(
+            stateTasks.map(async (task) => {
+              const target = agents.find((a) => a.id === task.agentId);
+              if (!target) {
+                task.status = 'erro';
+                task.error = `Agente "${task.agentId}" não encontrado.`;
+                return task;
+              }
+              try {
+                const enrichedPrompt = await buildEnrichedSystemPrompt(target, { includeDihToolsGuide: false });
+                const reply = await callAI({
+                  systemPrompt: enrichedPrompt,
+                  contents: [{ role: 'user', parts: [{ text: task.prompt }] }],
+                  enableTools: false
+                });
+                task.status = 'concluido';
+                task.response = reply;
+
+                // Record task and answer in the target agent's history
+                if (!Array.isArray(histories[target.id])) histories[target.id] = [];
+                histories[target.id].push(
+                  { role: 'user', text: task.prompt, ts: Date.now(), forwardedFrom: 'Dih (Paralelo)' },
+                  { role: 'assistant', text: reply, ts: Date.now(), agentName: target.name }
+                );
+                saveHistories(target.id);
+              } catch (err) {
+                task.status = 'erro';
+                task.error = err.message || 'Falha ao executar agente.';
+              }
+              await persistRun('trabalhando');
+              return task;
+            })
+          );
+
+          await persistRun('concluido');
+          renderAgentsBar();
+          showToast(`${results.filter((r) => r.status === 'concluido').length}/${results.length} agentes concluíram em paralelo!`);
+          return {
+            ok: true,
+            runId,
+            status: 'concluido',
+            results: results.map((r) => ({
+              agentId: r.agentId,
+              agentName: r.agentName,
+              status: r.status,
+              response: r.response || r.error
+            }))
+          };
+        }
+
+        if (name === 'trigger_webhook') {
+          const intId = String(args.integrationId || 'automation').trim().toLowerCase();
+          const eventName = String(args.event || 'dih_action').trim();
+          const payload = {
+            source: 'dih-agents-pwa',
+            integration: intId,
+            event: eventName,
+            timestamp: new Date().toISOString(),
+            data: args.payload || {}
+          };
+          try {
+            const res = await DihApps.triggerWebhook(intId, payload);
+            showToast(`Webhook "${intId}" enviado (HTTP ${res.status})`);
+            return { ok: res.ok, status: res.status, integrationId: intId, event: eventName };
+          } catch (err) {
+            return { ok: false, error: err.message || 'Falha ao disparar webhook.' };
+          }
+        }
+
+        return { ok: false, error: `Ferramenta desconhecida: ${name}` };
       }
 
       const MAPS_SYSTEM_INSTRUCTION = [
@@ -6304,25 +6914,14 @@
         renderAgentsBar();
         renderChat();
 
-        const hasSpecialists = getSidebarAgents().length > 0;
-        const isDihRouter = (isHomeChat || currentAgent.id === 'dih') && hasSpecialists;
-        showTyping(isDihRouter ? 'Dih escolhendo o melhor especialista...' : `${currentAgent.name} pensando...`);
+        const isDirector = isHomeChat || currentAgent.id === 'dih';
+        showTyping(isDirector ? 'Dih pensando...' : `${currentAgent.name} pensando...`);
 
         try {
-          let responder = currentAgent;
-          let routedFrom = null;
-          let routedToId = null;
-          let routedToName = null;
-
-          if (isDihRouter) {
-            responder = await routeWithDih(text, history.slice(0, -1), attachmentsMeta);
-            if (responder && responder.id !== 'dih') {
-              routedFrom = 'Dih';
-              routedToId = responder.id;
-              routedToName = responder.name;
-              updateTypingLabel(`Dih → ${responder.name} respondendo...`);
-            }
-          }
+          const responder = currentAgent;
+          const routedFrom = null;
+          const routedToId = null;
+          const routedToName = null;
 
           const contents = buildContentsFromHistory(history, currentUserParts);
           let groundingSources = [];
@@ -6331,10 +6930,12 @@
             updateTypingLabel('🌐 Pesquisando na internet...');
           }
 
+          const enrichedPrompt = await buildEnrichedSystemPrompt(responder, { includeDihToolsGuide: isDirector });
           const rawReply = await callAI({
-            systemPrompt: `${responder.systemPrompt || currentAgent.systemPrompt}${THEME_SYSTEM_INSTRUCTION}${MAPS_SYSTEM_INSTRUCTION}`,
+            systemPrompt: enrichedPrompt,
             contents,
             useWebSearch: useWeb,
+            enableTools: isDirector,
             onSources: (sources) => { groundingSources = sources; }
           });
 
@@ -7120,6 +7721,11 @@
           id: 'instagram', name: 'Instagram', icon: '📸', desc: 'Meta Graph / Webhook',
           label1: 'URL do Webhook ou Token Graph', placeholder1: 'https://... ou EAAG...', type1: 'password',
           label2: 'URL Webhook alternativa (opcional)', placeholder2: 'https://hook.n8n.cloud/...'
+        },
+        {
+          id: 'automation', name: 'Automação / Webhook', icon: '⚡', desc: 'n8n, Discord, Zapier',
+          label1: 'URL do Webhook (POST JSON)', placeholder1: 'https://discord.com/api/webhooks/... ou n8n', type1: 'text',
+          label2: 'Bearer / Secret (opcional)', placeholder2: 'Opcional'
         }
       ];
 
@@ -7406,7 +8012,7 @@
             throw new Error(`Configure uma URL de webhook válida (https://...) para ${appId}.`);
           }
           const headers = { 'Content-Type': 'application/json' };
-          if (appId === 'whatsapp' && cfg.value2 && cfg.value2.trim()) {
+          if ((appId === 'whatsapp' || appId === 'automation') && cfg.value2 && cfg.value2.trim()) {
             headers.Authorization = `Bearer ${cfg.value2.trim()}`;
           }
           const res = await fetch(webhookUrl, {
@@ -7484,7 +8090,7 @@
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
             showIntegrationOutput(`Conectado como: ${data.display_name || data.id}`);
-          } else if (editingIntegrationId === 'whatsapp' || editingIntegrationId === 'instagram') {
+          } else if (editingIntegrationId === 'whatsapp' || editingIntegrationId === 'instagram' || editingIntegrationId === 'automation') {
             const res = await DihApps.triggerWebhook(editingIntegrationId, {
               source: 'dih-agents-pwa',
               integration: editingIntegrationId,
@@ -7956,10 +8562,12 @@
           const useWeb = webSearchEnabled && activeProvider === 'gemini';
           if (useWeb) updateTypingLabel('🌐 Pesquisando na internet...');
 
+          const enrichedResendPrompt = await buildEnrichedSystemPrompt(responder, { includeDihToolsGuide: true });
           const rawReply = await callAI({
-            systemPrompt: `${responder.systemPrompt || currentAgent.systemPrompt}${THEME_SYSTEM_INSTRUCTION}${MAPS_SYSTEM_INSTRUCTION}`,
+            systemPrompt: enrichedResendPrompt,
             contents,
             useWebSearch: useWeb,
+            enableTools: true,
             onSources: (sources) => { groundingSources = sources; }
           });
 
