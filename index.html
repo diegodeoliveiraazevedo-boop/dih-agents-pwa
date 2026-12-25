@@ -81,25 +81,589 @@
       color: inherit;
     }
 
-    .app {
+    /* Login Screen */
+    .login-screen {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: calc(20px + var(--safe-top)) calc(20px + var(--safe-right)) calc(20px + var(--safe-bottom)) calc(20px + var(--safe-left));
+      background:
+        radial-gradient(circle at 20% 20%, var(--accent-soft), transparent 46%),
+        radial-gradient(circle at 80% 80%, var(--accent-soft), transparent 44%),
+        var(--bg);
+      z-index: 300;
+    }
+
+    .login-screen.open {
+      display: flex;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 390px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 24px;
+      padding: 28px 24px 24px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
       display: flex;
       flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 14px;
+      animation: sheetUp 0.22s ease-out;
+    }
+
+    .login-logo {
+      width: 62px;
+      height: 62px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-grad-end) 100%);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      box-shadow: 0 12px 30px var(--accent-soft);
+    }
+
+    .login-title {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 750;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .login-sub {
+      margin: -6px 0 4px;
+      font-size: 13.5px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .login-google-btn {
+      width: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--accent);
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-grad-end) 100%);
+      color: #fff;
+      font-size: 14.5px;
+      font-weight: 650;
+      cursor: pointer;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+    }
+
+    .login-google-btn:hover {
+      opacity: 0.94;
+    }
+
+    .login-google-btn:active {
+      transform: scale(0.98);
+    }
+
+    .login-secondary-toggle {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 550;
+      cursor: pointer;
+      padding: 6px 10px;
+      border-radius: 10px;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+
+    .login-secondary-toggle:hover {
+      color: var(--text);
+      background: var(--subtle-fill);
+    }
+
+    .login-sync-panel {
+      width: 100%;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      text-align: left;
+    }
+
+    .login-sync-panel.open {
+      display: flex;
+    }
+
+    .login-sync-panel input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+
+    .login-sync-panel input:focus {
+      border-color: var(--accent);
+    }
+
+    .login-hint {
+      font-size: 11.5px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    /* App Shell with Collapsible Left Sidebar */
+    .app {
+      display: flex;
+      flex-direction: row;
       height: 100dvh;
       height: 100vh;
       height: 100dvh;
       width: 100%;
-      max-width: 960px;
-      margin: 0 auto;
       background: var(--bg);
       position: relative;
+      overflow: hidden;
     }
 
-    @media (min-width: 961px) {
-      .app {
-        border-left: 1px solid var(--border);
-        border-right: 1px solid var(--border);
-        box-shadow: 0 0 80px rgba(0, 0, 0, 0.55);
+    .app.locked {
+      display: none;
+    }
+
+    .sidebar-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 6, 10, 0.56);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      z-index: 40;
+      display: none;
+    }
+
+    .sidebar-backdrop.open {
+      display: block;
+    }
+
+    .sidebar {
+      width: 268px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      z-index: 50;
+      transition: transform 0.22s ease, width 0.22s ease, margin-left 0.22s ease;
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+      padding-left: var(--safe-left);
+    }
+
+    @media (max-width: 819px) {
+      .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        transform: translateX(-100%);
+        box-shadow: 12px 0 40px rgba(0, 0, 0, 0.45);
       }
+
+      .sidebar.open {
+        transform: translateX(0);
+      }
+    }
+
+    @media (min-width: 820px) {
+      .sidebar.collapsed {
+        margin-left: -268px;
+      }
+      .sidebar-backdrop {
+        display: none !important;
+      }
+    }
+
+    .sidebar-header {
+      padding: 14px 14px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .sidebar-brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sidebar-brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 700;
+      font-size: 15.5px;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+
+    .sidebar-brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-grad-end) 100%);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .sidebar-new-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px dashed var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent-badge-text);
+      font-size: 13.5px;
+      font-weight: 650;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .sidebar-new-btn:hover {
+      background: var(--accent);
+      color: #fff;
+      border-style: solid;
+    }
+
+    .sidebar-home-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      font-weight: 550;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.14s ease;
+    }
+
+    .sidebar-home-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text);
+    }
+
+    .sidebar-home-btn.active {
+      background: var(--bg-surface);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .sidebar-section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+      padding: 12px 14px 6px;
+      flex-shrink: 0;
+    }
+
+    .sidebar-agents-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 10px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .sidebar-agents-list::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .sidebar-agents-list::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 3px;
+    }
+
+    .sidebar-agent-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      font-weight: 550;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.14s ease;
+    }
+
+    .sidebar-agent-item:hover {
+      background: var(--bg-hover);
+      color: var(--text);
+    }
+
+    .sidebar-agent-item.active {
+      background: var(--accent-soft);
+      border-color: var(--chip-color, var(--accent));
+      color: var(--text);
+    }
+
+    .sidebar-agent-meta {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sidebar-agent-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 600;
+    }
+
+    .sidebar-agent-role {
+      font-size: 11px;
+      color: var(--text-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sidebar-empty {
+      padding: 16px 12px;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--text-dim);
+      line-height: 1.45;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      margin: 4px 4px 0;
+    }
+
+    .sidebar-footer {
+      border-top: 1px solid var(--border);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .sidebar-footer-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 11px;
+      border-radius: 11px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      font-weight: 550;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .sidebar-footer-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text);
+    }
+
+    .sidebar-footer-btn .left-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .sidebar-footer-btn.subtle-logout {
+      font-size: 12.5px;
+      color: var(--text-dim);
+      padding: 7px 11px;
+    }
+
+    .sidebar-footer-btn.subtle-logout:hover {
+      color: var(--danger);
+      background: var(--danger-soft);
+    }
+
+    .main-pane {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      position: relative;
+      background: var(--bg);
+    }
+
+    .composer-inner {
+      width: 100%;
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    .chat-area .msg-row,
+    .chat-area .empty-state,
+    .chat-area .typing-row {
+      width: 100%;
+      max-width: 860px;
+    }
+
+    .chat-area {
+      align-items: center;
+    }
+
+    .chat-area .msg-row {
+      max-width: min(860px, 92%);
+    }
+
+    @media (min-width: 820px) {
+      .chat-area .msg-row.user,
+      .chat-area .msg-row.assistant {
+        max-width: 780px;
+      }
+      .chat-area .msg-row.user {
+        align-self: center;
+      }
+      .chat-area .msg-row.assistant {
+        align-self: center;
+      }
+    }
+
+    /* 3-Tab Settings Modal */
+    .modal.modal-settings {
+      display: flex;
+      flex-direction: column;
+      max-height: 92dvh;
+      overflow: hidden;
+      padding: 18px 18px 0 18px;
+    }
+
+    @media (min-width: 600px) {
+      .modal.modal-settings {
+        max-width: 520px;
+        padding: 20px 20px 0 20px;
+      }
+    }
+
+    .settings-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+      flex-shrink: 0;
+    }
+
+    .settings-tab-btn {
+      padding: 8px 6px;
+      border-radius: 9px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .settings-tab-btn:hover {
+      color: var(--text);
+    }
+
+    .settings-tab-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+      border: 1px solid var(--border-strong);
+    }
+
+    .settings-form-shell {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      flex: 1;
+    }
+
+    .settings-tabs-body {
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 2px;
+      padding-bottom: 14px;
+      min-height: 220px;
+    }
+
+    .settings-tab-panel {
+      display: none;
+    }
+
+    .settings-tab-panel.active {
+      display: block;
+    }
+
+    .settings-tab-panel .settings-section:first-child {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: none;
+    }
+
+    .modal-footer-fixed {
+      flex-shrink: 0;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      margin: 0 -18px;
+      padding: 12px 18px calc(14px + var(--safe-bottom)) 18px;
+    }
+
+    @media (min-width: 600px) {
+      .modal-footer-fixed {
+        margin: 0 -20px;
+        padding: 12px 20px 16px 20px;
+      }
+    }
+
+    .modal-footer-fixed .modal-actions {
+      margin-top: 0;
     }
 
     /* Top Header */
@@ -1652,221 +2216,303 @@
   </style>
 </head>
 <body>
-  <div class="app">
-    <!-- Header -->
-    <header class="topbar">
-      <div class="brand-group">
-        <div class="agent-avatar" id="headerAvatar">D</div>
-        <div class="agent-info">
-          <div class="agent-title-row">
-            <span class="agent-name" id="headerName">Dih</span>
-            <span class="agent-badge" id="headerBadge">Roteador</span>
-            <span class="header-sync-dot" id="headerSyncDot" title="Status da sincronização"></span>
+  <!-- Login Screen -->
+  <section class="login-screen" id="loginScreen" aria-label="Entrar no Dih Agents">
+    <div class="login-card">
+      <div class="login-logo">D</div>
+      <h1 class="login-title">Dih Agents</h1>
+      <p class="login-sub">Entre com sua conta Google para conectar o Drive automaticamente e iniciar um chat limpo.</p>
+
+      <button type="button" class="login-google-btn" id="loginGoogleBtn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.35 11.1H12v2.92h5.35c-.23 1.24-.94 2.29-2 2.99v2.48h3.23c1.89-1.74 2.77-4.3 2.77-7.35 0-.35-.03-.7-.1-1.04Z"/><path d="M12 22c2.7 0 4.96-.89 6.61-2.41l-3.23-2.48c-.89.6-2.04.96-3.38.96-2.6 0-4.8-1.75-5.59-4.11H3.07v2.57A10 10 0 0 0 12 22Z"/><path d="M6.41 13.96A5.99 5.99 0 0 1 6.1 12c0-.68.12-1.34.31-1.96V7.47H3.07A10 10 0 0 0 2 12c0 1.61.39 3.14 1.07 4.53l3.34-2.57Z"/><path d="M12 5.93c1.47 0 2.79.5 3.82 1.49l2.87-2.87C16.95 2.91 14.7 2 12 2A10 10 0 0 0 3.07 7.47l3.34 2.57C7.2 7.68 9.4 5.93 12 5.93Z"/></svg>
+        <span>Entrar com Google</span>
+      </button>
+
+      <button type="button" class="login-secondary-toggle" id="loginToggleSyncBtn">Entrar apenas com Sync ID</button>
+
+      <div class="login-sync-panel" id="loginSyncPanel">
+        <label for="loginSyncIdInput" style="font-size:12px; font-weight:600; color:var(--text-muted);">Sync ID (opcional para acesso rápido)</label>
+        <input type="text" id="loginSyncIdInput" placeholder="Ex: diego-dih-2026" autocomplete="off" spellcheck="false" maxlength="64" />
+        <button type="button" class="btn btn-primary" id="loginSyncSubmitBtn" style="width:100%;">Entrar</button>
+      </div>
+
+      <span class="login-hint">Suas chaves de API e preferências ficam salvas localmente neste aparelho.</span>
+    </div>
+  </section>
+
+  <div class="app locked" id="appShell">
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- Collapsible Left Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Menu lateral de agentes">
+      <div class="sidebar-header">
+        <div class="sidebar-brand-row">
+          <div class="sidebar-brand">
+            <span class="sidebar-brand-icon">D</span>
+            <span>Dih Agents</span>
           </div>
-          <div class="agent-role" id="headerRole">Diretor Geral</div>
+          <button class="icon-btn" id="closeSidebarBtn" type="button" title="Recolher barra lateral" aria-label="Recolher menu" style="width:32px; height:32px; font-size:14px;">✕</button>
         </div>
-      </div>
-      <div class="topbar-actions">
-        <button class="icon-btn" id="editAgentBtn" title="Editar agente atual" aria-label="Editar agente">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
-        </button>
-        <button class="icon-btn danger" id="clearHistoryBtn" title="Limpar histórico deste agente" aria-label="Limpar histórico">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
-        </button>
-        <button class="icon-btn" id="settingsBtn" title="Configurações da API" aria-label="Configurações">
-          <span aria-hidden="true">⚙️</span>
-          <span class="key-dot" id="keyDot"></span>
+        <button class="sidebar-new-btn" id="sidebarNewAgentBtn" type="button">+ Novo Agente</button>
+        <button class="sidebar-home-btn active" id="sidebarHomeBtn" type="button">
+          <span aria-hidden="true">💬</span>
+          <span>Nova conversa</span>
         </button>
       </div>
-    </header>
 
-    <!-- Horizontal Agents Bar -->
-    <div class="agents-bar-wrap">
-      <div class="agents-bar" id="agentsBar" role="tablist" aria-label="Seleção de agentes"></div>
-    </div>
+      <div class="sidebar-section-label">Meus Agentes</div>
+      <div class="sidebar-agents-list" id="sidebarAgentsList" role="navigation" aria-label="Agentes personalizados"></div>
 
-    <!-- API Key Warning Banner -->
-    <div class="api-banner" id="apiBanner">
-      <span>Configure sua chave da API do Gemini para começar a conversar.</span>
-      <button id="bannerSettingsBtn" type="button">Configurar</button>
-    </div>
-
-    <!-- Messages Area -->
-    <main class="chat-area" id="chatArea" aria-live="polite"></main>
-
-    <!-- Input Composer -->
-    <footer class="composer-wrap">
-      <div class="attachments-preview" id="attachmentsPreview" aria-label="Arquivos anexados"></div>
-      <form class="composer" id="composerForm">
-        <input
-          type="file"
-          id="fileInput"
-          multiple
-          hidden
-        />
-        <button
-          type="button"
-          class="attach-btn"
-          id="attachBtn"
-          title="Anexar arquivos (imagens, PDF, áudio ou texto)"
-          aria-label="Anexar arquivos"
-        >📎</button>
-        <textarea
-          id="messageInput"
-          rows="1"
-          placeholder="Escreva uma mensagem..."
-          autocomplete="off"
-          enterkeyhint="send"
-        ></textarea>
-        <button type="submit" class="send-btn" id="sendBtn" aria-label="Enviar mensagem" disabled>
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+      <div class="sidebar-footer">
+        <button class="sidebar-footer-btn" id="settingsBtn" type="button" title="Configurações" aria-label="Configurações">
+          <span class="left-group">
+            <span aria-hidden="true">⚙️</span>
+            <span>Configurações</span>
+          </span>
+          <span class="key-dot" id="keyDot" style="position:static; box-shadow:none;"></span>
         </button>
-      </form>
-    </footer>
+        <button class="sidebar-footer-btn subtle-logout" id="logoutBtn" type="button" title="Sair / Bloquear">
+          <span class="left-group">
+            <span aria-hidden="true">🔒</span>
+            <span>Sair / Bloquear</span>
+          </span>
+        </button>
+      </div>
+    </aside>
 
-    <!-- Drag & Drop Overlay (PC) -->
-    <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
-      <div class="drop-icon">📎</div>
-      <div class="drop-title">Solte os arquivos para anexar</div>
-      <div class="drop-sub">Qualquer arquivo — originais salvos sem perda no Google Drive</div>
+    <!-- Main Chat Workspace -->
+    <div class="main-pane">
+      <!-- Header -->
+      <header class="topbar">
+        <div class="brand-group">
+          <button class="icon-btn" id="sidebarToggleBtn" type="button" title="Abrir/recolher menu lateral" aria-label="Menu lateral">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="agent-avatar" id="headerAvatar">D</div>
+          <div class="agent-info">
+            <div class="agent-title-row">
+              <span class="agent-name" id="headerName">Dih Agents</span>
+              <span class="agent-badge" id="headerBadge" style="display:none;">Agente</span>
+              <span class="header-sync-dot" id="headerSyncDot" title="Status da sincronização"></span>
+            </div>
+            <div class="agent-role" id="headerRole">Novo chat • Pronto para começar</div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn" id="editAgentBtn" title="Editar agente atual" aria-label="Editar agente" style="display:none;">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          </button>
+          <button class="icon-btn danger" id="clearHistoryBtn" title="Limpar conversa atual" aria-label="Limpar conversa">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- API Key Warning Banner -->
+      <div class="api-banner" id="apiBanner">
+        <span>Configure sua chave da API do Gemini para começar a conversar.</span>
+        <button id="bannerSettingsBtn" type="button">Configurar</button>
+      </div>
+
+      <!-- Messages Area -->
+      <main class="chat-area" id="chatArea" aria-live="polite"></main>
+
+      <!-- Input Composer -->
+      <footer class="composer-wrap">
+        <div class="composer-inner">
+          <div class="attachments-preview" id="attachmentsPreview" aria-label="Arquivos anexados"></div>
+          <form class="composer" id="composerForm">
+            <input
+              type="file"
+              id="fileInput"
+              multiple
+              hidden
+            />
+            <button
+              type="button"
+              class="attach-btn"
+              id="attachBtn"
+              title="Anexar arquivos (imagens, PDF, áudio, vídeo, docs, etc.)"
+              aria-label="Anexar arquivos"
+            >📎</button>
+            <textarea
+              id="messageInput"
+              rows="1"
+              placeholder="Escreva uma mensagem..."
+              autocomplete="off"
+              enterkeyhint="send"
+            ></textarea>
+            <button type="submit" class="send-btn" id="sendBtn" aria-label="Enviar mensagem" disabled>
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+            </button>
+          </form>
+        </div>
+      </footer>
+
+      <!-- Drag & Drop Overlay (PC) -->
+      <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
+        <div class="drop-icon">📎</div>
+        <div class="drop-title">Solte os arquivos para anexar</div>
+        <div class="drop-sub">Qualquer arquivo — originais salvos sem perda no Google Drive</div>
+      </div>
     </div>
   </div>
 
-  <!-- Settings Modal -->
+  <!-- Settings Modal (3 Tabs + Fixed Footer) -->
   <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
-    <div class="modal">
+    <div class="modal modal-settings">
       <div class="modal-header">
         <h2 class="modal-title" id="settingsModalTitle">⚙️ Configurações</h2>
         <button class="icon-btn" type="button" data-close="settingsModal" aria-label="Fechar">✕</button>
       </div>
-      <form id="settingsForm">
-        <div class="field">
-          <label for="apiKeyInput">Chave da API do Gemini (Google AI Studio)</label>
-          <div class="input-with-btn">
-            <input type="password" id="apiKeyInput" placeholder="AIza..." autocomplete="off" />
-            <button class="btn" type="button" id="toggleKeyVisibility" title="Mostrar ou ocultar chave">👁</button>
-          </div>
-          <span class="helper-text">A chave fica salva apenas localmente no <code>localStorage</code> deste dispositivo.</span>
-        </div>
 
-        <div class="field">
-          <label for="modelSelect">Modelo do Gemini</label>
-          <select id="modelSelect">
-            <option value="gemini-2.5-flash">gemini-2.5-flash (Padrão recomendado)</option>
-            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Mais rápido)</option>
-            <option value="gemini-2.5-pro">gemini-2.5-pro (Mais raciocínio)</option>
-            <option value="gemini-2.0-flash">gemini-2.0-flash</option>
-            <option value="__custom__">Outro (digitar manualmente)</option>
-          </select>
-        </div>
+      <div class="settings-tabs" role="tablist" aria-label="Seções de configurações">
+        <button type="button" class="settings-tab-btn active" role="tab" aria-selected="true" data-settings-tab="api">API &amp; Modelo</button>
+        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="theme">Aparência / Tema</button>
+        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="sync">Sincronização &amp; Drive</button>
+      </div>
 
-        <div class="field" id="customModelField" style="display:none;">
-          <label for="customModelInput">Nome do modelo personalizado</label>
-          <input type="text" id="customModelInput" placeholder="Ex: gemini-2.5-flash-preview-05-20" />
-        </div>
-
-        <div class="settings-section">
-          <div class="settings-section-title">
-            <span>Aparência / Tema</span>
-            <button type="button" class="btn btn-sm" id="resetThemeBtn">Restaurar tema padrão</button>
-          </div>
-
-          <div class="theme-base-toggle" role="group" aria-label="Tema base">
-            <button type="button" class="theme-base-btn active" id="themeDarkBtn" data-theme-base="dark">🌙 Escuro</button>
-            <button type="button" class="theme-base-btn" id="themeLightBtn" data-theme-base="light">☀️ Claro</button>
-          </div>
-
-          <div class="hex-grid">
-            <div class="hex-field">
-              <label for="accentHexInput">Destaque / acento</label>
-              <div class="hex-control">
-                <input type="color" id="accentColorPicker" value="#7c5cff" aria-label="Seletor de cor de destaque" />
-                <input type="text" id="accentHexInput" value="#7c5cff" maxlength="7" placeholder="#7c5cff" spellcheck="false" autocomplete="off" />
+      <form id="settingsForm" class="settings-form-shell">
+        <div class="settings-tabs-body">
+          <!-- Tab 1: API & Modelo -->
+          <div class="settings-tab-panel active" id="settingsTab-api" role="tabpanel">
+            <div class="field">
+              <label for="apiKeyInput">Chave da API do Gemini (Google AI Studio)</label>
+              <div class="input-with-btn">
+                <input type="password" id="apiKeyInput" placeholder="AIza..." autocomplete="off" />
+                <button class="btn" type="button" id="toggleKeyVisibility" title="Mostrar ou ocultar chave">👁</button>
               </div>
+              <span class="helper-text">A chave fica salva apenas localmente no <code>localStorage</code> deste dispositivo.</span>
             </div>
 
-            <div class="hex-field">
-              <label for="bgHexInput">Fundo principal</label>
-              <div class="hex-control">
-                <input type="color" id="bgColorPicker" value="#0f1016" aria-label="Seletor de cor de fundo principal" />
-                <input type="text" id="bgHexInput" value="#0f1016" maxlength="7" placeholder="#0f1016" spellcheck="false" autocomplete="off" />
+            <div class="field">
+              <label for="modelSelect">Modelo do Gemini</label>
+              <select id="modelSelect">
+                <option value="gemini-2.5-flash">gemini-2.5-flash (Padrão recomendado)</option>
+                <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Mais rápido)</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro (Mais raciocínio)</option>
+                <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+                <option value="__custom__">Outro (digitar manualmente)</option>
+              </select>
+            </div>
+
+            <div class="field" id="customModelField" style="display:none;">
+              <label for="customModelInput">Nome do modelo personalizado</label>
+              <input type="text" id="customModelInput" placeholder="Ex: gemini-helium" />
+            </div>
+          </div>
+
+          <!-- Tab 2: Aparência / Tema -->
+          <div class="settings-tab-panel" id="settingsTab-theme" role="tabpanel">
+            <div class="settings-section">
+              <div class="settings-section-title">
+                <span>Aparência / Tema</span>
+                <button type="button" class="btn btn-sm" id="resetThemeBtn">Restaurar tema padrão</button>
               </div>
-            </div>
 
-            <div class="hex-field">
-              <label for="surfaceHexInput">Cartões / bolhas / barra</label>
-              <div class="hex-control">
-                <input type="color" id="surfaceColorPicker" value="#161822" aria-label="Seletor de cor de superfície" />
-                <input type="text" id="surfaceHexInput" value="#161822" maxlength="7" placeholder="#161822" spellcheck="false" autocomplete="off" />
+              <div class="theme-base-toggle" role="group" aria-label="Tema base">
+                <button type="button" class="theme-base-btn active" id="themeDarkBtn" data-theme-base="dark">🌙 Escuro</button>
+                <button type="button" class="theme-base-btn" id="themeLightBtn" data-theme-base="light">☀️ Claro</button>
               </div>
-            </div>
 
-            <div class="hex-field">
-              <label for="textHexInput">Texto</label>
-              <div class="hex-control">
-                <input type="color" id="textColorPicker" value="#f3f4f8" aria-label="Seletor de cor do texto" />
-                <input type="text" id="textHexInput" value="#f3f4f8" maxlength="7" placeholder="#f3f4f8" spellcheck="false" autocomplete="off" />
+              <div class="hex-grid">
+                <div class="hex-field">
+                  <label for="accentHexInput">Destaque / acento</label>
+                  <div class="hex-control">
+                    <input type="color" id="accentColorPicker" value="#7c5cff" aria-label="Seletor de cor de destaque" />
+                    <input type="text" id="accentHexInput" value="#7c5cff" maxlength="7" placeholder="#7c5cff" spellcheck="false" autocomplete="off" />
+                  </div>
+                </div>
+
+                <div class="hex-field">
+                  <label for="bgHexInput">Fundo principal</label>
+                  <div class="hex-control">
+                    <input type="color" id="bgColorPicker" value="#0f1016" aria-label="Seletor de cor de fundo principal" />
+                    <input type="text" id="bgHexInput" value="#0f1016" maxlength="7" placeholder="#0f1016" spellcheck="false" autocomplete="off" />
+                  </div>
+                </div>
+
+                <div class="hex-field">
+                  <label for="surfaceHexInput">Cartões / bolhas / barra</label>
+                  <div class="hex-control">
+                    <input type="color" id="surfaceColorPicker" value="#161822" aria-label="Seletor de cor de superfície" />
+                    <input type="text" id="surfaceHexInput" value="#161822" maxlength="7" placeholder="#161822" spellcheck="false" autocomplete="off" />
+                  </div>
+                </div>
+
+                <div class="hex-field">
+                  <label for="textHexInput">Texto</label>
+                  <div class="hex-control">
+                    <input type="color" id="textColorPicker" value="#f3f4f8" aria-label="Seletor de cor do texto" />
+                    <input type="text" id="textHexInput" value="#f3f4f8" maxlength="7" placeholder="#f3f4f8" spellcheck="false" autocomplete="off" />
+                  </div>
+                </div>
               </div>
+              <span class="helper-text" style="display:block; margin-top:8px;">As cores aplicam em tempo real e aceitam código HEX de 6 dígitos (<code>#RRGGBB</code>).</span>
             </div>
           </div>
-          <span class="helper-text" style="display:block; margin-top:8px;">As cores aplicam em tempo real e aceitam código HEX de 6 dígitos (<code>#RRGGBB</code>).</span>
-        </div>
 
-        <div class="settings-section">
-          <div class="settings-section-title">
-            <span>Sincronização em tempo real</span>
-            <span class="sync-status-pill" id="syncStatusPill">
-              <span class="sync-dot"></span>
-              <span id="syncStatusText">Offline</span>
-            </span>
-          </div>
-          <div class="field" style="margin-bottom:8px;">
-            <label for="syncIdInput">Código de Sincronização (Sync ID)</label>
-            <div class="sync-id-row">
-              <input type="text" id="syncIdInput" placeholder="Ex: diego-dih-2026" autocomplete="off" spellcheck="false" maxlength="64" />
-              <button type="button" class="btn btn-primary btn-sm" id="applySyncBtn" style="padding:10px 12px;">Ativar</button>
-              <button type="button" class="btn btn-sm" id="disableSyncBtn" style="padding:10px 10px; display:none;" title="Desativar sincronização">Desligar</button>
+          <!-- Tab 3: Sincronização & Drive -->
+          <div class="settings-tab-panel" id="settingsTab-sync" role="tabpanel">
+            <div class="settings-section">
+              <div class="settings-section-title">
+                <span>Sincronização em Tempo Real</span>
+                <span class="sync-status-pill" id="syncStatusPill">
+                  <span class="sync-dot"></span>
+                  <span id="syncStatusText">Offline</span>
+                </span>
+              </div>
+              <div class="field" style="margin-bottom:8px;">
+                <label for="syncIdInput">Código de Sincronização (Sync ID)</label>
+                <div class="sync-id-row">
+                  <input type="text" id="syncIdInput" placeholder="Ex: diego-dih-2026" autocomplete="off" spellcheck="false" maxlength="64" />
+                  <button type="button" class="btn btn-primary btn-sm" id="applySyncBtn" style="padding:10px 12px;">Salvar</button>
+                  <button type="button" class="btn btn-sm" id="disableSyncBtn" style="padding:10px 10px; display:none;" title="Desativar sincronização">Desligar</button>
+                </div>
+              </div>
+              <span class="helper-text" style="display:block;">Use o mesmo <strong>Sync ID</strong> no PC, Galaxy S22 e Galaxy S9 para sincronizar agentes, históricos e tema via Firestore. A chave da API do Gemini <strong>não</strong> é sincronizada (fica salva só neste aparelho).</span>
+            </div>
+
+            <div class="settings-section">
+              <div class="settings-section-title">
+                <span>Armazenamento no Google Drive (5 TB)</span>
+                <span class="sync-status-pill" id="driveStatusPill">
+                  <span class="sync-dot"></span>
+                  <span id="driveStatusText">Desconectado</span>
+                </span>
+              </div>
+              <div class="drive-actions-row">
+                <button type="button" class="btn btn-primary btn-sm" id="driveConnectBtn" style="padding:9px 14px;">Conectar Google Drive</button>
+                <button type="button" class="btn btn-sm" id="driveDisconnectBtn" style="padding:9px 12px; display:none;">Desconectar</button>
+              </div>
+              <span class="helper-text" id="driveHelperText" style="display:block; margin-top:8px;">Envia qualquer anexo original sem perda para a pasta <strong>Dih Agents - Anexos</strong> no seu Google Drive e salva apenas o link no Firestore.</span>
+            </div>
+
+            <div class="settings-section">
+              <div class="settings-section-title">
+                <span>Backup / Sincronização Manual</span>
+              </div>
+              <label class="checkbox-row" for="includeApiKeyBackup">
+                <input type="checkbox" id="includeApiKeyBackup" />
+                <span>Incluir chave da API do Gemini no backup</span>
+              </label>
+              <div class="backup-actions">
+                <button type="button" class="btn" id="exportBackupBtn">⬇️ Exportar dados (.json)</button>
+                <button type="button" class="btn" id="importBackupBtn">⬆️ Importar dados (.json)</button>
+              </div>
+              <input type="file" id="importBackupInput" accept=".json,application/json" hidden />
+              <span class="helper-text" style="display:block; margin-top:8px;">Transfira agentes, históricos, tema e configurações entre PC, Galaxy S22 e Galaxy S9. Por segurança, a chave da API só é incluída se você marcar a opção acima.</span>
             </div>
           </div>
-          <span class="helper-text" style="display:block;">Use o mesmo <strong>Sync ID</strong> no PC, Galaxy S22 e Galaxy S9 para sincronizar agentes, históricos e tema via Firestore. A chave da API do Gemini <strong>não</strong> é sincronizada (fica salva só neste aparelho).</span>
         </div>
 
-        <div class="settings-section">
-          <div class="settings-section-title">
-            <span>Armazenamento no Google Drive (5 TB)</span>
-            <span class="sync-status-pill" id="driveStatusPill">
-              <span class="sync-dot"></span>
-              <span id="driveStatusText">Desconectado</span>
-            </span>
-          </div>
-          <div class="drive-actions-row">
-            <button type="button" class="btn btn-primary btn-sm" id="driveConnectBtn" style="padding:9px 14px;">Conectar Google Drive</button>
-            <button type="button" class="btn btn-sm" id="driveDisconnectBtn" style="padding:9px 12px; display:none;">Desconectar</button>
-          </div>
-          <span class="helper-text" id="driveHelperText" style="display:block; margin-top:8px;">Envia qualquer anexo original sem perda para a pasta <strong>Dih Agents - Anexos</strong> no seu Google Drive e salva apenas o link no Firestore.</span>
-        </div>
-
-        <div class="settings-section">
-          <div class="settings-section-title">
-            <span>Backup / Sincronização manual</span>
-          </div>
-          <label class="checkbox-row" for="includeApiKeyBackup">
-            <input type="checkbox" id="includeApiKeyBackup" />
-            <span>Incluir chave da API do Gemini no backup</span>
-          </label>
-          <div class="backup-actions">
-            <button type="button" class="btn" id="exportBackupBtn">⬇️ Exportar dados (.json)</button>
-            <button type="button" class="btn" id="importBackupBtn">⬆️ Importar dados (.json)</button>
-          </div>
-          <input type="file" id="importBackupInput" accept=".json,application/json" hidden />
-          <span class="helper-text" style="display:block; margin-top:8px;">Transfira agentes, históricos, tema e configurações entre PC, Galaxy S22 e Galaxy S9. Por segurança, a chave da API só é incluída se você marcar a opção acima.</span>
-        </div>
-
-        <div class="modal-actions split">
-          <button type="button" class="btn btn-danger" id="resetDefaultsBtn" title="Restaurar agentes padrão">Restaurar agentes</button>
-          <div style="display:flex; gap:8px;">
-            <button type="button" class="btn" data-close="settingsModal">Cancelar</button>
-            <button type="submit" class="btn btn-primary">Salvar</button>
+        <div class="modal-footer-fixed">
+          <div class="modal-actions split">
+            <button type="button" class="btn btn-danger" id="resetDefaultsBtn" title="Restaurar agentes padrão">Restaurar agentes</button>
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="btn" data-close="settingsModal">Cancelar</button>
+              <button type="submit" class="btn btn-primary">Salvar</button>
+            </div>
           </div>
         </div>
       </form>
@@ -1944,7 +2590,8 @@
         theme: 'dih_agents_theme_v1',
         syncId: 'dih_agents_sync_id_v1',
         driveToken: 'dih_agents_drive_token_v1',
-        driveFolderId: 'dih_agents_drive_folder_id_v1'
+        driveFolderId: 'dih_agents_drive_folder_id_v1',
+        loggedIn: 'dih_agents_logged_in_v1'
       };
 
       const FIREBASE_CONFIG = {
@@ -1984,6 +2631,8 @@
       };
       const HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
       const MAX_HISTORY_SENT = 12;
+      const HOME_CHAT_ID = '__home__';
+      const DEFAULT_AGENT_IDS = new Set(['dih', 'oliveiras', 'financas', 'setup', 'pesquisa']);
       const MAX_FILE_SIZE_MB = 15;
       const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
       const TEXT_EXTENSIONS = ['.txt', '.md', '.csv', '.json', '.log', '.xml', '.html', '.htm', '.css', '.js', '.ts', '.py', '.sql', '.yaml', '.yml', '.ini', '.sh', '.bat', '.svg'];
@@ -2078,7 +2727,10 @@
       let histories = {};
       let apiKey = '';
       let model = DEFAULT_MODEL;
-      let activeAgentId = 'dih';
+      let activeAgentId = HOME_CHAT_ID;
+      let freshSessionMessages = [];
+      let isLoggedIn = false;
+      let pendingGoogleLogin = false;
       let isSending = false;
       let selectedColor = COLOR_PRESETS[0];
       let pendingAttachments = [];
@@ -2111,7 +2763,27 @@
         clearHistoryBtn: document.getElementById('clearHistoryBtn'),
         settingsBtn: document.getElementById('settingsBtn'),
         keyDot: document.getElementById('keyDot'),
-        agentsBar: document.getElementById('agentsBar'),
+        loginScreen: document.getElementById('loginScreen'),
+        loginGoogleBtn: document.getElementById('loginGoogleBtn'),
+        loginToggleSyncBtn: document.getElementById('loginToggleSyncBtn'),
+        loginSyncPanel: document.getElementById('loginSyncPanel'),
+        loginSyncIdInput: document.getElementById('loginSyncIdInput'),
+        loginSyncSubmitBtn: document.getElementById('loginSyncSubmitBtn'),
+        appShell: document.getElementById('appShell'),
+        sidebar: document.getElementById('sidebar'),
+        sidebarBackdrop: document.getElementById('sidebarBackdrop'),
+        sidebarToggleBtn: document.getElementById('sidebarToggleBtn'),
+        closeSidebarBtn: document.getElementById('closeSidebarBtn'),
+        sidebarNewAgentBtn: document.getElementById('sidebarNewAgentBtn'),
+        sidebarHomeBtn: document.getElementById('sidebarHomeBtn'),
+        sidebarAgentsList: document.getElementById('sidebarAgentsList'),
+        logoutBtn: document.getElementById('logoutBtn'),
+        settingsTabBtns: Array.from(document.querySelectorAll('[data-settings-tab]')),
+        settingsTabPanels: {
+          api: document.getElementById('settingsTab-api'),
+          theme: document.getElementById('settingsTab-theme'),
+          sync: document.getElementById('settingsTab-sync')
+        },
         apiBanner: document.getElementById('apiBanner'),
         bannerSettingsBtn: document.getElementById('bannerSettingsBtn'),
         chatArea: document.getElementById('chatArea'),
@@ -2188,7 +2860,7 @@
               agents.unshift(structuredClone(DEFAULT_AGENTS[0]));
             }
           } else {
-            agents = DEFAULT_AGENTS.map((a) => ({ ...a }));
+            agents = DEFAULT_AGENTS.map((a) => ({ ...a, isCustom: a.id !== 'dih' }));
           }
         } catch {
           agents = DEFAULT_AGENTS.map((a) => ({ ...a }));
@@ -2203,8 +2875,9 @@
 
         apiKey = localStorage.getItem(STORAGE_KEYS.apiKey) || '';
         model = localStorage.getItem(STORAGE_KEYS.model) || DEFAULT_MODEL;
-        const savedActive = localStorage.getItem(STORAGE_KEYS.activeId);
-        activeAgentId = agents.some((a) => a.id === savedActive) ? savedActive : 'dih';
+        activeAgentId = HOME_CHAT_ID;
+        freshSessionMessages = [];
+        isLoggedIn = localStorage.getItem(STORAGE_KEYS.loggedIn) === 'true';
 
         try {
           const savedTheme = JSON.parse(localStorage.getItem(STORAGE_KEYS.theme) || 'null');
@@ -2396,6 +3069,7 @@
             scope: GOOGLE_DRIVE_SCOPE,
             callback: async (response) => {
               if (response.error) {
+                pendingGoogleLogin = false;
                 console.warn('Erro OAuth Google Drive:', response);
                 updateDriveUI();
                 showToast('Não foi possível conectar ao Google Drive.');
@@ -2403,6 +3077,10 @@
               }
               saveDriveToken(response.access_token, response.expires_in);
               updateDriveUI('connected');
+              if (pendingGoogleLogin) {
+                pendingGoogleLogin = false;
+                completeLogin();
+              }
               try {
                 await ensureDriveFolder();
                 updateDriveUI('connected');
@@ -2976,8 +3654,13 @@
       }
 
       function getHistory(id) {
+        if (id === HOME_CHAT_ID) return freshSessionMessages;
         if (!Array.isArray(histories[id])) histories[id] = [];
         return histories[id];
+      }
+
+      function getSidebarAgents() {
+        return agents.filter((a) => a.id !== 'dih' && (a.isCustom === true || !DEFAULT_AGENT_IDS.has(a.id)));
       }
 
       // UI helpers
@@ -3099,35 +3782,61 @@
       }
 
       function renderHeader() {
+        if (activeAgentId === HOME_CHAT_ID) {
+          el.headerAvatar.textContent = 'D';
+          el.headerAvatar.style.background = 'linear-gradient(135deg, var(--accent), var(--accent-grad-end))';
+          el.headerName.textContent = 'Dih Agents';
+          el.headerRole.textContent = 'Novo chat • Pronto para começar';
+          el.headerBadge.style.display = 'none';
+          el.editAgentBtn.style.display = 'none';
+          el.messageInput.placeholder = 'Comece uma nova conversa...';
+          return;
+        }
         const agent = getAgent(activeAgentId);
         el.headerAvatar.textContent = (agent.name || '?').trim().charAt(0).toUpperCase();
         el.headerAvatar.style.background = `linear-gradient(135deg, ${agent.color}, color-mix(in srgb, ${agent.color} 68%, #000))`;
         el.headerName.textContent = agent.name;
         el.headerRole.textContent = agent.role;
-        el.headerBadge.style.display = agent.id === 'dih' ? 'inline-flex' : 'none';
-        el.messageInput.placeholder = agent.id === 'dih'
-          ? 'Fale com o Dih (ele escolhe o especialista)...'
-          : `Mensagem para ${agent.name}...`;
+        el.headerBadge.style.display = 'inline-flex';
+        el.headerBadge.textContent = agent.id === 'dih' ? 'Roteador' : 'Agente';
+        el.editAgentBtn.style.display = 'inline-flex';
+        el.messageInput.placeholder = `Mensagem para ${agent.name}...`;
       }
 
       function renderAgentsBar() {
-        el.agentsBar.innerHTML = '';
+        if (!el.sidebarAgentsList) return;
+        el.sidebarHomeBtn.classList.toggle('active', activeAgentId === HOME_CHAT_ID);
+        el.sidebarAgentsList.innerHTML = '';
 
-        agents.forEach((agent) => {
+        const customAgents = getSidebarAgents();
+        if (customAgents.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'sidebar-empty';
+          empty.textContent = 'Nenhum agente criado ainda. Clique em "+ Novo Agente" acima para criar sob demanda.';
+          el.sidebarAgentsList.appendChild(empty);
+          return;
+        }
+
+        customAgents.forEach((agent) => {
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.role = 'tab';
-          btn.ariaSelected = String(agent.id === activeAgentId);
-          btn.className = 'agent-chip' + (agent.id === activeAgentId ? ' active' : '');
+          btn.className = 'sidebar-agent-item' + (agent.id === activeAgentId ? ' active' : '');
           btn.style.setProperty('--chip-color', agent.color);
 
           const dot = document.createElement('span');
           dot.className = 'chip-dot';
 
-          const label = document.createElement('span');
-          label.textContent = agent.name;
+          const meta = document.createElement('div');
+          meta.className = 'sidebar-agent-meta';
+          const name = document.createElement('span');
+          name.className = 'sidebar-agent-name';
+          name.textContent = agent.name;
+          const role = document.createElement('span');
+          role.className = 'sidebar-agent-role';
+          role.textContent = agent.role || 'Agente personalizado';
+          meta.append(name, role);
 
-          btn.append(dot, label);
+          btn.append(dot, meta);
 
           const count = getHistory(agent.id).length;
           if (count > 0) {
@@ -3138,20 +3847,46 @@
           }
 
           btn.addEventListener('click', () => selectAgent(agent.id));
-          el.agentsBar.appendChild(btn);
+          el.sidebarAgentsList.appendChild(btn);
         });
+      }
 
-        const addBtn = document.createElement('button');
-        addBtn.type = 'button';
-        addBtn.className = 'add-agent-btn';
-        addBtn.textContent = '+ Novo';
-        addBtn.addEventListener('click', () => openAgentModal());
-        el.agentsBar.appendChild(addBtn);
+      function isMobileViewport() {
+        return window.innerWidth < 820;
+      }
+
+      function openSidebar() {
+        if (isMobileViewport()) {
+          el.sidebar.classList.add('open');
+          el.sidebarBackdrop.classList.add('open');
+        } else {
+          el.sidebar.classList.remove('collapsed');
+        }
+      }
+
+      function closeSidebar() {
+        if (isMobileViewport()) {
+          el.sidebar.classList.remove('open');
+          el.sidebarBackdrop.classList.remove('open');
+        } else {
+          el.sidebar.classList.add('collapsed');
+        }
+      }
+
+      function toggleSidebar() {
+        if (isMobileViewport()) {
+          const isOpen = el.sidebar.classList.contains('open');
+          if (isOpen) closeSidebar();
+          else openSidebar();
+        } else {
+          el.sidebar.classList.toggle('collapsed');
+        }
       }
 
       function renderChat() {
-        const agent = getAgent(activeAgentId);
-        const history = getHistory(agent.id);
+        const isHome = activeAgentId === HOME_CHAT_ID;
+        const agent = isHome ? getAgent('dih') : getAgent(activeAgentId);
+        const history = getHistory(activeAgentId);
         el.chatArea.innerHTML = '';
 
         if (history.length === 0) {
@@ -3160,40 +3895,22 @@
 
           const avatar = document.createElement('div');
           avatar.className = 'empty-avatar';
-          avatar.textContent = (agent.name || '?').trim().charAt(0).toUpperCase();
-          avatar.style.background = `linear-gradient(135deg, ${agent.color}, color-mix(in srgb, ${agent.color} 68%, #000))`;
+          avatar.textContent = isHome ? 'D' : (agent.name || '?').trim().charAt(0).toUpperCase();
+          avatar.style.background = isHome
+            ? 'linear-gradient(135deg, var(--accent), var(--accent-grad-end))'
+            : `linear-gradient(135deg, ${agent.color}, color-mix(in srgb, ${agent.color} 68%, #000))`;
 
           const title = document.createElement('h1');
           title.className = 'empty-title';
-          title.textContent = agent.id === 'dih' ? 'Dih — Diretor Geral' : agent.name;
+          title.textContent = isHome ? 'Como posso ajudar?' : agent.name;
 
           const desc = document.createElement('p');
           desc.className = 'empty-desc';
-          desc.textContent = agent.id === 'dih'
-            ? 'Envie qualquer pedido. O Dih analisa sua mensagem e delega automaticamente para o especialista ideal.'
+          desc.textContent = isHome
+            ? 'Comece uma nova conversa abaixo ou crie um agente personalizado na barra lateral.'
             : agent.role;
 
           empty.append(avatar, title, desc);
-
-          const list = SUGGESTIONS[agent.id] || [];
-          if (list.length > 0) {
-            const wrap = document.createElement('div');
-            wrap.className = 'suggestions';
-            list.forEach((s) => {
-              const b = document.createElement('button');
-              b.type = 'button';
-              b.className = 'suggestion-btn';
-              b.textContent = s;
-              b.addEventListener('click', () => {
-                el.messageInput.value = s;
-                autoResize();
-                updateSendButton();
-                sendMessage();
-              });
-              wrap.appendChild(b);
-            });
-            empty.appendChild(wrap);
-          }
 
           el.chatArea.appendChild(empty);
           return;
@@ -3370,7 +4087,12 @@
       function selectAgent(id) {
         if (isSending) return;
         activeAgentId = id;
-        localStorage.setItem(STORAGE_KEYS.activeId, id);
+        if (id === HOME_CHAT_ID) {
+          freshSessionMessages = [];
+        } else {
+          localStorage.setItem(STORAGE_KEYS.activeId, id);
+        }
+        if (isMobileViewport()) closeSidebar();
         renderHeader();
         renderAgentsBar();
         renderChat();
@@ -3909,7 +4631,7 @@
       }
 
       async function routeWithDih(userText, recentHistory, attachmentsMeta = []) {
-        const specialists = agents.filter((a) => a.id !== 'dih');
+        const specialists = getSidebarAgents();
         if (specialists.length === 0) return getAgent('dih');
 
         const catalog = specialists
@@ -4065,8 +4787,9 @@
           return;
         }
 
-        const currentAgent = getAgent(activeAgentId);
-        const history = getHistory(currentAgent.id);
+        const isHomeChat = activeAgentId === HOME_CHAT_ID;
+        const currentAgent = isHomeChat ? getAgent('dih') : getAgent(activeAgentId);
+        const history = getHistory(activeAgentId);
 
         isSending = true;
         el.messageInput.value = '';
@@ -4124,11 +4847,12 @@
           userMsg.attachments = attachmentsMeta;
         }
         history.push(userMsg);
-        saveHistories(currentAgent.id);
+        if (!isHomeChat) saveHistories(currentAgent.id);
         renderAgentsBar();
         renderChat();
 
-        const isDihRouter = currentAgent.id === 'dih';
+        const hasSpecialists = getSidebarAgents().length > 0;
+        const isDihRouter = (isHomeChat || currentAgent.id === 'dih') && hasSpecialists;
         showTyping(isDihRouter ? 'Dih escolhendo o melhor especialista...' : `${currentAgent.name} pensando...`);
 
         try {
@@ -4177,7 +4901,7 @@
           });
         } finally {
           removeTyping();
-          saveHistories(currentAgent.id);
+          if (!isHomeChat) saveHistories(currentAgent.id);
           isSending = false;
           renderAgentsBar();
           renderChat();
@@ -4215,6 +4939,10 @@
         }
 
         syncThemeControls(theme);
+        syncSettingsControls();
+        updateDriveUI();
+        switchSettingsTab('api');
+        if (isMobileViewport()) closeSidebar();
         openModal('settingsModal');
       }
 
@@ -4341,6 +5069,16 @@
       });
 
       el.clearHistoryBtn.addEventListener('click', () => {
+        if (activeAgentId === HOME_CHAT_ID) {
+          if (freshSessionMessages.length === 0) {
+            showToast('A conversa atual já está limpa');
+            return;
+          }
+          freshSessionMessages = [];
+          renderChat();
+          showToast('Nova conversa limpa');
+          return;
+        }
         const agent = getAgent(activeAgentId);
         const history = getHistory(agent.id);
         if (history.length === 0) {
@@ -4649,7 +5387,8 @@
             name,
             role,
             color: selectedColor,
-            systemPrompt
+            systemPrompt,
+            isCustom: true
           });
           saveAgents();
           activeAgentId = id;
@@ -4676,8 +5415,8 @@
           saveHistories();
           deleteHistoryInCloud(editingId);
           if (activeAgentId === editingId) {
-            activeAgentId = 'dih';
-            localStorage.setItem(STORAGE_KEYS.activeId, activeAgentId);
+            activeAgentId = HOME_CHAT_ID;
+            freshSessionMessages = [];
           }
           closeModal('agentModal');
           renderHeader();
@@ -4761,19 +5500,119 @@
         setSyncStatus('offline');
       });
 
+      // 3-Tab Settings navigation
+      function switchSettingsTab(tabKey) {
+        const key = el.settingsTabPanels[tabKey] ? tabKey : 'api';
+        el.settingsTabBtns.forEach((btn) => {
+          const active = btn.getAttribute('data-settings-tab') === key;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-selected', String(active));
+        });
+        Object.entries(el.settingsTabPanels).forEach(([k, panel]) => {
+          if (panel) panel.classList.toggle('active', k === key);
+        });
+      }
+
+      el.settingsTabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          switchSettingsTab(btn.getAttribute('data-settings-tab'));
+        });
+      });
+
+      // Sidebar listeners
+      el.sidebarToggleBtn.addEventListener('click', toggleSidebar);
+      el.closeSidebarBtn.addEventListener('click', closeSidebar);
+      el.sidebarBackdrop.addEventListener('click', closeSidebar);
+      el.sidebarNewAgentBtn.addEventListener('click', () => {
+        if (isMobileViewport()) closeSidebar();
+        openAgentModal();
+      });
+      el.sidebarHomeBtn.addEventListener('click', () => selectAgent(HOME_CHAT_ID));
+
+      // Login & Session Flow
+      function showLoginScreen() {
+        el.appShell.classList.add('locked');
+        el.loginScreen.classList.add('open');
+        if (el.loginSyncIdInput) el.loginSyncIdInput.value = syncId;
+      }
+
+      function completeLogin() {
+        isLoggedIn = true;
+        localStorage.setItem(STORAGE_KEYS.loggedIn, 'true');
+        activeAgentId = HOME_CHAT_ID;
+        freshSessionMessages = [];
+        el.loginScreen.classList.remove('open');
+        el.appShell.classList.remove('locked');
+        renderHeader();
+        renderAgentsBar();
+        renderChat();
+        updateSendButton();
+        updateApiIndicators();
+        if (syncId) {
+          startCloudSync(syncId);
+        } else {
+          setSyncStatus('offline');
+        }
+        el.messageInput.focus();
+      }
+
+      el.loginGoogleBtn.addEventListener('click', () => {
+        if (!window.google?.accounts?.oauth2?.initTokenClient) {
+          showToast('Google Identity Services ainda carregando. Tente novamente em instantes.');
+          return;
+        }
+        pendingGoogleLogin = true;
+        connectGoogleDrive();
+      });
+
+      el.loginToggleSyncBtn.addEventListener('click', () => {
+        const isOpen = el.loginSyncPanel.classList.toggle('open');
+        if (isOpen) {
+          el.loginSyncIdInput.value = syncId;
+          setTimeout(() => el.loginSyncIdInput.focus(), 50);
+        }
+      });
+
+      el.loginSyncSubmitBtn.addEventListener('click', () => {
+        const raw = el.loginSyncIdInput.value.trim();
+        if (raw) {
+          const normalized = normalizeSyncId(raw);
+          if (normalized.length < 3) {
+            showToast('Use um Sync ID com pelo menos 3 caracteres (ou deixe em branco).');
+            return;
+          }
+          syncId = normalized;
+          localStorage.setItem(STORAGE_KEYS.syncId, syncId);
+        }
+        completeLogin();
+      });
+
+      el.loginSyncIdInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          el.loginSyncSubmitBtn.click();
+        }
+      });
+
+      el.logoutBtn.addEventListener('click', () => {
+        if (isMobileViewport()) closeSidebar();
+        isLoggedIn = false;
+        localStorage.removeItem(STORAGE_KEYS.loggedIn);
+        activeAgentId = HOME_CHAT_ID;
+        freshSessionMessages = [];
+        showLoginScreen();
+        showToast('Sessão bloqueada');
+      });
+
       // Initialize app
       loadState();
       updateApiIndicators();
-      renderHeader();
-      renderAgentsBar();
-      renderChat();
-      updateSendButton();
       syncSettingsControls();
       updateDriveUI();
-      if (syncId) {
-        startCloudSync(syncId);
+      if (isLoggedIn) {
+        completeLogin();
       } else {
-        setSyncStatus('offline');
+        showLoginScreen();
       }
     })();
   </script>
