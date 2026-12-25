@@ -7459,7 +7459,7 @@
         },
         {
           name: 'list_purchases',
-          description: 'Lista compras e entregas acompanhadas no Firestore (dih_sync/{syncId}/purchases).',
+          description: 'Lista compras e entregas acompanhadas em tempo real no Firestore (coleção dih_sync e subcoleção dih_sync/{syncId}/purchases, alimentadas pela integração da Make).',
           parameters: {
             type: 'OBJECT',
             properties: {
@@ -7618,6 +7618,32 @@
         });
         blocks.push(`\n[Integrações Ativas]: ${activeInts.length > 0 ? activeInts.join(', ') : 'nenhuma configurada ainda'}`);
 
+        // 4b. Real-time purchases & deliveries from dih_sync (fed automatically by Make)
+        if (Array.isArray(purchases) && purchases.length > 0) {
+          const pLines = purchases.map((p) => {
+            const parts = [
+              `item: ${String(p.item || 'Pedido sem título').trim()}`,
+              `store: ${String(p.store || 'Loja não informada').trim()}`,
+              `status: ${String(p.status || 'sem status').trim()}`
+            ];
+            if (p.lastEvent && String(p.lastEvent).trim()) parts.push(`lastEvent: ${String(p.lastEvent).trim()}`);
+            if (p.trackingCode && String(p.trackingCode).trim()) parts.push(`trackingCode: ${String(p.trackingCode).trim()}`);
+            if (p.eta && String(p.eta).trim()) parts.push(`eta: ${String(p.eta).trim()}`);
+            return `- ${parts.join(' | ')}`;
+          }).join('\n');
+          blocks.push(
+            `\n[Compras e Entregas em Tempo Real — coleção dih_sync (${purchases.length} pedido(s))]:` +
+            '\nOs e-mails de compras já chegam automaticamente via integração da Make na coleção dih_sync do Firestore.' +
+            '\nQuando o usuário perguntar sobre compras, pedidos ou entregas, responda DIRETAMENTE usando a lista abaixo (sem dizer que precisa ler o Gmail ou configurar webhook):' +
+            `\n${pLines}`
+          );
+        } else {
+          blocks.push(
+            '\n[Compras e Entregas em Tempo Real — coleção dih_sync]:' +
+            '\nOs e-mails de compras já são integrados automaticamente via Make na coleção dih_sync do Firestore, mas no momento a lista carregada está vazia (0 pedidos).'
+          );
+        }
+
         // 5. Dih / RH Function Calling guidance
         if (includeDihToolsGuide) {
           blocks.push(
@@ -7637,9 +7663,9 @@
         blocks.push(
           '\n[REGRA GLOBAL OBRIGATÓRIA — INTEGRIDADE DE DADOS]:' +
           '\nNunca simule, invente ou fabrique e-mails, compras, códigos de rastreio ou dados pessoais do usuário. ' +
-          'Se não houver ferramenta real conectada (como leitura do Gmail) ou se a coleção purchases estiver vazia, ' +
-          'diga claramente que ainda não há dados reais registrados e instrua como conectar a automação (ex.: Gmail → n8n/Make → webhook, ' +
-          'ou cadastro/importação JSON na seção 📦 Compras da barra lateral).'
+          'Para compras e entregas, os dados reais chegam automaticamente via integração da Make na coleção dih_sync e já estão listados acima (também acessíveis pela tool list_purchases). ' +
+          'Quando o usuário perguntar sobre compras ou últimos pedidos, responda diretamente com os dados dessa lista em vez de dizer que precisa ler o Gmail ou configurar webhook. ' +
+          'Se a lista realmente estiver vazia (0 pedidos), informe claramente que ainda não há pedidos registrados em dih_sync.'
         );
 
         blocks.push(
