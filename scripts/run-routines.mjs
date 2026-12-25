@@ -1,6 +1,9 @@
 import admin from 'firebase-admin';
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import webpush from 'web-push';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const webpush = require('web-push');
 
 const COLLECTION = 'dih_sync';
 
