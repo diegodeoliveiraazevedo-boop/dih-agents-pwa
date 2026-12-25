@@ -4964,6 +4964,25 @@
         return agents.filter((a) => a.id !== 'dih' && (a.isCustom === true || !DEFAULT_AGENT_IDS.has(a.id)));
       }
 
+      function archiveFreshChatIfNeeded() {
+        if (!Array.isArray(freshSessionMessages) || freshSessionMessages.length === 0) return false;
+        if (!Array.isArray(histories.dih)) histories.dih = [];
+        const existingKeys = new Set(histories.dih.map((m) => `${m.role}:${m.ts}:${(m.text || '').slice(0, 40)}`));
+        let appended = false;
+        freshSessionMessages.forEach((m) => {
+          const k = `${m.role}:${m.ts}:${(m.text || '').slice(0, 40)}`;
+          if (!existingKeys.has(k)) {
+            histories.dih.push(m);
+            existingKeys.add(k);
+            appended = true;
+          }
+        });
+        if (appended) {
+          saveHistories('dih');
+        }
+        return appended;
+      }
+
       // UI helpers
       let toastTimer = null;
       function showToast(msg, actionLabel = null, onAction = null) {
@@ -5274,15 +5293,6 @@
         el.sidebarHomeBtn.classList.toggle('active', activeAgentId === HOME_CHAT_ID);
         el.sidebarAgentsList.innerHTML = '';
 
-        const customAgents = getSidebarAgents();
-        if (customAgents.length === 0) {
-          const empty = document.createElement('div');
-          empty.className = 'sidebar-empty';
-          empty.textContent = 'Nenhum agente criado ainda. Clique em "+ Novo Agente" acima para criar sob demanda.';
-          el.sidebarAgentsList.appendChild(empty);
-          return;
-        }
-
         const appendAgentRow = (agent) => {
           const btn = document.createElement('button');
           btn.type = 'button';
@@ -5315,6 +5325,24 @@
           btn.addEventListener('click', () => selectAgent(agent.id));
           el.sidebarAgentsList.appendChild(btn);
         };
+
+        // Always keep Dih (Conversa principal) visible and clickable in the sidebar
+        const dihAgent = getAgent('dih');
+        if (dihAgent) {
+          appendAgentRow({
+            ...dihAgent,
+            role: 'Conversa principal'
+          });
+        }
+
+        const customAgents = getSidebarAgents();
+        if (customAgents.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'sidebar-empty';
+          empty.textContent = 'Nenhum agente personalizado criado ainda. Clique em "+ Novo Agente" acima para criar sob demanda.';
+          el.sidebarAgentsList.appendChild(empty);
+          return;
+        }
 
         const grouped = new Map();
         const ungrouped = [];
@@ -5777,16 +5805,26 @@
       function selectAgent(id) {
         if (isSending) return;
         editingMessageIndex = null;
+
+        // Preserve current conversation before switching or starting a new one
+        if (activeAgentId === HOME_CHAT_ID && freshSessionMessages.length > 0) {
+          archiveFreshChatIfNeeded();
+        } else if (activeAgentId !== HOME_CHAT_ID && activeAgentId !== id) {
+          saveHistories(activeAgentId);
+        }
+
         activeAgentId = id;
         if (id === HOME_CHAT_ID) {
           freshSessionMessages = [];
         } else {
+          freshSessionMessages = [];
           localStorage.setItem(STORAGE_KEYS.activeId, id);
         }
         if (isMobileViewport()) closeSidebar();
         renderHeader();
         renderAgentsBar();
         renderChat();
+        updateSendButton();
         el.messageInput.focus();
       }
 
@@ -7292,7 +7330,11 @@
           }
           wasAbortedByUser = false;
           removeTyping();
-          if (!isHomeChat) saveHistories(currentAgent.id);
+          if (isHomeChat) {
+            archiveFreshChatIfNeeded();
+          } else {
+            saveHistories(currentAgent.id);
+          }
           isSending = false;
           renderAgentsBar();
           renderChat();
@@ -7861,7 +7903,10 @@
       el.lightboxReconnectBtn.addEventListener('click', () => {
         connectGoogleDrive();
       });
-      window.addEventListener('pagehide', clearDriveImageCache);
+      window.addEventListener('pagehide', () => {
+        archiveFreshChatIfNeeded();
+        clearDriveImageCache();
+      });
       el.imageLightbox.addEventListener('click', (e) => {
         if (e.target === el.imageLightbox) closeLightbox();
       });
@@ -8295,6 +8340,7 @@
         if (isMobileViewport()) closeSidebar();
         isLoggedIn = false;
         localStorage.removeItem(STORAGE_KEYS.loggedIn);
+        archiveFreshChatIfNeeded();
         activeAgentId = HOME_CHAT_ID;
         freshSessionMessages = [];
         showLoginScreen();
