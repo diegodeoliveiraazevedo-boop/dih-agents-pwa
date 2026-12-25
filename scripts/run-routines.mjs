@@ -169,7 +169,8 @@ async function main() {
         '\n[REGRA GLOBAL OBRIGATÓRIA — INTEGRIDADE DE DADOS]:\n' +
         'Nunca simule, invente ou fabrique e-mails, compras, códigos de rastreio ou dados pessoais do usuário. ' +
         'Se não houver ferramenta real conectada (como leitura do Gmail) ou se a coleção purchases estiver vazia, ' +
-        'diga claramente que ainda não há dados reais registrados e instrua como conectar a automação (ex.: Gmail → n8n/Make → webhook).'
+        'diga claramente que ainda não há dados reais registrados e peça um print do pedido ou instrua como configurar a automação (ex.: Gmail → n8n/Make → webhook). ' +
+        'Se o print não tiver código público de transportadora (ex.: entrega própria Amazon/Mercado Livre), salve store, item e eta para acompanhamento manual.'
       );
 
       console.log(`[${syncId}] Executando rotina: ${routineName} (${agentId} / ${modelName})`);
@@ -227,14 +228,132 @@ async function main() {
       }
     }
 
-    // Check purchases collection for status changes and notify via Web Push
+    // Check purchases collection: optional 17Track API v2.2 sync + Web Push on status/event change
     const STATUS_LABELS = {
       pendente: 'Pendente',
-      enviado: 'Enviado',
+      postado: 'Postado',
+      enviado: 'Postado',
       em_transito: 'Em trânsito',
+      saiu_para_entrega: 'Saiu para entrega',
       entregue: 'Entregue'
     };
+
+    const map17TrackStatus = (rawStatus) => {
+      const s = String(rawStatus || '').trim();
+      if (s === 'Delivered') return 'entregue';
+      if (s === 'OutForDelivery' || s === 'AvailableForPickup') return 'saiu_para_entrega';
+      if (s === 'InTransit') return 'em_transito';
+      if (s === 'InfoReceived' || s === 'NotFound') return 'postado';
+      return 'em_transito';
+    };
+
+    const trackingApiKey = getEnv('TRACKING_API_KEY', false);
     const purchasesSnap = await wsRef.collection('purchases').get();
+    const activeTrackedDocs = [];
+
+    for (const pDoc of purchasesSnap.docs) {
+      const p = pDoc.data() || {};
+      const status = String(p.status || 'pendente').toLowerCase();
+      if (status !== 'entregue' && typeof p.trackingCode === 'string' && p.trackingCode.trim()) {
+        activeTrackedDocs.push({ doc: pDoc, data: p });
+      }
+    }
+
+    if (trackingApiKey && activeTrackedDocs.length > 0) {
+      console.log(`[${syncId}] Consultando ${activeTrackedDocs.length} rastreio(s) na API 17Track v2.2...`);
+      try {
+        const numbers = activeTrackedDocs.map((entry) => ({
+          number: entry.data.trackingCode.trim()
+        }));
+
+        // Step 1: Register tracking numbers (safe/idempotent on 17Track)
+        await fetch('https://api.17track.net/track/v2.2/register', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            '17token': trackingApiKey
+          },
+          body: JSON.stringify(numbers)
+        }).catch((err) => {
+          console.warn(`[${syncId}] Aviso ao registrar no 17Track:`, err.message || err);
+        });
+
+        // Step 2: Query latest tracking info
+        const infoRes = await fetch('https://api.17track.net/track/v2.2/gettrackinfo', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            '17token': trackingApiKey
+          },
+          body: JSON.stringify(numbers)
+        });
+
+        const infoJson = await infoRes.json().catch(() => ({}));
+        const accepted = Array.isArray(infoJson?.data?.accepted) ? infoJson.data.accepted : [];
+        const infoByCode = new Map(
+          accepted.map((item) => [String(item.number || '').trim().toLowerCase(), item])
+        );
+
+        for (const entry of activeTrackedDocs) {
+          const code = entry.data.trackingCode.trim();
+          const trackData = infoByCode.get(code.toLowerCase());
+          if (!trackData || !trackData.track_info) continue;
+
+          const latestStatusRaw = trackData.track_info?.latest_status?.status || '';
+          const mappedStatus = latestStatusRaw ? map17TrackStatus(latestStatusRaw) : entry.data.status;
+          const latestEventObj = trackData.track_info?.latest_event || null;
+          const latestEventText = latestEventObj
+            ? [latestEventObj.description, latestEventObj.location].filter(Boolean).join(' — ')
+            : '';
+
+          const prevStatus = String(entry.data.status || 'pendente').toLowerCase();
+          const prevEvent = String(entry.data.lastEvent || '').trim();
+          const statusChanged = mappedStatus && mappedStatus !== prevStatus;
+          const eventChanged = latestEventText && latestEventText !== prevEvent;
+
+          if (statusChanged || eventChanged) {
+            const storeLabel = entry.data.store || 'Loja';
+            const itemLabel = entry.data.item || 'Pedido';
+            const statusText = STATUS_LABELS[mappedStatus] || mappedStatus;
+            const trackingUrl = entry.data.trackingUrl || `https://t.17track.net/pt#nums=${encodeURIComponent(code)}`;
+            const bodyText = latestEventText
+              ? `${itemLabel} → ${statusText}: ${latestEventText}`
+              : `${itemLabel} → ${statusText}`;
+
+            await entry.doc.ref.set(
+              {
+                status: mappedStatus,
+                lastEvent: latestEventText || prevEvent,
+                trackingUrl,
+                updatedAt: nowMs,
+                lastNotifiedStatus: mappedStatus,
+                lastNotifiedEvent: latestEventText || prevEvent
+              },
+              { merge: true }
+            );
+
+            entry.data.status = mappedStatus;
+            entry.data.lastEvent = latestEventText || prevEvent;
+            entry.data.lastNotifiedStatus = mappedStatus;
+
+            console.log(`[${syncId}] 17Track atualizou ${itemLabel}: ${prevStatus} -> ${mappedStatus}`);
+            await sendPushToWorkspace(
+              wsRef,
+              pushEnabled,
+              `📦 ${storeLabel} • ${statusText}`,
+              bodyText,
+              entry.data.orderUrl || trackingUrl
+            );
+          }
+        }
+      } catch (err) {
+        console.warn(`[${syncId}] Erro ao consultar 17Track API v2.2:`, err.message || err);
+      }
+    } else if (!trackingApiKey && activeTrackedDocs.length > 0) {
+      console.log(`[${syncId}] TRACKING_API_KEY ausente — pulando consulta 17Track sem interromper rotinas.`);
+    }
+
+    // Notify status changes updated manually or via webhook (n8n/Make)
     for (const pDoc of purchasesSnap.docs) {
       const p = pDoc.data() || {};
       const status = String(p.status || 'pendente').toLowerCase();
@@ -244,7 +363,8 @@ async function main() {
       const itemLabel = p.item || 'Pedido';
       const statusText = STATUS_LABELS[status] || status;
       const etaText = p.eta ? ` • Previsão: ${p.eta}` : '';
-      const notifBody = `${itemLabel} → ${statusText}${etaText}`;
+      const eventText = p.lastEvent ? ` • ${p.lastEvent}` : '';
+      const notifBody = `${itemLabel} → ${statusText}${eventText}${etaText}`;
 
       if (p.lastNotifiedStatus !== undefined) {
         console.log(`[${syncId}] Mudança de status em compra: ${itemLabel} (${p.lastNotifiedStatus} -> ${status})`);
@@ -253,7 +373,7 @@ async function main() {
           pushEnabled,
           `📦 ${storeLabel} • Atualização de entrega`,
           notifBody,
-          p.orderUrl || './'
+          p.orderUrl || p.trackingUrl || './'
         );
       }
 

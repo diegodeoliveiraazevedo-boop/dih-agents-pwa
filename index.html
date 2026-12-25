@@ -1151,10 +1151,27 @@
       background: rgba(245, 158, 11, 0.12);
     }
 
+    .purchase-status-badge.postado,
     .purchase-status-badge.enviado {
       color: #60a5fa;
       border-color: rgba(59, 130, 246, 0.35);
       background: rgba(59, 130, 246, 0.12);
+    }
+
+    .purchase-status-badge.saiu_para_entrega {
+      color: #f472b6;
+      border-color: rgba(244, 114, 182, 0.4);
+      background: rgba(244, 114, 182, 0.12);
+    }
+
+    .purchase-last-event {
+      font-size: 12px;
+      color: var(--text-muted);
+      background: var(--surface);
+      border-left: 2px solid var(--accent);
+      padding: 5px 8px;
+      border-radius: 0 8px 8px 0;
+      line-height: 1.35;
     }
 
     .purchase-status-badge.em_transito {
@@ -1171,7 +1188,7 @@
 
     .purchase-progress {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       gap: 4px;
     }
 
@@ -3818,8 +3835,9 @@
               <label for="purchaseStatusSelect">Status</label>
               <select id="purchaseStatusSelect">
                 <option value="pendente">Pendente</option>
-                <option value="enviado">Enviado</option>
+                <option value="postado">Postado</option>
                 <option value="em_transito">Em trânsito</option>
+                <option value="saiu_para_entrega">Saiu p/ entrega</option>
                 <option value="entregue">Entregue</option>
               </select>
             </div>
@@ -3838,8 +3856,12 @@
               <input type="text" id="purchaseEtaInput" placeholder="Ex: 28/12/2026" />
             </div>
           </div>
+          <div class="field" style="margin-bottom:8px;">
+            <label for="purchaseLastEventInput">Última movimentação (opcional)</label>
+            <input type="text" id="purchaseLastEventInput" placeholder="Ex: Objeto chegou ao centro de distribuição" />
+          </div>
           <div class="field" style="margin-bottom:10px;">
-            <label for="purchaseUrlInput">Link do pedido / rastreio</label>
+            <label for="purchaseUrlInput">Link do pedido (opcional)</label>
             <input type="text" id="purchaseUrlInput" placeholder="https://..." />
           </div>
           <div style="display:flex; justify-content:flex-end; gap:6px;">
@@ -4414,6 +4436,7 @@
         purchaseItemInput: document.getElementById('purchaseItemInput'),
         purchaseTrackingInput: document.getElementById('purchaseTrackingInput'),
         purchaseEtaInput: document.getElementById('purchaseEtaInput'),
+        purchaseLastEventInput: document.getElementById('purchaseLastEventInput'),
         purchaseUrlInput: document.getElementById('purchaseUrlInput'),
         cancelPurchaseFormBtn: document.getElementById('cancelPurchaseFormBtn'),
         togglePurchaseJsonBtn: document.getElementById('togglePurchaseJsonBtn'),
@@ -5357,6 +5380,8 @@
                 item: p.item || 'Pedido',
                 status: normalizePurchaseStatus(p.status),
                 trackingCode: p.trackingCode || '',
+                trackingUrl: p.trackingUrl || (p.trackingCode ? buildTrackingUrl(p.trackingCode) : ''),
+                lastEvent: p.lastEvent || '',
                 eta: p.eta || '',
                 orderUrl: p.orderUrl || '',
                 updatedAt: p.updatedAt || 0
@@ -7459,7 +7484,7 @@
           parameters: {
             type: 'OBJECT',
             properties: {
-              status: { type: 'STRING', description: 'Filtro opcional: pendente, enviado, em_transito ou entregue.' },
+              status: { type: 'STRING', description: 'Filtro opcional: pendente, postado, em_transito, saiu_para_entrega ou entregue.' },
               includeDelivered: { type: 'BOOLEAN', description: 'Se true, inclui pedidos já entregues.' }
             }
           }
@@ -7473,8 +7498,9 @@
               id: { type: 'STRING', description: 'ID opcional para atualizar um pedido existente.' },
               store: { type: 'STRING', description: 'Nome da loja (ex: Amazon, Mercado Livre, Kabum, Shopee).' },
               item: { type: 'STRING', description: 'Descrição do item/pedido.' },
-              status: { type: 'STRING', description: 'pendente, enviado, em_transito ou entregue.' },
+              status: { type: 'STRING', description: 'pendente, postado, em_transito, saiu_para_entrega ou entregue.' },
               trackingCode: { type: 'STRING', description: 'Código de rastreio opcional.' },
+              lastEvent: { type: 'STRING', description: 'Descrição da última movimentação do pedido.' },
               eta: { type: 'STRING', description: 'Previsão de entrega (ex: 28/12/2026).' },
               orderUrl: { type: 'STRING', description: 'URL do pedido ou página de rastreio.' }
             },
@@ -7640,12 +7666,12 @@
         blocks.push(
           '\n[PRINTS DE COMPRAS E RASTREIO]:' +
           '\nQuando o usuário enviar uma imagem/print de pedido ou compra (ex.: Shopee, Mercado Livre, Amazon, Kabum, AliExpress, Shein), ' +
-          'extraia automaticamente da imagem os dados visíveis: store (loja), item (produto), status (pendente, enviado, em_transito ou entregue), ' +
+          'extraia automaticamente da imagem os dados visíveis: store (loja), item (produto), status (pendente, postado, em_transito, saiu_para_entrega ou entregue), lastEvent (última movimentação visível), ' +
           'trackingCode (código de rastreio, se houver) e eta (previsão de entrega, se houver). ' +
           'NÃO invente campos que não estejam visíveis na imagem. ' +
           'Em seguida, chame IMEDIATAMENTE a tool upsert_purchase para salvar no Firestore (purchases). ' +
           'Se houver trackingCode, informe o link clicável de rastreio (https://t.17track.net/pt#nums=CODIGO ou Correios se terminar em BR). ' +
-          'Sempre avise de forma clara que a atualização automática em tempo real depende de uma API de rastreio externa (ou do envio de novos prints / webhook n8n/Make).'
+          'Se o print NÃO tiver código público de transportadora (ex.: entrega própria da Amazon ou Mercado Livre), salve o pedido com store, item e eta para acompanhamento manual e avise que irá lembrar quando a data chegar. Sempre avise que a atualização automática em tempo real depende de API de rastreio (17Track configurada em TRACKING_API_KEY) ou do envio de novos prints / webhook.'
         );
 
         blocks.push(THEME_SYSTEM_INSTRUCTION);
@@ -10498,11 +10524,13 @@
       });
 
       // === Compras & Entregas (Firestore dih_sync/{syncId}/purchases) ===
-      const PURCHASE_STEPS = ['pendente', 'enviado', 'em_transito', 'entregue'];
+      const PURCHASE_STEPS = ['pendente', 'postado', 'em_transito', 'saiu_para_entrega', 'entregue'];
       const PURCHASE_STATUS_LABELS = {
         pendente: 'Pendente',
-        enviado: 'Enviado',
+        postado: 'Postado',
+        enviado: 'Postado',
         em_transito: 'Em trânsito',
+        saiu_para_entrega: 'Saiu p/ entrega',
         entregue: 'Entregue'
       };
 
@@ -10510,8 +10538,9 @@
         const s = String(raw || 'pendente').trim().toLowerCase()
           .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
           .replace(/[\s-]+/g, '_');
-        if (s === 'enviado' || s === 'despachado' || s === 'postado' || s === 'shipped') return 'enviado';
-        if (s === 'em_transito' || s === 'transito' || s === 'in_transit' || s === 'saiu_para_entrega') return 'em_transito';
+        if (s === 'postado' || s === 'enviado' || s === 'despachado' || s === 'shipped' || s === 'info_received') return 'postado';
+        if (s === 'saiu_para_entrega' || s === 'out_for_delivery' || s === 'available_for_pickup') return 'saiu_para_entrega';
+        if (s === 'em_transito' || s === 'transito' || s === 'in_transit') return 'em_transito';
         if (s === 'entregue' || s === 'delivered' || s === 'concluido') return 'entregue';
         return 'pendente';
       }
@@ -10556,7 +10585,9 @@
         const trackingCode = String(input.trackingCode || input.rastreio || '').trim();
         const eta = String(input.eta || input.previsao || '').trim();
         const rawOrderUrl = String(input.orderUrl || input.url || '').trim();
-        const orderUrl = buildTrackingUrl(trackingCode, rawOrderUrl);
+        const trackingUrl = String(input.trackingUrl || '').trim() || (trackingCode ? buildTrackingUrl(trackingCode) : '');
+        const lastEvent = String(input.lastEvent || input.ultimaMovimentacao || '').trim();
+        const orderUrl = rawOrderUrl;
 
         // Find existing by id, trackingCode, or store+item
         let existing = null;
@@ -10572,6 +10603,8 @@
           item,
           status,
           trackingCode,
+          trackingUrl,
+          lastEvent: lastEvent || (existing ? existing.lastEvent || '' : ''),
           eta,
           orderUrl,
           updatedAt: Date.now()
@@ -10697,7 +10730,7 @@
           const actions = document.createElement('div');
           actions.className = 'purchase-actions';
 
-          const trackUrl = buildTrackingUrl(p.trackingCode, p.orderUrl);
+          const trackUrl = p.trackingUrl || buildTrackingUrl(p.trackingCode, p.orderUrl);
           if (trackUrl) {
             const link = document.createElement('a');
             link.className = 'btn btn-primary btn-sm';
@@ -10730,6 +10763,7 @@
             el.purchaseItemInput.value = p.item || '';
             el.purchaseTrackingInput.value = p.trackingCode || '';
             el.purchaseEtaInput.value = p.eta || '';
+            el.purchaseLastEventInput.value = p.lastEvent || '';
             el.purchaseUrlInput.value = p.orderUrl || '';
             el.purchaseJsonPanel.classList.remove('open');
             el.purchaseFormPanel.classList.add('open');
@@ -10744,7 +10778,18 @@
           delBtn.addEventListener('click', () => deletePurchaseRecord(p.id));
           actions.appendChild(delBtn);
 
+          if (p.updatedAt) {
+            const updEl = document.createElement('span');
+            updEl.textContent = `Atualizado: ${formatBrasiliaDateTime(new Date(p.updatedAt).toISOString(), { short: true })}`;
+            meta.appendChild(updEl);
+          }
           card.append(top, progress);
+          if (p.lastEvent) {
+            const evEl = document.createElement('div');
+            evEl.className = 'purchase-last-event';
+            evEl.textContent = p.lastEvent;
+            card.appendChild(evEl);
+          }
           if (meta.childNodes.length > 0) card.appendChild(meta);
           card.appendChild(actions);
           el.purchasesList.appendChild(card);
@@ -10790,6 +10835,7 @@
           status: el.purchaseStatusSelect.value,
           trackingCode: el.purchaseTrackingInput.value.trim(),
           eta: el.purchaseEtaInput.value.trim(),
+          lastEvent: el.purchaseLastEventInput.value.trim(),
           orderUrl: el.purchaseUrlInput.value.trim()
         });
         el.purchaseFormPanel.classList.remove('open');
