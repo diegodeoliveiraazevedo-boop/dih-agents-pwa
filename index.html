@@ -1332,6 +1332,37 @@
       border-radius: 8px;
     }
 
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-row input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .backup-actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    @media (min-width: 440px) {
+      .backup-actions {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
     /* Toast */
     .toast {
       position: fixed;
@@ -1521,6 +1552,22 @@
             </div>
           </div>
           <span class="helper-text" style="display:block; margin-top:8px;">As cores aplicam em tempo real e aceitam código HEX de 6 dígitos (<code>#RRGGBB</code>).</span>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-section-title">
+            <span>Backup / Sincronização manual</span>
+          </div>
+          <label class="checkbox-row" for="includeApiKeyBackup">
+            <input type="checkbox" id="includeApiKeyBackup" />
+            <span>Incluir chave da API do Gemini no backup</span>
+          </label>
+          <div class="backup-actions">
+            <button type="button" class="btn" id="exportBackupBtn">⬇️ Exportar dados (.json)</button>
+            <button type="button" class="btn" id="importBackupBtn">⬆️ Importar dados (.json)</button>
+          </div>
+          <input type="file" id="importBackupInput" accept=".json,application/json" hidden />
+          <span class="helper-text" style="display:block; margin-top:8px;">Transfira agentes, históricos, tema e configurações entre PC, Galaxy S22 e Galaxy S9. Por segurança, a chave da API só é incluída se você marcar a opção acima.</span>
         </div>
 
         <div class="modal-actions split">
@@ -1751,6 +1798,10 @@
         textColorPicker: document.getElementById('textColorPicker'),
         textHexInput: document.getElementById('textHexInput'),
         metaThemeColor: document.querySelector('meta[name="theme-color"]'),
+        includeApiKeyBackup: document.getElementById('includeApiKeyBackup'),
+        exportBackupBtn: document.getElementById('exportBackupBtn'),
+        importBackupBtn: document.getElementById('importBackupBtn'),
+        importBackupInput: document.getElementById('importBackupInput'),
         resetDefaultsBtn: document.getElementById('resetDefaultsBtn'),
         agentModal: document.getElementById('agentModal'),
         agentModalTitle: document.getElementById('agentModalTitle'),
@@ -3129,6 +3180,174 @@
         syncThemeControls(theme);
         saveTheme();
         showToast('Tema padrão restaurado');
+      });
+
+      // Backup / Manual Sync (Export & Import JSON)
+      function exportBackupData() {
+        const includeKey = Boolean(el.includeApiKeyBackup && el.includeApiKeyBackup.checked);
+        const settingsPayload = {
+          model,
+          activeId: activeAgentId
+        };
+        if (includeKey && apiKey.trim()) {
+          settingsPayload.apiKey = apiKey.trim();
+        }
+
+        const backup = {
+          app: 'dih-agents-pwa',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          agents,
+          histories,
+          theme,
+          settings: settingsPayload
+        };
+
+        try {
+          const json = JSON.stringify(backup, null, 2);
+          const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'dih-agents-backup.json';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast(includeKey && apiKey.trim()
+            ? 'Backup exportado (com chave da API)!'
+            : 'Backup exportado (sem chave da API)!'
+          );
+        } catch (err) {
+          showToast('Erro ao exportar backup: ' + (err.message || 'falha desconhecida'));
+        }
+      }
+
+      async function importBackupFile(file) {
+        if (!file) return;
+        try {
+          const rawText = await readFileAsText(file);
+          let data;
+          try {
+            data = JSON.parse(rawText);
+          } catch {
+            throw new Error('Arquivo JSON inválido ou corrompido.');
+          }
+
+          if (!data || typeof data !== 'object' || Array.isArray(data)) {
+            throw new Error('Formato de backup não reconhecido.');
+          }
+
+          const hasAgents = Array.isArray(data.agents) && data.agents.length > 0;
+          const hasHistories = data.histories && typeof data.histories === 'object' && !Array.isArray(data.histories);
+          const hasTheme = data.theme && typeof data.theme === 'object' && !Array.isArray(data.theme);
+          const hasSettings = data.settings && typeof data.settings === 'object' && !Array.isArray(data.settings);
+
+          if (!hasAgents && !hasHistories && !hasTheme && !hasSettings) {
+            throw new Error('O arquivo não contém dados válidos do Dih Agents.');
+          }
+
+          if (!confirm('Importar este backup? Os dados locais atuais (agentes, históricos e tema) serão substituídos pelos do arquivo.')) {
+            return;
+          }
+
+          if (hasAgents) {
+            const validAgents = data.agents.filter(
+              (a) => a && typeof a === 'object' && typeof a.id === 'string' && a.id.trim() && typeof a.name === 'string' && a.name.trim()
+            );
+            if (validAgents.length === 0) {
+              throw new Error('A lista de agentes no backup está vazia ou inválida.');
+            }
+            agents = validAgents.map((a) => ({
+              id: a.id.trim(),
+              name: a.name.trim(),
+              role: typeof a.role === 'string' ? a.role : '',
+              color: isValidHex(a.color) ? a.color.toLowerCase() : '#7c5cff',
+              systemPrompt: typeof a.systemPrompt === 'string' ? a.systemPrompt : '',
+              ...(a.isRouter ? { isRouter: true } : {})
+            }));
+            if (!agents.some((a) => a.id === 'dih')) {
+              agents.unshift({ ...DEFAULT_AGENTS[0] });
+            }
+            saveAgents();
+          }
+
+          if (hasHistories) {
+            histories = data.histories;
+            saveHistories();
+          }
+
+          if (hasTheme) {
+            const base = data.theme.base === 'light' ? 'light' : 'dark';
+            const fallback = THEME_PRESETS[base];
+            theme = {
+              base,
+              accent: isValidHex(data.theme.accent) ? data.theme.accent.toLowerCase() : fallback.accent,
+              bg: isValidHex(data.theme.bg) ? data.theme.bg.toLowerCase() : fallback.bg,
+              surface: isValidHex(data.theme.surface) ? data.theme.surface.toLowerCase() : fallback.surface,
+              text: isValidHex(data.theme.text) ? data.theme.text.toLowerCase() : fallback.text
+            };
+            applyTheme(theme);
+            saveTheme();
+          }
+
+          if (hasSettings) {
+            if (typeof data.settings.model === 'string' && data.settings.model.trim()) {
+              model = data.settings.model.trim();
+              localStorage.setItem(STORAGE_KEYS.model, model);
+            }
+            if (typeof data.settings.apiKey === 'string' && data.settings.apiKey.trim()) {
+              apiKey = data.settings.apiKey.trim();
+              localStorage.setItem(STORAGE_KEYS.apiKey, apiKey);
+            }
+            if (typeof data.settings.activeId === 'string' && agents.some((a) => a.id === data.settings.activeId)) {
+              activeAgentId = data.settings.activeId;
+            }
+          }
+
+          if (!agents.some((a) => a.id === activeAgentId)) {
+            activeAgentId = 'dih';
+          }
+          localStorage.setItem(STORAGE_KEYS.activeId, activeAgentId);
+
+          // Reload UI state completely
+          updateApiIndicators();
+          renderHeader();
+          renderAgentsBar();
+          renderChat();
+          updateSendButton();
+
+          // Sync open Settings modal inputs
+          el.apiKeyInput.value = apiKey;
+          const presetValues = Array.from(el.modelSelect.options)
+            .map((o) => o.value)
+            .filter((v) => v !== '__custom__');
+          if (presetValues.includes(model)) {
+            el.modelSelect.value = model;
+            el.customModelField.style.display = 'none';
+            el.customModelInput.value = '';
+          } else {
+            el.modelSelect.value = '__custom__';
+            el.customModelField.style.display = 'flex';
+            el.customModelInput.value = model;
+          }
+          syncThemeControls(theme);
+
+          showToast(`Backup importado com sucesso! (${agents.length} agentes)`);
+        } catch (err) {
+          showToast(err.message || 'Falha ao importar o backup.');
+        } finally {
+          if (el.importBackupInput) el.importBackupInput.value = '';
+        }
+      }
+
+      el.exportBackupBtn.addEventListener('click', exportBackupData);
+      el.importBackupBtn.addEventListener('click', () => {
+        el.importBackupInput.click();
+      });
+      el.importBackupInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) importBackupFile(file);
       });
 
       el.settingsForm.addEventListener('submit', (e) => {
