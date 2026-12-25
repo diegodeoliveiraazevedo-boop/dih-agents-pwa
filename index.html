@@ -6999,8 +6999,35 @@
         return contents;
       }
 
+      const GEMINI_FALLBACK_MODELS = [
+        'gemini-3.8-flash',
+        'gemini-3.5-flash-lite'
+      ];
+
+      function buildGeminiModelChain(primaryModel) {
+        const candidates = [String(primaryModel || '').trim(), ...GEMINI_FALLBACK_MODELS];
+        const chain = [];
+        candidates.forEach((m) => {
+          if (m && !chain.includes(m)) chain.push(m);
+        });
+        return chain.length > 0 ? chain : ['gemini-helium', ...GEMINI_FALLBACK_MODELS];
+      }
+
+      function isGeminiFallbackError(status, message, errStatus = '') {
+        if (status === 429 || status === 503) return true;
+        if (String(errStatus || '').toUpperCase() === 'RESOURCE_EXHAUSTED') return true;
+        const lower = String(message || '').toLowerCase();
+        return (
+          lower.includes('quota') ||
+          lower.includes('rate limit') ||
+          lower.includes('resource_exhausted') ||
+          lower.includes('overloaded')
+        );
+      }
+
       async function callGemini({ systemPrompt, contents, temperature = 0.7, jsonMode = false, useWebSearch = false, onSources = null, enableTools = false, signal = null }) {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+        const modelChain = buildGeminiModelChain(model);
+        let modelIdx = 0;
         let workingContents = contents.map((c) => ({ ...c, parts: [...(c.parts || [])] }));
         const maxLoops = (enableTools && !jsonMode && !useWebSearch) ? 4 : 1;
 
@@ -7023,17 +7050,43 @@
             body.tools = [{ functionDeclarations: DIH_TOOLS_DECLARATIONS }];
           }
 
-          const res = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-            ...(signal ? { signal } : {})
-          });
+          let data = {};
+          let succeeded = false;
+          let lastErrorMsg = '';
 
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
+          while (modelIdx < modelChain.length) {
+            const activeModel = modelChain[modelIdx];
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+
+            const res = await fetch(endpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+              ...(signal ? { signal } : {})
+            });
+
+            data = await res.json().catch(() => ({}));
+            if (res.ok) {
+              succeeded = true;
+              break;
+            }
+
+            const errStatus = data?.error?.status || '';
             const msg = data?.error?.message || `Erro HTTP ${res.status} na API do Gemini.`;
+            lastErrorMsg = msg;
+
+            if (isGeminiFallbackError(res.status, msg, errStatus) && modelIdx + 1 < modelChain.length) {
+              const nextModel = modelChain[modelIdx + 1];
+              console.warn(`[Dih Agents] Fallback Gemini: "${activeModel}" falhou (HTTP ${res.status}${errStatus ? ' / ' + errStatus : ''}: ${msg}). Tentando "${nextModel}"...`);
+              modelIdx++;
+              continue;
+            }
+
             throw new Error(msg);
+          }
+
+          if (!succeeded) {
+            throw new Error(lastErrorMsg || 'Todos os modelos Gemini da lista de fallback falharam.');
           }
 
           const candidate = data?.candidates?.[0];
