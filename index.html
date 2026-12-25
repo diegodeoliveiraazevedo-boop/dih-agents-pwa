@@ -2077,6 +2077,33 @@
       border-radius: 8px;
     }
 
+    .model-select-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .model-select-row select {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .provider-notice {
+      display: none;
+      margin-top: 4px;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: var(--text);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .provider-notice.visible {
+      display: block;
+    }
+
     .checkbox-row {
       display: flex;
       align-items: center;
@@ -2377,23 +2404,39 @@
           <!-- Tab 1: API & Modelo -->
           <div class="settings-tab-panel active" id="settingsTab-api" role="tabpanel">
             <div class="field">
-              <label for="apiKeyInput">Chave da API do Gemini (Google AI Studio)</label>
+              <label for="providerSelect">Provedor de IA</label>
+              <select id="providerSelect">
+                <option value="gemini">Google Gemini (AI Studio)</option>
+                <option value="openrouter">OpenRouter (Claude, GPT, DeepSeek, Gemini...)</option>
+                <option value="openai">OpenAI (GPT)</option>
+                <option value="groq">Groq (Rápido / cota grátis)</option>
+                <option value="custom">Personalizado / IA Local (Ollama / LM Studio)</option>
+              </select>
+            </div>
+
+            <div class="field" id="baseUrlField" style="display:none;">
+              <label for="baseUrlInput">URL Base (Endpoint)</label>
+              <input type="text" id="baseUrlInput" placeholder="https://openrouter.ai/api/v1" autocomplete="off" spellcheck="false" />
+              <div class="provider-notice" id="localCorsNotice">
+                <strong>Dica para IA Local:</strong> no <strong>Ollama</strong> ou <strong>LM Studio</strong>, é necessário liberar <strong>CORS</strong> para a origem do GitHub Pages (ex.: <code>OLLAMA_ORIGINS=*</code>).
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="apiKeyInput" id="apiKeyLabel">Chave da API do Gemini (Google AI Studio)</label>
               <div class="input-with-btn">
                 <input type="password" id="apiKeyInput" placeholder="AIza..." autocomplete="off" />
                 <button class="btn" type="button" id="toggleKeyVisibility" title="Mostrar ou ocultar chave">👁</button>
               </div>
-              <span class="helper-text">A chave fica salva apenas localmente no <code>localStorage</code> deste dispositivo.</span>
+              <span class="helper-text" id="apiKeyHelper">Salva separadamente por provedor apenas no <code>localStorage</code> deste aparelho (nunca enviada ao Firestore).</span>
             </div>
 
             <div class="field">
-              <label for="modelSelect">Modelo do Gemini</label>
-              <select id="modelSelect">
-                <option value="gemini-2.5-flash">gemini-2.5-flash (Padrão recomendado)</option>
-                <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Mais rápido)</option>
-                <option value="gemini-2.5-pro">gemini-2.5-pro (Mais raciocínio)</option>
-                <option value="gemini-2.0-flash">gemini-2.0-flash</option>
-                <option value="__custom__">Outro (digitar manualmente)</option>
-              </select>
+              <label for="modelSelect" id="modelLabel">Modelo</label>
+              <div class="model-select-row">
+                <select id="modelSelect"></select>
+                <button type="button" class="btn btn-sm" id="refreshModelsBtn" title="Buscar modelos disponíveis na API" style="padding:10px 11px; white-space:nowrap;">🔄 Atualizar modelos</button>
+              </div>
             </div>
 
             <div class="field" id="customModelField" style="display:none;">
@@ -2591,7 +2634,8 @@
         syncId: 'dih_agents_sync_id_v1',
         driveToken: 'dih_agents_drive_token_v1',
         driveFolderId: 'dih_agents_drive_folder_id_v1',
-        loggedIn: 'dih_agents_logged_in_v1'
+        loggedIn: 'dih_agents_logged_in_v1',
+        providers: 'dih_agents_providers_v1'
       };
 
       const FIREBASE_CONFIG = {
@@ -2613,6 +2657,76 @@
         : `client-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
       const DEFAULT_MODEL = 'gemini-2.5-flash';
+      const PROVIDER_META = {
+        gemini: {
+          label: 'Google Gemini (AI Studio)',
+          keyLabel: 'Chave da API do Gemini (Google AI Studio)',
+          keyPlaceholder: 'AIza...',
+          requiresKey: true,
+          baseUrl: '',
+          defaultModel: 'gemini-2.5-flash',
+          presetModels: [
+            'gemini-2.5-flash',
+            'gemini-2.5-flash-lite',
+            'gemini-2.5-pro',
+            'gemini-2.0-flash'
+          ]
+        },
+        openrouter: {
+          label: 'OpenRouter',
+          keyLabel: 'Chave da API do OpenRouter',
+          keyPlaceholder: 'sk-or-v1-...',
+          requiresKey: true,
+          baseUrl: 'https://openrouter.ai/api/v1',
+          defaultModel: 'google/gemini-2.5-flash',
+          presetModels: [
+            'google/gemini-2.5-flash',
+            'anthropic/claude-sonnet-4',
+            'openai/gpt-4o-mini',
+            'deepseek/deepseek-chat-v3-0324:free'
+          ]
+        },
+        openai: {
+          label: 'OpenAI',
+          keyLabel: 'Chave da API da OpenAI',
+          keyPlaceholder: 'sk-...',
+          requiresKey: true,
+          baseUrl: 'https://api.openai.com/v1',
+          defaultModel: 'gpt-4o-mini',
+          presetModels: [
+            'gpt-4o-mini',
+            'gpt-4o',
+            'gpt-4.1-mini',
+            'o4-mini'
+          ]
+        },
+        groq: {
+          label: 'Groq',
+          keyLabel: 'Chave da API do Groq',
+          keyPlaceholder: 'gsk_...',
+          requiresKey: true,
+          baseUrl: 'https://api.groq.com/openai/v1',
+          defaultModel: 'llama-3.3-70b-versatile',
+          presetModels: [
+            'llama-3.3-70b-versatile',
+            'llama-3.1-8b-instant',
+            'qwen/qwen3-32b'
+          ]
+        },
+        custom: {
+          label: 'Personalizado / IA Local',
+          keyLabel: 'Chave da API (opcional para Ollama / LM Studio)',
+          keyPlaceholder: 'Opcional...',
+          requiresKey: false,
+          baseUrl: 'http://localhost:11434/v1',
+          defaultModel: 'llama3.2',
+          presetModels: [
+            'llama3.2',
+            'qwen2.5:7b',
+            'mistral'
+          ]
+        }
+      };
       const THEME_PRESETS = {
         dark: {
           base: 'dark',
@@ -2725,8 +2839,11 @@
       // State
       let agents = [];
       let histories = {};
+      let activeProvider = 'gemini';
+      let providersConfig = {};
       let apiKey = '';
       let model = DEFAULT_MODEL;
+      let baseUrl = '';
       let activeAgentId = HOME_CHAT_ID;
       let freshSessionMessages = [];
       let isLoggedIn = false;
@@ -2796,7 +2913,13 @@
         sendBtn: document.getElementById('sendBtn'),
         settingsModal: document.getElementById('settingsModal'),
         settingsForm: document.getElementById('settingsForm'),
+        providerSelect: document.getElementById('providerSelect'),
+        baseUrlField: document.getElementById('baseUrlField'),
+        baseUrlInput: document.getElementById('baseUrlInput'),
+        localCorsNotice: document.getElementById('localCorsNotice'),
+        apiKeyLabel: document.getElementById('apiKeyLabel'),
         apiKeyInput: document.getElementById('apiKeyInput'),
+        refreshModelsBtn: document.getElementById('refreshModelsBtn'),
         toggleKeyVisibility: document.getElementById('toggleKeyVisibility'),
         modelSelect: document.getElementById('modelSelect'),
         customModelField: document.getElementById('customModelField'),
@@ -2873,8 +2996,32 @@
           histories = {};
         }
 
-        apiKey = localStorage.getItem(STORAGE_KEYS.apiKey) || '';
-        model = localStorage.getItem(STORAGE_KEYS.model) || DEFAULT_MODEL;
+        const legacyKey = localStorage.getItem(STORAGE_KEYS.apiKey) || '';
+        const legacyModel = localStorage.getItem(STORAGE_KEYS.model) || DEFAULT_MODEL;
+        try {
+          const savedProviders = JSON.parse(localStorage.getItem(STORAGE_KEYS.providers) || 'null');
+          if (savedProviders && typeof savedProviders === 'object') {
+            activeProvider = PROVIDER_META[savedProviders.activeProvider] ? savedProviders.activeProvider : 'gemini';
+            providersConfig = savedProviders.configs && typeof savedProviders.configs === 'object' ? savedProviders.configs : {};
+          }
+        } catch {
+          activeProvider = 'gemini';
+          providersConfig = {};
+        }
+
+        // Ensure every provider has a clean config entry (migrate legacy Gemini key/model once)
+        Object.keys(PROVIDER_META).forEach((id) => {
+          const meta = PROVIDER_META[id];
+          const existing = providersConfig[id] || {};
+          providersConfig[id] = {
+            apiKey: typeof existing.apiKey === 'string' ? existing.apiKey : (id === 'gemini' ? legacyKey : ''),
+            model: typeof existing.model === 'string' && existing.model.trim() ? existing.model : (id === 'gemini' ? legacyModel : meta.defaultModel),
+            baseUrl: typeof existing.baseUrl === 'string' && existing.baseUrl.trim() ? existing.baseUrl : meta.baseUrl,
+            fetchedModels: Array.isArray(existing.fetchedModels) ? existing.fetchedModels : []
+          };
+        });
+
+        syncActiveProviderVars();
         activeAgentId = HOME_CHAT_ID;
         freshSessionMessages = [];
         isLoggedIn = localStorage.getItem(STORAGE_KEYS.loggedIn) === 'true';
@@ -3775,10 +3922,161 @@
         return id;
       }
 
+      function syncActiveProviderVars() {
+        const cfg = providersConfig[activeProvider] || {};
+        const meta = PROVIDER_META[activeProvider] || PROVIDER_META.gemini;
+        apiKey = cfg.apiKey || '';
+        model = cfg.model || meta.defaultModel;
+        baseUrl = cfg.baseUrl || meta.baseUrl || '';
+      }
+
+      function saveProvidersConfig() {
+        localStorage.setItem(STORAGE_KEYS.providers, JSON.stringify({
+          activeProvider,
+          configs: providersConfig
+        }));
+        // Keep legacy keys in sync for Gemini backward compatibility
+        const g = providersConfig.gemini || {};
+        localStorage.setItem(STORAGE_KEYS.apiKey, g.apiKey || '');
+        localStorage.setItem(STORAGE_KEYS.model, g.model || DEFAULT_MODEL);
+      }
+
+      function isProviderConfigured() {
+        const meta = PROVIDER_META[activeProvider] || PROVIDER_META.gemini;
+        if (!meta.requiresKey) return Boolean((baseUrl || '').trim());
+        return Boolean((apiKey || '').trim());
+      }
+
       function updateApiIndicators() {
-        const missing = !apiKey.trim();
+        const missing = !isProviderConfigured();
         el.keyDot.classList.toggle('visible', missing);
         el.apiBanner.classList.toggle('visible', missing);
+      }
+
+      function populateModelSelect(providerId, selectedModel) {
+        const meta = PROVIDER_META[providerId] || PROVIDER_META.gemini;
+        const cfg = providersConfig[providerId] || {};
+        const list = Array.isArray(cfg.fetchedModels) && cfg.fetchedModels.length > 0
+          ? cfg.fetchedModels
+          : meta.presetModels;
+
+        const uniqueModels = Array.from(new Set(list.filter(Boolean)));
+        el.modelSelect.innerHTML = '';
+
+        uniqueModels.forEach((m) => {
+          const opt = document.createElement('option');
+          opt.value = m;
+          opt.textContent = m;
+          el.modelSelect.appendChild(opt);
+        });
+
+        const customOpt = document.createElement('option');
+        customOpt.value = '__custom__';
+        customOpt.textContent = 'Outro (digitar manualmente)';
+        el.modelSelect.appendChild(customOpt);
+
+        if (uniqueModels.includes(selectedModel)) {
+          el.modelSelect.value = selectedModel;
+          el.customModelField.style.display = 'none';
+          el.customModelInput.value = '';
+        } else {
+          el.modelSelect.value = '__custom__';
+          el.customModelField.style.display = 'flex';
+          el.customModelInput.value = selectedModel || '';
+        }
+      }
+
+      function applyProviderFormUI(providerId) {
+        const meta = PROVIDER_META[providerId] || PROVIDER_META.gemini;
+        const cfg = providersConfig[providerId] || {};
+        el.providerSelect.value = providerId;
+        el.apiKeyLabel.textContent = meta.keyLabel;
+        el.apiKeyInput.placeholder = meta.keyPlaceholder;
+        el.apiKeyInput.value = cfg.apiKey || '';
+        el.apiKeyInput.type = 'password';
+        el.toggleKeyVisibility.textContent = '👁';
+
+        const isGemini = providerId === 'gemini';
+        el.baseUrlField.style.display = isGemini ? 'none' : 'flex';
+        el.baseUrlInput.value = cfg.baseUrl || meta.baseUrl || '';
+        el.localCorsNotice.classList.toggle('visible', providerId === 'custom');
+
+        populateModelSelect(providerId, cfg.model || meta.defaultModel);
+      }
+
+      function cleanBaseUrl(raw) {
+        return String(raw || '').trim().replace(/\/+$/, '');
+      }
+
+      async function fetchModelsForCurrentForm() {
+        const providerId = el.providerSelect.value;
+        const key = el.apiKeyInput.value.trim();
+        const endpointBase = cleanBaseUrl(el.baseUrlInput.value || PROVIDER_META[providerId]?.baseUrl || '');
+
+        if (providerId === 'gemini' && !key) {
+          showToast('Informe a chave da API do Gemini antes de atualizar os modelos.');
+          return;
+        }
+        if (providerId !== 'gemini' && !endpointBase) {
+          showToast('Informe a URL Base (Endpoint) antes de atualizar os modelos.');
+          return;
+        }
+
+        const prevLabel = el.refreshModelsBtn.textContent;
+        el.refreshModelsBtn.disabled = true;
+        el.refreshModelsBtn.textContent = '⏳ Buscando...';
+
+        try {
+          let models = [];
+          if (providerId === 'gemini') {
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              throw new Error(data?.error?.message || `Erro HTTP ${res.status}`);
+            }
+            models = (Array.isArray(data.models) ? data.models : [])
+              .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+              .map((m) => String(m.name || '').replace(/^models\//, ''))
+              .filter(Boolean)
+              .sort((a, b) => a.localeCompare(b));
+          } else {
+            const headers = {};
+            if (key) headers.Authorization = `Bearer ${key}`;
+            const res = await fetch(`${endpointBase}/models`, { headers });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              throw new Error(data?.error?.message || `Erro HTTP ${res.status}`);
+            }
+            const rawList = Array.isArray(data.data) ? data.data : (Array.isArray(data.models) ? data.models : []);
+            models = rawList
+              .map((m) => (typeof m === 'string' ? m : (m.id || m.name || '')))
+              .filter(Boolean)
+              .sort((a, b) => a.localeCompare(b));
+          }
+
+          if (models.length === 0) {
+            throw new Error('Nenhum modelo compatível retornado pela API.');
+          }
+
+          providersConfig[providerId] = {
+            ...providersConfig[providerId],
+            apiKey: key,
+            baseUrl: endpointBase,
+            fetchedModels: models
+          };
+          const currentSelected = el.modelSelect.value === '__custom__'
+            ? el.customModelInput.value.trim()
+            : el.modelSelect.value;
+          populateModelSelect(providerId, models.includes(currentSelected) ? currentSelected : models[0]);
+          saveProvidersConfig();
+          showToast(`${models.length} modelos carregados!`);
+        } catch (err) {
+          console.warn('Erro ao buscar modelos:', err);
+          showToast(`Falha ao atualizar modelos: ${err.message || 'erro de rede/CORS'}`);
+        } finally {
+          el.refreshModelsBtn.disabled = false;
+          el.refreshModelsBtn.textContent = prevLabel;
+        }
       }
 
       function renderHeader() {
@@ -4630,6 +4928,97 @@
         return text;
       }
 
+      function convertContentsToOpenAIMessages(systemPrompt, contents) {
+        const messages = [];
+        if (systemPrompt) {
+          messages.push({ role: 'system', content: systemPrompt });
+        }
+
+        contents.forEach((turn) => {
+          const role = turn.role === 'model' ? 'assistant' : 'user';
+          const parts = Array.isArray(turn.parts) ? turn.parts : [];
+          const hasImages = parts.some((p) => p.inlineData && String(p.inlineData.mimeType || '').startsWith('image/'));
+
+          if (role === 'user' && hasImages) {
+            const contentArr = [];
+            parts.forEach((p) => {
+              if (p.text) {
+                contentArr.push({ type: 'text', text: p.text });
+              } else if (p.inlineData && String(p.inlineData.mimeType || '').startsWith('image/')) {
+                contentArr.push({
+                  type: 'image_url',
+                  image_url: {
+                    url: `data:${p.inlineData.mimeType};base64,${p.inlineData.data}`
+                  }
+                });
+              }
+            });
+            messages.push({ role, content: contentArr });
+          } else {
+            const joinedText = parts
+              .map((p) => {
+                if (p.text) return p.text;
+                if (p.inlineData) return `[Anexo binário: ${p.inlineData.mimeType}]`;
+                return '';
+              })
+              .filter(Boolean)
+              .join('\n');
+            messages.push({ role, content: joinedText || ' ' });
+          }
+        });
+
+        return messages;
+      }
+
+      async function callOpenAICompatible({ systemPrompt, contents, temperature = 0.7 }) {
+        const endpointBase = cleanBaseUrl(baseUrl || PROVIDER_META[activeProvider]?.baseUrl || '');
+        if (!endpointBase) {
+          throw new Error('URL Base (Endpoint) não configurada.');
+        }
+
+        const headers = { 'Content-Type': 'application/json' };
+        if (apiKey.trim()) {
+          headers.Authorization = `Bearer ${apiKey.trim()}`;
+        }
+        if (activeProvider === 'openrouter') {
+          headers['HTTP-Referer'] = window.location.origin;
+          headers['X-Title'] = 'Dih Agents';
+        }
+
+        const res = await fetch(`${endpointBase}/chat/completions`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            model,
+            messages: convertContentsToOpenAIMessages(systemPrompt, contents),
+            temperature
+          })
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const msg = data?.error?.message || data?.message || `Erro HTTP ${res.status} na API (${activeProvider}).`;
+          throw new Error(msg);
+        }
+
+        const content = data?.choices?.[0]?.message?.content;
+        const replyText = Array.isArray(content)
+          ? content.map((c) => c.text || '').join('').trim()
+          : String(content || '').trim();
+
+        if (!replyText) {
+          throw new Error('Resposta vazia do modelo.');
+        }
+        return replyText;
+      }
+
+      async function callAI(params) {
+        if (activeProvider === 'gemini') {
+          return callGemini(params);
+        }
+        return callOpenAICompatible(params);
+      }
+
       async function routeWithDih(userText, recentHistory, attachmentsMeta = []) {
         const specialists = getSidebarAgents();
         if (specialists.length === 0) return getAgent('dih');
@@ -4662,7 +5051,7 @@
           : `Mensagem atual:\n${userText || '(apenas anexos)'}${attSnippet}`;
 
         try {
-          const raw = await callGemini({
+          const raw = await callAI({
             systemPrompt: routerPrompt,
             contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
             temperature: 0.1,
@@ -4781,8 +5170,8 @@
         const attachmentsToSend = [...pendingAttachments];
         if ((!text && attachmentsToSend.length === 0) || isSending) return;
 
-        if (!apiKey.trim()) {
-          showToast('Configure sua chave da API do Gemini primeiro.');
+        if (!isProviderConfigured()) {
+          showToast('Configure seu provedor de IA e chave de API primeiro.');
           openSettingsModal();
           return;
         }
@@ -4872,7 +5261,7 @@
           }
 
           const contents = buildContentsFromHistory(history, currentUserParts);
-          const rawReply = await callGemini({
+          const rawReply = await callAI({
             systemPrompt: `${responder.systemPrompt || currentAgent.systemPrompt}${THEME_SYSTEM_INSTRUCTION}`,
             contents
           });
@@ -4920,24 +5309,8 @@
       }
 
       function openSettingsModal() {
-        el.apiKeyInput.value = apiKey;
-        el.apiKeyInput.type = 'password';
-        el.toggleKeyVisibility.textContent = '👁';
-
-        const presetValues = Array.from(el.modelSelect.options)
-          .map((o) => o.value)
-          .filter((v) => v !== '__custom__');
-
-        if (presetValues.includes(model)) {
-          el.modelSelect.value = model;
-          el.customModelField.style.display = 'none';
-          el.customModelInput.value = '';
-        } else {
-          el.modelSelect.value = '__custom__';
-          el.customModelField.style.display = 'flex';
-          el.customModelInput.value = model;
-        }
-
+        draftProviderId = activeProvider;
+        applyProviderFormUI(activeProvider);
         syncThemeControls(theme);
         syncSettingsControls();
         updateDriveUI();
@@ -5099,6 +5472,23 @@
         el.apiKeyInput.type = hidden ? 'text' : 'password';
         el.toggleKeyVisibility.textContent = hidden ? '🙈' : '👁';
       });
+
+      let draftProviderId = activeProvider;
+      el.providerSelect.addEventListener('change', () => {
+        // Persist draft inputs of previous provider before switching
+        const prevModel = el.modelSelect.value === '__custom__'
+          ? el.customModelInput.value.trim()
+          : el.modelSelect.value;
+        if (providersConfig[draftProviderId]) {
+          providersConfig[draftProviderId].apiKey = el.apiKeyInput.value.trim();
+          providersConfig[draftProviderId].baseUrl = cleanBaseUrl(el.baseUrlInput.value);
+          if (prevModel) providersConfig[draftProviderId].model = prevModel;
+        }
+        draftProviderId = el.providerSelect.value;
+        applyProviderFormUI(draftProviderId);
+      });
+
+      el.refreshModelsBtn.addEventListener('click', fetchModelsForCurrentForm);
 
       el.modelSelect.addEventListener('change', () => {
         el.customModelField.style.display = el.modelSelect.value === '__custom__' ? 'flex' : 'none';
@@ -5266,13 +5656,18 @@
 
           if (hasSettings) {
             if (typeof data.settings.model === 'string' && data.settings.model.trim()) {
-              model = data.settings.model.trim();
-              localStorage.setItem(STORAGE_KEYS.model, model);
+              const mVal = data.settings.model.trim();
+              if (providersConfig.gemini) providersConfig.gemini.model = mVal;
+              if (activeProvider === 'gemini') model = mVal;
+              localStorage.setItem(STORAGE_KEYS.model, mVal);
             }
             if (typeof data.settings.apiKey === 'string' && data.settings.apiKey.trim()) {
-              apiKey = data.settings.apiKey.trim();
-              localStorage.setItem(STORAGE_KEYS.apiKey, apiKey);
+              const kVal = data.settings.apiKey.trim();
+              if (providersConfig.gemini) providersConfig.gemini.apiKey = kVal;
+              if (activeProvider === 'gemini') apiKey = kVal;
+              localStorage.setItem(STORAGE_KEYS.apiKey, kVal);
             }
+            saveProvidersConfig();
             if (typeof data.settings.activeId === 'string' && agents.some((a) => a.id === data.settings.activeId)) {
               activeAgentId = data.settings.activeId;
             }
@@ -5291,19 +5686,7 @@
           updateSendButton();
 
           // Sync open Settings modal inputs
-          el.apiKeyInput.value = apiKey;
-          const presetValues = Array.from(el.modelSelect.options)
-            .map((o) => o.value)
-            .filter((v) => v !== '__custom__');
-          if (presetValues.includes(model)) {
-            el.modelSelect.value = model;
-            el.customModelField.style.display = 'none';
-            el.customModelInput.value = '';
-          } else {
-            el.modelSelect.value = '__custom__';
-            el.customModelField.style.display = 'flex';
-            el.customModelInput.value = model;
-          }
+          applyProviderFormUI(activeProvider);
           syncThemeControls(theme);
 
           if (syncId) {
@@ -5328,21 +5711,30 @@
 
       el.settingsForm.addEventListener('submit', (e) => {
         e.preventDefault();
+        const chosenProvider = PROVIDER_META[el.providerSelect.value] ? el.providerSelect.value : 'gemini';
+        const meta = PROVIDER_META[chosenProvider];
         const newKey = el.apiKeyInput.value.trim();
+        const newBaseUrl = cleanBaseUrl(el.baseUrlInput.value || meta.baseUrl || '');
         let newModel = el.modelSelect.value;
         if (newModel === '__custom__') {
-          newModel = el.customModelInput.value.trim() || DEFAULT_MODEL;
+          newModel = el.customModelInput.value.trim() || meta.defaultModel;
         }
 
-        apiKey = newKey;
-        model = newModel;
-        localStorage.setItem(STORAGE_KEYS.apiKey, apiKey);
-        localStorage.setItem(STORAGE_KEYS.model, model);
+        activeProvider = chosenProvider;
+        draftProviderId = chosenProvider;
+        providersConfig[activeProvider] = {
+          ...providersConfig[activeProvider],
+          apiKey: newKey,
+          baseUrl: newBaseUrl,
+          model: newModel
+        };
+        syncActiveProviderVars();
+        saveProvidersConfig();
         saveTheme();
 
         updateApiIndicators();
         closeModal('settingsModal');
-        showToast(`Salvo • Modelo: ${model}`);
+        showToast(`Salvo • ${meta.label}: ${model}`);
       });
 
       el.resetDefaultsBtn.addEventListener('click', () => {
