@@ -907,6 +907,87 @@
       transform: translateY(-1px);
     }
 
+    .lightbox-badge {
+      display: none;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 12px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #f3f4f8;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .lightbox-badge.visible {
+      display: inline-flex;
+    }
+
+    .lightbox-badge .lb-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--text-muted);
+    }
+
+    .lightbox-badge.loading .lb-dot {
+      background: var(--accent);
+      animation: bounce 1.1s infinite ease-in-out;
+    }
+
+    .lightbox-badge.original {
+      background: rgba(52, 211, 153, 0.14);
+      border-color: rgba(52, 211, 153, 0.38);
+      color: #a7f3d0;
+    }
+    .lightbox-badge.original .lb-dot {
+      background: var(--success);
+    }
+
+    .lightbox-badge.warning {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.38);
+      color: #fde68a;
+    }
+    .lightbox-badge.warning .lb-dot {
+      background: var(--warning);
+    }
+
+    .lightbox-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .lightbox-reconnect-btn {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 15px;
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.2);
+      color: #fef3c7;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .lightbox-reconnect-btn.visible {
+      display: inline-flex;
+    }
+
+    .lightbox-reconnect-btn:hover {
+      background: rgba(245, 158, 11, 0.32);
+    }
+
     .msg-file-card {
       display: flex;
       align-items: center;
@@ -1833,7 +1914,14 @@
     <button type="button" class="lightbox-close" id="lightboxCloseBtn" aria-label="Fechar imagem">✕</button>
     <img class="lightbox-img" id="lightboxImg" src="" alt="" />
     <div class="lightbox-caption" id="lightboxCaption"></div>
-    <a class="lightbox-drive-btn" id="lightboxDriveBtn" href="#" target="_blank" rel="noopener noreferrer">Abrir / Baixar original (Google Drive)</a>
+    <div class="lightbox-badge" id="lightboxBadge">
+      <span class="lb-dot"></span>
+      <span id="lightboxBadgeText"></span>
+    </div>
+    <div class="lightbox-actions">
+      <button type="button" class="lightbox-reconnect-btn" id="lightboxReconnectBtn">Reconectar Google Drive</button>
+      <a class="lightbox-drive-btn" id="lightboxDriveBtn" href="#" target="_blank" rel="noopener noreferrer">Abrir / Baixar original (Google Drive)</a>
+    </div>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -2008,6 +2096,9 @@
       let driveFolderId = '';
       let gisTokenClient = null;
       let driveTokenWarned = false;
+      const MAX_IMAGE_BLOB_CACHE = 20;
+      const driveImageBlobCache = new Map(); // driveFileId -> objectUrl
+      let lightboxRequestId = 0;
 
       // DOM refs
       const el = {
@@ -2076,6 +2167,9 @@
         lightboxImg: document.getElementById('lightboxImg'),
         lightboxCaption: document.getElementById('lightboxCaption'),
         lightboxDriveBtn: document.getElementById('lightboxDriveBtn'),
+        lightboxBadge: document.getElementById('lightboxBadge'),
+        lightboxBadgeText: document.getElementById('lightboxBadgeText'),
+        lightboxReconnectBtn: document.getElementById('lightboxReconnectBtn'),
         driveStatusPill: document.getElementById('driveStatusPill'),
         driveStatusText: document.getElementById('driveStatusText'),
         driveConnectBtn: document.getElementById('driveConnectBtn'),
@@ -2280,6 +2374,7 @@
         driveAccessToken = '';
         driveTokenExpiry = 0;
         localStorage.removeItem(STORAGE_KEYS.driveToken);
+        clearDriveImageCache();
         if (tokenToRevoke && window.google?.accounts?.oauth2?.revoke) {
           try {
             window.google.accounts.oauth2.revoke(tokenToRevoke, () => {});
@@ -3171,7 +3266,7 @@
                   img.loading = 'lazy';
                   btn.appendChild(img);
                   const driveUrl = att.driveWebViewLink || (att.driveFileId ? `https://drive.google.com/file/d/${att.driveFileId}/view` : null);
-                  btn.addEventListener('click', () => openLightbox(att.thumb, att.name, driveUrl));
+                  btn.addEventListener('click', () => openLightbox(att.thumb, att.name, driveUrl, att.driveFileId || null));
                   imgWrap.appendChild(btn);
                 });
                 bubble.appendChild(imgWrap);
@@ -3437,11 +3532,60 @@
         });
       }
 
-      function openLightbox(src, name, driveUrl = null) {
+      function cacheDriveImageBlob(fileId, blobUrl) {
+        if (!fileId || !blobUrl) return;
+        if (driveImageBlobCache.has(fileId)) {
+          const prev = driveImageBlobCache.get(fileId);
+          if (prev !== blobUrl) {
+            try { URL.revokeObjectURL(prev); } catch {}
+          }
+          driveImageBlobCache.delete(fileId);
+        }
+        driveImageBlobCache.set(fileId, blobUrl);
+
+        // Evict oldest entries to prevent memory leaks
+        while (driveImageBlobCache.size > MAX_IMAGE_BLOB_CACHE) {
+          const oldestKey = driveImageBlobCache.keys().next().value;
+          const oldestUrl = driveImageBlobCache.get(oldestKey);
+          try { URL.revokeObjectURL(oldestUrl); } catch {}
+          driveImageBlobCache.delete(oldestKey);
+        }
+      }
+
+      function clearDriveImageCache() {
+        driveImageBlobCache.forEach((url) => {
+          try { URL.revokeObjectURL(url); } catch {}
+        });
+        driveImageBlobCache.clear();
+      }
+
+      function setLightboxBadge(mode, text = '') {
+        if (!el.lightboxBadge || !el.lightboxBadgeText) return;
+        el.lightboxBadge.classList.remove('visible', 'loading', 'original', 'warning');
+        if (!mode || !text) {
+          el.lightboxBadgeText.textContent = '';
+          return;
+        }
+        el.lightboxBadgeText.textContent = text;
+        el.lightboxBadge.classList.add('visible', mode);
+      }
+
+      function setLightboxReconnectVisible(visible) {
+        if (!el.lightboxReconnectBtn) return;
+        el.lightboxReconnectBtn.classList.toggle('visible', Boolean(visible));
+      }
+
+      async function openLightbox(src, name, driveUrl = null, driveFileId = null) {
         if (!src) return;
+        const reqId = ++lightboxRequestId;
+
+        // Show compressed thumbnail immediately (no black screen)
         el.lightboxImg.src = src;
         el.lightboxImg.alt = name || 'Imagem anexada';
         el.lightboxCaption.textContent = name || '';
+        setLightboxBadge(null);
+        setLightboxReconnectVisible(false);
+
         if (el.lightboxDriveBtn) {
           if (driveUrl) {
             el.lightboxDriveBtn.href = driveUrl;
@@ -3451,12 +3595,81 @@
             el.lightboxDriveBtn.classList.remove('visible');
           }
         }
+
         el.imageLightbox.classList.add('open');
+
+        if (!driveFileId) return;
+
+        // Serve from in-memory session cache if already downloaded
+        if (driveImageBlobCache.has(driveFileId)) {
+          const cachedUrl = driveImageBlobCache.get(driveFileId);
+          // Refresh MRU order
+          driveImageBlobCache.delete(driveFileId);
+          driveImageBlobCache.set(driveFileId, cachedUrl);
+          el.lightboxImg.src = cachedUrl;
+          setLightboxBadge('original', 'Original • Google Drive');
+          return;
+        }
+
+        // Check Drive authentication
+        if (!isDriveTokenValid()) {
+          const expired = Boolean(driveAccessToken);
+          setLightboxBadge(
+            'warning',
+            expired
+              ? 'Sessão do Drive expirada • exibindo miniatura'
+              : 'Google Drive desconectado • exibindo miniatura'
+          );
+          setLightboxReconnectVisible(true);
+          return;
+        }
+
+        // Fetch original uncompressed image from Google Drive API v3
+        setLightboxBadge('loading', 'Carregando original do Google Drive...');
+        try {
+          const res = await fetch(
+            `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFileId)}?alt=media`,
+            {
+              headers: {
+                Authorization: `Bearer ${driveAccessToken}`
+              }
+            }
+          );
+
+          if (reqId !== lightboxRequestId) return;
+
+          if (res.status === 401) {
+            driveTokenExpiry = 0;
+            updateDriveUI('expired');
+            setLightboxBadge('warning', 'Sessão do Drive expirada • exibindo miniatura');
+            setLightboxReconnectVisible(true);
+            return;
+          }
+
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+
+          const blob = await res.blob();
+          if (reqId !== lightboxRequestId) return;
+
+          const objectUrl = URL.createObjectURL(blob);
+          cacheDriveImageBlob(driveFileId, objectUrl);
+          el.lightboxImg.src = objectUrl;
+          setLightboxBadge('original', 'Original • Google Drive');
+        } catch (err) {
+          if (reqId !== lightboxRequestId) return;
+          console.warn('Falha ao carregar imagem original do Google Drive:', err);
+          setLightboxBadge('warning', 'Não foi possível carregar original • exibindo miniatura');
+        }
       }
 
       function closeLightbox() {
+        lightboxRequestId++;
         el.imageLightbox.classList.remove('open');
         el.lightboxImg.src = '';
+        setLightboxBadge(null);
+        setLightboxReconnectVisible(false);
         if (el.lightboxDriveBtn) {
           el.lightboxDriveBtn.classList.remove('visible');
         }
@@ -4486,6 +4699,10 @@
       });
 
       el.lightboxCloseBtn.addEventListener('click', closeLightbox);
+      el.lightboxReconnectBtn.addEventListener('click', () => {
+        connectGoogleDrive();
+      });
+      window.addEventListener('pagehide', clearDriveImageCache);
       el.imageLightbox.addEventListener('click', (e) => {
         if (e.target === el.imageLightbox) closeLightbox();
       });
