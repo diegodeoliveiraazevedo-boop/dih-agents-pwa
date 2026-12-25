@@ -403,6 +403,49 @@
       flex-shrink: 0;
     }
 
+    .sidebar-agent-item.subagent {
+      padding-left: 22px;
+      font-size: 13px;
+    }
+
+    .sidebar-agent-item.paused {
+      opacity: 0.62;
+    }
+
+    .agent-status-pill {
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 1px 5px;
+      border-radius: 6px;
+      background: rgba(245, 158, 11, 0.16);
+      color: var(--warning);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      margin-left: 4px;
+      flex-shrink: 0;
+    }
+
+    .learned-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+      max-height: 120px;
+      overflow-y: auto;
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .agent-form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 90px;
+      gap: 8px;
+    }
+
     .sidebar-section-label {
       font-size: 11px;
       font-weight: 700;
@@ -3511,13 +3554,46 @@
       </div>
       <form id="agentForm">
         <input type="hidden" id="editingAgentId" />
-        <div class="field">
-          <label for="agentNameInput">Nome</label>
-          <input type="text" id="agentNameInput" placeholder="Ex: Marketing" required maxlength="32" />
+        <div class="agent-form-grid-2">
+          <div class="field">
+            <label for="agentFullNameInput">Nome próprio</label>
+            <input type="text" id="agentFullNameInput" placeholder="Ex: Lucas Mendes" maxlength="48" />
+          </div>
+          <div class="field">
+            <label for="agentAgeInput">Idade</label>
+            <input type="number" id="agentAgeInput" min="18" max="99" placeholder="31" />
+          </div>
         </div>
         <div class="field">
-          <label for="agentRoleInput">Papel / Área</label>
-          <input type="text" id="agentRoleInput" placeholder="Ex: Campanhas, copy e redes sociais" required maxlength="120" />
+          <label for="agentNameInput">Nome de exibição / Apelido</label>
+          <input type="text" id="agentNameInput" placeholder="Ex: Lucas ou Marketing" required maxlength="36" />
+        </div>
+        <div class="field">
+          <label for="agentRoleInput">Cargo / Área</label>
+          <input type="text" id="agentRoleInput" placeholder="Ex: Estrategista de Campanhas & Copy" required maxlength="120" />
+        </div>
+        <div class="agent-form-grid-2" style="grid-template-columns: 1fr 120px;">
+          <div class="field">
+            <label for="agentDeptInput">Departamento</label>
+            <input type="text" id="agentDeptInput" placeholder="Ex: Marketing, RH, Finanças" maxlength="48" />
+          </div>
+          <div class="field">
+            <label for="agentStatusSelect">Status</label>
+            <select id="agentStatusSelect">
+              <option value="active">Ativo</option>
+              <option value="paused">Pausado</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="agentParentSelect">Subagente de (opcional)</label>
+          <select id="agentParentSelect">
+            <option value="">Nenhum (agente principal)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="agentPersonalityInput">Personalidade, tom de voz e estilo</label>
+          <textarea id="agentPersonalityInput" style="min-height:66px;" placeholder="Ex: Direto, bem-humorado, organizado em checklists, focado em resultado..."></textarea>
         </div>
         <div class="field">
           <label>Cor do agente</label>
@@ -3525,7 +3601,11 @@
         </div>
         <div class="field">
           <label for="agentPromptInput">System Prompt</label>
-          <textarea id="agentPromptInput" placeholder="Descreva a personalidade, especialidade e formato de resposta deste agente..." required></textarea>
+          <textarea id="agentPromptInput" placeholder="Descreva a especialidade, responsabilidades e formato de resposta deste agente..." required></textarea>
+        </div>
+        <div class="field" id="agentLearnedSection" style="display:none;">
+          <label>Aprendizados &amp; Memória Evolutiva</label>
+          <div class="learned-box" id="agentLearnedList"></div>
         </div>
         <div class="modal-actions split">
           <button type="button" class="btn btn-danger" id="deleteAgentBtn" style="display:none;">Excluir agente</button>
@@ -3786,7 +3866,7 @@
           role: 'Diretor Geral',
           color: '#7c5cff',
           isRouter: true,
-          systemPrompt: 'Você é o Dih, Diretor Geral da equipe de agentes. Seu papel é entender a intenção do usuário e direcionar cada pedido para o especialista mais adequado, garantindo respostas objetivas, claras e em português do Brasil.'
+          systemPrompt: 'Você é o Dih, Diretor Geral da equipe de agentes do Diego. Você TEM permissão e ferramentas reais (Function Calling) para CRIAR, EDITAR, RENOMEAR, PAUSAR e APAGAR agentes, subagentes e departamentos diretamente no Firestore e na barra lateral em tempo real — nunca diga que não pode editar, renomear ou apagar agentes/departamentos. Sempre que criar um agente ou subagente, defina obrigatoriamente um nome próprio realista (fullName), uma idade coerente (age), traços de personalidade/tom de voz (personality), cargo (role), departamento (department) e systemPrompt. Use também save_memory e save_agent_learning para registrar aprendizados contínuos, erros corrigidos e preferências do Diego. Responda sempre em português do Brasil com clareza executiva.'
         },
         {
           id: 'oliveiras',
@@ -4029,6 +4109,14 @@
         editingAgentId: document.getElementById('editingAgentId'),
         agentNameInput: document.getElementById('agentNameInput'),
         agentRoleInput: document.getElementById('agentRoleInput'),
+        agentFullNameInput: document.getElementById('agentFullNameInput'),
+        agentAgeInput: document.getElementById('agentAgeInput'),
+        agentDeptInput: document.getElementById('agentDeptInput'),
+        agentStatusSelect: document.getElementById('agentStatusSelect'),
+        agentParentSelect: document.getElementById('agentParentSelect'),
+        agentPersonalityInput: document.getElementById('agentPersonalityInput'),
+        agentLearnedSection: document.getElementById('agentLearnedSection'),
+        agentLearnedList: document.getElementById('agentLearnedList'),
         agentPromptInput: document.getElementById('agentPromptInput'),
         colorSwatches: document.getElementById('colorSwatches'),
         deleteAgentBtn: document.getElementById('deleteAgentBtn'),
@@ -4964,6 +5052,18 @@
         return agents.filter((a) => a.id !== 'dih' && (a.isCustom === true || !DEFAULT_AGENT_IDS.has(a.id)));
       }
 
+      function isHRorDirectorAgent(agent) {
+        if (!agent) return true;
+        if (agent.id === 'dih') return true;
+        const blob = `${agent.name || ''} ${agent.role || ''} ${agent.department || ''}`.toLowerCase();
+        return /(rh|recursos humanos|people|gest[aã]o de pessoas|diretor)/i.test(blob);
+      }
+
+      function getAgentDisplayTitle(agent) {
+        if (!agent) return 'Dih';
+        return (agent.fullName && agent.fullName.trim()) || agent.name || 'Agente';
+      }
+
       function archiveFreshChatIfNeeded() {
         if (!Array.isArray(freshSessionMessages) || freshSessionMessages.length === 0) return false;
         if (!Array.isArray(histories.dih)) histories.dih = [];
@@ -5278,14 +5378,16 @@
           return;
         }
         const agent = getAgent(activeAgentId);
-        el.headerAvatar.textContent = (agent.name || '?').trim().charAt(0).toUpperCase();
-        el.headerAvatar.style.background = `linear-gradient(135deg, ${agent.color}, color-mix(in srgb, ${agent.color} 68%, #000))`;
-        el.headerName.textContent = agent.name;
-        el.headerRole.textContent = agent.role;
+        const displayName = getAgentDisplayTitle(agent);
+        el.headerAvatar.textContent = displayName.trim().charAt(0).toUpperCase();
+        el.headerAvatar.style.background = `linear-gradient(135deg, ${agent.color || '#7c5cff'}, color-mix(in srgb, ${agent.color || '#7c5cff'} 68%, #000))`;
+        el.headerName.textContent = displayName;
+        const roleText = [agent.role, agent.department ? `(${agent.department})` : ''].filter(Boolean).join(' ');
+        el.headerRole.textContent = roleText || (agent.age ? `${agent.age} anos` : 'Agente personalizado');
         el.headerBadge.style.display = 'inline-flex';
-        el.headerBadge.textContent = agent.id === 'dih' ? 'Roteador' : 'Agente';
+        el.headerBadge.textContent = agent.status === 'paused' ? 'Pausado' : (agent.id === 'dih' ? 'Diretor' : (agent.parentAgentId ? 'Subagente' : 'Agente'));
         el.editAgentBtn.style.display = 'inline-flex';
-        el.messageInput.placeholder = `Mensagem para ${agent.name}...`;
+        el.messageInput.placeholder = `Mensagem para ${displayName}...`;
       }
 
       function renderAgentsBar() {
@@ -5296,7 +5398,12 @@
         const appendAgentRow = (agent) => {
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'sidebar-agent-item' + (agent.id === activeAgentId ? ' active' : '');
+          const isSub = Boolean(agent.parentAgentId);
+          const isPaused = agent.status === 'paused';
+          btn.className = 'sidebar-agent-item'
+            + (agent.id === activeAgentId ? ' active' : '')
+            + (isSub ? ' subagent' : '')
+            + (isPaused ? ' paused' : '');
           btn.style.setProperty('--chip-color', agent.color || '#7c5cff');
 
           const dot = document.createElement('span');
@@ -5306,7 +5413,14 @@
           meta.className = 'sidebar-agent-meta';
           const name = document.createElement('span');
           name.className = 'sidebar-agent-name';
-          name.textContent = agent.name;
+          const titleText = getAgentDisplayTitle(agent);
+          name.textContent = isSub ? `↳ ${titleText}` : titleText;
+          if (isPaused) {
+            const pBadge = document.createElement('span');
+            pBadge.className = 'agent-status-pill';
+            pBadge.textContent = 'Pausado';
+            name.appendChild(pBadge);
+          }
           const role = document.createElement('span');
           role.className = 'sidebar-agent-role';
           role.textContent = agent.role || agent.department || 'Agente personalizado';
@@ -6663,7 +6777,7 @@
           parameters: {
             type: 'OBJECT',
             properties: {
-              name: { type: 'STRING', description: 'Nome do departamento (ex: Finanças, Operações, Tech).' },
+              name: { type: 'STRING', description: 'Nome do departamento (ex: Finanças, Operações, RH, Tech).' },
               description: { type: 'STRING', description: 'Descrição curta da função do departamento.' },
               colorHex: { type: 'STRING', description: 'Cor hexadecimal #RRGGBB (ex: #10b981).' }
             },
@@ -6671,23 +6785,84 @@
           }
         },
         {
-          name: 'create_agent',
-          description: 'Cria um novo agente especialista real nas coleções agents e departments do Firestore e atualiza a barra lateral MEUS AGENTES em tempo real.',
+          name: 'update_department',
+          description: 'Renomeia ou atualiza um departamento existente no Firestore e atualiza os agentes vinculados a ele.',
           parameters: {
             type: 'OBJECT',
             properties: {
-              nome: { type: 'STRING', description: 'Nome curto do agente.' },
-              departamento: { type: 'STRING', description: 'Nome do departamento (opcional).' },
-              role: { type: 'STRING', description: 'Papel ou área de atuação resumida.' },
+              currentName: { type: 'STRING', description: 'Nome atual ou ID do departamento.' },
+              newName: { type: 'STRING', description: 'Novo nome do departamento.' },
+              description: { type: 'STRING', description: 'Nova descrição opcional.' },
+              colorHex: { type: 'STRING', description: 'Nova cor hexadecimal #RRGGBB opcional.' }
+            },
+            required: ['currentName']
+          }
+        },
+        {
+          name: 'delete_department',
+          description: 'Remove um departamento do Firestore e desvincula os agentes dele (sem apagar os agentes).',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              departmentId: { type: 'STRING', description: 'ID ou nome do departamento a remover.' }
+            },
+            required: ['departmentId']
+          }
+        },
+        {
+          name: 'create_agent',
+          description: 'Cria um novo agente ou subagente real no Firestore (coleção agents) com identidade própria completa e atualiza a sidebar MEUS AGENTES em tempo real.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              fullName: { type: 'STRING', description: 'Nome próprio realista da pessoa (ex: Lucas Mendes).' },
+              age: { type: 'NUMBER', description: 'Idade realista do agente (ex: 31).' },
+              personality: { type: 'STRING', description: 'Traços de personalidade, tom de voz, manias/jeito de falar e estilo de trabalho.' },
+              nome: { type: 'STRING', description: 'Apelido curto ou nome de exibição opcional.' },
+              role: { type: 'STRING', description: 'Cargo ou especialidade (ex: Analista Financeiro Sênior).' },
+              departamento: { type: 'STRING', description: 'Nome do departamento (ex: Finanças, RH, Operações).' },
+              parentAgentId: { type: 'STRING', description: 'ID do agente superior se for um subagente (opcional).' },
               systemPrompt: { type: 'STRING', description: 'Instrução de sistema detalhada do agente.' },
               corHex: { type: 'STRING', description: 'Cor hexadecimal #RRGGBB do agente.' },
               ferramentas: {
                 type: 'ARRAY',
                 items: { type: 'STRING' },
-                description: 'Lista de ferramentas/integrações permitidas (ex: gmail, calendar, drive, web, webhook).'
+                description: 'Ferramentas/integrações permitidas (ex: gmail, calendar, drive, web, webhook).'
               }
             },
-            required: ['nome', 'systemPrompt']
+            required: ['fullName', 'age', 'personality', 'role', 'departamento', 'systemPrompt']
+          }
+        },
+        {
+          name: 'update_agent',
+          description: 'Edita qualquer campo de um agente ou subagente existente (inclusive nome próprio, idade, personalidade, cargo, departamento, parentAgentId, systemPrompt, corHex ou status: active/paused).',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              agentId: { type: 'STRING', description: 'ID ou nome do agente/subagente a editar.' },
+              fullName: { type: 'STRING', description: 'Novo nome próprio.' },
+              age: { type: 'NUMBER', description: 'Nova idade.' },
+              personality: { type: 'STRING', description: 'Nova personalidade/tom de voz.' },
+              name: { type: 'STRING', description: 'Novo apelido/nome de exibição.' },
+              role: { type: 'STRING', description: 'Novo cargo.' },
+              department: { type: 'STRING', description: 'Novo departamento.' },
+              parentAgentId: { type: 'STRING', description: 'ID do agente pai (use string vazia para tornar agente principal).' },
+              systemPrompt: { type: 'STRING', description: 'Novo system prompt.' },
+              colorHex: { type: 'STRING', description: 'Nova cor hexadecimal #RRGGBB.' },
+              status: { type: 'STRING', description: 'Use "active" ou "paused".' }
+            },
+            required: ['agentId']
+          }
+        },
+        {
+          name: 'delete_agent',
+          description: 'Remove definitivamente um agente ou subagente do Firestore e da barra lateral MEUS AGENTES (bloqueia apenas a exclusão do Dih).',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              agentId: { type: 'STRING', description: 'ID ou nome do agente/subagente a excluir.' }
+            },
+            required: ['agentId']
           }
         },
         {
@@ -6696,23 +6871,36 @@
           parameters: {
             type: 'OBJECT',
             properties: {
-              escopo: { type: 'STRING', description: 'Use "global" para contexto global/perfil do usuário ou "agente" para memória exclusiva de um agente.' },
+              escopo: { type: 'STRING', description: 'Use "global" para contexto global/perfil do Diego ou "agente" para memória exclusiva.' },
               agentId: { type: 'STRING', description: 'ID do agente quando escopo for "agente".' },
               fato: { type: 'STRING', description: 'Fato, preferência ou instrução permanente a ser memorizada.' },
-              key: { type: 'STRING', description: 'Chave curta opcional para identificar a memória.' }
+              key: { type: 'STRING', description: 'Chave curta opcional.' }
             },
             required: ['escopo', 'fato']
           }
         },
         {
+          name: 'save_agent_learning',
+          description: 'Registra um aprendizado contínuo (erro corrigido, feedback, preferência do Diego ou padrão útil) em agents/{agentId}/memory e learnedInsights.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              agentId: { type: 'STRING', description: 'ID ou nome do agente (opcional: usa o agente atual).' },
+              tipo: { type: 'STRING', description: 'erro_corrigido, preferencia, padrao ou feedback.' },
+              aprendizado: { type: 'STRING', description: 'Descrição clara do que foi aprendido para aplicar nas próximas conversas.' }
+            },
+            required: ['aprendizado']
+          }
+        },
+        {
           name: 'delegate_parallel',
-          description: 'Aciona 2 ou mais agentes simultaneamente em paralelo via Promise.all, salva status (trabalhando/concluido) e respostas no Firestore e devolve os resultados para o Dih consolidar.',
+          description: 'Aciona 2 ou mais agentes simultaneamente em paralelo via Promise.all, salvando status (trabalhando/concluido) e respostas no Firestore.',
           parameters: {
             type: 'OBJECT',
             properties: {
               tasks: {
                 type: 'ARRAY',
-                description: 'Lista de tarefas paralelas (mínimo 1, ideal 2 ou mais).',
+                description: 'Lista de tarefas paralelas.',
                 items: {
                   type: 'OBJECT',
                   properties: {
@@ -6732,9 +6920,9 @@
           parameters: {
             type: 'OBJECT',
             properties: {
-              nomeIntegracao: { type: 'STRING', description: 'Nome ou ID da integração configurada (ex: "automation", "n8n", "discord", "zapier", "whatsapp", "instagram").' },
+              nomeIntegracao: { type: 'STRING', description: 'Nome ou ID da integração (automation, n8n, discord, zapier, whatsapp, instagram).' },
               event: { type: 'STRING', description: 'Nome do evento opcional.' },
-              payload: { type: 'OBJECT', description: 'Dados JSON a serem enviados no corpo da requisição.' }
+              payload: { type: 'OBJECT', description: 'Dados JSON enviados no POST.' }
             },
             required: ['nomeIntegracao', 'payload']
           }
@@ -6808,6 +6996,23 @@
         const base = (targetAgent && targetAgent.systemPrompt) || DEFAULT_AGENTS[0].systemPrompt;
         const blocks = [base];
 
+        // 0. Agent identity (fullName, age, personality, role, department)
+        if (targetAgent && targetAgent.id !== HOME_CHAT_ID) {
+          const idLines = [];
+          if (targetAgent.fullName) idLines.push(`Nome próprio: ${targetAgent.fullName}`);
+          if (targetAgent.age) idLines.push(`Idade: ${targetAgent.age} anos`);
+          if (targetAgent.role) idLines.push(`Cargo: ${targetAgent.role}`);
+          if (targetAgent.department) idLines.push(`Departamento: ${targetAgent.department}`);
+          if (targetAgent.parentAgentId) {
+            const parent = agents.find((a) => a.id === targetAgent.parentAgentId);
+            idLines.push(`Reporta-se a: ${parent ? getAgentDisplayTitle(parent) : targetAgent.parentAgentId}`);
+          }
+          if (targetAgent.personality) idLines.push(`Personalidade e jeito de falar: ${targetAgent.personality}`);
+          if (idLines.length > 0) {
+            blocks.push(`\n[Sua Identidade]:\n${idLines.join('\n')}`);
+          }
+        }
+
         // 1. Global memory
         if (globalMemory.length > 0) {
           const gLines = globalMemory.map((m) => `- ${m.key}: ${m.content}`).join('\n');
@@ -6841,15 +7046,19 @@
         });
         blocks.push(`\n[Integrações Ativas]: ${activeInts.length > 0 ? activeInts.join(', ') : 'nenhuma configurada ainda'}`);
 
-        // 5. Dih Function Calling guidance
+        // 5. Dih / RH Function Calling guidance
         if (includeDihToolsGuide) {
           blocks.push(
-            '\n[Ferramentas Disponíveis (Function Calling)]:' +
-            '\nVocê tem acesso real às tools create_department, create_agent, save_memory, delegate_parallel e trigger_webhook.' +
-            '\nUse create_agent / create_department quando o usuário pedir para criar agentes ou departamentos.' +
-            '\nUse save_memory quando o usuário pedir para lembrar algo permanentemente (ou revelar uma preferência/contexto duradouro).' +
-            '\nUse delegate_parallel quando a tarefa envolver 2 ou mais agentes especializados em paralelo.' +
-            '\nUse trigger_webhook quando o usuário pedir para acionar uma automação externa (n8n, Discord, Zapier, WhatsApp, Instagram).'
+            '\n[Ferramentas de Gestão e Aprendizado (Function Calling)]:' +
+            '\nVocê TEM permissão total e ferramentas reais: create_agent, update_agent, delete_agent, create_department, update_department, delete_department, save_memory, save_agent_learning, delegate_parallel e trigger_webhook.' +
+            '\nVocê PODE criar, editar, renomear, pausar e apagar agentes, subagentes e departamentos (apenas o Dih não pode ser excluído).' +
+            '\nAo criar um agente ou subagente, SEMPRE defina fullName (nome próprio realista), age (idade), personality (tom/jeito de falar), role (cargo), department e systemPrompt.' +
+            '\nSempre que receber feedback, correção ou descobrir um padrão útil/preferência do Diego, registre com save_agent_learning ou save_memory.' +
+            '\nUse delegate_parallel para acionar 2+ agentes em paralelo e trigger_webhook para automações externas.'
+          );
+        } else {
+          blocks.push(
+            '\n[Aprendizado Contínuo]: Se receber correção, feedback ou descobrir uma preferência/padrão útil do Diego, use a tool save_agent_learning para memorizar permanentemente.'
           );
         }
 
@@ -6886,23 +7095,97 @@
           return { ok: true, department: { id, name: deptName, colorHex: record.colorHex } };
         }
 
+        const resolveAgentByIdOrName = (ref) => {
+          const q = String(ref || '').trim().toLowerCase();
+          if (!q) return null;
+          return agents.find((a) =>
+            a.id.toLowerCase() === q ||
+            (a.name || '').toLowerCase() === q ||
+            (a.fullName || '').toLowerCase() === q
+          ) || null;
+        };
+
+        if (name === 'update_department') {
+          const key = String(args.currentName || args.departmentId || args.id || '').trim().toLowerCase();
+          const dept = departments.find((d) => d.id.toLowerCase() === key || d.name.toLowerCase() === key);
+          if (!dept) return { ok: false, error: `Departamento "${args.currentName || key}" não encontrado.` };
+          const oldName = dept.name;
+          if (args.newName && String(args.newName).trim()) dept.name = String(args.newName).trim();
+          if (typeof args.description === 'string') dept.description = args.description.trim();
+          if (isValidHex(args.colorHex)) dept.colorHex = args.colorHex.toLowerCase();
+          dept.updatedAt = Date.now();
+          dept.clientId = CLIENT_ID;
+          saveDepartmentsLocal();
+
+          // Update agents linked to the old department name
+          if (oldName !== dept.name) {
+            agents.forEach((a) => {
+              if ((a.department || '').toLowerCase() === oldName.toLowerCase()) {
+                a.department = dept.name;
+              }
+            });
+            saveAgents();
+          }
+
+          if (syncId && initFirebase() && navigator.onLine) {
+            await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('departments').doc(dept.id).set(dept, { merge: true });
+            await pushMetaToCloud();
+          }
+          renderAgentsBar();
+          showToast(`Departamento atualizado: "${dept.name}"`);
+          return { ok: true, department: dept };
+        }
+
+        if (name === 'delete_department') {
+          const key = String(args.departmentId || args.name || '').trim().toLowerCase();
+          const dept = departments.find((d) => d.id.toLowerCase() === key || d.name.toLowerCase() === key);
+          if (!dept) return { ok: false, error: `Departamento "${key}" não encontrado.` };
+          departments = departments.filter((d) => d.id !== dept.id);
+          saveDepartmentsLocal();
+
+          agents.forEach((a) => {
+            if ((a.department || '').toLowerCase() === dept.name.toLowerCase()) {
+              a.department = '';
+            }
+          });
+          saveAgents();
+
+          if (syncId && initFirebase() && navigator.onLine) {
+            await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('departments').doc(dept.id).delete();
+            await pushMetaToCloud();
+          }
+          renderAgentsBar();
+          showToast(`Departamento "${dept.name}" removido`);
+          return { ok: true, deleted: dept.name };
+        }
+
         if (name === 'create_agent') {
-          const agentName = String(args.nome || args.name || '').trim();
+          const fullName = String(args.fullName || args.nome || args.name || '').trim();
+          const agentName = String(args.nome || args.name || fullName).trim();
           const sysPrompt = String(args.systemPrompt || '').trim();
-          if (!agentName || !sysPrompt) return { ok: false, error: 'nome e systemPrompt são obrigatórios.' };
-          const id = slugifyId(agentName);
+          if (!agentName || !sysPrompt) return { ok: false, error: 'fullName/nome e systemPrompt são obrigatórios.' };
+          const id = slugifyId(fullName || agentName);
           const deptName = String(args.departamento || args.department || '').trim();
+          const ageNum = Number(args.age || args.idade) || 30;
+          const personality = String(args.personality || args.personalidade || 'Objetivo, colaborativo e claro em português do Brasil.').trim();
           const rawColor = args.corHex || args.colorHex;
           const color = isValidHex(rawColor) ? rawColor.toLowerCase() : COLOR_PRESETS[agents.length % COLOR_PRESETS.length];
           const rawTools = Array.isArray(args.ferramentas) ? args.ferramentas : (Array.isArray(args.tools) ? args.tools : []);
+          const parentRef = args.parentAgentId ? resolveAgentByIdOrName(args.parentAgentId) : null;
           const newAgent = {
             id,
             name: agentName,
+            fullName: fullName || agentName,
+            age: ageNum,
+            personality,
             department: deptName,
-            role: String(args.role || deptName || 'Especialista criado pelo Dih').trim(),
+            parentAgentId: parentRef ? parentRef.id : String(args.parentAgentId || '').trim(),
+            role: String(args.role || args.cargo || deptName || 'Especialista criado pelo Dih').trim(),
             color,
+            status: args.status === 'paused' ? 'paused' : 'active',
             systemPrompt: sysPrompt,
             tools: rawTools.map((t) => String(t)),
+            learnedInsights: [],
             isCustom: true
           };
 
@@ -6913,7 +7196,6 @@
           agents.push(newAgent);
           saveAgents();
           if (syncId && initFirebase() && navigator.onLine) {
-            // Grava na coleção agents/{agentId} e também atualiza o doc raiz para sync em tempo real
             try {
               await db
                 .collection(FIRESTORE_COLLECTION)
@@ -6931,8 +7213,114 @@
             await pushMetaToCloud();
           }
           renderAgentsBar();
-          showToast(`Agente "${agentName}" criado!`);
-          return { ok: true, agent: { id, name: agentName, department: deptName, color, tools: newAgent.tools } };
+          showToast(`Agente "${newAgent.fullName}" criado!`);
+          return { ok: true, agent: { id, fullName: newAgent.fullName, age: newAgent.age, role: newAgent.role, department: deptName, color, status: newAgent.status } };
+        }
+
+        if (name === 'update_agent') {
+          const target = resolveAgentByIdOrName(args.agentId || args.id || args.name);
+          if (!target) return { ok: false, error: `Agente "${args.agentId}" não encontrado.` };
+          if (args.fullName) target.fullName = String(args.fullName).trim();
+          if (args.name) target.name = String(args.name).trim();
+          if (args.age !== undefined && Number(args.age) > 0) target.age = Number(args.age);
+          if (typeof args.personality === 'string') target.personality = args.personality.trim();
+          if (typeof args.role === 'string') target.role = args.role.trim();
+          if (typeof args.department === 'string') target.department = args.department.trim();
+          if (typeof args.parentAgentId === 'string') target.parentAgentId = args.parentAgentId.trim();
+          if (typeof args.systemPrompt === 'string' && args.systemPrompt.trim()) target.systemPrompt = args.systemPrompt.trim();
+          if (isValidHex(args.colorHex)) target.color = args.colorHex.toLowerCase();
+          if (args.status === 'active' || args.status === 'paused') target.status = args.status;
+          if (Array.isArray(args.tools)) target.tools = args.tools.map((t) => String(t));
+
+          if (target.department && !departments.some((d) => d.name.toLowerCase() === target.department.toLowerCase())) {
+            await executeDihTool('create_department', { name: target.department, colorHex: target.color });
+          }
+
+          saveAgents();
+          if (syncId && initFirebase() && navigator.onLine) {
+            try {
+              await db
+                .collection(FIRESTORE_COLLECTION)
+                .doc(syncId)
+                .collection('agents')
+                .doc(target.id)
+                .set({
+                  ...target,
+                  updatedAt: Date.now(),
+                  clientId: CLIENT_ID
+                }, { merge: true });
+            } catch (err) {
+              console.warn('Erro ao atualizar coleção agents:', err);
+            }
+            await pushMetaToCloud();
+          }
+          renderHeader();
+          renderAgentsBar();
+          showToast(`Agente "${getAgentDisplayTitle(target)}" atualizado!`);
+          return { ok: true, agent: { id: target.id, fullName: target.fullName, role: target.role, status: target.status } };
+        }
+
+        if (name === 'delete_agent') {
+          const target = resolveAgentByIdOrName(args.agentId || args.id || args.name);
+          if (!target) return { ok: false, error: `Agente "${args.agentId}" não encontrado.` };
+          if (target.id === 'dih') return { ok: false, error: 'O Diretor Dih não pode ser excluído.' };
+          const deletedName = getAgentDisplayTitle(target);
+          agents = agents.filter((a) => a.id !== target.id);
+          delete histories[target.id];
+          delete agentMemories[target.id];
+          saveAgents();
+          saveHistories();
+          saveAgentMemoryLocal();
+          if (activeAgentId === target.id) {
+            activeAgentId = HOME_CHAT_ID;
+            freshSessionMessages = [];
+          }
+          if (syncId && initFirebase() && navigator.onLine) {
+            try {
+              await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('agents').doc(target.id).delete();
+            } catch {}
+            await deleteHistoryInCloud(target.id);
+            await pushMetaToCloud();
+          }
+          renderHeader();
+          renderAgentsBar();
+          renderChat();
+          showToast(`Agente "${deletedName}" excluído!`);
+          return { ok: true, deletedId: target.id, deletedName };
+        }
+
+        if (name === 'save_agent_learning') {
+          const resolved = args.agentId ? resolveAgentByIdOrName(args.agentId) : null;
+          const targetId = resolved ? resolved.id : (activeAgentId !== HOME_CHAT_ID ? activeAgentId : 'dih');
+          const targetObj = agents.find((a) => a.id === targetId);
+          const tipo = String(args.tipo || 'padrao').trim();
+          const aprendizado = String(args.aprendizado || '').trim();
+          if (!aprendizado) return { ok: false, error: 'aprendizado é obrigatório.' };
+          const docId = `learn-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+          const record = { id: docId, key: tipo, content: aprendizado, tipo, updatedAt: Date.now(), clientId: CLIENT_ID };
+
+          if (!Array.isArray(agentMemories[targetId])) agentMemories[targetId] = [];
+          agentMemories[targetId].push(record);
+          saveAgentMemoryLocal();
+
+          if (targetObj) {
+            if (!Array.isArray(targetObj.learnedInsights)) targetObj.learnedInsights = [];
+            targetObj.learnedInsights.push({ tipo, aprendizado, ts: Date.now() });
+            saveAgents();
+          }
+
+          if (syncId && initFirebase() && navigator.onLine) {
+            await db
+              .collection(FIRESTORE_COLLECTION)
+              .doc(syncId)
+              .collection('agents')
+              .doc(targetId)
+              .collection('memory')
+              .doc(docId)
+              .set({ ...record, agentId: targetId }, { merge: true });
+          }
+          showToast(`Aprendizado salvo para ${getAgentDisplayTitle(targetObj || { name: targetId })}`);
+          return { ok: true, agentId: targetId, tipo, aprendizado };
         }
 
         if (name === 'save_memory') {
@@ -7253,7 +7641,7 @@
         renderAgentsBar();
         renderChat();
 
-        const isDirector = isHomeChat || currentAgent.id === 'dih';
+        const isDirector = isHomeChat || isHRorDirectorAgent(currentAgent);
         showTyping(isDirector ? 'Dih pensando...' : `${currentAgent.name} pensando...`);
 
         try {
@@ -7391,28 +7779,62 @@
       }
 
       function openAgentModal(agentToEdit = null) {
+        // Populate parentAgentSelect dropdown
+        el.agentParentSelect.innerHTML = '<option value="">Nenhum (agente principal)</option>';
+        agents.forEach((a) => {
+          if (agentToEdit && a.id === agentToEdit.id) return;
+          const opt = document.createElement('option');
+          opt.value = a.id;
+          opt.textContent = getAgentDisplayTitle(a) + (a.role ? ` — ${a.role}` : '');
+          el.agentParentSelect.appendChild(opt);
+        });
+
         if (agentToEdit) {
-          el.agentModalTitle.textContent = `Editar ${agentToEdit.name}`;
+          el.agentModalTitle.textContent = `Editar ${getAgentDisplayTitle(agentToEdit)}`;
           el.editingAgentId.value = agentToEdit.id;
-          el.agentNameInput.value = agentToEdit.name;
-          el.agentRoleInput.value = agentToEdit.role;
-          el.agentPromptInput.value = agentToEdit.systemPrompt;
+          el.agentFullNameInput.value = agentToEdit.fullName || '';
+          el.agentAgeInput.value = agentToEdit.age || '';
+          el.agentNameInput.value = agentToEdit.name || '';
+          el.agentRoleInput.value = agentToEdit.role || '';
+          el.agentDeptInput.value = agentToEdit.department || '';
+          el.agentStatusSelect.value = agentToEdit.status === 'paused' ? 'paused' : 'active';
+          el.agentParentSelect.value = agentToEdit.parentAgentId || '';
+          el.agentPersonalityInput.value = agentToEdit.personality || '';
+          el.agentPromptInput.value = agentToEdit.systemPrompt || '';
           selectedColor = agentToEdit.color || COLOR_PRESETS[0];
           el.saveAgentBtn.textContent = 'Salvar alterações';
           el.deleteAgentBtn.style.display = agentToEdit.id === 'dih' ? 'none' : 'inline-flex';
+
+          // Show learned insights preview
+          const mems = Array.isArray(agentMemories[agentToEdit.id]) ? agentMemories[agentToEdit.id] : [];
+          const insights = Array.isArray(agentToEdit.learnedInsights) ? agentToEdit.learnedInsights : [];
+          const lines = [];
+          mems.forEach((m) => lines.push(`• [${m.key || 'memória'}] ${m.content || ''}`));
+          if (lines.length === 0) {
+            insights.forEach((ins) => lines.push(`• [${ins.tipo || 'padrão'}] ${ins.aprendizado || ''}`));
+          }
+          el.agentLearnedSection.style.display = lines.length > 0 ? 'flex' : 'none';
+          el.agentLearnedList.innerHTML = lines.map((l) => `<div>${escapeHtml(l)}</div>`).join('');
         } else {
           el.agentModalTitle.textContent = '+ Novo Agente';
           el.editingAgentId.value = '';
+          el.agentFullNameInput.value = '';
+          el.agentAgeInput.value = '';
           el.agentNameInput.value = '';
           el.agentRoleInput.value = '';
+          el.agentDeptInput.value = '';
+          el.agentStatusSelect.value = 'active';
+          el.agentParentSelect.value = '';
+          el.agentPersonalityInput.value = '';
           el.agentPromptInput.value = '';
+          el.agentLearnedSection.style.display = 'none';
           selectedColor = COLOR_PRESETS[agents.length % COLOR_PRESETS.length];
           el.saveAgentBtn.textContent = 'Criar agente';
           el.deleteAgentBtn.style.display = 'none';
         }
         renderColorSwatches();
         openModal('agentModal');
-        setTimeout(() => el.agentNameInput.focus(), 60);
+        setTimeout(() => el.agentFullNameInput.focus(), 60);
       }
 
       // Event Listeners
@@ -7826,8 +8248,14 @@
       el.agentForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const editingId = el.editingAgentId.value.trim();
-        const name = el.agentNameInput.value.trim();
+        const fullName = el.agentFullNameInput.value.trim();
+        const ageVal = Number(el.agentAgeInput.value) || null;
+        const name = el.agentNameInput.value.trim() || fullName;
         const role = el.agentRoleInput.value.trim();
+        const department = el.agentDeptInput.value.trim();
+        const status = el.agentStatusSelect.value === 'paused' ? 'paused' : 'active';
+        const parentAgentId = el.agentParentSelect.value.trim();
+        const personality = el.agentPersonalityInput.value.trim();
         const systemPrompt = el.agentPromptInput.value.trim();
 
         if (!name || !role || !systemPrompt) return;
@@ -7835,27 +8263,51 @@
         if (editingId) {
           const target = agents.find((a) => a.id === editingId);
           if (target) {
+            target.fullName = fullName || target.fullName || name;
+            if (ageVal) target.age = ageVal;
             target.name = name;
             target.role = role;
+            target.department = department;
+            target.status = status;
+            target.parentAgentId = parentAgentId;
+            target.personality = personality;
             target.color = selectedColor;
             target.systemPrompt = systemPrompt;
             saveAgents();
-            showToast(`Agente "${name}" atualizado`);
+            if (syncId && initFirebase() && navigator.onLine) {
+              db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('agents').doc(target.id).set({
+                ...target, updatedAt: Date.now(), clientId: CLIENT_ID
+              }, { merge: true }).catch(() => {});
+            }
+            showToast(`Agente "${getAgentDisplayTitle(target)}" atualizado`);
           }
         } else {
-          const id = slugifyId(name);
-          agents.push({
+          const id = slugifyId(fullName || name);
+          const created = {
             id,
+            fullName: fullName || name,
+            age: ageVal || 30,
             name,
             role,
+            department,
+            status,
+            parentAgentId,
+            personality,
             color: selectedColor,
             systemPrompt,
+            learnedInsights: [],
             isCustom: true
-          });
+          };
+          agents.push(created);
           saveAgents();
+          if (syncId && initFirebase() && navigator.onLine) {
+            db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('agents').doc(id).set({
+              ...created, updatedAt: Date.now(), clientId: CLIENT_ID
+            }, { merge: true }).catch(() => {});
+          }
           activeAgentId = id;
           localStorage.setItem(STORAGE_KEYS.activeId, id);
-          showToast(`Agente "${name}" criado!`);
+          showToast(`Agente "${created.fullName}" criado!`);
         }
 
         closeModal('agentModal');

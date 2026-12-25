@@ -131,26 +131,40 @@ async function main() {
       if (!prompt) continue;
 
       const agentId = String(routine.agentId || 'dih').trim();
-      const targetAgent = agents.find((a) => a.id === agentId) || null;
+      let targetAgent = agents.find((a) => a.id === agentId) || null;
+      if (!targetAgent && agentId) {
+        const agentDocSnap = await wsRef.collection('agents').doc(agentId).get();
+        if (agentDocSnap.exists) {
+          targetAgent = { id: agentDocSnap.id, ...(agentDocSnap.data() || {}) };
+        }
+      }
       const modelName = String(routine.model || 'gemini-2.5-flash').trim();
 
-      // Load exclusive agent memory
+      // Load exclusive agent memory / learned insights
       let agentMemoryText = '';
-      if (agentId && agentId !== 'dih') {
+      if (agentId) {
         const aMemSnap = await wsRef.collection('agents').doc(agentId).collection('memory').get();
         agentMemoryText = aMemSnap.docs
           .map((d) => {
             const m = d.data() || {};
-            return `- ${m.key || d.id}: ${m.content || ''}`;
+            return `- ${m.key || m.tipo || d.id}: ${m.content || m.fato || m.aprendizado || ''}`;
           })
           .join('\n');
       }
 
+      const identityLines = [];
+      if (targetAgent?.fullName) identityLines.push(`Nome próprio: ${targetAgent.fullName}`);
+      if (targetAgent?.age) identityLines.push(`Idade: ${targetAgent.age} anos`);
+      if (targetAgent?.role) identityLines.push(`Cargo: ${targetAgent.role}`);
+      if (targetAgent?.department) identityLines.push(`Departamento: ${targetAgent.department}`);
+      if (targetAgent?.personality) identityLines.push(`Personalidade e jeito de falar: ${targetAgent.personality}`);
+
       const systemParts = [
         targetAgent?.systemPrompt || 'Você é o Dih, Diretor Geral do Dih Agents. Responda de forma objetiva em português do Brasil.'
       ];
+      if (identityLines.length > 0) systemParts.push(`\n[Sua Identidade]:\n${identityLines.join('\n')}`);
       if (globalMemoryText) systemParts.push(`\n[Memória Global]:\n${globalMemoryText}`);
-      if (agentMemoryText) systemParts.push(`\n[Memória Exclusiva]:\n${agentMemoryText}`);
+      if (agentMemoryText) systemParts.push(`\n[Memória Exclusiva & Aprendizados]:\n${agentMemoryText}`);
 
       console.log(`[${syncId}] Executando rotina: ${routineName} (${agentId} / ${modelName})`);
 
