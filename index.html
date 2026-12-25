@@ -883,6 +883,106 @@
       text-overflow: ellipsis;
     }
 
+    .lightbox-drive-btn {
+      display: none;
+      align-items: center;
+      gap: 7px;
+      padding: 9px 16px;
+      border-radius: var(--radius-pill);
+      background: var(--accent);
+      color: #fff;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .lightbox-drive-btn.visible {
+      display: inline-flex;
+    }
+
+    .lightbox-drive-btn:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .msg-file-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.24);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      max-width: 100%;
+      width: 100%;
+      min-width: 200px;
+    }
+
+    .msg-file-card-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+
+    .msg-file-card-body {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.25;
+    }
+
+    .msg-file-card-name {
+      font-size: 12.5px;
+      font-weight: 650;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .msg-file-card-meta {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.72);
+      margin-top: 1px;
+    }
+
+    .msg-file-card-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 10px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      color: #fff;
+      text-decoration: none;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.15s ease;
+    }
+
+    .msg-file-card-link:hover {
+      background: rgba(255, 255, 255, 0.26);
+    }
+
+    .drive-actions-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     .composer {
       display: flex;
       align-items: flex-end;
@@ -1522,7 +1622,6 @@
           id="fileInput"
           multiple
           hidden
-          accept="image/*,application/pdf,audio/*,.txt,.md,.csv,.json,.log,text/plain,text/markdown,text/csv,application/json"
         />
         <button
           type="button"
@@ -1548,7 +1647,7 @@
     <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
       <div class="drop-icon">📎</div>
       <div class="drop-title">Solte os arquivos para anexar</div>
-      <div class="drop-sub">Imagens, PDF, áudio, TXT, MD, CSV, JSON ou LOG (até 15 MB cada)</div>
+      <div class="drop-sub">Qualquer arquivo — originais salvos sem perda no Google Drive</div>
     </div>
   </div>
 
@@ -1653,6 +1752,21 @@
 
         <div class="settings-section">
           <div class="settings-section-title">
+            <span>Armazenamento no Google Drive (5 TB)</span>
+            <span class="sync-status-pill" id="driveStatusPill">
+              <span class="sync-dot"></span>
+              <span id="driveStatusText">Desconectado</span>
+            </span>
+          </div>
+          <div class="drive-actions-row">
+            <button type="button" class="btn btn-primary btn-sm" id="driveConnectBtn" style="padding:9px 14px;">Conectar Google Drive</button>
+            <button type="button" class="btn btn-sm" id="driveDisconnectBtn" style="padding:9px 12px; display:none;">Desconectar</button>
+          </div>
+          <span class="helper-text" id="driveHelperText" style="display:block; margin-top:8px;">Envia qualquer anexo original sem perda para a pasta <strong>Dih Agents - Anexos</strong> no seu Google Drive e salva apenas o link no Firestore.</span>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-section-title">
             <span>Backup / Sincronização manual</span>
           </div>
           <label class="checkbox-row" for="includeApiKeyBackup">
@@ -1719,9 +1833,13 @@
     <button type="button" class="lightbox-close" id="lightboxCloseBtn" aria-label="Fechar imagem">✕</button>
     <img class="lightbox-img" id="lightboxImg" src="" alt="" />
     <div class="lightbox-caption" id="lightboxCaption"></div>
+    <a class="lightbox-drive-btn" id="lightboxDriveBtn" href="#" target="_blank" rel="noopener noreferrer">Abrir / Baixar original (Google Drive)</a>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Google Identity Services (OAuth 2.0) for Google Drive API v3 -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <!-- Firebase Compat SDKs (CDN) for real-time Firestore sync -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -1736,7 +1854,9 @@
         model: 'dih_agents_model',
         activeId: 'dih_agents_active_id',
         theme: 'dih_agents_theme_v1',
-        syncId: 'dih_agents_sync_id_v1'
+        syncId: 'dih_agents_sync_id_v1',
+        driveToken: 'dih_agents_drive_token_v1',
+        driveFolderId: 'dih_agents_drive_folder_id_v1'
       };
 
       const FIREBASE_CONFIG = {
@@ -1749,6 +1869,10 @@
       };
       const FIRESTORE_COLLECTION = 'dih_sync';
       const MAX_CLOUD_DOC_BYTES = 850 * 1024; // safe margin under Firestore's 1 MiB limit
+      const GOOGLE_CLIENT_ID = '647362505329-3m997i4adv6g6vmu616b1rv857amo87q.apps.googleusercontent.com';
+      const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+      const DRIVE_FOLDER_NAME = 'Dih Agents - Anexos';
+      const DRIVE_MULTIPART_THRESHOLD = 5 * 1024 * 1024; // 5 MB
       const CLIENT_ID = (typeof crypto !== 'undefined' && crypto.randomUUID)
         ? crypto.randomUUID()
         : `client-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
@@ -1774,7 +1898,7 @@
       const MAX_HISTORY_SENT = 12;
       const MAX_FILE_SIZE_MB = 15;
       const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
-      const TEXT_EXTENSIONS = ['.txt', '.md', '.csv', '.json', '.log'];
+      const TEXT_EXTENSIONS = ['.txt', '.md', '.csv', '.json', '.log', '.xml', '.html', '.htm', '.css', '.js', '.ts', '.py', '.sql', '.yaml', '.yml', '.ini', '.sh', '.bat', '.svg'];
       const EXT_MIME_MAP = {
         '.png': 'image/png',
         '.jpg': 'image/jpeg',
@@ -1879,6 +2003,11 @@
       let metaPushTimer = null;
       let isApplyingRemote = false;
       let syncStatus = 'offline';
+      let driveAccessToken = '';
+      let driveTokenExpiry = 0;
+      let driveFolderId = '';
+      let gisTokenClient = null;
+      let driveTokenWarned = false;
 
       // DOM refs
       const el = {
@@ -1946,6 +2075,12 @@
         lightboxCloseBtn: document.getElementById('lightboxCloseBtn'),
         lightboxImg: document.getElementById('lightboxImg'),
         lightboxCaption: document.getElementById('lightboxCaption'),
+        lightboxDriveBtn: document.getElementById('lightboxDriveBtn'),
+        driveStatusPill: document.getElementById('driveStatusPill'),
+        driveStatusText: document.getElementById('driveStatusText'),
+        driveConnectBtn: document.getElementById('driveConnectBtn'),
+        driveDisconnectBtn: document.getElementById('driveDisconnectBtn'),
+        driveHelperText: document.getElementById('driveHelperText'),
         toast: document.getElementById('toast')
       };
 
@@ -1997,6 +2132,17 @@
         }
         applyTheme(theme);
         syncId = normalizeSyncId(localStorage.getItem(STORAGE_KEYS.syncId) || '');
+        driveFolderId = localStorage.getItem(STORAGE_KEYS.driveFolderId) || '';
+        try {
+          const savedDrive = JSON.parse(localStorage.getItem(STORAGE_KEYS.driveToken) || 'null');
+          if (savedDrive && typeof savedDrive.token === 'string' && typeof savedDrive.expiresAt === 'number') {
+            driveAccessToken = savedDrive.token;
+            driveTokenExpiry = savedDrive.expiresAt;
+          }
+        } catch {
+          driveAccessToken = '';
+          driveTokenExpiry = 0;
+        }
       }
 
       // Firebase Firestore real-time sync helpers
@@ -2076,6 +2222,254 @@
         setSyncStatus('offline');
       }
 
+      // Google Drive OAuth 2.0 (GIS) & API v3 lossless upload helpers
+      function isDriveTokenValid() {
+        return Boolean(driveAccessToken) && Date.now() < (driveTokenExpiry - 30000);
+      }
+
+      function updateDriveUI(customState = null) {
+        if (!el.driveStatusPill || !el.driveStatusText) return;
+        const valid = isDriveTokenValid();
+        const expired = Boolean(driveAccessToken) && !valid;
+
+        let state = customState;
+        if (!state) {
+          if (valid) state = 'connected';
+          else if (expired) state = 'expired';
+          else state = 'disconnected';
+        }
+
+        el.driveStatusPill.classList.remove('synced', 'syncing', 'error');
+        if (state === 'connected') {
+          el.driveStatusPill.classList.add('synced');
+          el.driveStatusText.textContent = 'Conectado';
+          el.driveConnectBtn.textContent = 'Reconectar';
+          el.driveDisconnectBtn.style.display = 'inline-flex';
+          el.driveHelperText.innerHTML = driveFolderId
+            ? 'Conectado! Anexos originais são salvos sem perda na pasta <strong>Dih Agents - Anexos</strong>.'
+            : 'Conectado! A pasta <strong>Dih Agents - Anexos</strong> será criada automaticamente no primeiro envio.';
+        } else if (state === 'connecting') {
+          el.driveStatusPill.classList.add('syncing');
+          el.driveStatusText.textContent = 'Conectando...';
+        } else if (state === 'expired') {
+          el.driveStatusPill.classList.add('error');
+          el.driveStatusText.textContent = 'Expirado';
+          el.driveConnectBtn.textContent = 'Reconectar Google Drive';
+          el.driveDisconnectBtn.style.display = 'inline-flex';
+          el.driveHelperText.innerHTML = 'Sua sessão do Google Drive expirou. Clique em <strong>Reconectar Google Drive</strong> para renovar em 1 clique.';
+        } else {
+          el.driveStatusText.textContent = 'Desconectado';
+          el.driveConnectBtn.textContent = 'Conectar Google Drive';
+          el.driveDisconnectBtn.style.display = 'none';
+          el.driveHelperText.innerHTML = 'Envia qualquer anexo original sem perda para a pasta <strong>Dih Agents - Anexos</strong> no seu Google Drive e salva apenas o link no Firestore.';
+        }
+      }
+
+      function saveDriveToken(token, expiresInSeconds) {
+        driveAccessToken = token;
+        driveTokenExpiry = Date.now() + (Number(expiresInSeconds || 3500) * 1000);
+        driveTokenWarned = false;
+        localStorage.setItem(STORAGE_KEYS.driveToken, JSON.stringify({
+          token: driveAccessToken,
+          expiresAt: driveTokenExpiry
+        }));
+      }
+
+      function disconnectGoogleDrive() {
+        const tokenToRevoke = driveAccessToken;
+        driveAccessToken = '';
+        driveTokenExpiry = 0;
+        localStorage.removeItem(STORAGE_KEYS.driveToken);
+        if (tokenToRevoke && window.google?.accounts?.oauth2?.revoke) {
+          try {
+            window.google.accounts.oauth2.revoke(tokenToRevoke, () => {});
+          } catch {}
+        }
+        updateDriveUI();
+        showToast('Google Drive desconectado');
+      }
+
+      function connectGoogleDrive() {
+        if (!window.google?.accounts?.oauth2?.initTokenClient) {
+          showToast('Google Identity Services ainda carregando. Tente novamente em instantes.');
+          return;
+        }
+        updateDriveUI('connecting');
+        if (!gisTokenClient) {
+          gisTokenClient = window.google.accounts.oauth2.initTokenClient({
+            client_id: GOOGLE_CLIENT_ID,
+            scope: GOOGLE_DRIVE_SCOPE,
+            callback: async (response) => {
+              if (response.error) {
+                console.warn('Erro OAuth Google Drive:', response);
+                updateDriveUI();
+                showToast('Não foi possível conectar ao Google Drive.');
+                return;
+              }
+              saveDriveToken(response.access_token, response.expires_in);
+              updateDriveUI('connected');
+              try {
+                await ensureDriveFolder();
+                updateDriveUI('connected');
+                showToast('Google Drive conectado! Pasta pronta.');
+              } catch (err) {
+                console.warn('Erro ao verificar/criar pasta no Drive:', err);
+                showToast('Conectado ao Drive (erro ao criar pasta: ' + (err.message || 'falha') + ')');
+              }
+            }
+          });
+        }
+        gisTokenClient.requestAccessToken({ prompt: isDriveTokenValid() ? '' : 'consent' });
+      }
+
+      async function ensureDriveFolder() {
+        if (!isDriveTokenValid()) throw new Error('Token do Google Drive expirado.');
+
+        // Verify cached folderId still exists and isn't trashed
+        if (driveFolderId) {
+          try {
+            const checkRes = await fetch(
+              `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFolderId)}?fields=id,name,trashed`,
+              { headers: { Authorization: `Bearer ${driveAccessToken}` } }
+            );
+            if (checkRes.ok) {
+              const info = await checkRes.json();
+              if (info && info.id && !info.trashed) return info.id;
+            }
+          } catch {}
+          driveFolderId = '';
+          localStorage.removeItem(STORAGE_KEYS.driveFolderId);
+        }
+
+        // Search for existing folder
+        const q = encodeURIComponent(`name = '${DRIVE_FOLDER_NAME}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
+        const searchRes = await fetch(
+          `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=5`,
+          { headers: { Authorization: `Bearer ${driveAccessToken}` } }
+        );
+        if (searchRes.status === 401) {
+          driveTokenExpiry = 0;
+          updateDriveUI('expired');
+          throw new Error('Sessão do Google Drive expirada.');
+        }
+        if (searchRes.ok) {
+          const data = await searchRes.json();
+          if (Array.isArray(data.files) && data.files.length > 0) {
+            driveFolderId = data.files[0].id;
+            localStorage.setItem(STORAGE_KEYS.driveFolderId, driveFolderId);
+            return driveFolderId;
+          }
+        }
+
+        // Create folder
+        const createRes = await fetch('https://www.googleapis.com/drive/v3/files?fields=id,name', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${driveAccessToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            name: DRIVE_FOLDER_NAME,
+            mimeType: 'application/vnd.google-apps.folder'
+          })
+        });
+        if (!createRes.ok) {
+          const errData = await createRes.json().catch(() => ({}));
+          throw new Error(errData?.error?.message || `HTTP ${createRes.status}`);
+        }
+        const created = await createRes.json();
+        driveFolderId = created.id;
+        localStorage.setItem(STORAGE_KEYS.driveFolderId, driveFolderId);
+        return driveFolderId;
+      }
+
+      async function uploadFileToDrive(file, mimeType) {
+        if (!isDriveTokenValid()) {
+          throw new Error('Sessão do Google Drive expirada.');
+        }
+        const folderId = await ensureDriveFolder();
+        const safeMime = mimeType || file.type || 'application/octet-stream';
+        const metadata = {
+          name: file.name,
+          mimeType: safeMime,
+          parents: [folderId]
+        };
+
+        let uploadedData = null;
+
+        if (file.size <= DRIVE_MULTIPART_THRESHOLD) {
+          // Multipart lossless binary upload (<= 5 MB)
+          const form = new FormData();
+          form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+          form.append('file', file, file.name);
+
+          const res = await fetch(
+            'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,size,webViewLink,webContentLink',
+            {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${driveAccessToken}` },
+              body: form
+            }
+          );
+          if (res.status === 401) {
+            driveTokenExpiry = 0;
+            updateDriveUI('expired');
+            throw new Error('Sessão do Google Drive expirada.');
+          }
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData?.error?.message || `Erro HTTP ${res.status} no upload.`);
+          }
+          uploadedData = await res.json();
+        } else {
+          // Resumable lossless binary upload (> 5 MB: videos, ISOs, archives, executables, etc.)
+          const initRes = await fetch(
+            'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,size,webViewLink,webContentLink',
+            {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${driveAccessToken}`,
+                'Content-Type': 'application/json; charset=UTF-8',
+                'X-Upload-Content-Type': safeMime,
+                'X-Upload-Content-Length': String(file.size)
+              },
+              body: JSON.stringify(metadata)
+            }
+          );
+          if (initRes.status === 401) {
+            driveTokenExpiry = 0;
+            updateDriveUI('expired');
+            throw new Error('Sessão do Google Drive expirada.');
+          }
+          if (!initRes.ok) {
+            const errData = await initRes.json().catch(() => ({}));
+            throw new Error(errData?.error?.message || `Erro HTTP ${initRes.status} ao iniciar upload.`);
+          }
+          const uploadUrl = initRes.headers.get('Location');
+          if (!uploadUrl) {
+            throw new Error('URL de upload resumable não retornada pelo Google Drive.');
+          }
+
+          const putRes = await fetch(uploadUrl, {
+            method: 'PUT',
+            headers: { 'Content-Type': safeMime },
+            body: file
+          });
+          if (!putRes.ok) {
+            const errData = await putRes.json().catch(() => ({}));
+            throw new Error(errData?.error?.message || `Erro HTTP ${putRes.status} ao enviar arquivo.`);
+          }
+          uploadedData = await putRes.json();
+        }
+
+        const fileId = uploadedData.id;
+        return {
+          driveFileId: fileId,
+          driveWebViewLink: uploadedData.webViewLink || `https://drive.google.com/file/d/${fileId}/view`,
+          driveDownloadLink: uploadedData.webContentLink || `https://drive.google.com/uc?export=download&id=${fileId}`
+        };
+      }
+
       function byteSize(str) {
         try {
           return new TextEncoder().encode(str).length;
@@ -2106,6 +2500,9 @@
                 kind: a.kind,
                 size: a.size
               };
+              if (a.driveFileId) att.driveFileId = a.driveFileId;
+              if (a.driveWebViewLink) att.driveWebViewLink = a.driveWebViewLink;
+              if (a.driveDownloadLink) att.driveDownloadLink = a.driveDownloadLink;
               if (a.kind === 'image' && typeof a.thumb === 'string' && a.thumb.length < 250000) {
                 att.thumb = a.thumb;
               }
@@ -2293,6 +2690,7 @@
                 applyTheme(theme);
                 syncThemeControls(theme);
         syncSettingsControls();
+        updateDriveUI();
               }
 
               setSyncStatus('synced');
@@ -2772,7 +3170,8 @@
                   img.alt = att.name;
                   img.loading = 'lazy';
                   btn.appendChild(img);
-                  btn.addEventListener('click', () => openLightbox(att.thumb, att.name));
+                  const driveUrl = att.driveWebViewLink || (att.driveFileId ? `https://drive.google.com/file/d/${att.driveFileId}/view` : null);
+                  btn.addEventListener('click', () => openLightbox(att.thumb, att.name, driveUrl));
                   imgWrap.appendChild(btn);
                 });
                 bubble.appendChild(imgWrap);
@@ -2782,16 +3181,47 @@
                 const attWrap = document.createElement('div');
                 attWrap.className = 'msg-attachments';
                 otherAtts.forEach((att) => {
-                  const pill = document.createElement('div');
-                  pill.className = 'msg-att-pill';
-                  const icon = document.createElement('span');
-                  icon.textContent = getAttachmentIcon(att.kind);
-                  const lbl = document.createElement('span');
-                  lbl.className = 'att-label';
-                  lbl.textContent = att.name;
-                  lbl.title = `${att.name} (${formatBytes(att.size)})`;
-                  pill.append(icon, lbl);
-                  attWrap.appendChild(pill);
+                  const driveUrl = att.driveWebViewLink || (att.driveFileId ? `https://drive.google.com/file/d/${att.driveFileId}/view` : null);
+                  if (driveUrl) {
+                    const card = document.createElement('div');
+                    card.className = 'msg-file-card';
+
+                    const icon = document.createElement('div');
+                    icon.className = 'msg-file-card-icon';
+                    icon.textContent = getAttachmentIcon(att.kind);
+
+                    const body = document.createElement('div');
+                    body.className = 'msg-file-card-body';
+                    const nameEl = document.createElement('span');
+                    nameEl.className = 'msg-file-card-name';
+                    nameEl.textContent = att.name;
+                    nameEl.title = att.name;
+                    const metaEl = document.createElement('span');
+                    metaEl.className = 'msg-file-card-meta';
+                    metaEl.textContent = `${formatBytes(att.size)} • Google Drive`;
+                    body.append(nameEl, metaEl);
+
+                    const link = document.createElement('a');
+                    link.className = 'msg-file-card-link';
+                    link.href = driveUrl;
+                    link.target = '_blank';
+                    link.rel = 'noopener noreferrer';
+                    link.textContent = 'Abrir no Drive / Baixar';
+
+                    card.append(icon, body, link);
+                    attWrap.appendChild(card);
+                  } else {
+                    const pill = document.createElement('div');
+                    pill.className = 'msg-att-pill';
+                    const icon = document.createElement('span');
+                    icon.textContent = getAttachmentIcon(att.kind);
+                    const lbl = document.createElement('span');
+                    lbl.className = 'att-label';
+                    lbl.textContent = att.name;
+                    lbl.title = `${att.name} (${formatBytes(att.size)})`;
+                    pill.append(icon, lbl);
+                    attWrap.appendChild(pill);
+                  }
                 });
                 bubble.appendChild(attWrap);
               }
@@ -2878,31 +3308,80 @@
       function getAttachmentIcon(kind) {
         if (kind === 'image') return '🖼️';
         if (kind === 'pdf') return '📄';
+        if (kind === 'video') return '🎬';
         if (kind === 'audio') return '🎵';
-        return '📝';
+        if (kind === 'doc') return '📘';
+        if (kind === 'archive') return '🗜️';
+        if (kind === 'app') return '⚙️';
+        if (kind === 'text') return '📝';
+        return '📎';
       }
 
       function classifyFile(file) {
         const ext = getExtension(file.name || '');
         const rawType = (file.type || '').toLowerCase();
 
-        if (rawType.startsWith('image/') || ['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(ext)) {
-          return { kind: 'image', mimeType: rawType || EXT_MIME_MAP[ext] || 'image/png' };
+        // Images (SVG handled as text for Gemini, still classified as image/svg)
+        if (ext === '.svg' || rawType === 'image/svg+xml') {
+          return { kind: 'text', mimeType: 'image/svg+xml', geminiMode: 'text' };
         }
+        if (rawType.startsWith('image/') || ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.tiff', '.tif', '.heic', '.heif', '.ico'].includes(ext)) {
+          const mime = rawType || EXT_MIME_MAP[ext] || 'image/png';
+          const geminiInline = ['image/png', 'image/jpeg', 'image/webp', 'image/heic', 'image/heif', 'image/gif'].includes(mime);
+          return { kind: 'image', mimeType: mime, geminiMode: geminiInline ? 'inline' : 'none' };
+        }
+
+        // PDF
         if (rawType === 'application/pdf' || ext === '.pdf') {
-          return { kind: 'pdf', mimeType: 'application/pdf' };
+          return { kind: 'pdf', mimeType: 'application/pdf', geminiMode: 'inline' };
         }
-        if (rawType.startsWith('audio/') || ['.mp3', '.m4a', '.wav', '.ogg'].includes(ext)) {
-          return { kind: 'audio', mimeType: rawType || EXT_MIME_MAP[ext] || 'audio/mpeg' };
+
+        // Video
+        if (rawType.startsWith('video/') || ['.mp4', '.mov', '.avi', '.mkv', '.flv', '.webm', '.wmv', '.m4v'].includes(ext)) {
+          const mime = rawType || ({
+            '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.avi': 'video/x-msvideo',
+            '.mkv': 'video/x-matroska', '.flv': 'video/x-flv', '.webm': 'video/webm'
+          }[ext] || 'video/mp4');
+          const geminiInline = ['video/mp4', 'video/webm', 'video/quicktime'].includes(mime);
+          return { kind: 'video', mimeType: mime, geminiMode: geminiInline ? 'inline' : 'none' };
         }
+
+        // Audio
+        if (rawType.startsWith('audio/') || ['.mp3', '.aac', '.m4a', '.wav', '.ogg', '.flac', '.opus', '.wma'].includes(ext)) {
+          const mime = rawType || EXT_MIME_MAP[ext] || ({
+            '.aac': 'audio/aac', '.flac': 'audio/flac', '.opus': 'audio/opus', '.wma': 'audio/x-ms-wma'
+          }[ext] || 'audio/mpeg');
+          const geminiInline = ['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/aac', 'audio/ogg', 'audio/flac', 'audio/mp4', 'audio/m4a'].includes(mime);
+          return { kind: 'audio', mimeType: mime, geminiMode: geminiInline ? 'inline' : 'none' };
+        }
+
+        // Text / Code / Data
         if (
           TEXT_EXTENSIONS.includes(ext) ||
           rawType.startsWith('text/') ||
-          rawType === 'application/json'
+          rawType === 'application/json' ||
+          rawType === 'application/xml'
         ) {
-          return { kind: 'text', mimeType: rawType || EXT_MIME_MAP[ext] || 'text/plain' };
+          return { kind: 'text', mimeType: rawType || EXT_MIME_MAP[ext] || 'text/plain', geminiMode: 'text' };
         }
-        return null;
+
+        // Office documents
+        if (['.doc', '.docx', '.odt', '.xls', '.xlsx', '.xlsm', '.ods', '.ppt', '.pptx', '.odp'].includes(ext)) {
+          return { kind: 'doc', mimeType: rawType || 'application/octet-stream', geminiMode: 'none' };
+        }
+
+        // Archives / Disk images
+        if (['.zip', '.rar', '.7z', '.tar', '.gz', '.bz2', '.iso', '.dmg', '.img'].includes(ext)) {
+          return { kind: 'archive', mimeType: rawType || 'application/octet-stream', geminiMode: 'none' };
+        }
+
+        // Executables / System files
+        if (['.exe', '.msi', '.app', '.dll', '.sys', '.apk', '.deb'].includes(ext)) {
+          return { kind: 'app', mimeType: rawType || 'application/octet-stream', geminiMode: 'none' };
+        }
+
+        // Any other file: allow upload to Google Drive losslessly
+        return { kind: 'file', mimeType: rawType || 'application/octet-stream', geminiMode: 'none' };
       }
 
       function readFileAsDataUrl(file) {
@@ -2958,17 +3437,29 @@
         });
       }
 
-      function openLightbox(src, name) {
+      function openLightbox(src, name, driveUrl = null) {
         if (!src) return;
         el.lightboxImg.src = src;
         el.lightboxImg.alt = name || 'Imagem anexada';
         el.lightboxCaption.textContent = name || '';
+        if (el.lightboxDriveBtn) {
+          if (driveUrl) {
+            el.lightboxDriveBtn.href = driveUrl;
+            el.lightboxDriveBtn.classList.add('visible');
+          } else {
+            el.lightboxDriveBtn.href = '#';
+            el.lightboxDriveBtn.classList.remove('visible');
+          }
+        }
         el.imageLightbox.classList.add('open');
       }
 
       function closeLightbox() {
         el.imageLightbox.classList.remove('open');
         el.lightboxImg.src = '';
+        if (el.lightboxDriveBtn) {
+          el.lightboxDriveBtn.classList.remove('visible');
+        }
       }
 
       function renderAttachmentsPreview() {
@@ -3034,15 +3525,12 @@
         const files = Array.from(fileList);
         let added = 0;
 
+        const driveReady = isDriveTokenValid();
         for (const file of files) {
           const info = classifyFile(file);
-          if (!info) {
-            showToast(`Tipo não suportado: ${file.name}`);
-            continue;
-          }
 
-          if (file.size > MAX_FILE_SIZE_BYTES) {
-            showToast(`"${file.name}" excede o limite de ${MAX_FILE_SIZE_MB} MB (${formatBytes(file.size)}).`);
+          if (!driveReady && file.size > MAX_FILE_SIZE_BYTES) {
+            showToast(`"${file.name}" excede ${MAX_FILE_SIZE_MB} MB. Conecte o Google Drive para enviar arquivos grandes.`);
             continue;
           }
 
@@ -3052,12 +3540,14 @@
               name: file.name,
               size: file.size,
               kind: info.kind,
-              mimeType: info.mimeType
+              mimeType: info.mimeType,
+              geminiMode: info.geminiMode,
+              rawFile: file
             };
 
-            if (info.kind === 'text') {
+            if (info.geminiMode === 'text' && file.size <= 2 * 1024 * 1024) {
               att.textContent = await readFileAsText(file);
-            } else {
+            } else if (info.geminiMode === 'inline' && file.size <= MAX_FILE_SIZE_BYTES) {
               const dataUrl = await readFileAsDataUrl(file);
               const commaIdx = dataUrl.indexOf(',');
               att.base64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
@@ -3066,6 +3556,11 @@
                 att.thumbDataUrl = thumbUrl;
                 att.previewUrl = thumbUrl || dataUrl;
               }
+            } else if (info.kind === 'image' && file.size <= 25 * 1024 * 1024) {
+              const dataUrl = await readFileAsDataUrl(file);
+              const thumbUrl = await compressImageThumbnail(dataUrl, 480, 0.7);
+              att.thumbDataUrl = thumbUrl;
+              att.previewUrl = thumbUrl || dataUrl;
             }
 
             pendingAttachments.push(att);
@@ -3086,12 +3581,21 @@
         const parts = [];
         let combinedText = userText || '';
 
-        const textFiles = attachments.filter((a) => a.kind === 'text');
+        const textFiles = attachments.filter((a) => a.geminiMode === 'text' && typeof a.textContent === 'string');
         if (textFiles.length > 0) {
           const blocks = textFiles.map(
-            (f) => `\n\n--- Arquivo: ${f.name} ---\n${f.textContent || ''}`
+            (f) => `\n\n--- Arquivo: ${f.name} ---\n${f.textContent}`
           );
           combinedText = (combinedText || 'Analise os arquivos anexados.') + blocks.join('');
+        }
+
+        const driveOnlyFiles = attachments.filter((a) => !a.base64 && !(a.geminiMode === 'text' && typeof a.textContent === 'string'));
+        if (driveOnlyFiles.length > 0) {
+          const notes = driveOnlyFiles.map((f) => {
+            const linkInfo = f.driveWebViewLink ? ` — Link no Google Drive: ${f.driveWebViewLink}` : ' (não enviado ao Google Drive)';
+            return `\n[Arquivo anexado: ${f.name} (${formatBytes(f.size)}, ${f.mimeType})${linkInfo}]`;
+          });
+          combinedText = (combinedText || 'Recebi/anexei os arquivos abaixo (formato não processado diretamente pelo modelo):') + notes.join('');
         } else if (!combinedText && attachments.length > 0) {
           combinedText = 'Analise os arquivos anexados.';
         }
@@ -3101,7 +3605,7 @@
         }
 
         attachments
-          .filter((a) => a.kind !== 'text' && a.base64)
+          .filter((a) => a.geminiMode === 'inline' && a.base64)
           .forEach((a) => {
             parts.push({
               inlineData: {
@@ -3351,7 +3855,39 @@
         const currentAgent = getAgent(activeAgentId);
         const history = getHistory(currentAgent.id);
 
-        // Save metadata + compressed JPEG thumbnail (max 480px, q=0.7) only — never raw full Base64
+        isSending = true;
+        el.messageInput.value = '';
+        autoResize();
+        clearPendingAttachments();
+
+        // Upload originals losslessly to Google Drive if connected
+        const driveConnectedNow = isDriveTokenValid();
+        if (attachmentsToSend.length > 0) {
+          if (driveConnectedNow) {
+            for (let i = 0; i < attachmentsToSend.length; i++) {
+              const att = attachmentsToSend[i];
+              if (!att.rawFile) continue;
+              showTyping(`Enviando "${att.name}" ao Google Drive (${i + 1}/${attachmentsToSend.length})...`);
+              try {
+                const uploaded = await uploadFileToDrive(att.rawFile, att.mimeType);
+                att.driveFileId = uploaded.driveFileId;
+                att.driveWebViewLink = uploaded.driveWebViewLink;
+                att.driveDownloadLink = uploaded.driveDownloadLink;
+              } catch (err) {
+                console.warn('Erro no upload para o Google Drive:', err);
+                showToast(`Falha ao salvar "${att.name}" no Drive: ${err.message || 'erro'}`);
+              }
+            }
+            removeTyping();
+          } else if (!driveTokenWarned) {
+            driveTokenWarned = true;
+            showToast(driveAccessToken
+              ? 'Sessão do Google Drive expirada — original não salvo no Drive.'
+              : 'Google Drive desconectado — original não salvo no Drive.');
+          }
+        }
+
+        // Save metadata + Drive links + compressed JPEG thumbnail (max 480px, q=0.7) only — never raw full Base64
         const attachmentsMeta = attachmentsToSend.map((a) => {
           const meta = {
             name: a.name,
@@ -3359,6 +3895,9 @@
             kind: a.kind,
             size: a.size
           };
+          if (a.driveFileId) meta.driveFileId = a.driveFileId;
+          if (a.driveWebViewLink) meta.driveWebViewLink = a.driveWebViewLink;
+          if (a.driveDownloadLink) meta.driveDownloadLink = a.driveDownloadLink;
           if (a.kind === 'image' && a.thumbDataUrl) {
             meta.thumb = a.thumbDataUrl;
           }
@@ -3366,11 +3905,6 @@
         });
 
         const currentUserParts = buildTurnParts(text, attachmentsToSend);
-
-        isSending = true;
-        el.messageInput.value = '';
-        autoResize();
-        clearPendingAttachments();
 
         const userMsg = { role: 'user', text, ts: Date.now() };
         if (attachmentsMeta.length > 0) {
@@ -3973,6 +4507,10 @@
         });
       }
 
+      // Google Drive controls
+      el.driveConnectBtn.addEventListener('click', connectGoogleDrive);
+      el.driveDisconnectBtn.addEventListener('click', disconnectGoogleDrive);
+
       // Sync ID controls
       el.applySyncBtn.addEventListener('click', () => {
         const nextId = normalizeSyncId(el.syncIdInput.value);
@@ -4014,6 +4552,7 @@
       renderChat();
       updateSendButton();
       syncSettingsControls();
+      updateDriveUI();
       if (syncId) {
         startCloudSync(syncId);
       } else {
