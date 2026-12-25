@@ -1,10 +1,11 @@
-const CACHE_NAME = 'dih-agents-v30';
+const CACHE_NAME = 'dih-agents-v31';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon.svg',
-  './changelog.json'
+  './changelog.json',
+  './token-optimizer.js'
 ];
 
 self.addEventListener('message', (event) => {
