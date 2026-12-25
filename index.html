@@ -666,6 +666,165 @@
       margin-top: 0;
     }
 
+    /* Central de Apps & Integrações Modal */
+    .modal.modal-apps {
+      max-width: 720px;
+      max-height: 90dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 18px 18px 16px;
+    }
+
+    @media (min-width: 600px) {
+      .modal.modal-apps {
+        padding: 20px;
+      }
+    }
+
+    .apps-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .apps-section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .apps-section-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .apps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 9px;
+    }
+
+    @media (max-width: 480px) {
+      .apps-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .app-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--text);
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .app-card:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-hover);
+      transform: translateY(-1px);
+    }
+
+    .app-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .app-card-icon {
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .app-card-status {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong);
+      color: var(--text-muted);
+      background: var(--surface);
+      white-space: nowrap;
+    }
+
+    .app-card-status.connected {
+      color: var(--success);
+      border-color: rgba(52, 211, 153, 0.35);
+      background: rgba(52, 211, 153, 0.12);
+    }
+
+    .app-card-status.shortcut {
+      color: var(--accent-badge-text);
+      border-color: rgba(124, 92, 255, 0.3);
+      background: var(--accent-soft);
+    }
+
+    .app-card-name {
+      font-size: 13px;
+      font-weight: 650;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .app-card-desc {
+      font-size: 11px;
+      color: var(--text-dim);
+      line-height: 1.3;
+    }
+
+    .integration-editor {
+      display: none;
+      margin-top: 10px;
+      padding: 13px;
+      border-radius: 14px;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+    }
+
+    .integration-editor.open {
+      display: block;
+    }
+
+    .integration-output {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      color: var(--code-text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      max-height: 140px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      display: none;
+    }
+
+    .integration-output.visible {
+      display: block;
+    }
+
     /* Top Header */
     .topbar {
       display: flex;
@@ -2291,6 +2450,13 @@
       <div class="sidebar-agents-list" id="sidebarAgentsList" role="navigation" aria-label="Agentes personalizados"></div>
 
       <div class="sidebar-footer">
+        <button class="sidebar-footer-btn" id="appsBtn" type="button" title="Apps & Integrações" aria-label="Apps e Integrações">
+          <span class="left-group">
+            <span aria-hidden="true">🔌</span>
+            <span>Apps &amp; Integrações</span>
+          </span>
+          <span class="sync-dot" id="sidebarAppsDot" style="display:none; background:var(--success);"></span>
+        </button>
         <button class="sidebar-footer-btn" id="settingsBtn" type="button" title="Configurações" aria-label="Configurações">
           <span class="left-group">
             <span aria-hidden="true">⚙️</span>
@@ -2562,6 +2728,66 @@
     </div>
   </div>
 
+  <!-- Central de Apps & Integrações Modal -->
+  <div class="modal-backdrop" id="appsModal" role="dialog" aria-modal="true" aria-labelledby="appsModalTitle">
+    <div class="modal modal-apps">
+      <div class="modal-header" style="flex-shrink:0;">
+        <h2 class="modal-title" id="appsModalTitle">🔌 Apps &amp; Integrações (26)</h2>
+        <button class="icon-btn" type="button" data-close="appsModal" aria-label="Fechar">✕</button>
+      </div>
+
+      <div class="apps-scroll">
+        <!-- Section 1: Google APIs (OAuth unificado) -->
+        <section>
+          <div class="apps-section-header">
+            <h3 class="apps-section-title">Google APIs (OAuth unificado)</h3>
+            <button type="button" class="btn btn-primary btn-sm" id="appsGoogleConnectBtn">Conectar Google (1 clique)</button>
+          </div>
+          <div class="apps-grid" id="appsGridGoogle"></div>
+        </section>
+
+        <!-- Section 2: Outras Empresas (API / Webhook) -->
+        <section>
+          <div class="apps-section-header">
+            <h3 class="apps-section-title">Outras Empresas (API / Webhook)</h3>
+            <span class="helper-text">Tokens salvos apenas no <code>localStorage</code></span>
+          </div>
+          <div class="apps-grid" id="appsGridThirdParty"></div>
+
+          <div class="integration-editor" id="integrationEditor">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+              <strong id="integrationEditorTitle" style="font-size:14px;">Configurar</strong>
+              <button type="button" class="btn btn-sm" id="integrationCloseBtn">Fechar</button>
+            </div>
+            <div class="field" id="intField1" style="margin-bottom:10px;">
+              <label id="intLabel1" for="intInput1">Token</label>
+              <input type="password" id="intInput1" autocomplete="off" spellcheck="false" />
+            </div>
+            <div class="field" id="intField2" style="margin-bottom:10px; display:none;">
+              <label id="intLabel2" for="intInput2">Client ID / Extra</label>
+              <input type="text" id="intInput2" autocomplete="off" spellcheck="false" />
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" id="intSaveBtn">Salvar localmente</button>
+              <button type="button" class="btn btn-sm" id="intTestBtn">Testar integração</button>
+              <button type="button" class="btn btn-danger btn-sm" id="intClearBtn" style="margin-left:auto;">Remover</button>
+            </div>
+            <pre class="integration-output" id="integrationOutput"></pre>
+          </div>
+        </section>
+
+        <!-- Section 3: Atalhos Rápidos -->
+        <section>
+          <div class="apps-section-header">
+            <h3 class="apps-section-title">Atalhos Rápidos</h3>
+            <span class="helper-text">Acesso direto em nova aba</span>
+          </div>
+          <div class="apps-grid" id="appsGridShortcuts"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
   <!-- Create / Edit Agent Modal -->
   <div class="modal-backdrop" id="agentModal" role="dialog" aria-modal="true" aria-labelledby="agentModalTitle">
     <div class="modal">
@@ -2635,7 +2861,8 @@
         driveToken: 'dih_agents_drive_token_v1',
         driveFolderId: 'dih_agents_drive_folder_id_v1',
         loggedIn: 'dih_agents_logged_in_v1',
-        providers: 'dih_agents_providers_v1'
+        providers: 'dih_agents_providers_v1',
+        integrations: 'dih_agents_integrations_v1'
       };
 
       const FIREBASE_CONFIG = {
@@ -2649,7 +2876,17 @@
       const FIRESTORE_COLLECTION = 'dih_sync';
       const MAX_CLOUD_DOC_BYTES = 850 * 1024; // safe margin under Firestore's 1 MiB limit
       const GOOGLE_CLIENT_ID = '647362505329-3m997i4adv6g6vmu616b1rv857amo87q.apps.googleusercontent.com';
-      const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+      const GOOGLE_DRIVE_SCOPE = [
+        'https://www.googleapis.com/auth/drive.file',
+        'https://www.googleapis.com/auth/gmail.modify',
+        'https://www.googleapis.com/auth/calendar',
+        'https://www.googleapis.com/auth/spreadsheets',
+        'https://www.googleapis.com/auth/documents',
+        'https://www.googleapis.com/auth/presentations',
+        'https://www.googleapis.com/auth/contacts.readonly',
+        'https://www.googleapis.com/auth/youtube.readonly',
+        'https://www.googleapis.com/auth/classroom.courses.readonly'
+      ].join(' ');
       const DRIVE_FOLDER_NAME = 'Dih Agents - Anexos';
       const DRIVE_MULTIPART_THRESHOLD = 5 * 1024 * 1024; // 5 MB
       const CLIENT_ID = (typeof crypto !== 'undefined' && crypto.randomUUID)
@@ -2848,6 +3085,8 @@
       let freshSessionMessages = [];
       let isLoggedIn = false;
       let pendingGoogleLogin = false;
+      let integrationsConfig = {};
+      let editingIntegrationId = '';
       let isSending = false;
       let selectedColor = COLOR_PRESETS[0];
       let pendingAttachments = [];
@@ -2895,6 +3134,26 @@
         sidebarHomeBtn: document.getElementById('sidebarHomeBtn'),
         sidebarAgentsList: document.getElementById('sidebarAgentsList'),
         logoutBtn: document.getElementById('logoutBtn'),
+        appsBtn: document.getElementById('appsBtn'),
+        sidebarAppsDot: document.getElementById('sidebarAppsDot'),
+        appsModal: document.getElementById('appsModal'),
+        appsGoogleConnectBtn: document.getElementById('appsGoogleConnectBtn'),
+        appsGridGoogle: document.getElementById('appsGridGoogle'),
+        appsGridThirdParty: document.getElementById('appsGridThirdParty'),
+        appsGridShortcuts: document.getElementById('appsGridShortcuts'),
+        integrationEditor: document.getElementById('integrationEditor'),
+        integrationEditorTitle: document.getElementById('integrationEditorTitle'),
+        integrationCloseBtn: document.getElementById('integrationCloseBtn'),
+        intField1: document.getElementById('intField1'),
+        intLabel1: document.getElementById('intLabel1'),
+        intInput1: document.getElementById('intInput1'),
+        intField2: document.getElementById('intField2'),
+        intLabel2: document.getElementById('intLabel2'),
+        intInput2: document.getElementById('intInput2'),
+        intSaveBtn: document.getElementById('intSaveBtn'),
+        intTestBtn: document.getElementById('intTestBtn'),
+        intClearBtn: document.getElementById('intClearBtn'),
+        integrationOutput: document.getElementById('integrationOutput'),
         settingsTabBtns: Array.from(document.querySelectorAll('[data-settings-tab]')),
         settingsTabPanels: {
           api: document.getElementById('settingsTab-api'),
@@ -3048,6 +3307,12 @@
         syncId = normalizeSyncId(localStorage.getItem(STORAGE_KEYS.syncId) || '');
         driveFolderId = localStorage.getItem(STORAGE_KEYS.driveFolderId) || '';
         try {
+          const savedInt = JSON.parse(localStorage.getItem(STORAGE_KEYS.integrations) || '{}');
+          integrationsConfig = savedInt && typeof savedInt === 'object' ? savedInt : {};
+        } catch {
+          integrationsConfig = {};
+        }
+        try {
           const savedDrive = JSON.parse(localStorage.getItem(STORAGE_KEYS.driveToken) || 'null');
           if (savedDrive && typeof savedDrive.token === 'string' && typeof savedDrive.expiresAt === 'number') {
             driveAccessToken = savedDrive.token;
@@ -3176,6 +3441,12 @@
           el.driveConnectBtn.textContent = 'Conectar Google Drive';
           el.driveDisconnectBtn.style.display = 'none';
           el.driveHelperText.innerHTML = 'Envia qualquer anexo original sem perda para a pasta <strong>Dih Agents - Anexos</strong> no seu Google Drive e salva apenas o link no Firestore.';
+        }
+        if (el.sidebarAppsDot) {
+          el.sidebarAppsDot.style.display = valid ? 'inline-block' : 'none';
+        }
+        if (typeof renderAppsCenter === 'function') {
+          renderAppsCenter();
         }
       }
 
@@ -5841,6 +6112,7 @@
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           closeLightbox();
+          el.appsModal.classList.remove('open');
           el.settingsModal.classList.remove('open');
           el.agentModal.classList.remove('open');
         }
@@ -5994,6 +6266,418 @@
         freshSessionMessages = [];
         showLoginScreen();
         showToast('Sessão bloqueada');
+      });
+
+      // === Central de Apps & Integrações (26 apps) ===
+      const GOOGLE_APPS_CATALOG = [
+        { id: 'drive', name: 'Google Drive', icon: '📁', desc: 'Arquivos e anexos 5 TB', url: 'https://drive.google.com' },
+        { id: 'gmail', name: 'Gmail', icon: '✉️', desc: 'E-mails e rascunhos', url: 'https://mail.google.com' },
+        { id: 'calendar', name: 'Google Agenda', icon: '📅', desc: 'Eventos e lembretes', url: 'https://calendar.google.com' },
+        { id: 'meet', name: 'Google Meet', icon: '📹', desc: 'Chamadas via Agenda', url: 'https://meet.google.com' },
+        { id: 'sheets', name: 'Planilhas', icon: '📊', desc: 'Google Sheets API', url: 'https://sheets.google.com' },
+        { id: 'docs', name: 'Documentos', icon: '📄', desc: 'Google Docs API', url: 'https://docs.google.com' },
+        { id: 'slides', name: 'Apresentações', icon: '📽️', desc: 'Google Slides API', url: 'https://slides.google.com' },
+        { id: 'contacts', name: 'Contatos', icon: '👤', desc: 'Busca por nome', url: 'https://contacts.google.com' },
+        { id: 'youtube', name: 'YouTube', icon: '▶️', desc: 'Vídeos e playlists', url: 'https://www.youtube.com' },
+        { id: 'classroom', name: 'Sala de Aula', icon: '🎓', desc: 'Cursos (Classroom)', url: 'https://classroom.google.com' }
+      ];
+
+      const THIRD_PARTY_APPS_CATALOG = [
+        {
+          id: 'github', name: 'GitHub', icon: '🐙', desc: 'Repos e commits (PAT)',
+          label1: 'Personal Access Token (PAT)', placeholder1: 'ghp_...', type1: 'password',
+          label2: 'Usuário padrão (opcional)', placeholder2: 'Ex: seu-usuario'
+        },
+        {
+          id: 'spotify', name: 'Spotify', icon: '🎧', desc: 'Client ID / Token API',
+          label1: 'Access Token (opcional para teste)', placeholder1: 'BQD...', type1: 'password',
+          label2: 'Client ID', placeholder2: 'Client ID do Spotify Developer'
+        },
+        {
+          id: 'whatsapp', name: 'WhatsApp', icon: '💬', desc: 'Webhook (n8n / Make)',
+          label1: 'URL do Webhook (POST JSON)', placeholder1: 'https://hook.make.com/...', type1: 'text',
+          label2: 'Secret / Token (opcional)', placeholder2: 'Bearer opcional'
+        },
+        {
+          id: 'instagram', name: 'Instagram', icon: '📸', desc: 'Meta Graph / Webhook',
+          label1: 'URL do Webhook ou Token Graph', placeholder1: 'https://... ou EAAG...', type1: 'password',
+          label2: 'URL Webhook alternativa (opcional)', placeholder2: 'https://hook.n8n.cloud/...'
+        }
+      ];
+
+      const SHORTCUT_APPS_CATALOG = [
+        { name: 'Fotos', icon: '🖼️', desc: 'Google Fotos', url: 'https://photos.google.com' },
+        { name: 'Tradutor', icon: '🌐', desc: 'Google Tradutor', url: 'https://translate.google.com' },
+        { name: 'Maps', icon: '🗺️', desc: 'Google Maps', url: 'https://maps.google.com' },
+        { name: 'YouTube Music', icon: '🎵', desc: 'Streaming de música', url: 'https://music.youtube.com' },
+        { name: 'Google Play', icon: '▶️', desc: 'Loja de apps', url: 'https://play.google.com' },
+        { name: 'Google One', icon: '☁️', desc: 'Plano e nuvem', url: 'https://one.google.com' },
+        { name: 'Shopping', icon: '🛍️', desc: 'Pesquisa de preços', url: 'https://shopping.google.com' },
+        { name: 'Finanças', icon: '💹', desc: 'Google Finance', url: 'https://www.google.com/finance' },
+        { name: 'Central de Anúncios', icon: '🛡️', desc: 'Minha Central', url: 'https://myadcenter.google.com' },
+        { name: 'Salvo', icon: '🔖', desc: 'Itens salvos', url: 'https://www.google.com/interests/saved' },
+        { name: 'Viagens', icon: '✈️', desc: 'Google Travel', url: 'https://www.google.com/travel' },
+        { name: 'Google Ads', icon: '📣', desc: 'Campanhas Ads', url: 'https://ads.google.com' }
+      ];
+
+      function saveIntegrations() {
+        localStorage.setItem(STORAGE_KEYS.integrations, JSON.stringify(integrationsConfig));
+      }
+
+      function isThirdPartyConfigured(id) {
+        const cfg = integrationsConfig[id];
+        return Boolean(cfg && ((cfg.value1 || '').trim() || (cfg.value2 || '').trim()));
+      }
+
+      function renderAppsCenter() {
+        if (!el.appsGridGoogle || !el.appsGridThirdParty || !el.appsGridShortcuts) return;
+        const googleConnected = isDriveTokenValid();
+        if (el.appsGoogleConnectBtn) {
+          el.appsGoogleConnectBtn.textContent = googleConnected ? 'Reconectar Google' : 'Conectar Google (1 clique)';
+        }
+
+        // 1. Google APIs
+        el.appsGridGoogle.innerHTML = '';
+        GOOGLE_APPS_CATALOG.forEach((app) => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'app-card';
+          card.innerHTML = `
+            <div class="app-card-top">
+              <span class="app-card-icon">${app.icon}</span>
+              <span class="app-card-status ${googleConnected ? 'connected' : ''}">${googleConnected ? 'Conectado' : 'Configurar'}</span>
+            </div>
+            <div class="app-card-name">${escapeHtml(app.name)}</div>
+            <div class="app-card-desc">${escapeHtml(app.desc)}</div>
+          `;
+          card.addEventListener('click', () => {
+            if (!googleConnected) {
+              connectGoogleDrive();
+            } else {
+              window.open(app.url, '_blank', 'noopener,noreferrer');
+            }
+          });
+          el.appsGridGoogle.appendChild(card);
+        });
+
+        // 2. Outras Empresas
+        el.appsGridThirdParty.innerHTML = '';
+        THIRD_PARTY_APPS_CATALOG.forEach((app) => {
+          const configured = isThirdPartyConfigured(app.id);
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'app-card';
+          card.innerHTML = `
+            <div class="app-card-top">
+              <span class="app-card-icon">${app.icon}</span>
+              <span class="app-card-status ${configured ? 'connected' : ''}">${configured ? 'Conectado' : 'Configurar'}</span>
+            </div>
+            <div class="app-card-name">${escapeHtml(app.name)}</div>
+            <div class="app-card-desc">${escapeHtml(app.desc)}</div>
+          `;
+          card.addEventListener('click', () => openIntegrationEditor(app));
+          el.appsGridThirdParty.appendChild(card);
+        });
+
+        // 3. Atalhos Rápidos
+        el.appsGridShortcuts.innerHTML = '';
+        SHORTCUT_APPS_CATALOG.forEach((app) => {
+          const a = document.createElement('a');
+          a.className = 'app-card';
+          a.href = app.url;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.innerHTML = `
+            <div class="app-card-top">
+              <span class="app-card-icon">${app.icon}</span>
+              <span class="app-card-status shortcut">Atalho</span>
+            </div>
+            <div class="app-card-name">${escapeHtml(app.name)}</div>
+            <div class="app-card-desc">${escapeHtml(app.desc)}</div>
+          `;
+          el.appsGridShortcuts.appendChild(a);
+        });
+      }
+
+      function showIntegrationOutput(text) {
+        if (!el.integrationOutput) return;
+        el.integrationOutput.textContent = text;
+        el.integrationOutput.classList.add('visible');
+      }
+
+      function openIntegrationEditor(appMeta) {
+        editingIntegrationId = appMeta.id;
+        const cfg = integrationsConfig[appMeta.id] || {};
+        el.integrationEditorTitle.textContent = `${appMeta.icon} Configurar ${appMeta.name}`;
+        el.intLabel1.textContent = appMeta.label1;
+        el.intInput1.type = appMeta.type1 || 'password';
+        el.intInput1.placeholder = appMeta.placeholder1 || '';
+        el.intInput1.value = cfg.value1 || '';
+
+        if (appMeta.label2) {
+          el.intField2.style.display = 'flex';
+          el.intLabel2.textContent = appMeta.label2;
+          el.intInput2.placeholder = appMeta.placeholder2 || '';
+          el.intInput2.value = cfg.value2 || '';
+        } else {
+          el.intField2.style.display = 'none';
+          el.intInput2.value = '';
+        }
+
+        el.integrationOutput.classList.remove('visible');
+        el.integrationOutput.textContent = '';
+        el.integrationEditor.classList.add('open');
+      }
+
+      // --- Utility Functions for Google APIs & 3rd-party Integrations (callable via window.DihApps) ---
+      async function googleApiFetch(url, options = {}) {
+        if (!isDriveTokenValid()) {
+          throw new Error('Google não conectado ou token expirado. Reconecte na Central de Apps.');
+        }
+        const headers = {
+          Authorization: `Bearer ${driveAccessToken}`,
+          ...(options.headers || {})
+        };
+        const res = await fetch(url, { ...options, headers });
+        if (res.status === 401) {
+          driveTokenExpiry = 0;
+          updateDriveUI('expired');
+          throw new Error('Sessão Google expirada. Reconecte na Central de Apps.');
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data?.error?.message || `Erro HTTP ${res.status}`);
+        }
+        return data;
+      }
+
+      function toBase64Url(str) {
+        return btoa(unescape(encodeURIComponent(str)))
+          .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      const DihApps = {
+        // Gmail
+        async listRecentEmails(maxResults = 10) {
+          const list = await googleApiFetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=${encodeURIComponent(maxResults)}`);
+          return list.messages || [];
+        },
+        async createDraft({ to, subject, body }) {
+          const raw = toBase64Url(`To: ${to}\r\nSubject: ${subject}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${body}`);
+          return googleApiFetch('https://gmail.googleapis.com/gmail/v1/users/me/drafts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: { raw } })
+          });
+        },
+        async sendEmail({ to, subject, body }) {
+          const raw = toBase64Url(`To: ${to}\r\nSubject: ${subject}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${body}`);
+          return googleApiFetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ raw })
+          });
+        },
+        // Google Agenda / Meet
+        async listUpcomingEvents(maxResults = 10) {
+          const now = encodeURIComponent(new Date().toISOString());
+          const data = await googleApiFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?timeMin=${now}&maxResults=${encodeURIComponent(maxResults)}&singleEvents=true&orderBy=startTime`);
+          return data.items || [];
+        },
+        async createCalendarEvent({ summary, startIso, endIso, description = '', withMeet = false }) {
+          const body = {
+            summary,
+            description,
+            start: { dateTime: startIso },
+            end: { dateTime: endIso }
+          };
+          if (withMeet) {
+            body.conferenceData = {
+              createRequest: {
+                requestId: `dih-${Date.now()}`,
+                conferenceSolutionKey: { type: 'hangoutsMeet' }
+              }
+            };
+          }
+          const suffix = withMeet ? '?conferenceDataVersion=1' : '';
+          return googleApiFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events${suffix}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          });
+        },
+        // Planilhas (Sheets)
+        async createSpreadsheet(title) {
+          return googleApiFetch('https://sheets.googleapis.com/v4/spreadsheets', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ properties: { title } })
+          });
+        },
+        async readSpreadsheetValues(spreadsheetId, range = 'A1:Z50') {
+          return googleApiFetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}`);
+        },
+        // Documentos (Docs)
+        async createDocument(title) {
+          return googleApiFetch('https://docs.googleapis.com/v1/documents', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title })
+          });
+        },
+        async readDocument(documentId) {
+          return googleApiFetch(`https://docs.googleapis.com/v1/documents/${encodeURIComponent(documentId)}`);
+        },
+        // Apresentações (Slides)
+        async createPresentation(title) {
+          return googleApiFetch('https://slides.googleapis.com/v1/presentations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title })
+          });
+        },
+        async readPresentation(presentationId) {
+          return googleApiFetch(`https://slides.googleapis.com/v1/presentations/${encodeURIComponent(presentationId)}`);
+        },
+        // Contatos
+        async searchContacts(query) {
+          const data = await googleApiFetch(`https://people.googleapis.com/v1/people:searchContacts?query=${encodeURIComponent(query)}&readMask=names,emailAddresses,phoneNumbers`);
+          return data.results || [];
+        },
+        // YouTube
+        async searchYouTube(query, maxResults = 5) {
+          const data = await googleApiFetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(query)}&maxResults=${encodeURIComponent(maxResults)}`);
+          return data.items || [];
+        },
+        async listYouTubePlaylists(maxResults = 10) {
+          const data = await googleApiFetch(`https://www.googleapis.com/youtube/v3/playlists?part=snippet&mine=true&maxResults=${encodeURIComponent(maxResults)}`);
+          return data.items || [];
+        },
+        // Classroom
+        async listClassroomCourses() {
+          const data = await googleApiFetch('https://classroom.googleapis.com/v1/courses?pageSize=20');
+          return data.courses || [];
+        },
+        // GitHub
+        async listGitHubRepos() {
+          const token = (integrationsConfig.github?.value1 || '').trim();
+          const headers = token ? { Authorization: `Bearer ${token}` } : {};
+          const url = token
+            ? 'https://api.github.com/user/repos?sort=updated&per_page=10'
+            : `https://api.github.com/users/${encodeURIComponent((integrationsConfig.github?.value2 || '').trim())}/repos?sort=updated&per_page=10`;
+          const res = await fetch(url, { headers });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data?.message || `GitHub HTTP ${res.status}`);
+          return data;
+        },
+        async listGitHubCommits(repoFullName, perPage = 5) {
+          const token = (integrationsConfig.github?.value1 || '').trim();
+          const headers = token ? { Authorization: `Bearer ${token}` } : {};
+          const res = await fetch(`https://api.github.com/repos/${repoFullName}/commits?per_page=${perPage}`, { headers });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data?.message || `GitHub HTTP ${res.status}`);
+          return data;
+        },
+        // Webhook POST (WhatsApp / Instagram / n8n / Make)
+        async triggerWebhook(appId, payload) {
+          const cfg = integrationsConfig[appId] || {};
+          const webhookUrl = (appId === 'instagram' && /^https?:\/\//i.test(cfg.value2 || ''))
+            ? cfg.value2.trim()
+            : (cfg.value1 || '').trim();
+          if (!/^https?:\/\//i.test(webhookUrl)) {
+            throw new Error(`Configure uma URL de webhook válida (https://...) para ${appId}.`);
+          }
+          const headers = { 'Content-Type': 'application/json' };
+          if (appId === 'whatsapp' && cfg.value2 && cfg.value2.trim()) {
+            headers.Authorization = `Bearer ${cfg.value2.trim()}`;
+          }
+          const res = await fetch(webhookUrl, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(payload)
+          });
+          return { ok: res.ok, status: res.status };
+        }
+      };
+      window.DihApps = DihApps;
+
+      // Wire Apps & Integrações UI
+      el.appsBtn.addEventListener('click', () => {
+        if (isMobileViewport()) closeSidebar();
+        el.integrationEditor.classList.remove('open');
+        renderAppsCenter();
+        openModal('appsModal');
+      });
+
+      el.appsGoogleConnectBtn.addEventListener('click', () => {
+        connectGoogleDrive();
+      });
+
+      el.integrationCloseBtn.addEventListener('click', () => {
+        el.integrationEditor.classList.remove('open');
+      });
+
+      el.intSaveBtn.addEventListener('click', () => {
+        if (!editingIntegrationId) return;
+        integrationsConfig[editingIntegrationId] = {
+          value1: el.intInput1.value.trim(),
+          value2: el.intInput2.value.trim()
+        };
+        saveIntegrations();
+        renderAppsCenter();
+        showToast('Configuração salva localmente!');
+      });
+
+      el.intClearBtn.addEventListener('click', () => {
+        if (!editingIntegrationId) return;
+        delete integrationsConfig[editingIntegrationId];
+        saveIntegrations();
+        el.intInput1.value = '';
+        el.intInput2.value = '';
+        el.integrationOutput.classList.remove('visible');
+        renderAppsCenter();
+        showToast('Integração removida localmente');
+      });
+
+      el.intTestBtn.addEventListener('click', async () => {
+        if (!editingIntegrationId) return;
+        // Persist current values before testing
+        integrationsConfig[editingIntegrationId] = {
+          value1: el.intInput1.value.trim(),
+          value2: el.intInput2.value.trim()
+        };
+        saveIntegrations();
+        renderAppsCenter();
+        showIntegrationOutput('Testando...');
+        try {
+          if (editingIntegrationId === 'github') {
+            const repos = await DihApps.listGitHubRepos();
+            const summary = repos.slice(0, 6).map((r) => `• ${r.full_name} (${r.private ? 'privado' : 'público'})`).join('\n');
+            showIntegrationOutput(summary || 'Nenhum repositório encontrado.');
+          } else if (editingIntegrationId === 'spotify') {
+            const token = integrationsConfig.spotify?.value1 || '';
+            if (!token) {
+              showIntegrationOutput('Client ID salvo localmente. Informe um Access Token para testar /v1/me.');
+              return;
+            }
+            const res = await fetch('https://api.spotify.com/v1/me', {
+              headers: { Authorization: `Bearer ${token}` }
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+            showIntegrationOutput(`Conectado como: ${data.display_name || data.id}`);
+          } else if (editingIntegrationId === 'whatsapp' || editingIntegrationId === 'instagram') {
+            const res = await DihApps.triggerWebhook(editingIntegrationId, {
+              source: 'dih-agents-pwa',
+              integration: editingIntegrationId,
+              event: 'ping',
+              timestamp: new Date().toISOString()
+            });
+            showIntegrationOutput(`Webhook enviado! Status HTTP: ${res.status} (${res.ok ? 'OK' : 'Falha'})`);
+          }
+        } catch (err) {
+          showIntegrationOutput(`Erro: ${err.message || 'falha desconhecida'}`);
+        }
       });
 
       // Initialize app
