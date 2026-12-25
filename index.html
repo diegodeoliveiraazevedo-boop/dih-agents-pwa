@@ -7629,6 +7629,14 @@
           );
         }
 
+        blocks.push(
+          '\n[REGRA GLOBAL OBRIGATÓRIA — INTEGRIDADE DE DADOS]:' +
+          '\nNunca simule, invente ou fabrique e-mails, compras, códigos de rastreio ou dados pessoais do usuário. ' +
+          'Se não houver ferramenta real conectada (como leitura do Gmail) ou se a coleção purchases estiver vazia, ' +
+          'diga claramente que ainda não há dados reais registrados e instrua como conectar a automação (ex.: Gmail → n8n/Make → webhook, ' +
+          'ou cadastro/importação JSON na seção 📦 Compras da barra lateral).'
+        );
+
         blocks.push(THEME_SYSTEM_INSTRUCTION);
         blocks.push(MAPS_SYSTEM_INSTRUCTION);
         return blocks.join('\n');

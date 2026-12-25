@@ -165,6 +165,12 @@ async function main() {
       if (identityLines.length > 0) systemParts.push(`\n[Sua Identidade]:\n${identityLines.join('\n')}`);
       if (globalMemoryText) systemParts.push(`\n[Memória Global]:\n${globalMemoryText}`);
       if (agentMemoryText) systemParts.push(`\n[Memória Exclusiva & Aprendizados]:\n${agentMemoryText}`);
+      systemParts.push(
+        '\n[REGRA GLOBAL OBRIGATÓRIA — INTEGRIDADE DE DADOS]:\n' +
+        'Nunca simule, invente ou fabrique e-mails, compras, códigos de rastreio ou dados pessoais do usuário. ' +
+        'Se não houver ferramenta real conectada (como leitura do Gmail) ou se a coleção purchases estiver vazia, ' +
+        'diga claramente que ainda não há dados reais registrados e instrua como conectar a automação (ex.: Gmail → n8n/Make → webhook).'
+      );
 
       console.log(`[${syncId}] Executando rotina: ${routineName} (${agentId} / ${modelName})`);
 
