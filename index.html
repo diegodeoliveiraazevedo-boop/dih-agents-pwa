@@ -2039,12 +2039,15 @@
       text-align: center;
       padding: 20px;
       pointer-events: none;
-      display: inline-flex;
-      align-items: center;
+    }
+
+    .drop-overlay * {
+      pointer-events: none;
     }
 
     .drop-overlay.active {
       display: flex;
+      pointer-events: auto;
     }
 
     .drop-overlay .drop-icon {
@@ -3025,6 +3028,8 @@
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
       opacity: 0;
       pointer-events: none;
+      display: inline-flex;
+      align-items: center;
       transition: opacity 0.2s ease, transform 0.2s ease;
       z-index: 200;
       white-space: nowrap;
@@ -3843,7 +3848,8 @@
       let isSending = false;
       let selectedColor = COLOR_PRESETS[0];
       let pendingAttachments = [];
-      let dragDepth = 0;
+      let isDragging = false;
+      let dragCounter = 0;
       let theme = { ...THEME_PRESETS.dark };
       let syncId = '';
       let db = null;
@@ -7278,37 +7284,58 @@
 
       // Drag & Drop support on PC
       const hasFiles = (e) =>
-        e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+        Boolean(e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files'));
+
+      function showDropOverlay() {
+        isDragging = true;
+        if (el.dropOverlay) el.dropOverlay.classList.add('active');
+      }
+
+      function hideDropOverlay() {
+        isDragging = false;
+        dragCounter = 0;
+        if (el.dropOverlay) el.dropOverlay.classList.remove('active');
+      }
+
+      // Ensure overlay always starts closed
+      hideDropOverlay();
 
       window.addEventListener('dragenter', (e) => {
         if (!hasFiles(e)) return;
         e.preventDefault();
-        dragDepth++;
-        el.dropOverlay.classList.add('active');
+        dragCounter++;
+        if (!isDragging) showDropOverlay();
       });
 
       window.addEventListener('dragover', (e) => {
         if (!hasFiles(e)) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
+        if (!isDragging) showDropOverlay();
       });
 
       window.addEventListener('dragleave', (e) => {
-        if (!hasFiles(e)) return;
+        if (!hasFiles(e) && !isDragging) return;
         e.preventDefault();
-        dragDepth = Math.max(0, dragDepth - 1);
-        if (dragDepth === 0) {
-          el.dropOverlay.classList.remove('active');
-        }
+        dragCounter = Math.max(0, dragCounter - 1);
+        if (dragCounter === 0) hideDropOverlay();
       });
 
       window.addEventListener('drop', (e) => {
-        if (!hasFiles(e)) return;
+        if (!hasFiles(e)) {
+          hideDropOverlay();
+          return;
+        }
         e.preventDefault();
-        dragDepth = 0;
-        el.dropOverlay.classList.remove('active');
+        hideDropOverlay();
         handleFiles(e.dataTransfer.files);
       });
+
+      window.addEventListener('dragend', hideDropOverlay);
+      window.addEventListener('blur', hideDropOverlay);
+      if (el.dropOverlay) {
+        el.dropOverlay.addEventListener('click', hideDropOverlay);
+      }
 
       el.messageInput.addEventListener('input', () => {
         autoResize();
@@ -7733,6 +7760,7 @@
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           closeLightbox();
+          hideDropOverlay();
           el.forwardModal.classList.remove('open');
           el.mapPreviewModal.classList.remove('open');
           if (voiceModeActive) exitVoiceMode();
