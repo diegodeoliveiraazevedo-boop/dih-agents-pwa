@@ -2534,6 +2534,67 @@
         if (node) node.remove();
       }
 
+      const THEME_SYSTEM_INSTRUCTION = [
+        '',
+        'Capacidade especial — Alteração de tema do app:',
+        'Quando (e somente quando) o usuário pedir para mudar o tema, paleta, visual ou cores da interface do app — ou enviar uma imagem de referência para aplicar as cores no app — inclua ao final da sua resposta EXATAMENTE uma tag oculta neste formato JSON em linha única:',
+        '[[SET_THEME:{"mode":"dark","accent":"#D4AF37","bg":"#101012","surface":"#1C1C1F","text":"#F2F2F2"}]]',
+        'Regras: "mode" deve ser "dark" ou "light". Todos os valores de cor ("accent", "bg", "surface", "text") devem ser códigos HEX válidos de 6 dígitos (#RRGGBB) com bom contraste e legibilidade. Se o usuário não pediu para mudar o tema ou cores do app, NÃO inclua essa tag.'
+      ].join('\n');
+
+      function extractAndApplyThemeTag(rawReply) {
+        const tagRegex = /\[\[\s*SET_THEME\s*:\s*(\{[\s\S]*?\})\s*\]\]/gi;
+        let applied = false;
+        let lastValidPayload = null;
+
+        const cleanText = String(rawReply || '')
+          .replace(tagRegex, (_, jsonStr) => {
+            try {
+              const parsed = JSON.parse(jsonStr.trim());
+              if (parsed && typeof parsed === 'object') {
+                lastValidPayload = parsed;
+              }
+            } catch {
+              // Ignore malformed JSON tag, still strip it from displayed chat
+            }
+            return '';
+          })
+          .replace(/\n{3,}/g, '\n\n')
+          .trim();
+
+        if (lastValidPayload) {
+          const rawMode = String(lastValidPayload.mode || lastValidPayload.base || '').toLowerCase();
+          const hasValidMode = rawMode === 'dark' || rawMode === 'light';
+          const nextBase = hasValidMode ? rawMode : theme.base;
+          const baseDefaults = hasValidMode && rawMode !== theme.base ? THEME_PRESETS[nextBase] : theme;
+
+          const nextTheme = {
+            base: nextBase,
+            accent: isValidHex(lastValidPayload.accent) ? lastValidPayload.accent.trim().toLowerCase() : baseDefaults.accent,
+            bg: isValidHex(lastValidPayload.bg) ? lastValidPayload.bg.trim().toLowerCase() : baseDefaults.bg,
+            surface: isValidHex(lastValidPayload.surface) ? lastValidPayload.surface.trim().toLowerCase() : baseDefaults.surface,
+            text: isValidHex(lastValidPayload.text) ? lastValidPayload.text.trim().toLowerCase() : baseDefaults.text
+          };
+
+          const hasAnyValidField =
+            hasValidMode ||
+            isValidHex(lastValidPayload.accent) ||
+            isValidHex(lastValidPayload.bg) ||
+            isValidHex(lastValidPayload.surface) ||
+            isValidHex(lastValidPayload.text);
+
+          if (hasAnyValidField) {
+            theme = nextTheme;
+            applyTheme(theme);
+            syncThemeControls(theme);
+            saveTheme();
+            applied = true;
+          }
+        }
+
+        return { cleanText, applied };
+      }
+
       async function sendMessage() {
         const text = el.messageInput.value.trim();
         const attachmentsToSend = [...pendingAttachments];
@@ -2592,14 +2653,19 @@
           }
 
           const contents = buildContentsFromHistory(history, currentUserParts);
-          const reply = await callGemini({
-            systemPrompt: responder.systemPrompt || currentAgent.systemPrompt,
+          const rawReply = await callGemini({
+            systemPrompt: `${responder.systemPrompt || currentAgent.systemPrompt}${THEME_SYSTEM_INSTRUCTION}`,
             contents
           });
 
+          const { cleanText: reply, applied: themeApplied } = extractAndApplyThemeTag(rawReply);
+          if (themeApplied) {
+            showToast(`Tema atualizado (${theme.base === 'light' ? 'Claro' : 'Escuro'} • ${theme.accent})`);
+          }
+
           history.push({
             role: 'assistant',
-            text: reply,
+            text: reply || (themeApplied ? 'Tema atualizado!' : rawReply),
             ts: Date.now(),
             agentName: responder.name,
             routedFrom,
