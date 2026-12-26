@@ -6358,7 +6358,7 @@
         ? crypto.randomUUID()
         : `client-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
-      const DEFAULT_MODEL = 'gemini-2.5-flash';
+      const DEFAULT_MODEL = 'gemini-helium';
       const PROVIDER_META = {
         gemini: {
           label: 'Google Gemini (AI Studio)',
@@ -6366,12 +6366,11 @@
           keyPlaceholder: 'AIza...',
           requiresKey: true,
           baseUrl: '',
-          defaultModel: 'gemini-2.5-flash',
+          defaultModel: 'gemini-helium',
           presetModels: [
-            'gemini-2.5-flash',
-            'gemini-2.5-flash-lite',
-            'gemini-2.5-pro',
-            'gemini-2.0-flash'
+            'gemini-helium',
+            'gemini-3.8-flash',
+            'gemini-3.5-flash-lite'
           ]
         },
         openrouter: {
@@ -8877,6 +8876,14 @@
               row.appendChild(srcWrap);
             }
 
+            if (msg.fallbackNotice) {
+              const fbNote = document.createElement('div');
+              fbNote.className = 'helper-text';
+              fbNote.style.cssText = 'font-size:11px; margin-top:4px; opacity:0.78;';
+              fbNote.textContent = `ℹ️ ${msg.fallbackNotice}`;
+              row.appendChild(fbNote);
+            }
+
           }
 
           if (editingMessageIndex !== msgIdx) {
@@ -9587,10 +9594,9 @@
 
       // Gemini API calls
       function buildContentsFromHistory(history, currentUserParts = null) {
-        // Keep last 12 messages and ignore error bubbles
-        const recent = history
-          .filter((m) => !m.error && (m.role === 'user' || m.role === 'assistant'))
-          .slice(-MAX_HISTORY_SENT);
+        // Keep full history saved/visible in UI & Firestore; send only last MAX_HISTORY_SENT (12) messages to API to save tokens
+        const eligible = history.filter((m) => !m.error && (m.role === 'user' || m.role === 'assistant'));
+        const recent = eligible.slice(-MAX_HISTORY_SENT);
 
         const contents = recent.map((m, idx) => {
           const isLast = idx === recent.length - 1;
@@ -9617,10 +9623,12 @@
         while (contents.length > 0 && contents[0].role !== 'user') {
           contents.shift();
         }
+        console.info(`[Dih Agents] Contexto enviado para a API: ${contents.length} de ${eligible.length} mensagem(ns) (limite: ${MAX_HISTORY_SENT}).`);
         return contents;
       }
 
       const GEMINI_FALLBACK_MODELS = [
+        'gemini-helium',
         'gemini-3.8-flash',
         'gemini-3.5-flash-lite'
       ];
@@ -9631,23 +9639,27 @@
         candidates.forEach((m) => {
           if (m && !chain.includes(m)) chain.push(m);
         });
-        return chain.length > 0 ? chain : ['gemini-helium', ...GEMINI_FALLBACK_MODELS];
+        return chain.length > 0 ? chain : [...GEMINI_FALLBACK_MODELS];
       }
 
       function isGeminiFallbackError(status, message, errStatus = '') {
-        if (status === 429 || status === 503) return true;
-        if (String(errStatus || '').toUpperCase() === 'RESOURCE_EXHAUSTED') return true;
+        if (status === 429 || status === 503 || status === 404) return true;
+        const upper = String(errStatus || '').toUpperCase();
+        if (upper === 'RESOURCE_EXHAUSTED' || upper === 'NOT_FOUND' || upper === 'UNAVAILABLE') return true;
         const lower = String(message || '').toLowerCase();
         return (
           lower.includes('quota') ||
           lower.includes('rate limit') ||
           lower.includes('resource_exhausted') ||
-          lower.includes('overloaded')
+          lower.includes('overloaded') ||
+          lower.includes('not found') ||
+          lower.includes('is not supported')
         );
       }
 
-      async function callGemini({ systemPrompt, contents, temperature = 0.7, jsonMode = false, useWebSearch = false, onSources = null, enableTools = false, signal = null, onUsage = null }) {
-        const modelChain = buildGeminiModelChain(model);
+      async function callGemini({ systemPrompt, contents, temperature = 0.7, jsonMode = false, useWebSearch = false, onSources = null, enableTools = false, signal = null, onUsage = null, onFallback = null }) {
+        const primaryModel = String(model || DEFAULT_MODEL).trim();
+        const modelChain = buildGeminiModelChain(primaryModel);
         let modelIdx = 0;
         let workingContents = contents.map((c) => ({ ...c, parts: [...(c.parts || [])] }));
         const maxLoops = (enableTools && !jsonMode && !useWebSearch) ? 4 : 1;
@@ -9673,7 +9685,9 @@
 
           let data = {};
           let succeeded = false;
+          let usedModel = '';
           let lastErrorMsg = '';
+          let allFailedFallbackable = true;
 
           while (modelIdx < modelChain.length) {
             const activeModel = modelChain[modelIdx];
@@ -9689,25 +9703,74 @@
             data = await res.json().catch(() => ({}));
             if (res.ok) {
               succeeded = true;
+              usedModel = activeModel;
               break;
             }
 
             const errStatus = data?.error?.status || '';
             const msg = data?.error?.message || `Erro HTTP ${res.status} na API do Gemini.`;
             lastErrorMsg = msg;
+            const canFallback = isGeminiFallbackError(res.status, msg, errStatus);
 
-            if (isGeminiFallbackError(res.status, msg, errStatus) && modelIdx + 1 < modelChain.length) {
+            if (canFallback && modelIdx + 1 < modelChain.length) {
               const nextModel = modelChain[modelIdx + 1];
               console.warn(`[Dih Agents] Fallback Gemini: "${activeModel}" falhou (HTTP ${res.status}${errStatus ? ' / ' + errStatus : ''}: ${msg}). Tentando "${nextModel}"...`);
               modelIdx++;
               continue;
             }
 
-            throw new Error(msg);
+            if (!canFallback) {
+              allFailedFallbackable = false;
+              throw new Error(msg);
+            }
+            break;
           }
 
           if (!succeeded) {
+            // Optional fallback to local LM Studio if configured and all Gemini models failed with 429/503/404
+            const localCfg = providersConfig && providersConfig.custom;
+            const localBase = cleanBaseUrl((localCfg && localCfg.baseUrl) || '');
+            const hasYouTubeFileData = workingContents.some((c) => (c.parts || []).some((p) => p.fileData));
+
+            if (allFailedFallbackable && localBase && !jsonMode) {
+              if (hasYouTubeFileData) {
+                throw new Error(
+                  `Todos os modelos do Gemini falharam (${lastErrorMsg || '429/503/404'}). O fallback para o LM Studio local não foi acionado porque a mensagem contém vídeo do YouTube (não suportado diretamente pelo modelo local).`
+                );
+              }
+              console.warn(`[Dih Agents] Todos os modelos Gemini falharam. Tentando fallback local via LM Studio (${localBase})...`);
+              try {
+                const localReply = await callOpenAICompatible({
+                  systemPrompt,
+                  contents: workingContents,
+                  temperature,
+                  enableTools,
+                  signal,
+                  onUsage,
+                  endpointOverride: localBase,
+                  apiKeyOverride: (localCfg && localCfg.apiKey) || '',
+                  modelOverride: (localCfg && localCfg.model) || '',
+                  providerLabel: 'LM Studio (local)'
+                });
+                if (typeof onFallback === 'function') {
+                  onFallback({
+                    type: 'local',
+                    model: (localCfg && localCfg.model) || 'LM Studio',
+                    primaryModel
+                  });
+                }
+                return localReply;
+              } catch (localErr) {
+                console.warn('[Dih Agents] Fallback local LM Studio também falhou:', localErr?.message || localErr);
+                throw new Error(`${lastErrorMsg || 'Todos os modelos Gemini falharam.'} (Fallback LM Studio local indisponível: ${localErr?.message || 'erro de conexão'}).`);
+              }
+            }
+
             throw new Error(lastErrorMsg || 'Todos os modelos Gemini da lista de fallback falharam.');
+          }
+
+          if (usedModel && usedModel !== primaryModel && typeof onFallback === 'function') {
+            onFallback({ type: 'gemini', model: usedModel, primaryModel });
           }
           if (onUsage && data?.usageMetadata?.totalTokenCount) {
             onUsage(Number(data.usageMetadata.totalTokenCount) || 0);
@@ -9809,17 +9872,21 @@
         return messages;
       }
 
-      async function callOpenAICompatible({ systemPrompt, contents, temperature = 0.7, enableTools = false, signal = null, onUsage = null }) {
-        const endpointBase = cleanBaseUrl(baseUrl || PROVIDER_META[activeProvider]?.baseUrl || '');
+      async function callOpenAICompatible({ systemPrompt, contents, temperature = 0.7, enableTools = false, signal = null, onUsage = null, endpointOverride = '', apiKeyOverride = null, modelOverride = '', providerLabel = '' }) {
+        const endpointBase = cleanBaseUrl(endpointOverride || baseUrl || PROVIDER_META[activeProvider]?.baseUrl || '');
         if (!endpointBase) {
           throw new Error('URL Base (Endpoint) não configurada.');
         }
 
+        const effectiveKey = apiKeyOverride !== null ? String(apiKeyOverride || '') : String(apiKey || '');
+        const effectiveModel = String(modelOverride || model || '').trim();
+        const effectiveLabel = providerLabel || activeProvider;
+
         const headers = { 'Content-Type': 'application/json' };
-        if (apiKey.trim()) {
-          headers.Authorization = `Bearer ${apiKey.trim()}`;
+        if (effectiveKey.trim()) {
+          headers.Authorization = `Bearer ${effectiveKey.trim()}`;
         }
-        if (activeProvider === 'openrouter') {
+        if (!endpointOverride && activeProvider === 'openrouter') {
           headers['HTTP-Referer'] = window.location.origin;
           headers['X-Title'] = 'Dih Agents';
         }
@@ -9829,7 +9896,7 @@
         const maxLoops = enableTools ? 4 : 1;
 
         for (let step = 0; step < maxLoops; step++) {
-          const payload = { model, messages, temperature };
+          const payload = { model: effectiveModel, messages, temperature };
           if (tools && step < maxLoops - 1) {
             payload.tools = tools;
           }
@@ -9855,7 +9922,7 @@
           }
 
           if (!res.ok) {
-            const msg = data?.error?.message || data?.message || `Erro HTTP ${res.status} na API (${activeProvider}).`;
+            const msg = data?.error?.message || data?.message || `Erro HTTP ${res.status} na API (${effectiveLabel}).`;
             throw new Error(msg);
           }
           if (onUsage && data?.usage?.total_tokens) {
@@ -11096,6 +11163,7 @@
 
           const enrichedPrompt = await buildEnrichedSystemPrompt(responder, { includeDihToolsGuide: isDirector });
           let actualTokens = 0;
+          let fallbackInfo = null;
           const rawReply = await callAI({
             systemPrompt: enrichedPrompt,
             contents,
@@ -11103,6 +11171,7 @@
             enableTools: true,
             onSources: (sources) => { groundingSources = sources; },
             onUsage: (t) => { actualTokens += Number(t) || 0; },
+            onFallback: (info) => { fallbackInfo = info; },
             signal: controller.signal
           });
 
@@ -11125,6 +11194,11 @@
             routedToId,
             routedToName
           };
+          if (fallbackInfo) {
+            assistantMsg.fallbackNotice = fallbackInfo.type === 'local'
+              ? 'Respondido localmente via LM Studio'
+              : `Respondido via fallback: ${fallbackInfo.model}`;
+          }
           if (groundingSources.length > 0) {
             assistantMsg.sources = groundingSources;
           }
