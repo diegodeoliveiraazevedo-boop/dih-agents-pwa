@@ -19010,6 +19010,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         pointer: null,
         stations: [], // { group, hitTargets, agentId, labelEl, screenMat, ringMat, ringMesh, floorRingMat, floorRingMesh, avatarGroup, leftArm, rightArm, leftLeg, rightLeg, torso, head, hatBand, phase, nav, ... }
         navTargets: [],
+        navGraph: { nodes: new Map(), adj: new Map() },
+        obstacles: [],
         centralCorridorZ: 0,
         lastFrameTime: 0,
         hoveredStation: null,
@@ -19907,15 +19909,91 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         addPottedPlant3d(THREE, worldGroup, floorW / 2 - 0.9, -floorD / 2 + 0.9);
         addPottedPlant3d(THREE, worldGroup, -floorW / 2 + 0.9, floorD / 2 - 0.9);
 
+        // Navigation Graph & Real Scene AABB Obstacles (Box3)
+        const navNodes = new Map();
+        const navAdj = new Map();
+        const obstacles = [];
+        const addObstacleBox = (minX, maxX, minZ, maxZ, kind = 'furniture', ownerStation = null) => {
+          const box = new THREE.Box3(
+            new THREE.Vector3(Math.min(minX, maxX), 0, Math.min(minZ, maxZ)),
+            new THREE.Vector3(Math.max(minX, maxX), 1.5, Math.max(minZ, maxZ))
+          );
+          obstacles.push({
+            minX: box.min.x,
+            maxX: box.max.x,
+            minZ: box.min.z,
+            maxZ: box.max.z,
+            box,
+            kind,
+            ownerStation
+          });
+        };
+        const addNavNode = (id, x, z, kind = 'corridor', roomId = 'global', extra = {}) => {
+          const node = { id, x, z, kind, roomId, ...extra };
+          navNodes.set(id, node);
+          if (!navAdj.has(id)) navAdj.set(id, []);
+          return node;
+        };
+        const connectNavNodes = (aId, bId) => {
+          if (!aId || !bId || aId === bId) return;
+          if (!navAdj.has(aId)) navAdj.set(aId, []);
+          if (!navAdj.has(bId)) navAdj.set(bId, []);
+          if (!navAdj.get(aId).includes(bId)) navAdj.get(aId).push(bId);
+          if (!navAdj.get(bId).includes(aId)) navAdj.get(bId).push(aId);
+        };
+        const addDeskObstacles = (dx, dz, featured, ownerStation) => {
+          const deskW = featured ? 2.2 : 1.8;
+          const deskD = featured ? 0.96 : 0.85;
+          // Desk tabletop in world coordinates (local center is z = -0.2)
+          addObstacleBox(dx - deskW / 2, dx + deskW / 2, dz - 0.2 - deskD / 2, dz - 0.2 + deskD / 2, 'desk', ownerStation);
+          // Chair footprint in world coordinates (local center is z = +0.52)
+          addObstacleBox(dx - 0.3, dx + 0.3, dz + 0.24, dz + 0.78, 'chair', ownerStation);
+        };
+
+        // Register outer walls as obstacles
+        addObstacleBox(-floorW / 2, floorW / 2, -floorD / 2, -floorD / 2 + 0.24, 'wall');
+        addObstacleBox(-floorW / 2, -floorW / 2 + 0.24, -floorD / 2, floorD / 2, 'wall');
+
+        s.navGraph = { nodes: navNodes, adj: navAdj };
+        s.obstacles = obstacles;
+        s.bounds = {
+          minX: -floorW / 2 + 0.6,
+          maxX: floorW / 2 - 0.6,
+          minZ: -floorD / 2 + 0.6,
+          maxZ: floorD / 2 - 0.6
+        };
+
+        // Safe outer vertical aisles (strictly outside all room divider walls)
+        const aisleLeftX = -floorW / 2 + 0.85;
+        const aisleRightX = floorW / 2 - 0.85;
+
+        // Track horizontal corridor rows to stitch nodes cleanly left-to-right and vertically
+        const corridorLines = [];
+
         // Featured Executive Suite: Você & Dih (Diretor)
         const execZ = -floorD / 2 + 2.55;
         const centralCorridorZ = execZ + 1.95;
         s.centralCorridorZ = centralCorridorZ;
+
+        const execLeftNode = addNavNode('aisle_L_exec', aisleLeftX, centralCorridorZ, 'corridor', 'global');
+        const execDoorNode = addNavNode('door_direcao', 0.0, centralCorridorZ, 'door', 'direcao', { faceX: 2.2, faceZ: execZ });
+        const execRightNode = addNavNode('aisle_R_exec', aisleRightX, centralCorridorZ, 'corridor', 'global');
+        const execYouDoor = addNavNode('corridor_exec_you', -2.2, centralCorridorZ, 'corridor', 'direcao', { faceX: -2.2, faceZ: execZ });
+        const execDihDoor = addNavNode('corridor_exec_dih', 2.2, centralCorridorZ, 'corridor', 'direcao', { faceX: 2.2, faceZ: execZ });
+
+        corridorLines.push({
+          z: centralCorridorZ,
+          leftId: execLeftNode.id,
+          rightId: execRightNode.id,
+          nodes: [execLeftNode, execYouDoor, execDoorNode, execDihDoor, execRightNode]
+        });
+
         s.navTargets = [
-          { kind: 'corridor', x: -3.0, z: centralCorridorZ, exitZ: centralCorridorZ, faceX: 0, faceZ: centralCorridorZ },
-          { kind: 'corridor', x: 0.0, z: centralCorridorZ, exitZ: centralCorridorZ, faceX: 2.2, faceZ: execZ },
-          { kind: 'corridor', x: 3.0, z: centralCorridorZ, exitZ: centralCorridorZ, faceX: -2.2, faceZ: execZ }
+          { kind: 'corridor', nodeId: execYouDoor.id, x: execYouDoor.x, z: execYouDoor.z, faceX: 0, faceZ: centralCorridorZ },
+          { kind: 'corridor', nodeId: execDoorNode.id, x: execDoorNode.x, z: execDoorNode.z, faceX: 2.2, faceZ: execZ },
+          { kind: 'corridor', nodeId: execDihDoor.id, x: execDihDoor.x, z: execDihDoor.z, faceX: -2.2, faceZ: execZ }
         ];
+
         s.roomPlates.push(
           addRoomPlate(el.office3dLabels, 'Direção • Mesa Executiva', theme.accent || '#C5A059', '👑', { x: 0, y: 2.35, z: execZ - 1.55 }, THREE)
         );
@@ -19932,6 +20010,11 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         });
         youStation.corridorExitX = -2.2;
         youStation.corridorExitZ = centralCorridorZ;
+        youStation.roomId = 'direcao';
+        youStation.doorNodeId = execYouDoor.id;
+        youStation.deskStandNodeId = addNavNode('desk_you', -2.2, execZ + 1.12, 'desk', 'direcao').id;
+        connectNavNodes(youStation.deskStandNodeId, execYouDoor.id);
+        addDeskObstacles(-2.2, execZ, true, youStation);
         worldGroup.add(youStation.group);
         worldGroup.add(youStation.avatarGroup);
         s.stations.push(youStation);
@@ -19950,6 +20033,11 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           });
           dihStation.corridorExitX = 2.2;
           dihStation.corridorExitZ = centralCorridorZ;
+          dihStation.roomId = 'direcao';
+          dihStation.doorNodeId = execDihDoor.id;
+          dihStation.deskStandNodeId = addNavNode('desk_dih', 2.2, execZ + 1.12, 'desk', 'direcao').id;
+          connectNavNodes(dihStation.deskStandNodeId, execDihDoor.id);
+          addDeskObstacles(2.2, execZ, true, dihStation);
           worldGroup.add(dihStation.group);
           worldGroup.add(dihStation.avatarGroup);
           s.stations.push(dihStation);
@@ -19957,18 +20045,25 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
         // Dynamic Rooms / Bays from Firestore departments collection
         let cursorZ = execZ + 2.65;
-        roomRows.forEach((rowObj) => {
+        roomRows.forEach((rowObj, rowIdx) => {
           const rowCenterZ = cursorZ + rowObj.depth / 2;
           const rowFrontCorridorZ = rowCenterZ + rowObj.depth / 2 + gapZ * 0.5;
           let cursorX = -rowObj.width / 2;
 
-          // Add corridor stroll waypoints for this row
-          s.navTargets.push({ kind: 'corridor', x: 0, z: rowFrontCorridorZ, exitZ: rowFrontCorridorZ, faceX: 0, faceZ: rowCenterZ });
+          const rowLeftNode = addNavNode(`aisle_L_row_${rowIdx}`, aisleLeftX, rowFrontCorridorZ, 'corridor', 'global');
+          const rowRightNode = addNavNode(`aisle_R_row_${rowIdx}`, aisleRightX, rowFrontCorridorZ, 'corridor', 'global');
+          const rowNodes = [rowLeftNode, rowRightNode];
 
-          rowObj.items.forEach((rb) => {
+          // Add corridor stroll node for this row
+          const rowMidNode = addNavNode(`corridor_mid_row_${rowIdx}`, 0, rowFrontCorridorZ, 'corridor', 'global', { faceX: 0, faceZ: rowCenterZ });
+          rowNodes.push(rowMidNode);
+          s.navTargets.push({ kind: 'corridor', nodeId: rowMidNode.id, x: rowMidNode.x, z: rowMidNode.z, faceX: 0, faceZ: rowCenterZ });
+
+          rowObj.items.forEach((rb, roomIdx) => {
             const roomCenterX = cursorX + rb.w / 2;
             const roomColorHex = rb.meta.colorHex || theme.accent || '#C5A059';
             const roomColor = new THREE.Color(roomColorHex);
+            const roomId = rb.meta.id || `room_${rowIdx}_${roomIdx}`;
 
             // Differentiated room floor pad
             const roomFloorMat = new THREE.MeshStandardMaterial({
@@ -19994,21 +20089,33 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               roughness: 0.35
             });
 
-            // Back divider
+            // Back divider wall & obstacle
+            const backWallZ = rowCenterZ - rb.d / 2 + 0.05;
             const pBack = new THREE.Mesh(new THREE.BoxGeometry(rb.w, 0.85, 0.1), partMat);
-            pBack.position.set(roomCenterX, 0.425, rowCenterZ - rb.d / 2 + 0.05);
+            pBack.position.set(roomCenterX, 0.425, backWallZ);
             pBack.castShadow = true; pBack.receiveShadow = true;
             worldGroup.add(pBack);
+            addObstacleBox(roomCenterX - rb.w / 2, roomCenterX + rb.w / 2, backWallZ - 0.06, backWallZ + 0.06, 'wall');
 
             const pBackTrim = new THREE.Mesh(new THREE.BoxGeometry(rb.w, 0.06, 0.12), partTrimMat);
-            pBackTrim.position.set(roomCenterX, 0.87, rowCenterZ - rb.d / 2 + 0.05);
+            pBackTrim.position.set(roomCenterX, 0.87, backWallZ);
             worldGroup.add(pBackTrim);
 
-            // Left divider
+            // Left divider wall & obstacle
+            const leftWallX = roomCenterX - rb.w / 2 + 0.05;
             const pLeft = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.65, rb.d), partMat);
-            pLeft.position.set(roomCenterX - rb.w / 2 + 0.05, 0.325, rowCenterZ);
+            pLeft.position.set(leftWallX, 0.325, rowCenterZ);
             pLeft.castShadow = true; pLeft.receiveShadow = true;
             worldGroup.add(pLeft);
+            addObstacleBox(leftWallX - 0.06, leftWallX + 0.06, rowCenterZ - rb.d / 2, rowCenterZ + rb.d / 2, 'wall');
+
+            // Room Door (entrance) node placed cleanly on the open front corridor
+            const doorNode = addNavNode(`door_${roomId}_${rowIdx}_${roomIdx}`, roomCenterX, rowFrontCorridorZ, 'door', roomId, {
+              roomName: rb.meta.name,
+              faceX: roomCenterX,
+              faceZ: rowCenterZ
+            });
+            rowNodes.push(doorNode);
 
             // Room Nameplate Sign
             const icon = rb.meta.type === 'sala_reuniao' ? '🤝' : (rb.meta.type === 'sala_exclusiva' ? '🏢' : '👥');
@@ -20019,7 +20126,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               addRoomPlate(el.office3dLabels, plateText, roomColorHex, icon, {
                 x: roomCenterX,
                 y: 1.55,
-                z: rowCenterZ - rb.d / 2 + 0.08
+                z: backWallZ + 0.03
               }, THREE)
             );
 
@@ -20028,10 +20135,17 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               const conf = buildConferenceTable3d(THREE, roomColorHex, 'dih');
               conf.group.position.set(roomCenterX, 0.05, rowCenterZ + 0.15);
               worldGroup.add(conf.group);
-              // Register meeting/interview room spots facing the table
+              // Conference table + chair ring obstacle
+              addObstacleBox(roomCenterX - 1.65, roomCenterX + 1.65, rowCenterZ + 0.15 - 1.15, rowCenterZ + 0.15 + 1.15, 'table');
+
+              // Standing spots strictly outside the table, connected to this room's door
+              const spotL = addNavNode(`room_spot_${roomId}_L`, roomCenterX - 1.35, rowCenterZ + 1.72, 'room', roomId, { faceX: roomCenterX, faceZ: rowCenterZ + 0.15 });
+              const spotR = addNavNode(`room_spot_${roomId}_R`, roomCenterX + 1.35, rowCenterZ + 1.72, 'room', roomId, { faceX: roomCenterX, faceZ: rowCenterZ + 0.15 });
+              connectNavNodes(doorNode.id, spotL.id);
+              connectNavNodes(doorNode.id, spotR.id);
               s.navTargets.push(
-                { kind: 'room', roomName: rb.meta.name, x: roomCenterX - 1.35, z: rowCenterZ + 1.55, exitZ: rowFrontCorridorZ, faceX: roomCenterX, faceZ: rowCenterZ + 0.15 },
-                { kind: 'room', roomName: rb.meta.name, x: roomCenterX + 1.35, z: rowCenterZ + 1.55, exitZ: rowFrontCorridorZ, faceX: roomCenterX, faceZ: rowCenterZ + 0.15 }
+                { kind: 'room', roomName: rb.meta.name, nodeId: spotL.id, x: spotL.x, z: spotL.z, faceX: roomCenterX, faceZ: rowCenterZ + 0.15 },
+                { kind: 'room', roomName: rb.meta.name, nodeId: spotR.id, x: spotR.x, z: spotR.z, faceX: roomCenterX, faceZ: rowCenterZ + 0.15 }
               );
               const fakeStation = {
                 group: conf.group,
@@ -20053,8 +20167,12 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               const emptyDesk = buildEmptyExecutiveDesk3d(THREE, roomColorHex, `${rb.meta.name} • Vaga disponível`);
               emptyDesk.group.position.set(roomCenterX, 0.05, rowCenterZ + 0.2);
               worldGroup.add(emptyDesk.group);
+              addDeskObstacles(roomCenterX, rowCenterZ + 0.2, false, null);
+
+              const spotE = addNavNode(`room_spot_${roomId}_E`, roomCenterX + 0.95, rowCenterZ + 1.35, 'room', roomId, { faceX: roomCenterX, faceZ: rowCenterZ + 0.2 });
+              connectNavNodes(doorNode.id, spotE.id);
               s.navTargets.push(
-                { kind: 'room', roomName: rb.meta.name, x: roomCenterX + 0.9, z: rowCenterZ + 1.35, exitZ: rowFrontCorridorZ, faceX: roomCenterX, faceZ: rowCenterZ + 0.2 }
+                { kind: 'room', roomName: rb.meta.name, nodeId: spotE.id, x: spotE.x, z: spotE.z, faceX: roomCenterX, faceZ: rowCenterZ + 0.2 }
               );
               const fakeStation = {
                 group: emptyDesk.group,
@@ -20075,6 +20193,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             } else {
               const cellX = 3.0;
               const cellZ = 3.0;
+              const innerRowStandNodes = new Map();
               rb.agents.forEach((agent, idx) => {
                 const ar = Math.floor(idx / rb.cols);
                 const ac = idx % rb.cols;
@@ -20100,6 +20219,23 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                 st.group.position.y = 0.05;
                 st.corridorExitX = sx;
                 st.corridorExitZ = rowFrontCorridorZ;
+                st.roomId = roomId;
+                st.doorNodeId = doorNode.id;
+
+                // Free-standing point right beside/behind the chair (safe from desk & chair AABB)
+                const standNode = addNavNode(`desk_${agent.id}_${rowIdx}_${roomIdx}_${idx}`, sx, sz + 1.15, 'desk', roomId, { faceX: sx, faceZ: sz });
+                st.deskStandNodeId = standNode.id;
+                connectNavNodes(standNode.id, doorNode.id);
+
+                // Connect desks in same row horizontally inside the room so agents don't zigzag unnecessarily
+                if (!innerRowStandNodes.has(ar)) innerRowStandNodes.set(ar, []);
+                const rowList = innerRowStandNodes.get(ar);
+                if (rowList.length > 0) {
+                  connectNavNodes(rowList[rowList.length - 1].id, standNode.id);
+                }
+                rowList.push(standNode);
+
+                addDeskObstacles(sx, sz, false, st);
                 worldGroup.add(st.group);
                 worldGroup.add(st.avatarGroup);
                 s.stations.push(st);
@@ -20109,8 +20245,29 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             cursorX += rb.w + gapX;
           });
 
+          corridorLines.push({
+            z: rowFrontCorridorZ,
+            leftId: rowLeftNode.id,
+            rightId: rowRightNode.id,
+            nodes: rowNodes
+          });
+
           cursorZ += rowObj.depth + gapZ;
         });
+
+        // Stitch horizontal corridor nodes strictly left-to-right
+        corridorLines.forEach((line) => {
+          line.nodes.sort((a, b) => a.x - b.x);
+          for (let i = 0; i < line.nodes.length - 1; i++) {
+            connectNavNodes(line.nodes[i].id, line.nodes[i + 1].id);
+          }
+        });
+
+        // Stitch open outer vertical aisles connecting all corridor rows
+        for (let i = 0; i < corridorLines.length - 1; i++) {
+          connectNavNodes(corridorLines[i].leftId, corridorLines[i + 1].leftId);
+          connectNavNodes(corridorLines[i].rightId, corridorLines[i + 1].rightId);
+        }
 
         // Adjust camera framing to fit all rooms cleanly
         const fitScale = Math.max(floorW, floorD) / 11.5;
@@ -20129,40 +20286,113 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         return current + diff * alpha;
       }
 
-      function buildCorridorPath(fromX, fromZ, fromExitZ, toX, toZ, toExitZ) {
-        const pts = [];
-        // Exit current room into its open corridor
-        if (Math.abs(fromZ - fromExitZ) > 0.25) {
-          pts.push({ x: fromX, z: fromExitZ });
+      function findNearestNavNode(graph, x, z) {
+        if (!graph || !graph.nodes || graph.nodes.size === 0) return null;
+        let best = null;
+        let bestDist = Infinity;
+        graph.nodes.forEach((node) => {
+          const d = Math.hypot(node.x - x, node.z - z);
+          if (d < bestDist) {
+            bestDist = d;
+            best = node;
+          }
+        });
+        return best;
+      }
+
+      function findNavPathBFS(graph, startId, goalId) {
+        if (!graph || !graph.nodes || !graph.adj) return [];
+        if (!graph.nodes.has(startId) || !graph.nodes.has(goalId)) return [];
+        if (startId === goalId) {
+          const n = graph.nodes.get(goalId);
+          return [{ x: n.x, z: n.z, nodeId: n.id, kind: n.kind }];
         }
-        // Move along corridor to destination's corridor line via X then Z
-        if (Math.abs(fromExitZ - toExitZ) > 0.35) {
-          pts.push({ x: toX, z: fromExitZ });
-          pts.push({ x: toX, z: toExitZ });
-        } else if (Math.abs(fromX - toX) > 0.25) {
-          pts.push({ x: toX, z: toExitZ });
+        const queue = [startId];
+        const visited = new Set([startId]);
+        const parent = new Map();
+
+        while (queue.length > 0) {
+          const cur = queue.shift();
+          if (cur === goalId) break;
+          const neighbors = graph.adj.get(cur) || [];
+          for (const nextId of neighbors) {
+            if (!visited.has(nextId) && graph.nodes.has(nextId)) {
+              visited.add(nextId);
+              parent.set(nextId, cur);
+              queue.push(nextId);
+            }
+          }
         }
-        // Enter destination spot
-        if (Math.abs(toZ - toExitZ) > 0.2) {
-          pts.push({ x: toX, z: toZ });
+
+        if (!visited.has(goalId)) return [];
+        const path = [];
+        let cur = goalId;
+        while (cur !== undefined) {
+          const node = graph.nodes.get(cur);
+          path.push({ x: node.x, z: node.z, nodeId: node.id, kind: node.kind });
+          if (cur === startId) break;
+          cur = parent.get(cur);
         }
-        return pts;
+        path.reverse();
+        return path;
+      }
+
+      function isPointBlockedByObstacles(x, z, obstacles, radius = 0.34, ownerStation = null) {
+        if (!Array.isArray(obstacles)) return false;
+        for (let i = 0; i < obstacles.length; i++) {
+          const ob = obstacles[i];
+          if (!ob) continue;
+          // Allow the avatar to smoothly step out of its own desk chair footprint
+          if (ob.ownerStation && ob.ownerStation === ownerStation && ob.kind === 'chair') continue;
+          if (
+            x > ob.minX - radius &&
+            x < ob.maxX + radius &&
+            z > ob.minZ - radius &&
+            z < ob.maxZ + radius
+          ) {
+            return ob;
+          }
+        }
+        return false;
+      }
+
+      function resolveAvatarCollision(curX, curZ, nextX, nextZ, obstacles, radius = 0.34, ownerStation = null, bounds = null) {
+        let rx = nextX;
+        let rz = nextZ;
+        if (bounds) {
+          rx = Math.min(bounds.maxX, Math.max(bounds.minX, rx));
+          rz = Math.min(bounds.maxZ, Math.max(bounds.minZ, rz));
+        }
+
+        if (!isPointBlockedByObstacles(rx, rz, obstacles, radius, ownerStation)) {
+          return { x: rx, z: rz, blocked: false };
+        }
+        // Try sliding along X only
+        if (!isPointBlockedByObstacles(rx, curZ, obstacles, radius, ownerStation)) {
+          return { x: rx, z: curZ, blocked: true };
+        }
+        // Try sliding along Z only
+        if (!isPointBlockedByObstacles(curX, rz, obstacles, radius, ownerStation)) {
+          return { x: curX, z: rz, blocked: true };
+        }
+        // Stay clear at current position
+        return { x: curX, z: curZ, blocked: true };
       }
 
       function pickAutonomousDestination(st, allStations, navTargets) {
         const choices = [];
-        // 1. Rooms & corridor points
+        // 1. Rooms (including Sala de Entrevistas) & main corridor waypoints
         (navTargets || []).forEach((t) => {
-          choices.push({ ...t });
+          if (t && t.nodeId) choices.push({ ...t });
         });
-        // 2. Near another active agent's desk
+        // 2. Free-standing point beside another active agent's desk
         (allStations || []).forEach((other) => {
-          if (!other || other === st || !other.avatarGroup || other.isYou || other.paused) return;
+          if (!other || other === st || !other.avatarGroup || other.isYou || other.paused || !other.deskStandNodeId) return;
           choices.push({
             kind: 'agent',
-            x: other.homeX + (other.homeX >= 0 ? -0.95 : 0.95),
-            z: other.homeZ + 0.55,
-            exitZ: other.corridorExitZ,
+            nodeId: other.deskStandNodeId,
+            x: other.homeX,
+            z: other.homeZ,
             faceX: other.avatarGroup.position.x,
             faceZ: other.avatarGroup.position.z
           });
@@ -20211,14 +20441,14 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           const liveThinking = Boolean(st.working || (st.agentId && typeof isAgentPending === 'function' && isAgentPending(st.agentId)));
           const liveSpeaking = Boolean(st.agentId && typeof speakingMessageId !== 'undefined' && speakingMessageId && typeof speakingAgentId !== 'undefined' && speakingAgentId === st.agentId);
 
-          // Autonomous agent navigation state machine
+          // Autonomous agent navigation state machine (BFS waypoint graph + Box3/AABB collision)
           const av = st.avatarGroup;
           const nav = st.nav;
           let activeStateLabel = liveThinking ? 'Trabalhando...' : (st.paused ? 'Pausado' : 'Disponível');
 
           if (av && nav) {
-            const canRoam = !st.isYou && !st.paused && s.stations.length > 1;
-            const atHome = Math.hypot(av.position.x - st.homeX, av.position.z - st.homeZ) < 0.15;
+            const canRoam = !st.isYou && !st.paused && s.stations.length > 1 && s.navGraph?.nodes?.size > 0;
+            const atHome = Math.hypot(av.position.x - st.homeX, av.position.z - st.homeZ) < 0.16;
 
             if (canRoam && !liveThinking && !liveSpeaking) {
               nav.timer -= dt;
@@ -20226,14 +20456,16 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               if (nav.state === 'trabalhando_mesa') {
                 if (nav.timer <= 0) {
                   const dest = pickAutonomousDestination(st, s.stations, s.navTargets);
-                  if (dest) {
-                    const exitZ = typeof st.corridorExitZ === 'number' ? st.corridorExitZ : st.homeZ + 1.0;
-                    nav.path = buildCorridorPath(av.position.x, av.position.z, exitZ, dest.x, dest.z, dest.exitZ);
-                    if (nav.path.length > 0) {
+                  if (dest && dest.nodeId) {
+                    const startId = st.deskStandNodeId || findNearestNavNode(s.navGraph, av.position.x, av.position.z)?.id;
+                    const bfsPath = startId ? findNavPathBFS(s.navGraph, startId, dest.nodeId) : [];
+                    if (bfsPath.length > 0) {
+                      nav.path = bfsPath;
                       nav.state = 'caminhando';
                       nav.targetKind = dest.kind;
                       nav.faceX = dest.faceX;
                       nav.faceZ = dest.faceZ;
+                      nav.stuckTimer = 0;
                     } else {
                       nav.timer = 10 + Math.random() * 15;
                     }
@@ -20248,23 +20480,60 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                   if (nav.targetKind === 'desk') {
                     nav.state = 'trabalhando_mesa';
                     nav.timer = 10 + Math.random() * 15;
+                    nav.stuckTimer = 0;
                   } else {
                     nav.state = 'conversando';
                     nav.timer = 4.5 + Math.random() * 4.5;
+                    nav.stuckTimer = 0;
                   }
                 } else {
                   const dx = wp.x - av.position.x;
                   const dz = wp.z - av.position.z;
                   const dist = Math.hypot(dx, dz);
                   const speed = 1.65;
-                  if (dist < 0.12) {
+                  if (dist < 0.14) {
                     av.position.x = wp.x;
                     av.position.z = wp.z;
                     nav.path.shift();
+                    nav.stuckTimer = 0;
                   } else {
                     const step = Math.min(dist, speed * dt);
-                    av.position.x += (dx / dist) * step;
-                    av.position.z += (dz / dist) * step;
+                    const targetX = av.position.x + (dx / dist) * step;
+                    const targetZ = av.position.z + (dz / dist) * step;
+                    const resolved = resolveAvatarCollision(
+                      av.position.x,
+                      av.position.z,
+                      targetX,
+                      targetZ,
+                      s.obstacles,
+                      0.34,
+                      st,
+                      s.bounds
+                    );
+                    const movedDist = Math.hypot(resolved.x - av.position.x, resolved.z - av.position.z);
+                    av.position.x = resolved.x;
+                    av.position.z = resolved.z;
+
+                    if (movedDist < 0.005) {
+                      nav.stuckTimer = (nav.stuckTimer || 0) + dt;
+                      if (nav.stuckTimer > 1.6) {
+                        // Recover gracefully without trapping the agent
+                        nav.stuckTimer = 0;
+                        nav.path.shift();
+                        if (nav.path.length === 0 && nav.targetKind !== 'desk') {
+                          const startNode = findNearestNavNode(s.navGraph, av.position.x, av.position.z);
+                          if (startNode && st.deskStandNodeId) {
+                            const backPath = findNavPathBFS(s.navGraph, startNode.id, st.deskStandNodeId);
+                            backPath.push({ x: st.homeX, z: st.homeZ, nodeId: 'home', kind: 'desk' });
+                            nav.path = backPath;
+                            nav.targetKind = 'desk';
+                          }
+                        }
+                      }
+                    } else {
+                      nav.stuckTimer = 0;
+                    }
+
                     const desiredRot = Math.atan2(dx, dz);
                     av.rotation.y = lerpAngle(av.rotation.y, desiredRot, Math.min(1, dt * 10));
                     nav.walkCycle += dt * 9.5;
@@ -20278,11 +20547,14 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                   av.rotation.y = lerpAngle(av.rotation.y, Math.atan2(fdx, fdz), Math.min(1, dt * 6));
                 }
                 if (nav.timer <= 0) {
-                  const curExitZ = typeof s.centralCorridorZ === 'number' ? s.centralCorridorZ : av.position.z;
-                  const homeExitZ = typeof st.corridorExitZ === 'number' ? st.corridorExitZ : st.homeZ + 1.0;
-                  nav.path = buildCorridorPath(av.position.x, av.position.z, Math.max(curExitZ, av.position.z), st.homeX, st.homeZ, homeExitZ);
+                  const startNode = findNearestNavNode(s.navGraph, av.position.x, av.position.z);
+                  const goalId = st.deskStandNodeId || startNode?.id;
+                  const backPath = (startNode && goalId) ? findNavPathBFS(s.navGraph, startNode.id, goalId) : [];
+                  backPath.push({ x: st.homeX, z: st.homeZ, nodeId: 'home', kind: 'desk' });
+                  nav.path = backPath;
                   nav.targetKind = 'desk';
                   nav.state = 'caminhando';
+                  nav.stuckTimer = 0;
                 }
               }
             } else if ((liveThinking || liveSpeaking) && nav.state === 'caminhando') {
