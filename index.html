@@ -7433,6 +7433,8 @@
             <span class="ideas-count-badge" id="ideasActiveBadge">0 ativas</span>
           </div>
           <div class="ideas-header-actions">
+            <span class="ideas-count-badge" id="ideasAutonomyBadge" title="Ideias automáticas criadas por agentes hoje (teto global: 5/dia)">Autonomia hoje: 0/5</span>
+            <button type="button" class="btn btn-sm" id="requestAgentIdeasBtn" title="Pedir uma ideia para um agente respeitando os limites diários">🤖 Pedir ideias aos agentes</button>
             <span class="idea-form-hint" id="ideasSyncHint">Salvo localmente</span>
             <button type="button" class="btn btn-sm" id="exportAllIdeasMdBtn" title="Baixar todas as ideias em Markdown">📥 Exportar todas (.md)</button>
           </div>
@@ -9052,6 +9054,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       let unsubGlobalMemory = null;
       let unsubPurchases = null;
       let unsubIdeas = null;
+      let unsubIdeaQuotas = null;
       let unsubMetrics = null;
       let unsubUsage = null;
       const USAGE_FIVE_HOUR_MS = 5 * 60 * 60 * 1000;
@@ -9936,6 +9939,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         sidebarIdeasCount: document.getElementById('sidebarIdeasCount'),
         ideasView: document.getElementById('ideasView'),
         ideasActiveBadge: document.getElementById('ideasActiveBadge'),
+        ideasAutonomyBadge: document.getElementById('ideasAutonomyBadge'),
+        requestAgentIdeasBtn: document.getElementById('requestAgentIdeasBtn'),
         ideasSyncHint: document.getElementById('ideasSyncHint'),
         ideaForm: document.getElementById('ideaForm'),
         editingIdeaId: document.getElementById('editingIdeaId'),
@@ -10386,6 +10391,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         if (unsubIdeas) {
           unsubIdeas();
           unsubIdeas = null;
+        }
+        if (unsubIdeaQuotas) {
+          unsubIdeaQuotas();
+          unsubIdeaQuotas = null;
         }
         if (unsubMetrics) {
           unsubMetrics();
@@ -11048,6 +11057,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                   : [],
                 decisaoDih: typeof d.decisaoDih === 'string' ? d.decisaoDih.trim() : '',
                 tags: Array.isArray(d.tags) ? d.tags.map((t) => String(t || '').trim().replace(/^#+/, '').toLowerCase()).filter(Boolean) : [],
+                autor: typeof d.autor === 'string' ? d.autor.trim() : '',
+                criadoPorAgente: Boolean(d.criadoPorAgente),
                 pinned: Boolean(d.pinned),
                 createdAt: Number(d.createdAt) || Date.now(),
                 updatedAt: Number(d.updatedAt) || Number(d.createdAt) || Date.now()
@@ -11059,6 +11070,15 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             if (ideasViewOpen && typeof renderIdeasView === 'function') renderIdeasView();
           },
           (err) => console.warn('Erro no listener Firestore (ideas):', err)
+        );
+
+        unsubIdeaQuotas = rootDoc.collection('usage').doc('idea_quotas').onSnapshot(
+          (snap) => {
+            if (!snap.exists) return;
+            const d = snap.data() || {};
+            if (typeof applyRemoteIdeaQuotas === 'function') applyRemoteIdeaQuotas(d);
+          },
+          (err) => console.warn('Erro no listener Firestore (idea_quotas):', err)
         );
 
         unsubMetrics = rootDoc.collection('metrics').onSnapshot(
@@ -20472,10 +20492,215 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         medio: 'Médio',
         alto: 'Alto'
       };
+      const IDEA_GLOBAL_DAILY_LIMIT = 5;
+      const IDEA_MAX_DISCUSSION_TURNS = 2;
+      const IDEA_QUOTAS_STORAGE_KEY = 'dih_agents_idea_quotas_v1';
       const runningIdeaMeetings = new Set();
       let ideasTagFilter = '';
       let pendingIdeaForAgent = null;
       let ideaModalMode = 'edit';
+
+      function getTodayIdeaDateKey() {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+      }
+
+      function createEmptyIdeaQuotas() {
+        return {
+          date: getTodayIdeaDateKey(),
+          byAuthor: {},
+          totalAgentesHoje: 0
+        };
+      }
+
+      function loadIdeaDailyQuotas() {
+        const today = getTodayIdeaDateKey();
+        try {
+          const raw = localStorage.getItem(IDEA_QUOTAS_STORAGE_KEY);
+          if (!raw) return createEmptyIdeaQuotas();
+          const parsed = JSON.parse(raw);
+          if (!parsed || parsed.date !== today) return createEmptyIdeaQuotas();
+          const byAuthor = (parsed.byAuthor && typeof parsed.byAuthor === 'object') ? parsed.byAuthor : {};
+          const total = Math.max(0, Number(parsed.totalAgentesHoje) || 0);
+          return { date: today, byAuthor, totalAgentesHoje: total };
+        } catch {
+          return createEmptyIdeaQuotas();
+        }
+      }
+
+      let ideaDailyQuotas = loadIdeaDailyQuotas();
+
+      function ensureIdeaQuotasToday() {
+        const today = getTodayIdeaDateKey();
+        if (!ideaDailyQuotas || ideaDailyQuotas.date !== today) {
+          ideaDailyQuotas = createEmptyIdeaQuotas();
+          saveIdeaDailyQuotasLocal();
+        }
+        return ideaDailyQuotas;
+      }
+
+      function saveIdeaDailyQuotasLocal() {
+        try {
+          localStorage.setItem(IDEA_QUOTAS_STORAGE_KEY, JSON.stringify(ideaDailyQuotas));
+        } catch {}
+      }
+
+      async function persistIdeaQuotasFirestore() {
+        if (!syncId || !initFirebase() || !navigator.onLine) return;
+        try {
+          await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('usage').doc('idea_quotas').set({
+            ...ideaDailyQuotas,
+            updatedAt: Date.now(),
+            clientId: CLIENT_ID
+          }, { merge: true });
+        } catch (err) {
+          console.warn('Erro ao sincronizar cotas diárias de ideias:', err);
+        }
+      }
+
+      function applyRemoteIdeaQuotas(d) {
+        if (!d || typeof d !== 'object') return;
+        const today = getTodayIdeaDateKey();
+        if (d.date !== today) return;
+        const byAuthor = (d.byAuthor && typeof d.byAuthor === 'object') ? d.byAuthor : {};
+        ideaDailyQuotas = {
+          date: today,
+          byAuthor: { ...byAuthor },
+          totalAgentesHoje: Math.max(0, Number(d.totalAgentesHoje) || 0)
+        };
+        saveIdeaDailyQuotasLocal();
+        if (typeof updateIdeasCount === 'function') updateIdeasCount();
+      }
+
+      function normalizeAuthorKey(author) {
+        return String(author || 'agente')
+          .trim()
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '_')
+          .replace(/^_+|_+$/g, '') || 'agente';
+      }
+
+      function getIdeaDailyLimitForAgent(author, category = '') {
+        const aKey = normalizeAuthorKey(author);
+        const cKey = normalizeAuthorKey(category);
+
+        // Ajustes no app, código, custos ou compras (Thiago, Rafael, Larissa, RH): até 1/dia
+        if (
+          /(thiago|tiago|rafael|larissa|beatriz|(^|_)rh($|_)|recursos_humanos)/.test(aKey) ||
+          /(app_dih|automacao|codigo|compra|logistica|financ|custo|rh_equipe)/.test(cKey)
+        ) {
+          return 1;
+        }
+        // Conteúdo / pauta (Matheus / Camila): até 2/dia
+        if (/(matheus|mateus|camila)/.test(aKey) || /(youtube|conteudo|marketing|pauta)/.test(cKey)) {
+          return 2;
+        }
+        // Organização interna: até 3/dia por agente
+        return 3;
+      }
+
+      function canAgentCreateIdeaToday(author, category = '') {
+        const q = ensureIdeaQuotasToday();
+        const aKey = normalizeAuthorKey(author);
+        const usedByAgent = Number(q.byAuthor[aKey]) || 0;
+        const limitByAgent = getIdeaDailyLimitForAgent(author, category);
+        const globalUsed = Number(q.totalAgentesHoje) || 0;
+
+        if (globalUsed >= IDEA_GLOBAL_DAILY_LIMIT) {
+          return { allowed: false, used: usedByAgent, limit: limitByAgent, globalUsed, globalLimit: IDEA_GLOBAL_DAILY_LIMIT, reason: 'global' };
+        }
+        if (usedByAgent >= limitByAgent) {
+          return { allowed: false, used: usedByAgent, limit: limitByAgent, globalUsed, globalLimit: IDEA_GLOBAL_DAILY_LIMIT, reason: 'agent' };
+        }
+        return { allowed: true, used: usedByAgent, limit: limitByAgent, globalUsed, globalLimit: IDEA_GLOBAL_DAILY_LIMIT, reason: '' };
+      }
+
+      async function recordAgentIdeaCreated(author) {
+        const q = ensureIdeaQuotasToday();
+        const aKey = normalizeAuthorKey(author);
+        q.byAuthor[aKey] = (Number(q.byAuthor[aKey]) || 0) + 1;
+        q.totalAgentesHoje = (Number(q.totalAgentesHoje) || 0) + 1;
+        saveIdeaDailyQuotasLocal();
+        if (typeof updateIdeasCount === 'function') updateIdeasCount();
+        await persistIdeaQuotasFirestore();
+      }
+
+      async function requestIdeaFromAgents() {
+        const q = ensureIdeaQuotasToday();
+        if (q.totalAgentesHoje >= IDEA_GLOBAL_DAILY_LIMIT) {
+          console.info(`Limite diário de ideias atingido (${q.totalAgentesHoje}/${IDEA_GLOBAL_DAILY_LIMIT})`);
+          showToast(`Limite diário de autonomia atingido (${q.totalAgentesHoje}/${IDEA_GLOBAL_DAILY_LIMIT}).`);
+          return;
+        }
+        if (!isProviderConfigured()) {
+          showToast('Configure um provedor de IA para pedir ideias aos agentes.');
+          return;
+        }
+        const candidates = agents.filter((a) => a && a.status !== 'paused');
+        const eligible = candidates.filter((a) => canAgentCreateIdeaToday(getAgentDisplayTitle(a), a.department || a.role || '').allowed);
+        if (eligible.length === 0) {
+          console.info('Limite diário de ideias atingido para todos os agentes.');
+          showToast('Todos os agentes atingiram o limite diário de ideias hoje.');
+          return;
+        }
+        const chosen = eligible[Math.floor(Math.random() * eligible.length)];
+        const authorName = getAgentDisplayTitle(chosen);
+        const btn = el.requestAgentIdeasBtn;
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = `⏳ ${authorName} pensando...`;
+        }
+        try {
+          const prompt =
+            `Você é ${authorName} (${chosen.role || chosen.department || 'Especialista'}). ` +
+            `Proponha 1 única ideia curta, prática e útil para o Diego dentro da sua área. ` +
+            `Responda SOMENTE com um JSON válido no formato:\n` +
+            `{"title":"Título curto","category":"App Dih Agents|Automação / IA|Compras / Logística|YouTube / Conteúdo|RH / Equipe|Pessoal|Outro","impacto":"baixo|medio|alto","tags":["tag1"],"text":"Descrição objetiva em 2-3 frases (Markdown permitido)."}`;
+
+          const raw = await callAI({
+            systemPrompt: chosen.systemPrompt || `Você é ${authorName}, especialista objetivo em português do Brasil.`,
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            enableTools: false,
+            jsonMode: activeProvider === 'gemini',
+            modelRole: 'executor'
+          });
+
+          let parsed = null;
+          try {
+            const m = String(raw || '').match(/\{[\s\S]*\}/);
+            if (m) parsed = JSON.parse(m[0]);
+          } catch {}
+
+          const saved = await upsertIdea({
+            title: parsed?.title || `Sugestão de ${authorName}`,
+            text: parsed?.text || String(raw || '').trim(),
+            category: parsed?.category || 'Outro',
+            priority: 'Média',
+            impacto: normalizeIdeaImpact(parsed?.impacto || 'baixo'),
+            status: 'nova',
+            tags: Array.isArray(parsed?.tags) ? parsed.tags : [chosen.id || 'agente'],
+            autor: authorName,
+            criadoPorAgente: true
+          });
+          if (saved && saved.blocked) {
+            return;
+          }
+          showToast(`💡 Nova ideia sugerida por ${authorName}!`);
+        } catch (err) {
+          console.warn('Erro ao pedir ideia aos agentes:', err);
+          showToast(`Falha ao gerar ideia: ${err?.message || 'erro'}`);
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = '🤖 Pedir ideias aos agentes';
+          }
+        }
+      }
 
       function normalizeIdeaStatus(raw) {
         const v = String(raw || '').trim();
@@ -20637,6 +20862,16 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       async function runQuickTeamMeeting(ideaId) {
         const idea = ideas.find((i) => i.id === ideaId);
         if (!idea || runningIdeaMeetings.has(ideaId)) return;
+        const baseComments = Array.isArray(idea.comentarios) ? [...idea.comentarios] : [];
+        const agentTurnsUsed = baseComments.filter((c) => {
+          const a = String(c?.autor || '').toLowerCase();
+          return a && !a.includes('você') && !a.includes('voce');
+        }).length;
+        if (agentTurnsUsed >= IDEA_MAX_DISCUSSION_TURNS) {
+          console.info(`Limite de discussão (${IDEA_MAX_DISCUSSION_TURNS} turnos) atingido para a ideia "${idea.title || idea.id}".`);
+          showToast(`Limite de ${IDEA_MAX_DISCUSSION_TURNS} turnos de discussão atingido para esta ideia.`);
+          return;
+        }
         if (!isProviderConfigured()) {
           showToast('Configure um provedor de IA para iniciar a Reunião Rápida.');
           return;
@@ -20645,7 +20880,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         runningIdeaMeetings.add(ideaId);
         const specialist = pickSpecialistForIdea(idea);
         const specName = getAgentDisplayTitle(specialist);
-        const baseComments = Array.isArray(idea.comentarios) ? [...idea.comentarios] : [];
 
         try {
           await upsertIdea({ id: ideaId, status: 'em_discussao', comentarios: baseComments });
@@ -21039,6 +21273,14 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         if (el.ideasActiveBadge) {
           el.ideasActiveBadge.textContent = activeCount === 1 ? '1 ativa' : `${activeCount} ativas`;
         }
+        if (el.ideasAutonomyBadge) {
+          const q = ensureIdeaQuotasToday();
+          const used = Math.min(IDEA_GLOBAL_DAILY_LIMIT, Number(q.totalAgentesHoje) || 0);
+          el.ideasAutonomyBadge.textContent = `Autonomia hoje: ${used}/${IDEA_GLOBAL_DAILY_LIMIT}`;
+          if (el.requestAgentIdeasBtn && !el.requestAgentIdeasBtn.textContent.startsWith('⏳')) {
+            el.requestAgentIdeasBtn.disabled = used >= IDEA_GLOBAL_DAILY_LIMIT;
+          }
+        }
         if (el.ideasSyncHint) {
           el.ideasSyncHint.textContent = syncId ? `Sincronizado via dih_sync (${syncId})` : 'Salvo localmente neste dispositivo';
         }
@@ -21111,6 +21353,12 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       async function upsertIdea(data) {
         const now = Date.now();
         const existingIdx = data.id ? ideas.findIndex((i) => i.id === data.id) : -1;
+        const isAgentCreated = Boolean(
+          data.criadoPorAgente ||
+          (data.autor && !['você', 'voce', 'usuario', 'usuário', 'diego'].includes(String(data.autor).trim().toLowerCase()))
+        );
+        const authorName = String(data.autor || '').trim();
+
         let record;
         if (existingIdx >= 0) {
           const prev = ideas[existingIdx];
@@ -21125,12 +21373,22 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             comentarios: Array.isArray(data.comentarios) ? data.comentarios : (Array.isArray(prev.comentarios) ? prev.comentarios : []),
             decisaoDih: data.decisaoDih !== undefined ? String(data.decisaoDih || '').trim() : String(prev.decisaoDih || '').trim(),
             tags: data.tags !== undefined ? parseIdeaTags(data.tags) : parseIdeaTags(prev.tags),
+            autor: authorName || prev.autor || '',
+            criadoPorAgente: data.criadoPorAgente !== undefined ? Boolean(data.criadoPorAgente) : Boolean(prev.criadoPorAgente),
             pinned: data.pinned !== undefined ? Boolean(data.pinned) : Boolean(prev.pinned),
             createdAt: Number(prev.createdAt) || now,
             updatedAt: now
           };
           ideas[existingIdx] = record;
         } else {
+          // Enforce daily quota ONLY for automatic agent-created ideas (manual user ideas are always allowed)
+          if (isAgentCreated) {
+            const check = canAgentCreateIdeaToday(authorName || 'Agente', data.category || '');
+            if (!check.allowed) {
+              console.info(`Limite diário de ideias atingido para ${authorName || 'Agente'}`);
+              return { blocked: true, reason: check.reason };
+            }
+          }
           const id = `idea-${now}-${Math.random().toString(36).slice(2, 7)}`;
           record = {
             id,
@@ -21143,6 +21401,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             comentarios: Array.isArray(data.comentarios) ? data.comentarios : [],
             decisaoDih: String(data.decisaoDih || '').trim(),
             tags: parseIdeaTags(data.tags),
+            autor: isAgentCreated ? (authorName || 'Agente') : (authorName || 'Você'),
+            criadoPorAgente: isAgentCreated,
             pinned: Boolean(data.pinned),
             createdAt: now,
             updatedAt: now
@@ -21153,6 +21413,9 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         updateIdeasCount();
         renderIdeasView();
         await persistIdeaFirestore(record);
+        if (existingIdx < 0 && isAgentCreated) {
+          await recordAgentIdeaCreated(record.autor);
+        }
         return record;
       }
 
@@ -21569,6 +21832,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
       if (el.exportAllIdeasMdBtn) {
         el.exportAllIdeasMdBtn.addEventListener('click', exportAllIdeasMd);
+      }
+
+      if (el.requestAgentIdeasBtn) {
+        el.requestAgentIdeasBtn.addEventListener('click', requestIdeaFromAgents);
       }
 
       if (el.ideasActiveTagChip) {
