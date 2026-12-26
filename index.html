@@ -1780,6 +1780,15 @@
       margin-left: 2px;
     }
 
+    .msg-time-user {
+      margin-left: 4px;
+      font-size: 11px;
+      color: var(--text-dim);
+      opacity: 0.85;
+      white-space: nowrap;
+      user-select: none;
+    }
+
     .msg-bubble {
       padding: 11px 14px;
       border-radius: var(--radius-lg);
@@ -5732,6 +5741,7 @@
       function formatTime(ts) {
         if (!ts) return '';
         const d = new Date(ts);
+        if (Number.isNaN(d.getTime())) return '';
         return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
       }
 
@@ -6128,10 +6138,11 @@
               header.appendChild(nameSpan);
             }
 
-            if (msg.ts) {
+            const formattedTs = formatTime(msg.ts);
+            if (formattedTs) {
               const time = document.createElement('span');
               time.className = 'msg-time';
-              time.textContent = formatTime(msg.ts);
+              time.textContent = formattedTs;
               header.appendChild(time);
             }
 
@@ -6426,6 +6437,16 @@
               editedTag.className = 'msg-edited-tag';
               editedTag.textContent = '(editada)';
               footer.appendChild(editedTag);
+            }
+
+            if (msg.role === 'user') {
+              const userFormattedTs = formatTime(msg.ts);
+              if (userFormattedTs) {
+                const userTime = document.createElement('span');
+                userTime.className = 'msg-time msg-time-user';
+                userTime.textContent = userFormattedTs;
+                footer.appendChild(userTime);
+              }
             }
 
             row.appendChild(footer);
