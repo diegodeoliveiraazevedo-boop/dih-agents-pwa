@@ -14670,7 +14670,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         saveProvidersConfig();
         saveTheme();
         voiceConfig = readVoiceConfigFromForm();
-        saveVoiceConfig();
+        saveVoiceConfig(true);
+        syncVoiceCardUI();
 
         updateApiIndicators();
         closeModal('settingsModal');
@@ -16086,11 +16087,69 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         if (btn) btn.setAttribute('aria-expanded', 'false');
       }
 
+      function getSortedBrowserVoices() {
+        const voices = (window.speechSynthesis && typeof window.speechSynthesis.getVoices === 'function')
+          ? window.speechSynthesis.getVoices()
+          : [];
+        return [...voices].sort((a, b) => {
+          const aBr = /pt[-_]BR/i.test(a.lang) ? 0 : (/^pt/i.test(a.lang) ? 1 : 2);
+          const bBr = /pt[-_]BR/i.test(b.lang) ? 0 : (/^pt/i.test(b.lang) ? 1 : 2);
+          if (aBr !== bBr) return aBr - bBr;
+          return String(a.name || '').localeCompare(String(b.name || ''));
+        });
+      }
+
+      function getLocalPhononVoiceOptions() {
+        const configured = String(el.voiceLocalInput?.value || voiceConfig.localVoice || 'Harper').trim();
+        const defaults = ['Harper', 'Nova', 'Alloy', 'Echo', 'Shimmer', 'Onyx'];
+        const list = [];
+        [configured, ...defaults].forEach((v) => {
+          if (v && !list.some((item) => item.toLowerCase() === v.toLowerCase())) {
+            list.push(v);
+          }
+        });
+        return list;
+      }
+
       function renderVoicePickerPopover() {
         const pop = document.getElementById('voicePickerPopover');
         if (!pop) return;
         pop.innerHTML = '';
 
+        // 1. Local / LM Studio (Phonon) voices
+        const localLabel = document.createElement('div');
+        localLabel.className = 'voice-picker-group-label';
+        localLabel.textContent = 'Vozes Locais (LM Studio / Phonon)';
+        pop.appendChild(localLabel);
+
+        const activeLocalName = String(el.voiceLocalInput?.value || voiceConfig.localVoice || 'Harper').trim();
+        getLocalPhononVoiceOptions().forEach((name) => {
+          const isActive = voiceConfig.engine === 'local' && activeLocalName.toLowerCase() === name.toLowerCase();
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `voice-picker-item${isActive ? ' active' : ''}`;
+          const nm = document.createElement('span');
+          nm.className = 'voice-picker-item-name';
+          nm.textContent = name;
+          const meta = document.createElement('span');
+          meta.className = 'voice-picker-item-meta';
+          meta.textContent = isActive ? '✓' : 'Local';
+          btn.append(nm, meta);
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            voiceConfig.localVoice = name;
+            voiceConfig.engine = 'local';
+            if (el.voiceLocalInput) el.voiceLocalInput.value = name;
+            if (el.voiceEngineSelect) el.voiceEngineSelect.value = 'local';
+            saveVoiceConfig(true);
+            syncVoiceCardUI();
+            closeVoicePickerPopover();
+            showToast(`Voz selecionada: ${name} (Local)`);
+          });
+          pop.appendChild(btn);
+        });
+
+        // 2. Gemini Live / TTS voices
         const gemLabel = document.createElement('div');
         gemLabel.className = 'voice-picker-group-label';
         gemLabel.textContent = 'Vozes Gemini Live / TTS';
@@ -16111,7 +16170,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           btn.addEventListener('click', (e) => {
             e.stopPropagation();
             voiceConfig.geminiVoice = name;
-            if (voiceConfig.engine === 'browser') voiceConfig.engine = 'auto';
+            if (voiceConfig.engine === 'browser' || voiceConfig.engine === 'local') voiceConfig.engine = 'gemini';
             if (el.voiceGeminiSelect) el.voiceGeminiSelect.value = name;
             if (el.voiceEngineSelect) el.voiceEngineSelect.value = voiceConfig.engine;
             saveVoiceConfig(true);
@@ -16122,46 +16181,49 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           pop.appendChild(btn);
         });
 
-        const brVoices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
-        if (brVoices.length > 0) {
-          const brLabel = document.createElement('div');
-          brLabel.className = 'voice-picker-group-label';
-          brLabel.textContent = 'Vozes do Navegador (speechSynthesis)';
-          pop.appendChild(brLabel);
+        // 3. Browser / OS voices (speechSynthesis)
+        const brLabel = document.createElement('div');
+        brLabel.className = 'voice-picker-group-label';
+        brLabel.textContent = 'Vozes do Navegador / Sistema';
+        pop.appendChild(brLabel);
 
-          const sorted = [...brVoices].sort((a, b) => {
-            const aBr = /pt[-_]BR/i.test(a.lang) ? 0 : (/^pt/i.test(a.lang) ? 1 : 2);
-            const bBr = /pt[-_]BR/i.test(b.lang) ? 0 : (/^pt/i.test(b.lang) ? 1 : 2);
-            if (aBr !== bBr) return aBr - bBr;
-            return String(a.name || '').localeCompare(String(b.name || ''));
-          }).slice(0, 20);
-
-          sorted.forEach((v) => {
-            const isActive = voiceConfig.engine === 'browser' && voiceConfig.browserVoiceName === v.name;
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = `voice-picker-item${isActive ? ' active' : ''}`;
-            const nm = document.createElement('span');
-            nm.className = 'voice-picker-item-name';
-            nm.textContent = v.name;
-            const meta = document.createElement('span');
-            meta.className = 'voice-picker-item-meta';
-            meta.textContent = isActive ? '✓' : (v.lang || '');
-            btn.append(nm, meta);
-            btn.addEventListener('click', (e) => {
-              e.stopPropagation();
-              voiceConfig.browserVoiceName = v.name;
-              voiceConfig.engine = 'browser';
-              if (el.voiceBrowserSelect) el.voiceBrowserSelect.value = v.name;
-              if (el.voiceEngineSelect) el.voiceEngineSelect.value = 'browser';
-              saveVoiceConfig(true);
-              syncVoiceCardUI();
-              closeVoicePickerPopover();
-              showToast(`Voz selecionada: ${v.name}`);
-            });
-            pop.appendChild(btn);
-          });
+        const sorted = getSortedBrowserVoices();
+        if (sorted.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'voice-picker-item-meta';
+          empty.style.cssText = 'padding:6px 10px; opacity:0.75;';
+          empty.textContent = window.speechSynthesis
+            ? 'Carregando vozes do navegador...'
+            : 'speechSynthesis não suportado neste navegador.';
+          pop.appendChild(empty);
+          return;
         }
+
+        sorted.forEach((v) => {
+          const isActive = voiceConfig.engine === 'browser' && voiceConfig.browserVoiceName === v.name;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `voice-picker-item${isActive ? ' active' : ''}`;
+          const nm = document.createElement('span');
+          nm.className = 'voice-picker-item-name';
+          nm.textContent = v.name;
+          const meta = document.createElement('span');
+          meta.className = 'voice-picker-item-meta';
+          meta.textContent = isActive ? '✓' : (v.lang || '');
+          btn.append(nm, meta);
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            voiceConfig.browserVoiceName = v.name;
+            voiceConfig.engine = 'browser';
+            if (el.voiceBrowserSelect) el.voiceBrowserSelect.value = v.name;
+            if (el.voiceEngineSelect) el.voiceEngineSelect.value = 'browser';
+            saveVoiceConfig(true);
+            syncVoiceCardUI();
+            closeVoicePickerPopover();
+            showToast(`Voz selecionada: ${v.name}`);
+          });
+          pop.appendChild(btn);
+        });
       }
 
       function populateBrowserVoices(selectedName = '') {
@@ -16417,12 +16479,49 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         });
       }
 
-      if (window.speechSynthesis && 'onvoiceschanged' in window.speechSynthesis) {
-        window.speechSynthesis.onvoiceschanged = () => {
-          if (document.getElementById('settingsModal')?.classList.contains('open')) {
-            populateBrowserVoices();
-          }
-        };
+      if (el.voiceEngineSelect) {
+        el.voiceEngineSelect.addEventListener('change', () => {
+          voiceConfig.engine = el.voiceEngineSelect.value || 'auto';
+          syncVoiceCardUI();
+        });
+      }
+      if (el.voiceGeminiSelect) {
+        el.voiceGeminiSelect.addEventListener('change', () => {
+          voiceConfig.geminiVoice = el.voiceGeminiSelect.value || 'Kore';
+          syncVoiceCardUI();
+        });
+      }
+      if (el.voiceLocalInput) {
+        el.voiceLocalInput.addEventListener('input', () => {
+          voiceConfig.localVoice = el.voiceLocalInput.value.trim() || 'Harper';
+          syncVoiceCardUI();
+        });
+      }
+      if (el.voiceBrowserSelect) {
+        el.voiceBrowserSelect.addEventListener('change', () => {
+          voiceConfig.browserVoiceName = el.voiceBrowserSelect.value || '';
+          syncVoiceCardUI();
+        });
+      }
+
+      const handleVoicesChanged = () => {
+        populateBrowserVoices();
+        syncVoiceCardUI();
+        const pop = document.getElementById('voicePickerPopover');
+        if (pop && pop.classList.contains('open')) {
+          renderVoicePickerPopover();
+        }
+      };
+
+      if (window.speechSynthesis) {
+        // Eagerly trigger browser voice enumeration
+        try { window.speechSynthesis.getVoices(); } catch {}
+        if (typeof window.speechSynthesis.addEventListener === 'function') {
+          window.speechSynthesis.addEventListener('voiceschanged', handleVoicesChanged);
+        }
+        if ('onvoiceschanged' in window.speechSynthesis) {
+          window.speechSynthesis.onvoiceschanged = handleVoicesChanged;
+        }
       }
 
       function selectPtBrVoice(cfg = voiceConfig) {
@@ -16584,11 +16683,13 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         return new Blob([buffer], { type: 'audio/wav' });
       }
 
-      async function playAudioBlob(blob, msgKey, fallbackFn, onEnd = null) {
+      async function playAudioBlob(blob, msgKey, fallbackFn, onEnd = null, volumeOverride = undefined) {
         const objectUrl = URL.createObjectURL(blob);
         currentTtsObjectUrl = objectUrl;
         const audio = new Audio(objectUrl);
-        const rawAudioVol = voiceConfig && voiceConfig.volume !== undefined ? Number(voiceConfig.volume) : 1.0;
+        const rawAudioVol = volumeOverride !== undefined
+          ? Number(volumeOverride)
+          : (voiceConfig && voiceConfig.volume !== undefined ? Number(voiceConfig.volume) : 1.0);
         audio.volume = Number.isFinite(rawAudioVol) ? Math.max(0, Math.min(1, rawAudioVol)) : 1.0;
         currentTtsAudio = audio;
 
@@ -16704,7 +16805,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                     wavBlob,
                     msgKey,
                     () => fallbackToBrowser('erro ao reproduzir áudio WAV do Gemini'),
-                    onEnd
+                    onEnd,
+                    cfg?.volume
                   );
                   return;
                 }
@@ -16784,7 +16886,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                     blob,
                     msgKey,
                     () => fallbackToBrowser(`erro ao reproduzir áudio de ${speechPath}`),
-                    onEnd
+                    onEnd,
+                    cfg?.volume
                   );
                   return;
                 }
