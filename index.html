@@ -8982,6 +8982,14 @@
               }
             }
 
+            if (msg.role === 'user' && msg.ytRequiresGeminiNotice) {
+              const ytNote = document.createElement('div');
+              ytNote.className = 'helper-text';
+              ytNote.style.cssText = 'font-size:11.5px; margin-top:4px; opacity:0.85; text-align:right;';
+              ytNote.textContent = 'ℹ️ Análise direta de links do YouTube requer o provedor Google Gemini.';
+              row.appendChild(ytNote);
+            }
+
             row.appendChild(footer);
           }
 
@@ -9521,7 +9529,60 @@
             });
           });
 
+        if (activeProvider === 'gemini') {
+          const ytUrls = extractYouTubeUrls(text);
+          ytUrls.forEach((fileUri) => {
+            parts.push({
+              fileData: {
+                fileUri
+              }
+            });
+          });
+        }
+
         return parts;
+      }
+
+      function extractYouTubeUrls(text) {
+        const raw = String(text || '');
+        if (!raw) return [];
+        const regex = /https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?[^\s<>")]+|shorts\/[A-Za-z0-9_-]+(?:\?[^\s<>")]*)?)|youtu\.be\/[A-Za-z0-9_-]+(?:\?[^\s<>")]*)?)/gi;
+        const matches = raw.match(regex) || [];
+        const seenIds = new Set();
+        const normalized = [];
+
+        for (const match of matches) {
+          const cleanedMatch = match.replace(/[.,;:!?\]}]+$/, '');
+          try {
+            const parsed = new URL(cleanedMatch);
+            const host = parsed.hostname.toLowerCase();
+            let videoId = '';
+            let isShort = false;
+
+            if (host === 'youtu.be' || host.endsWith('.youtu.be')) {
+              videoId = parsed.pathname.replace(/^\/+/, '').split('/')[0] || '';
+            } else if (host.includes('youtube.com')) {
+              if (parsed.pathname.startsWith('/shorts/')) {
+                videoId = parsed.pathname.split('/')[2] || '';
+                isShort = true;
+              } else if (parsed.pathname === '/watch' || parsed.pathname.startsWith('/watch')) {
+                videoId = parsed.searchParams.get('v') || '';
+              }
+            }
+
+            if (videoId && /^[A-Za-z0-9_-]{6,20}$/.test(videoId) && !seenIds.has(videoId)) {
+              seenIds.add(videoId);
+              normalized.push(
+                isShort
+                  ? `https://www.youtube.com/shorts/${videoId}`
+                  : `https://www.youtube.com/watch?v=${videoId}`
+              );
+            }
+          } catch (_) {
+            // Ignore malformed URLs
+          }
+        }
+        return normalized;
       }
 
       // Gemini API calls
@@ -10367,6 +10428,12 @@
           'Se o print NÃO tiver código público de transportadora (ex.: entrega própria da Amazon ou Mercado Livre), salve o pedido com store, item e eta para acompanhamento manual e avise que irá lembrar quando a data chegar. Sempre avise que a atualização automática em tempo real depende de API de rastreio (17Track configurada em TRACKING_API_KEY) ou do envio de novos prints / webhook.'
         );
 
+        blocks.push(
+          '\n[VÍDEOS DO YOUTUBE (fileData)]:' +
+          '\nQuando o usuário enviar links do YouTube (youtube.com/watch?v=..., youtube.com/shorts/... ou youtu.be/...) usando o provedor Google Gemini, o app anexa automaticamente cada vídeo nativamente na requisição via fileData (fileUri). ' +
+          'Nesses casos, você PODE e DEVE assistir e analisar diretamente o conteúdo visual e o áudio do vídeo conforme o pedido do usuário — nunca diga que não consegue abrir ou assistir links do YouTube quando o vídeo estiver anexado via fileData.'
+        );
+
         blocks.push(THEME_SYSTEM_INSTRUCTION);
         blocks.push(MAPS_SYSTEM_INSTRUCTION);
         return blocks.join('\n');
@@ -10982,8 +11049,14 @@
         });
 
         const currentUserParts = buildTurnParts(text, attachmentsToSend);
+        const detectedYouTubeUrls = extractYouTubeUrls(text);
+        const ytNeedsGeminiWarning = detectedYouTubeUrls.length > 0 && activeProvider !== 'gemini';
 
         const userMsg = { role: 'user', text, ts: Date.now() };
+        if (ytNeedsGeminiWarning) {
+          userMsg.ytRequiresGeminiNotice = true;
+          showToast('ℹ️ Análise direta de links do YouTube requer o provedor Google Gemini.');
+        }
         if (attachmentsMeta.length > 0) {
           userMsg.attachments = attachmentsMeta;
         }
@@ -10992,7 +11065,12 @@
         renderAgentsBar();
         if (activeAgentId === requestKey) renderChat();
 
-        setPendingLabel(requestKey, isDirector ? 'Dih pensando...' : `${currentAgent.name} pensando...`);
+        setPendingLabel(
+          requestKey,
+          detectedYouTubeUrls.length > 0 && activeProvider === 'gemini'
+            ? '▶️ Analisando vídeo do YouTube...'
+            : (isDirector ? 'Dih pensando...' : `${currentAgent.name} pensando...`)
+        );
 
         const appendReplyToTargetHistory = (msgObj) => {
           if (isHomeChat && activeAgentId !== HOME_CHAT_ID) {
