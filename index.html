@@ -16060,6 +16060,9 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             return;
           }
           userRequestedUpdate = true;
+          try {
+            sessionStorage.setItem('dih_reopen_settings_tab', 'atualizacoes');
+          } catch {}
           el.applyUpdateBtn.disabled = true;
           el.applyUpdateBtn.classList.remove('is-ready');
           el.applyUpdateBtn.textContent = '⏳ Atualizando...';
@@ -22821,6 +22824,14 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       } else {
         showLoginScreen();
       }
+      try {
+        if (isLoggedIn && sessionStorage.getItem('dih_reopen_settings_tab') === 'atualizacoes') {
+          sessionStorage.removeItem('dih_reopen_settings_tab');
+          openSettingsModal();
+          switchSettingsTab('updates');
+          clearUpdateAvailable();
+        }
+      } catch {}
     })();
   </script>
 </body>
