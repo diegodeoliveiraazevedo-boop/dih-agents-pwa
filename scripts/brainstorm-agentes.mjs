@@ -25,7 +25,7 @@ function getEnv(name, required = true) {
   return val;
 }
 
-function initAdmin(projectIdOverride = '') {
+function initAdmin() {
   const rawSa = getEnv('FIREBASE_SERVICE_ACCOUNT', true);
   let serviceAccount;
   try {
@@ -34,13 +34,15 @@ function initAdmin(projectIdOverride = '') {
     throw new Error('FIREBASE_SERVICE_ACCOUNT não é um JSON válido.');
   }
 
+  const resolvedProjectId = (serviceAccount.project_id || '').trim() || getEnv('FIREBASE_PROJECT_ID', false);
+
   if (!admin.apps.length) {
     admin.initializeApp({
       credential: admin.credential.cert(serviceAccount),
-      ...(projectIdOverride ? { projectId: projectIdOverride } : {})
+      ...(resolvedProjectId ? { projectId: resolvedProjectId } : {})
     });
   }
-  return admin.firestore();
+  return { db: admin.firestore(), projectId: resolvedProjectId || 'firebase' };
 }
 
 function getTodayDateKey() {
@@ -182,9 +184,7 @@ async function generateBrainstormIdea(geminiApiKey, existingTitles) {
 
 async function main() {
   const geminiApiKey = getEnv('GEMINI_API_KEY', true);
-  const projectId = getEnv('FIREBASE_PROJECT_ID', false);
-  const db = initAdmin(projectId);
-  const resolvedProjectId = projectId || admin.app().options?.projectId || admin.app().options?.credential?.projectId || 'firebase';
+  const { db, projectId: resolvedProjectId } = initAdmin();
   const today = getTodayDateKey();
 
   console.log(`[Brainstorm] Data (America/Sao_Paulo): ${today} | Projeto: ${resolvedProjectId} | Workspace: ${DEFAULT_SYNC_ID}`);
