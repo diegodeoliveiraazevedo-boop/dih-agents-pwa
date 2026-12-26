@@ -13083,6 +13083,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             type: 'OBJECT',
             properties: {
               fullName: { type: 'STRING', description: 'Nome próprio realista da pessoa (ex: Lucas Mendes).' },
+              gender: { type: 'STRING', description: 'Gênero do agente para seleção automática de voz TTS: "female" ou "male".' },
               age: { type: 'NUMBER', description: 'Idade realista do agente (ex: 31).' },
               personality: { type: 'STRING', description: 'Traços de personalidade, tom de voz, manias/jeito de falar e estilo de trabalho.' },
               nome: { type: 'STRING', description: 'Apelido curto ou nome de exibição opcional.' },
@@ -13098,17 +13099,18 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                 description: 'Ferramentas/integrações permitidas (ex: gmail, calendar, drive, web, webhook).'
               }
             },
-            required: ['fullName', 'age', 'personality', 'role', 'departamento', 'systemPrompt']
+            required: ['fullName', 'gender', 'age', 'personality', 'role', 'departamento', 'systemPrompt']
           }
         },
         {
           name: 'update_agent',
-          description: 'Edita qualquer campo de um agente ou subagente existente (inclusive nome próprio, idade, personalidade, cargo, departamento, parentAgentId, systemPrompt, corHex ou status: active/paused).',
+          description: 'Edita qualquer campo de um agente ou subagente existente (inclusive nome próprio, gênero, idade, personalidade, cargo, departamento, parentAgentId, systemPrompt, corHex ou status: active/paused).',
           parameters: {
             type: 'OBJECT',
             properties: {
               agentId: { type: 'STRING', description: 'ID ou nome do agente/subagente a editar.' },
               fullName: { type: 'STRING', description: 'Novo nome próprio.' },
+              gender: { type: 'STRING', description: 'Gênero para seleção automática de voz TTS: "female" ou "male".' },
               age: { type: 'NUMBER', description: 'Nova idade.' },
               personality: { type: 'STRING', description: 'Nova personalidade/tom de voz.' },
               name: { type: 'STRING', description: 'Novo apelido/nome de exibição.' },
@@ -13389,7 +13391,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               '\nVocê PODE criar, editar, renomear, pausar e apagar agentes, subagentes, departamentos e salas do Escritório 3D (apenas o Dih não pode ser excluído).' +
               '\nQuando o usuário pedir para criar uma nova sala ou equipe (ex.: "cria uma sala para o RH", "cria uma sala de entrevistas", "expande o escritório para Marketing"), use create_room ou create_department definindo name, colorHex e type ("sala_exclusiva", "sala_reuniao" para mesa de reunião com cadeiras, ou "equipe").' +
               '\nSe o usuário pedir para mover um agente para uma sala/departamento, use update_agent atualizando o campo department daquele agente.' +
-              '\nAo criar um agente ou subagente, SEMPRE defina fullName (nome próprio realista), age (idade), personality (tom/jeito de falar), role (cargo), department e systemPrompt.' +
+              '\nAo criar um agente ou subagente, SEMPRE defina fullName (nome próprio realista), gender ("female" ou "male", para seleção automática de voz TTS), age (idade), personality (tom/jeito de falar), role (cargo), department e systemPrompt.' +
               '\nSempre que receber feedback, correção ou descobrir um padrão útil/preferência do Diego, registre com save_agent_learning ou save_memory.' +
               '\nUse delegate_parallel para acionar 2+ agentes em paralelo e trigger_webhook para automações externas.'
             );
@@ -13557,10 +13559,12 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           const color = isValidHex(rawColor) ? rawColor.toLowerCase() : COLOR_PRESETS[agents.length % COLOR_PRESETS.length];
           const rawTools = Array.isArray(args.ferramentas) ? args.ferramentas : (Array.isArray(args.tools) ? args.tools : []);
           const parentRef = args.parentAgentId ? resolveAgentByIdOrName(args.parentAgentId) : null;
+          const normalizedGender = normalizeGender(args.gender || args.genero) || inferAgentGender({ id, name: agentName, fullName: fullName || agentName });
           const newAgent = {
             id,
             name: agentName,
             fullName: fullName || agentName,
+            gender: normalizedGender,
             age: ageNum,
             personality,
             department: deptName,
@@ -13600,7 +13604,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           }
           renderAgentsBar();
           showToast(`Agente "${newAgent.fullName}" criado!`);
-          return { ok: true, agent: { id, fullName: newAgent.fullName, age: newAgent.age, role: newAgent.role, department: deptName, color, status: newAgent.status } };
+          return { ok: true, agent: { id, fullName: newAgent.fullName, gender: newAgent.gender, age: newAgent.age, role: newAgent.role, department: deptName, color, status: newAgent.status } };
         }
 
         if (name === 'update_agent') {
@@ -13608,6 +13612,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           if (!target) return { ok: false, error: `Agente "${args.agentId}" não encontrado.` };
           if (args.fullName) target.fullName = String(args.fullName).trim();
           if (args.name) target.name = String(args.name).trim();
+          if (args.gender !== undefined || args.genero !== undefined) {
+            const gNorm = normalizeGender(args.gender !== undefined ? args.gender : args.genero);
+            if (gNorm) target.gender = gNorm;
+          }
           if (args.age !== undefined && Number(args.age) > 0) target.age = Number(args.age);
           if (typeof args.personality === 'string') target.personality = args.personality.trim();
           if (typeof args.role === 'string') target.role = args.role.trim();
@@ -13644,7 +13652,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           renderHeader();
           renderAgentsBar();
           showToast(`Agente "${getAgentDisplayTitle(target)}" atualizado!`);
-          return { ok: true, agent: { id: target.id, fullName: target.fullName, role: target.role, status: target.status } };
+          return { ok: true, agent: { id: target.id, fullName: target.fullName, gender: target.gender || inferAgentGender(target), role: target.role, status: target.status } };
         }
 
         if (name === 'delete_agent') {
@@ -16379,21 +16387,47 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
           const sel = document.createElement('select');
           sel.dataset.voiceAgentId = a.id;
-          sel.style.cssText = 'width:auto; min-width:140px; max-width:170px; padding:5px 8px; font-size:12.5px;';
+          sel.style.cssText = 'width:auto; min-width:155px; max-width:210px; padding:5px 8px; font-size:12.5px;';
 
+          const autoGender = inferAgentGender(a);
+          const autoKokoro = autoGender === 'female' ? 'pf_dora' : 'pm_alex';
+          const autoGemini = autoGender === 'female' ? 'Aoede' : 'Puck';
           const defOpt = document.createElement('option');
           defOpt.value = '';
-          defOpt.textContent = 'Usar voz padrão';
+          defOpt.textContent = `Usar voz padrão (${autoKokoro} / ${autoGemini})`;
           sel.appendChild(defOpt);
 
+          const kokoroGroup = document.createElement('optgroup');
+          kokoroGroup.label = 'Kokoro-FastAPI (Local)';
+          const baseKokoro = ['pf_dora', 'pm_alex', 'pm_santa'];
+          const extraKokoro = (Array.isArray(kokoroVoices) ? kokoroVoices : []).filter((v) => /^(pf_|pm_)/i.test(v));
+          const mergedKokoro = Array.from(new Set([...baseKokoro, ...extraKokoro]));
+          mergedKokoro.forEach((vName) => {
+            const opt = document.createElement('option');
+            opt.value = vName;
+            opt.textContent = vName;
+            kokoroGroup.appendChild(opt);
+          });
+          sel.appendChild(kokoroGroup);
+
+          const geminiGroup = document.createElement('optgroup');
+          geminiGroup.label = 'Gemini TTS';
           GEMINI_VOICE_OPTIONS.forEach((vName) => {
             const opt = document.createElement('option');
             opt.value = vName;
             opt.textContent = vName;
-            sel.appendChild(opt);
+            geminiGroup.appendChild(opt);
           });
+          sel.appendChild(geminiGroup);
 
-          sel.value = voiceConfig.agentVoices?.[a.id] || '';
+          const savedOverride = String(voiceConfig.agentVoices?.[a.id] || '').trim();
+          if (savedOverride && !Array.from(sel.options).some((o) => o.value === savedOverride)) {
+            const customOpt = document.createElement('option');
+            customOpt.value = savedOverride;
+            customOpt.textContent = savedOverride;
+            sel.appendChild(customOpt);
+          }
+          sel.value = savedOverride;
           row.append(info, sel);
           el.voiceAgentOverridesList.appendChild(row);
         });
@@ -16448,8 +16482,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         if (el.voiceAgentOverridesList) {
           el.voiceAgentOverridesList.querySelectorAll('select[data-voice-agent-id]').forEach((sel) => {
             const aid = sel.getAttribute('data-voice-agent-id');
-            const val = sel.value;
-            if (aid && val && GEMINI_VOICE_OPTIONS.includes(val)) {
+            const val = String(sel.value || '').trim();
+            if (aid && val) {
               overrides[aid] = val;
             }
           });
@@ -16713,22 +16747,65 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         window.speechSynthesis.speak(utter);
       }
 
+      function normalizeGender(raw) {
+        if (typeof raw !== 'string') return '';
+        const v = raw.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (!v) return '';
+        if (v === 'female' || v === 'f' || v === 'feminino' || v === 'feminina' || v === 'mulher' || v === 'woman') return 'female';
+        if (v === 'male' || v === 'm' || v === 'masculino' || v === 'masculina' || v === 'homem' || v === 'man') return 'male';
+        return '';
+      }
+
+      function inferAgentGender(agentObj) {
+        if (!agentObj || typeof agentObj !== 'object') return 'male';
+        const explicit = normalizeGender(agentObj.gender || agentObj.genero || '');
+        if (explicit) return explicit;
+
+        const normalizeName = (s) => String(s || '')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z\s_-]+/g, ' ')
+          .trim();
+
+        const hint = normalizeName([agentObj.fullName || '', agentObj.name || '', agentObj.id || ''].join(' '));
+        if (!hint) return 'male';
+
+        const femaleNamesRe = /\b(larissa|beatriz|camila|ana|maria|julia|clara|fernanda|sofia|sophia|patricia|carolina|carol|amanda|laura|leticia|mariana|luiza|helena|gabriela|gabi|bruna|isabela|isabella|bella|bianca|renata|vanessa|aline|paula|juliana|daniela|dani|raquel|natalia|sara|sarah|jessica|livia|melissa|vitoria|alice|valentina|manuela|lorena|yasmin|mirella|eloa|agatha|nicole|sabrina|tatiana|thais|priscila|simone|sandrinha|sandra|lucia|claudia|adriana|marcia|rosa|elaine|elisa|eliane|flavia|carla|debora|eduarda|giovanna|mayara|mila|cecilia|lara|marina|dora)\b/;
+        if (femaleNamesRe.test(hint)) return 'female';
+
+        const firstToken = normalizeName(agentObj.fullName || agentObj.name || agentObj.id || '').split(/[\s_-]+/)[0] || '';
+        const maleAExceptions = new Set(['lucas', 'luca', 'joshua', 'nikola', 'elias', 'jonas', 'tomas', 'matias', 'tobias', 'dih', 'carlos', 'mateus', 'matheus', 'diego', 'pedro', 'joao', 'paulo', 'rafael', 'gabriel', 'bruno', 'gustavo', 'felipe', 'ricardo', 'eduardo', 'andre', 'marcos', 'henrique', 'thiago', 'tiago', 'rodrigo', 'daniel', 'leonardo', 'vitor', 'victor', 'arthur', 'artur', 'bernardo', 'miguel', 'davi', 'enzo', 'guilherme', 'alex']);
+        if (firstToken.length >= 3 && !maleAExceptions.has(firstToken) && firstToken.endsWith('a')) {
+          return 'female';
+        }
+        return 'male';
+      }
+
+      function getKokoroVoiceForAgent(agentObj, cfg = voiceConfig) {
+        if (agentObj && agentObj.id && cfg?.agentVoices?.[agentObj.id]) {
+          const override = String(cfg.agentVoices[agentObj.id]).trim();
+          if (override && !GEMINI_VOICE_OPTIONS.includes(override)) {
+            return override;
+          }
+        }
+        if (agentObj && agentObj.kokoroVoice) {
+          return String(agentObj.kokoroVoice).trim();
+        }
+        return inferAgentGender(agentObj) === 'female' ? 'pf_dora' : 'pm_alex';
+      }
+
       function getGeminiVoiceForAgent(agentObj, cfg = voiceConfig) {
         if (agentObj && agentObj.id && cfg?.agentVoices?.[agentObj.id]) {
-          return String(cfg.agentVoices[agentObj.id]).trim();
+          const override = String(cfg.agentVoices[agentObj.id]).trim();
+          if (override && GEMINI_VOICE_OPTIONS.includes(override)) {
+            return override;
+          }
         }
         if (agentObj && (agentObj.voiceName || agentObj.voice)) {
           return String(agentObj.voiceName || agentObj.voice).trim();
         }
-        const hint = [
-          agentObj?.id || '',
-          agentObj?.name || '',
-          agentObj?.fullName || ''
-        ].join(' ').toLowerCase();
-        if (/\b(larissa|beatriz|camila|ana|maria|julia|clara|fernanda|sofia|sophia|patricia|carolina|carol|amanda|laura|leticia|mariana|luiza|helena|gabriela|gabi|bruna|isabela|bella|bianca|renata|vanessa|aline|paula|juliana)\b/.test(hint)) {
-          return 'Aoede';
-        }
-        return (cfg && cfg.geminiVoice) ? cfg.geminiVoice : 'Kore';
+        return inferAgentGender(agentObj) === 'female' ? 'Aoede' : 'Puck';
       }
 
       function pcmBase64ToWavBlob(base64Data, mimeType = 'audio/L16;rate=24000') {
@@ -16945,7 +17022,9 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           const hostLabel = (() => {
             try { return new URL(apiBase).host; } catch { return apiBase; }
           })();
-          const localVoice = String(cfg?.localVoice || 'pf_dora').trim() || 'pf_dora';
+          const localVoice = targetAgent
+            ? getKokoroVoiceForAgent(targetAgent, cfg)
+            : (String(cfg?.localVoice || 'pf_dora').trim() || 'pf_dora');
           const localSpeedRaw = Number(cfg?.localSpeed);
           const localSpeed = Number.isFinite(localSpeedRaw) ? Math.min(2.0, Math.max(0.5, localSpeedRaw)) : 1.0;
 
