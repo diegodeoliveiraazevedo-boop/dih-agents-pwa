@@ -6322,6 +6322,240 @@
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
+
+    /* 13. Settings Tab — Voz (Antigravity-inspired One UI Voice & Dictation Panel) */
+    .voice-card {
+      background: var(--bg-surface);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 4px 16px;
+      display: flex;
+      flex-direction: column;
+      overflow: visible;
+    }
+
+    :root[data-theme="light"] .voice-card {
+      border-color: var(--border-strong);
+    }
+
+    :root[data-theme="fluid"] .voice-card {
+      background: rgba(255, 255, 255, 0.58);
+      backdrop-filter: blur(24px) saturate(155%);
+      -webkit-backdrop-filter: blur(24px) saturate(155%);
+      border: 1.5px solid rgba(255, 255, 255, 0.88);
+      border-radius: 22px;
+    }
+
+    .voice-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 0;
+      min-width: 0;
+      position: relative;
+    }
+
+    .voice-row + .voice-row {
+      border-top: 1px solid var(--border);
+    }
+
+    .voice-row-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      flex: 1 1 160px;
+    }
+
+    .voice-row-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .voice-row-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .voice-row-control {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .voice-current-label {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+      max-width: 150px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .voice-pill-btn {
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated, var(--surface));
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .voice-pill-btn:hover {
+      background: var(--bg-hover);
+      border-color: var(--accent, #2563eb);
+    }
+
+    .voice-mic-select {
+      min-width: 190px;
+      max-width: 240px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated, var(--surface));
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .voice-mic-select:focus {
+      border-color: var(--accent, #2563eb);
+    }
+
+    .voice-volume-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 190px;
+    }
+
+    .voice-volume-slider {
+      flex: 1 1 auto;
+      width: 140px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--subtle-fill);
+      accent-color: var(--accent-color, var(--accent, #2563eb));
+      cursor: pointer;
+    }
+
+    .voice-volume-pct {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      min-width: 38px;
+      text-align: right;
+    }
+
+    .voice-picker-popover {
+      display: none;
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: 290px;
+      max-width: min(88vw, 320px);
+      max-height: 280px;
+      overflow-y: auto;
+      background: #141620;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+      z-index: 65;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .voice-picker-popover.open {
+      display: flex;
+    }
+
+    .voice-picker-group-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: rgba(243, 244, 248, 0.55);
+      padding: 6px 8px 3px;
+    }
+
+    .voice-picker-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      padding: 7px 10px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: #f3f4f8;
+      font-size: 12.5px;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .voice-picker-item:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .voice-picker-item.active {
+      background: rgba(124, 92, 255, 0.24);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .voice-picker-item-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1 1 auto;
+    }
+
+    .voice-picker-item-meta {
+      font-size: 10.5px;
+      color: rgba(243, 244, 248, 0.6);
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 560px) {
+      .voice-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+
+      .voice-row-control {
+        justify-content: space-between;
+        width: 100%;
+      }
+
+      .voice-mic-select,
+      .voice-volume-wrap {
+        width: 100%;
+        max-width: 100%;
+      }
+
+      .voice-picker-popover {
+        left: 0;
+        right: auto;
+        width: 100%;
+        max-width: 100%;
+      }
+    }
   </style>
 </head>
 <body>
@@ -6644,8 +6878,8 @@
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="usage">Uso</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="context">Contexto / Tokens</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="theme">Aparência / Tema</button>
+        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="voice">Voz</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="sync">Sincronização &amp; Drive</button>
-        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="voice">Voz / TTS</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="updates">Atualizações</button>
       </div>
 
@@ -7047,74 +7281,59 @@
             </div>
           </div>
 
-          <!-- Tab: Voz / TTS -->
+          <!-- Tab: Voz (Antigravity-inspired Modo de voz & Ditado) -->
           <div class="settings-tab-panel" id="settingsTab-voice" role="tabpanel">
-            <div class="settings-section">
-              <div class="settings-section-title">
-                <span>Motor de Voz / TTS</span>
-              </div>
-              <div class="field">
-                <label for="voiceEngineSelect">Motor de voz</label>
-                <select id="voiceEngineSelect">
-                  <option value="auto">Automático (segue o provedor ativo: Gemini TTS ou LM Studio Phonon)</option>
-                  <option value="gemini">Apenas Google Gemini TTS</option>
-                  <option value="local">Apenas LM Studio Local (Phonon)</option>
-                  <option value="browser">Apenas Navegador (speechSynthesis pt-BR)</option>
-                </select>
-                <span class="helper-text">Se a API escolhida falhar (ex.: cota 429 ou servidor local offline), o app usa automaticamente a voz do navegador em pt-BR.</span>
-              </div>
+            <div class="models-header">
+              <h3 class="models-title">Voz</h3>
+              <p class="models-subtitle">Configure o modo de voz e as preferências de ditado por voz.</p>
+            </div>
 
-              <div class="field">
-                <label for="voiceGeminiSelect">Voz padrão do Gemini (prebuiltVoiceConfig.voiceName)</label>
-                <select id="voiceGeminiSelect">
-                  <option value="Kore">Kore</option>
-                  <option value="Puck">Puck</option>
-                  <option value="Charon">Charon</option>
-                  <option value="Fenrir">Fenrir</option>
-                  <option value="Aoede">Aoede</option>
-                  <option value="Zephyr">Zephyr</option>
-                  <option value="Orus">Orus</option>
-                  <option value="Leda">Leda</option>
-                </select>
+            <div class="usage-group">
+              <div class="usage-group-label">Modo de voz</div>
+              <div class="voice-card">
+                <!-- Row 1: Voz -->
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <span class="voice-row-title">Voz</span>
+                    <span class="voice-row-desc">A voz usada no modo de voz.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <span class="voice-current-label" id="voiceCurrentLabel">Não definida</span>
+                    <button type="button" class="voice-pill-btn" id="voiceChangeBtn" aria-haspopup="listbox" aria-expanded="false">Alterar</button>
+                    <div class="voice-picker-popover" id="voicePickerPopover" role="listbox" aria-label="Selecionar voz"></div>
+                  </div>
+                </div>
+
+                <!-- Row 2: Microfone -->
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <label class="voice-row-title" for="voiceMicSelect">Microfone</label>
+                    <span class="voice-row-desc">Dispositivo de entrada para o modo de voz e o ditado.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <select class="voice-mic-select" id="voiceMicSelect" aria-label="Selecionar microfone">
+                      <option value="">Padrão do sistema</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Row 3: Volume -->
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <label class="voice-row-title" for="voiceVolumeRange">Volume</label>
+                    <span class="voice-row-desc">Nível de volume da voz do Dih Agents.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <div class="voice-volume-wrap">
+                      <input type="range" class="voice-volume-slider" id="voiceVolumeRange" min="0" max="100" step="1" value="100" aria-label="Volume da voz" />
+                      <span class="voice-volume-pct" id="voiceVolumeVal">100%</span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div class="settings-section">
-              <div class="settings-section-title">
-                <span>LM Studio Local (Phonon)</span>
-              </div>
-              <div class="field">
-                <label for="voiceLocalInput">Nome da voz do LM Studio</label>
-                <input type="text" id="voiceLocalInput" placeholder="Harper" value="Harper" />
-              </div>
-              <div class="field">
-                <label for="voiceLocalSpeedRange">Velocidade da fala: <strong id="voiceLocalSpeedVal">1.0x</strong></label>
-                <input type="range" id="voiceLocalSpeedRange" min="0.5" max="2.0" step="0.1" value="1.0" style="width:100%; accent-color:var(--accent);" />
-                <span class="helper-text">Usa a URL base do provedor Local configurada na aba API &amp; Modelo (ex.: http://localhost:1235/v1/audio/speech).</span>
-              </div>
-            </div>
-
-            <div class="settings-section">
-              <div class="settings-section-title">
-                <span>Voz do Navegador (speechSynthesis)</span>
-              </div>
-              <div class="field">
-                <label for="voiceBrowserSelect">Voz preferida (prioriza pt-BR)</label>
-                <select id="voiceBrowserSelect">
-                  <option value="">Automática (melhor pt-BR disponível)</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="settings-section">
-              <div class="settings-section-title">
-                <span>Voz individual por agente (opcional)</span>
-              </div>
-              <div id="voiceAgentOverridesList" style="display:flex; flex-direction:column; gap:8px;"></div>
-              <span class="helper-text" style="display:block; margin-top:8px;">Escolha uma voz específica do Gemini para cada agente ou mantenha "Usar voz padrão".</span>
-            </div>
-
-            <div class="settings-section">
+            <div style="margin-bottom:14px;">
               <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                 <button type="button" class="btn btn-primary btn-sm" id="testVoiceBtn" style="padding:9px 14px;">▶ Testar voz</button>
                 <button type="button" class="btn btn-sm" id="stopTestVoiceBtn" style="padding:9px 12px;">⏹ Parar</button>
@@ -7122,6 +7341,59 @@
               </div>
               <div id="voiceTestStatus" class="helper-text" role="status" aria-live="polite" style="display:none; margin-top:10px; padding:8px 10px; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--surface-2); font-size:12.5px; line-height:1.4;"></div>
             </div>
+
+            <details class="models-advanced" id="voiceAdvancedDetails">
+              <summary>Avançado: Motor TTS, LM Studio Phonon &amp; Voz por agente</summary>
+              <div class="models-advanced-body">
+                <div class="field" style="margin-bottom:0;">
+                  <label for="voiceEngineSelect">Motor de voz</label>
+                  <select id="voiceEngineSelect">
+                    <option value="auto">Automático (segue o provedor ativo: Gemini TTS ou LM Studio Phonon)</option>
+                    <option value="gemini">Apenas Google Gemini TTS</option>
+                    <option value="local">Apenas LM Studio Local (Phonon)</option>
+                    <option value="browser">Apenas Navegador (speechSynthesis pt-BR)</option>
+                  </select>
+                  <span class="helper-text">Se a API escolhida falhar (ex.: cota 429 ou servidor local offline), o app usa automaticamente a voz do navegador em pt-BR.</span>
+                </div>
+
+                <div class="field" style="margin-bottom:0;">
+                  <label for="voiceGeminiSelect">Voz padrão do Gemini (prebuiltVoiceConfig.voiceName)</label>
+                  <select id="voiceGeminiSelect">
+                    <option value="Kore">Kore</option>
+                    <option value="Puck">Puck</option>
+                    <option value="Charon">Charon</option>
+                    <option value="Fenrir">Fenrir</option>
+                    <option value="Aoede">Aoede</option>
+                    <option value="Zephyr">Zephyr</option>
+                    <option value="Orus">Orus</option>
+                    <option value="Leda">Leda</option>
+                  </select>
+                </div>
+
+                <div class="field" style="margin-bottom:0;">
+                  <label for="voiceLocalInput">Nome da voz do LM Studio (Phonon)</label>
+                  <input type="text" id="voiceLocalInput" placeholder="Harper" value="Harper" />
+                </div>
+
+                <div class="field" style="margin-bottom:0;">
+                  <label for="voiceLocalSpeedRange">Velocidade da fala (LM Studio): <strong id="voiceLocalSpeedVal">1.0x</strong></label>
+                  <input type="range" id="voiceLocalSpeedRange" min="0.5" max="2.0" step="0.1" value="1.0" style="width:100%; accent-color:var(--accent);" />
+                </div>
+
+                <div class="field" style="margin-bottom:0;">
+                  <label for="voiceBrowserSelect">Voz do Navegador (prioriza pt-BR)</label>
+                  <select id="voiceBrowserSelect">
+                    <option value="">Automática (melhor pt-BR disponível)</option>
+                  </select>
+                </div>
+
+                <div class="field" style="margin-bottom:0;">
+                  <label>Voz individual por agente (opcional)</label>
+                  <div id="voiceAgentOverridesList" style="display:flex; flex-direction:column; gap:8px;"></div>
+                  <span class="helper-text" style="display:block; margin-top:6px;">Escolha uma voz específica do Gemini para cada agente ou mantenha "Usar voz padrão".</span>
+                </div>
+              </div>
+            </details>
           </div>
 
           <!-- Tab 5: Atualizações -->
@@ -8551,12 +8823,16 @@
       let subCollectionPurchases = [];
       let purchases = [];
       const GEMINI_VOICE_OPTIONS = ['Kore', 'Puck', 'Charon', 'Fenrir', 'Aoede', 'Zephyr', 'Orus', 'Leda'];
+      let unsubVoice = null;
       const DEFAULT_VOICE_CONFIG = {
         engine: 'auto',
         geminiVoice: 'Kore',
         localVoice: 'Harper',
         localSpeed: 1.0,
         browserVoiceName: '',
+        micDeviceId: '',
+        volume: 1.0,
+        updatedAt: 0,
         agentVoices: {}
       };
       let voiceConfig = { ...DEFAULT_VOICE_CONFIG, agentVoices: {} };
@@ -9061,6 +9337,10 @@
         if (unsubContext) {
           unsubContext();
           unsubContext = null;
+        }
+        if (unsubVoice) {
+          unsubVoice();
+          unsubVoice = null;
         }
         clearTimeout(metaPushTimer);
         setSyncStatus('offline');
@@ -9798,6 +10078,26 @@
             }
           },
           (err) => console.warn('Erro no listener Firestore (context):', err)
+        );
+
+        unsubVoice = rootDoc.collection('usage').doc('voice').onSnapshot(
+          (doc) => {
+            if (!doc.exists) return;
+            const d = doc.data() || {};
+            const remoteUpdated = Number(d.updatedAt) || 0;
+            if (remoteUpdated >= (Number(voiceConfig.updatedAt) || 0)) {
+              voiceConfig = {
+                ...DEFAULT_VOICE_CONFIG,
+                ...voiceConfig,
+                ...d,
+                agentVoices: d.agentVoices && typeof d.agentVoices === 'object' ? d.agentVoices : (voiceConfig.agentVoices || {}),
+                updatedAt: remoteUpdated
+              };
+              try { localStorage.setItem(STORAGE_KEYS.voice, JSON.stringify(voiceConfig)); } catch {}
+              if (typeof syncVoiceCardUI === 'function') syncVoiceCardUI();
+            }
+          },
+          (err) => console.warn('Erro no listener Firestore (voice):', err)
         );
       }
 
@@ -14255,6 +14555,9 @@
           renderUsageTab();
         } else if (key === 'context') {
           renderContextTab();
+        } else if (key === 'voice') {
+          syncVoiceCardUI();
+          enumerateAudioInputDevices();
         } else if (key === 'api') {
           renderOrchestratorUI();
         }
@@ -14908,10 +15211,171 @@
           .trim();
       }
 
-      function saveVoiceConfig() {
+      function saveVoiceConfig(syncRemote = false) {
         try {
+          if (syncRemote) voiceConfig.updatedAt = Date.now();
           localStorage.setItem(STORAGE_KEYS.voice, JSON.stringify(voiceConfig));
         } catch {}
+        if (syncRemote && syncId && initFirebase() && navigator.onLine) {
+          db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('usage').doc('voice').set(voiceConfig, { merge: true }).catch((err) => {
+            console.warn('Erro ao sincronizar preferências de voz no Firestore:', err);
+          });
+        }
+      }
+
+      function getCurrentVoiceLabel() {
+        if (voiceConfig.engine === 'browser') {
+          return voiceConfig.browserVoiceName || 'Automática (pt-BR)';
+        }
+        if (voiceConfig.engine === 'local') {
+          return voiceConfig.localVoice ? `${voiceConfig.localVoice} (Local)` : 'Harper (Local)';
+        }
+        if (voiceConfig.browserVoiceName && voiceConfig.engine !== 'gemini') {
+          return voiceConfig.browserVoiceName;
+        }
+        if (voiceConfig.geminiVoice) {
+          return `${voiceConfig.geminiVoice} (Gemini)`;
+        }
+        return 'Não definida';
+      }
+
+      function syncVoiceCardUI() {
+        const labelEl = document.getElementById('voiceCurrentLabel');
+        if (labelEl) labelEl.textContent = getCurrentVoiceLabel();
+
+        const volRange = document.getElementById('voiceVolumeRange');
+        const volVal = document.getElementById('voiceVolumeVal');
+        const rawVol = voiceConfig && voiceConfig.volume !== undefined ? Number(voiceConfig.volume) : 1.0;
+        const pct = Number.isFinite(rawVol) ? Math.round(Math.max(0, Math.min(1, rawVol)) * 100) : 100;
+        if (volRange) volRange.value = String(pct);
+        if (volVal) volVal.textContent = `${pct}%`;
+
+        const micSel = document.getElementById('voiceMicSelect');
+        if (micSel && voiceConfig.micDeviceId !== undefined) {
+          const targetId = String(voiceConfig.micDeviceId || '');
+          if ([...micSel.options].some((o) => o.value === targetId)) {
+            micSel.value = targetId;
+          }
+        }
+      }
+
+      async function enumerateAudioInputDevices() {
+        const micSel = document.getElementById('voiceMicSelect');
+        if (!micSel) return;
+        const savedId = String(voiceConfig.micDeviceId || '');
+        micSel.innerHTML = '';
+        const defOpt = document.createElement('option');
+        defOpt.value = '';
+        defOpt.textContent = 'Padrão do sistema';
+        micSel.appendChild(defOpt);
+
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') {
+          return;
+        }
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const audioInputs = devices.filter((d) => d && d.kind === 'audioinput');
+          let anonCount = 1;
+          audioInputs.forEach((d) => {
+            if (!d.deviceId || d.deviceId === 'default') return;
+            const opt = document.createElement('option');
+            opt.value = d.deviceId;
+            opt.textContent = d.label || `Microfone ${anonCount++}`;
+            micSel.appendChild(opt);
+          });
+          if (savedId && [...micSel.options].some((o) => o.value === savedId)) {
+            micSel.value = savedId;
+          } else {
+            micSel.value = '';
+          }
+        } catch (err) {
+          console.warn('Erro ao listar microfones:', err);
+        }
+      }
+
+      function closeVoicePickerPopover() {
+        const pop = document.getElementById('voicePickerPopover');
+        const btn = document.getElementById('voiceChangeBtn');
+        if (pop) pop.classList.remove('open');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+      }
+
+      function renderVoicePickerPopover() {
+        const pop = document.getElementById('voicePickerPopover');
+        if (!pop) return;
+        pop.innerHTML = '';
+
+        const gemLabel = document.createElement('div');
+        gemLabel.className = 'voice-picker-group-label';
+        gemLabel.textContent = 'Vozes Gemini Live / TTS';
+        pop.appendChild(gemLabel);
+
+        GEMINI_VOICE_OPTIONS.forEach((name) => {
+          const isActive = (voiceConfig.engine === 'gemini' || voiceConfig.engine === 'auto') && voiceConfig.geminiVoice === name;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `voice-picker-item${isActive ? ' active' : ''}`;
+          const nm = document.createElement('span');
+          nm.className = 'voice-picker-item-name';
+          nm.textContent = name;
+          const meta = document.createElement('span');
+          meta.className = 'voice-picker-item-meta';
+          meta.textContent = isActive ? '✓' : 'Gemini';
+          btn.append(nm, meta);
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            voiceConfig.geminiVoice = name;
+            if (voiceConfig.engine === 'browser') voiceConfig.engine = 'auto';
+            if (el.voiceGeminiSelect) el.voiceGeminiSelect.value = name;
+            if (el.voiceEngineSelect) el.voiceEngineSelect.value = voiceConfig.engine;
+            saveVoiceConfig(true);
+            syncVoiceCardUI();
+            closeVoicePickerPopover();
+            showToast(`Voz selecionada: ${name} (Gemini)`);
+          });
+          pop.appendChild(btn);
+        });
+
+        const brVoices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+        if (brVoices.length > 0) {
+          const brLabel = document.createElement('div');
+          brLabel.className = 'voice-picker-group-label';
+          brLabel.textContent = 'Vozes do Navegador (speechSynthesis)';
+          pop.appendChild(brLabel);
+
+          const sorted = [...brVoices].sort((a, b) => {
+            const aBr = /pt[-_]BR/i.test(a.lang) ? 0 : (/^pt/i.test(a.lang) ? 1 : 2);
+            const bBr = /pt[-_]BR/i.test(b.lang) ? 0 : (/^pt/i.test(b.lang) ? 1 : 2);
+            if (aBr !== bBr) return aBr - bBr;
+            return String(a.name || '').localeCompare(String(b.name || ''));
+          }).slice(0, 20);
+
+          sorted.forEach((v) => {
+            const isActive = voiceConfig.engine === 'browser' && voiceConfig.browserVoiceName === v.name;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `voice-picker-item${isActive ? ' active' : ''}`;
+            const nm = document.createElement('span');
+            nm.className = 'voice-picker-item-name';
+            nm.textContent = v.name;
+            const meta = document.createElement('span');
+            meta.className = 'voice-picker-item-meta';
+            meta.textContent = isActive ? '✓' : (v.lang || '');
+            btn.append(nm, meta);
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              voiceConfig.browserVoiceName = v.name;
+              voiceConfig.engine = 'browser';
+              if (el.voiceBrowserSelect) el.voiceBrowserSelect.value = v.name;
+              if (el.voiceEngineSelect) el.voiceEngineSelect.value = 'browser';
+              saveVoiceConfig(true);
+              syncVoiceCardUI();
+              closeVoicePickerPopover();
+              showToast(`Voz selecionada: ${v.name}`);
+            });
+            pop.appendChild(btn);
+          });
+        }
       }
 
       function populateBrowserVoices(selectedName = '') {
@@ -15065,15 +15529,78 @@
             }
           });
         }
+        const micSel = document.getElementById('voiceMicSelect');
+        const volRange = document.getElementById('voiceVolumeRange');
+        const micId = micSel ? String(micSel.value || '') : (voiceConfig.micDeviceId || '');
+        const volRaw = volRange ? (Number(volRange.value) / 100) : (voiceConfig.volume ?? 1.0);
         return {
           engine: ['auto', 'gemini', 'local', 'browser'].includes(eng) ? eng : 'auto',
           geminiVoice: GEMINI_VOICE_OPTIONS.includes(gemV) ? gemV : 'Kore',
           localVoice: locV || 'Harper',
           localSpeed: Number.isFinite(spdRaw) ? Math.min(2.0, Math.max(0.5, spdRaw)) : 1.0,
           browserVoiceName: typeof brV === 'string' ? brV : '',
+          micDeviceId: micId,
+          volume: Number.isFinite(volRaw) ? Math.max(0, Math.min(1, volRaw)) : 1.0,
+          updatedAt: Date.now(),
           agentVoices: overrides
         };
       }
+
+      // Wire redesigned Voz card controls
+      const voiceChangeBtn = document.getElementById('voiceChangeBtn');
+      const voicePickerPopover = document.getElementById('voicePickerPopover');
+      if (voiceChangeBtn && voicePickerPopover) {
+        voiceChangeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const willOpen = !voicePickerPopover.classList.contains('open');
+          closeVoicePickerPopover();
+          if (willOpen) {
+            renderVoicePickerPopover();
+            voicePickerPopover.classList.add('open');
+            voiceChangeBtn.setAttribute('aria-expanded', 'true');
+          }
+        });
+        document.addEventListener('click', (e) => {
+          if (!e.target.closest('.voice-row-control')) {
+            closeVoicePickerPopover();
+          }
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') closeVoicePickerPopover();
+        });
+      }
+
+      const voiceMicSelect = document.getElementById('voiceMicSelect');
+      if (voiceMicSelect) {
+        voiceMicSelect.addEventListener('change', () => {
+          voiceConfig.micDeviceId = String(voiceMicSelect.value || '');
+          saveVoiceConfig(true);
+          showToast('Microfone atualizado.');
+        });
+      }
+
+      const voiceVolumeRange = document.getElementById('voiceVolumeRange');
+      const voiceVolumeVal = document.getElementById('voiceVolumeVal');
+      if (voiceVolumeRange) {
+        voiceVolumeRange.addEventListener('input', () => {
+          const pct = Math.max(0, Math.min(100, Number(voiceVolumeRange.value) || 0));
+          voiceConfig.volume = pct / 100;
+          if (voiceVolumeVal) voiceVolumeVal.textContent = `${pct}%`;
+          if (currentTtsAudio) currentTtsAudio.volume = voiceConfig.volume;
+        });
+        voiceVolumeRange.addEventListener('change', () => {
+          saveVoiceConfig(true);
+        });
+      }
+
+      if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === 'function') {
+        navigator.mediaDevices.addEventListener('devicechange', () => {
+          enumerateAudioInputDevices();
+        });
+      }
+
+      syncVoiceCardUI();
+      enumerateAudioInputDevices();
 
       if (el.voiceLocalSpeedRange && el.voiceLocalSpeedVal) {
         el.voiceLocalSpeedRange.addEventListener('input', () => {
@@ -15179,6 +15706,8 @@
           if (voice.lang) utter.lang = voice.lang;
         }
         utter.rate = 1.03;
+        const rawVol = cfg && cfg.volume !== undefined ? Number(cfg.volume) : 1.0;
+        utter.volume = Number.isFinite(rawVol) ? Math.max(0, Math.min(1, rawVol)) : 1.0;
 
         const voiceLabel = voice ? `${voice.name} (${voice.lang})` : 'voz padrão do sistema';
         if (onStatus) {
@@ -15273,6 +15802,8 @@
         const objectUrl = URL.createObjectURL(blob);
         currentTtsObjectUrl = objectUrl;
         const audio = new Audio(objectUrl);
+        const rawAudioVol = voiceConfig && voiceConfig.volume !== undefined ? Number(voiceConfig.volume) : 1.0;
+        audio.volume = Number.isFinite(rawAudioVol) ? Math.max(0, Math.min(1, rawAudioVol)) : 1.0;
         currentTtsAudio = audio;
 
         const cleanupAudio = () => {
