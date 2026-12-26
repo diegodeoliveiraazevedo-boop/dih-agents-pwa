@@ -5121,6 +5121,17 @@
       flex-shrink: 0;
     }
 
+    .office-3d-label-avatar {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1.5px solid var(--station-color, var(--accent));
+      background: #1e1b4b;
+      flex-shrink: 0;
+      display: block;
+    }
+
     .office-3d-label.working {
       border-color: #f59e0b;
       box-shadow: 0 0 14px rgba(245, 158, 11, 0.45), 0 6px 16px rgba(0, 0, 0, 0.45);
@@ -19450,9 +19461,31 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         parent.add(plant);
       }
 
+      const OFFICE_3D_SKIN_TONES = [0xf6d5c0, 0xf1d2b6, 0xe2b494, 0xc68e67, 0xa56f4c, 0x7d4f32];
+      const OFFICE_3D_HAIR_COLORS = [0x1f1916, 0x3b2618, 0x5c3a21, 0x8a5a32, 0x262936, 0xb8864b, 0x6b2f26];
+      const OFFICE_3D_PANTS_COLORS = [0x1e2230, 0x273043, 0x2b2d3c, 0x1f2937, 0x312e42];
+
+      function getAgent3dAppearance(agentId, label, colorHex) {
+        const key = String(agentId || label || 'agent').trim().toLowerCase();
+        let hash = 2166136261;
+        for (let i = 0; i < key.length; i++) {
+          hash ^= key.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        const h = hash >>> 0;
+        return {
+          skin: OFFICE_3D_SKIN_TONES[h % OFFICE_3D_SKIN_TONES.length],
+          hair: OFFICE_3D_HAIR_COLORS[(h >>> 4) % OFFICE_3D_HAIR_COLORS.length],
+          pants: OFFICE_3D_PANTS_COLORS[(h >>> 8) % OFFICE_3D_PANTS_COLORS.length],
+          shirtHex: isValidHex(colorHex) ? colorHex : (theme.accent || '#7c5cff'),
+          phase: ((h % 628) / 100)
+        };
+      }
+
       function buildStation3d(THREE, opts) {
-        const { x, z, rotY = 0, label, colorHex, agentId, featured = false, working = false, paused = false } = opts;
-        const accentHex = isValidHex(colorHex) ? colorHex : (theme.accent || '#7c5cff');
+        const { x, z, rotY = 0, label, colorHex, agentId, avatarUrl = '', featured = false, working = false, paused = false } = opts;
+        const appearance = getAgent3dAppearance(agentId, label, colorHex);
+        const accentHex = appearance.shirtHex;
         const accentColor = new THREE.Color(accentHex);
 
         const group = new THREE.Group();
@@ -19561,8 +19594,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         avatarGroup.rotation.y = Math.PI; // Facing -Z (toward desk monitor)
 
         const bodyMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.42, metalness: 0.1 });
-        const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1d2b6, roughness: 0.65 });
-        const legMat = new THREE.MeshStandardMaterial({ color: 0x1e2230, roughness: 0.72 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: appearance.skin, roughness: 0.65 });
+        const hairMat = new THREE.MeshStandardMaterial({ color: appearance.hair, roughness: 0.78 });
+        const legMat = new THREE.MeshStandardMaterial({ color: appearance.pants, roughness: 0.72 });
+        const collarMat = new THREE.MeshStandardMaterial({ color: accentColor.clone().offsetHSL(0, 0.05, 0.16), roughness: 0.38 });
         const visorMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.6 });
 
         // Legs pivoted at hip height
@@ -19582,11 +19617,16 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         rightLeg.add(rightLegMesh);
         avatarGroup.add(rightLeg);
 
-        // Torso
+        // Torso & subtle collar/tie accent in agent's corHex
         const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.23, 0.5, 12), bodyMat);
         torso.position.set(0, 0.74, 0);
         torso.castShadow = true;
         avatarGroup.add(torso);
+
+        const collar = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.026, 8, 16), collarMat);
+        collar.position.set(0, 0.99, 0.01);
+        collar.rotation.x = Math.PI / 2;
+        avatarGroup.add(collar);
 
         // Arms pivoted at shoulder height
         const leftArm = new THREE.Group();
@@ -19611,11 +19651,20 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         rightArm.add(rightHand);
         avatarGroup.add(rightArm);
 
-        // Head & visor (+Z is forward face direction)
+        // Head, deterministic hair cap & eyes (+Z is forward face direction)
         const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 14), skinMat);
         head.position.set(0, 1.2, 0);
         head.castShadow = true;
         avatarGroup.add(head);
+
+        const hairCap = new THREE.Mesh(
+          new THREE.SphereGeometry(0.218, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.54),
+          hairMat
+        );
+        hairCap.position.set(0, 1.22, -0.015);
+        hairCap.rotation.x = -0.14;
+        hairCap.castShadow = true;
+        avatarGroup.add(hairCap);
 
         const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), visorMat);
         eyeL.position.set(-0.07, 1.22, 0.185);
@@ -19625,9 +19674,9 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         avatarGroup.add(eyeR);
 
         // Subtle headset / crown ring matching agent color
-        const hatBand = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.032, 8, 20), bodyMat);
-        hatBand.position.set(0, 1.25, 0);
-        hatBand.rotation.x = Math.PI / 2 - 0.18;
+        const hatBand = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.028, 8, 20), bodyMat);
+        hatBand.position.set(0, 1.27, 0);
+        hatBand.rotation.x = Math.PI / 2 - 0.16;
         avatarGroup.add(hatBand);
 
         // Subtle pulsing floor ring for speaking/thinking highlight (follows avatar)
@@ -19643,12 +19692,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         avatarGroup.add(floorRingMesh);
 
         // Deterministic phase offset per agent so avatars never move in sync
-        const seedStr = String(agentId || label || 'agent');
-        let phaseHash = 0;
-        for (let i = 0; i < seedStr.length; i++) {
-          phaseHash = ((phaseHash << 5) - phaseHash + seedStr.charCodeAt(i)) | 0;
-        }
-        const phase = (Math.abs(phaseHash) % 628) / 100;
+        const phase = appearance.phase;
 
         // Reactive floating status ring above avatar (follows avatar)
         const ringMat = new THREE.MeshBasicMaterial({
@@ -19667,6 +19711,16 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         labelEl.type = 'button';
         labelEl.className = 'office-3d-label' + (working ? ' working' : (paused ? ' paused' : ''));
         labelEl.style.setProperty('--station-color', accentHex);
+        if (avatarUrl) {
+          const avImg = document.createElement('img');
+          avImg.className = 'office-3d-label-avatar';
+          avImg.src = avatarUrl;
+          avImg.alt = '';
+          avImg.loading = 'lazy';
+          avImg.decoding = 'async';
+          avImg.addEventListener('error', () => { avImg.style.display = 'none'; });
+          labelEl.appendChild(avImg);
+        }
         const dot = document.createElement('span');
         dot.className = 'office-3d-label-dot';
         const nameSpan = document.createElement('span');
@@ -20141,8 +20195,9 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             x: 2.2,
             z: execZ,
             label: 'Dih (Diretor)',
-            colorHex: dihAgent.color || theme.accent || '#C5A059',
+            colorHex: dihAgent.corHex || dihAgent.color || theme.accent || '#C5A059',
             agentId: 'dih',
+            avatarUrl: getAgentAvatarUrl(dihAgent),
             featured: true,
             working: isAgentWorking(dihAgent),
             paused: dihAgent.status === 'paused'
@@ -20326,8 +20381,9 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                   x: sx,
                   z: sz,
                   label: agent.fullName || agent.name || agent.id,
-                  colorHex: agent.color || roomColorHex,
+                  colorHex: agent.corHex || agent.color || roomColorHex,
                   agentId: agent.id,
+                  avatarUrl: getAgentAvatarUrl(agent),
                   featured: false,
                   working,
                   paused
