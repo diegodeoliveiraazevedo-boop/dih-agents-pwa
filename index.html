@@ -846,6 +846,92 @@
       vertical-align: middle;
     }
 
+    .obscura-tasks-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 260px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .obscura-task-card {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .obscura-task-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .obscura-task-url {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      word-break: break-all;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .obscura-status-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+      border: 1px solid var(--border-strong);
+      color: var(--text-dim);
+      background: var(--bg);
+    }
+
+    .obscura-status-badge.pendente {
+      color: #f59e0b;
+      border-color: rgba(245, 158, 11, 0.35);
+      background: rgba(245, 158, 11, 0.12);
+    }
+
+    .obscura-status-badge.processando {
+      color: #38bdf8;
+      border-color: rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .obscura-status-badge.concluido {
+      color: var(--success);
+      border-color: rgba(34, 197, 94, 0.35);
+      background: rgba(34, 197, 94, 0.12);
+    }
+
+    .obscura-status-badge.erro {
+      color: #f87171;
+      border-color: rgba(248, 113, 113, 0.35);
+      background: rgba(248, 113, 113, 0.12);
+    }
+
+    .obscura-task-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .obscura-task-summary {
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.45;
+      white-space: pre-wrap;
+      margin-top: 4px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+    }
+
     .changelog-timeline {
       display: flex;
       flex-direction: column;
@@ -7612,6 +7698,13 @@
               aria-pressed="false"
               aria-label="Busca na internet"
             ><span>🌐</span><span class="web-label">Web</span></button>
+            <button
+              type="button"
+              class="composer-tool-btn web-toggle"
+              id="obscuraResearchBtn"
+              title="Ler página completa com Obscura (GitHub Actions)"
+              aria-label="Ler com Obscura"
+            ><span>🔎</span><span class="web-label">Obscura</span></button>
             <textarea
               id="messageInput"
               rows="1"
@@ -8748,6 +8841,40 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       </div>
       <div class="modal-actions">
         <button type="button" class="btn" data-close="ideaSendAgentModal">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Obscura Web Research Modal -->
+  <div class="modal-backdrop" id="obscuraResearchModal" role="dialog" aria-modal="true" aria-labelledby="obscuraResearchTitle">
+    <div class="modal" style="max-width:560px; display:flex; flex-direction:column; max-height:calc(100dvh - 32px);">
+      <div class="modal-header">
+        <h2 class="modal-title" id="obscuraResearchTitle">🔎 Ler com Obscura</h2>
+        <button class="icon-btn" type="button" data-close="obscuraResearchModal" aria-label="Fechar pesquisa Obscura">✕</button>
+      </div>
+      <div style="overflow-y:auto; padding-right:2px; display:flex; flex-direction:column; gap:14px;">
+        <p class="helper-text" style="margin:0;">
+          Para leitura profunda de páginas completas, repositórios do GitHub, documentações ou sites dinâmicos. A tarefa é salva em <code>dih_sync/{syncId}/web_research</code> para o workflow <code>web-research.yml</code> (Obscura) e o resumo chega automaticamente no chat do agente.
+        </p>
+        <div class="field" style="margin-bottom:0;">
+          <label for="obscuraUrlInput">URL da página (https://...)</label>
+          <input type="url" id="obscuraUrlInput" placeholder="https://github.com/..." autocomplete="off" />
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="obscuraPromptInput">Objetivo / o que você quer extrair (opcional)</label>
+          <textarea id="obscuraPromptInput" rows="2" placeholder="Ex.: Resuma os recursos principais, requisitos e passos de instalação."></textarea>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" class="btn" data-close="obscuraResearchModal">Cancelar</button>
+          <button type="button" class="btn btn-primary" id="obscuraSubmitBtn">Enviar para Obscura</button>
+        </div>
+        <div style="border-top:1px solid var(--border); padding-top:12px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+            <span style="font-size:12.5px; font-weight:700; color:var(--text);">Pesquisas recentes (tempo real)</span>
+            <span class="helper-text" id="obscuraTasksCount" style="margin:0;">0 itens</span>
+          </div>
+          <div class="obscura-tasks-list" id="obscuraTasksList"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -10097,6 +10224,13 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         intClearBtn: document.getElementById('intClearBtn'),
         integrationOutput: document.getElementById('integrationOutput'),
         webSearchToggle: document.getElementById('webSearchToggle'),
+        obscuraResearchBtn: document.getElementById('obscuraResearchBtn'),
+        obscuraResearchModal: document.getElementById('obscuraResearchModal'),
+        obscuraUrlInput: document.getElementById('obscuraUrlInput'),
+        obscuraPromptInput: document.getElementById('obscuraPromptInput'),
+        obscuraSubmitBtn: document.getElementById('obscuraSubmitBtn'),
+        obscuraTasksList: document.getElementById('obscuraTasksList'),
+        obscuraTasksCount: document.getElementById('obscuraTasksCount'),
         micBtn: document.getElementById('micBtn'),
         voiceModeBtn: document.getElementById('voiceModeBtn'),
         voiceModeOverlay: document.getElementById('voiceModeOverlay'),
@@ -14098,6 +14232,19 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             },
             required: ['nomeIntegracao', 'payload']
           }
+        },
+        {
+          name: 'queue_web_research',
+          description: 'Enfileira uma pesquisa web profunda no Firestore (dih_sync/{syncId}/web_research, status "pendente") para o navegador headless Obscura no GitHub Actions (web-research.yml). Use quando houver URL específica (https://...), leitura de documentação completa, repositório do GitHub, página de produto ou site dinâmico.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              url: { type: 'STRING', description: 'URL completa iniciada por http:// ou https://.' },
+              prompt: { type: 'STRING', description: 'Objetivo ou pergunta para orientar o resumo estruturado da página.' },
+              agentId: { type: 'STRING', description: 'ID opcional do agente responsável que receberá o resumo no chat.' }
+            },
+            required: ['url', 'prompt']
+          }
         }
       ];
 
@@ -14302,6 +14449,12 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             'Nesses casos, você PODE e DEVE assistir e analisar diretamente o conteúdo visual e o áudio do vídeo conforme o pedido do usuário — nunca diga que não consegue abrir ou assistir links do YouTube quando o vídeo estiver anexado via fileData.'
           );
         }
+
+        blocks.push(
+          '\n[PESQUISA WEB HÍBRIDA (Busca Rápida vs. Obscura)]:' +
+          '\n- Dúvida rápida, factual ou descoberta geral (SEM URL específica e sem necessidade de ler página inteira): use a busca leve/nativa (Google Search Grounding quando ativado) ou seu conhecimento e responda imediatamente no chat.' +
+          '\n- URL específica (http:// ou https://, exceto vídeos do YouTube anexados via fileData), leitura de documentação completa, repositório do GitHub, página de produto ou scraping de site dinâmico: chame a tool queue_web_research({ url, prompt, agentId }) para gravar uma tarefa pendente em dih_sync/{syncId}/web_research (processada pelo workflow .github/workflows/web-research.yml com o navegador headless Obscura). Avise o usuário claramente que a pesquisa foi enfileirada e que o resumo chegará automaticamente nesta conversa quando o workflow concluir.'
+        );
 
         if (isContextSkillEnabled('themeControl')) {
           blocks.push(THEME_SYSTEM_INSTRUCTION);
@@ -14748,6 +14901,16 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               : null,
             aviso: 'Atualizações em tempo real dependem de uma API de rastreio externa ou do envio de novos prints.'
           };
+        }
+
+        if (name === 'queue_web_research') {
+          const url = String(args.url || '').trim();
+          const prompt = String(args.prompt || '').trim();
+          const targetAgentId = args.agentId
+            ? (resolveAgentByIdOrName(args.agentId)?.id || String(args.agentId).trim())
+            : (activeAgentId !== HOME_CHAT_ID ? activeAgentId : 'dih');
+          const res = await enqueueWebResearchTask({ url, prompt, agentId: targetAgentId, origin: 'agente_tool' });
+          return res;
         }
 
         if (name === 'trigger_webhook') {
@@ -22920,6 +23083,308 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         autoHealResizeTimer = setTimeout(() => checkOfficeFiltersLayout(), 250);
       });
 
+      // === Roteamento Híbrido de Pesquisa Web (Obscura / GitHub Actions) ===
+      const OBSCURA_DELIVERED_KEY = 'dih_agents_obscura_delivered_v1';
+      let webResearchTasks = [];
+      let unsubWebResearch = null;
+      let webResearchListenerSyncId = '';
+
+      function loadDeliveredWebResearchIds() {
+        try {
+          const arr = JSON.parse(localStorage.getItem(OBSCURA_DELIVERED_KEY) || '[]');
+          return new Set(Array.isArray(arr) ? arr.slice(-200) : []);
+        } catch {
+          return new Set();
+        }
+      }
+
+      const deliveredWebResearchIds = loadDeliveredWebResearchIds();
+
+      function saveDeliveredWebResearchIds() {
+        try {
+          localStorage.setItem(OBSCURA_DELIVERED_KEY, JSON.stringify(Array.from(deliveredWebResearchIds).slice(-200)));
+        } catch {}
+      }
+
+      function isValidHttpUrlSimple(raw) {
+        try {
+          const u = new URL(String(raw || '').trim());
+          return u.protocol === 'http:' || u.protocol === 'https:';
+        } catch {
+          return false;
+        }
+      }
+
+      function getWebResearchStatusLabel(status) {
+        if (status === 'concluido') return '✅ Concluído';
+        if (status === 'processando') return '🔄 Processando';
+        if (status === 'erro') return '⚠️ Erro';
+        return '⏳ Pendente';
+      }
+
+      function deliverWebResearchResultToChat(task) {
+        if (!task || !task.id || task.status !== 'concluido' || !task.resumo) return;
+        if (deliveredWebResearchIds.has(task.id)) return;
+
+        deliveredWebResearchIds.add(task.id);
+        saveDeliveredWebResearchIds();
+
+        const resolvedAgent = (task.agentId && agents.find((a) => a.id === task.agentId))
+          ? agents.find((a) => a.id === task.agentId)
+          : (agents.find((a) => a.id === 'dih') || agents[0]);
+        const targetAgentId = resolvedAgent ? resolvedAgent.id : 'dih';
+        const agentName = resolvedAgent ? (resolvedAgent.fullName || resolvedAgent.name || targetAgentId) : 'Dih';
+
+        if (!Array.isArray(histories[targetAgentId])) histories[targetAgentId] = [];
+        const engineLabel = task.engine === 'obscura' ? 'Obscura headless' : (task.engine || 'Obscura');
+        const msgText = [
+          `🔎 **Pesquisa Obscura concluída** (${engineLabel})`,
+          `🔗 **URL:** ${task.url}`,
+          task.prompt ? `🎯 **Objetivo:** ${task.prompt}` : '',
+          '',
+          String(task.resumo || '').trim()
+        ].filter(Boolean).join('\n');
+
+        histories[targetAgentId].push({
+          id: `obscura_msg_${task.id}`,
+          role: 'assistant',
+          text: msgText,
+          ts: Date.now(),
+          agentId: targetAgentId
+        });
+
+        try { saveHistories(targetAgentId); } catch {}
+        try { pushHistoryToCloud(targetAgentId); } catch {}
+
+        if (activeAgentId === targetAgentId || (targetAgentId === 'dih' && activeAgentId === HOME_CHAT_ID)) {
+          try { renderChat(); } catch {}
+        }
+        showToast(`🔎 Pesquisa Obscura concluída! Resumo enviado para ${agentName}.`);
+      }
+
+      function renderObscuraTasksList() {
+        if (!el.obscuraTasksList) return;
+        const list = webResearchTasks.slice(0, 20);
+        if (el.obscuraTasksCount) {
+          el.obscuraTasksCount.textContent = list.length === 1 ? '1 item' : `${list.length} itens`;
+        }
+        el.obscuraTasksList.innerHTML = '';
+        if (list.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'helper-text';
+          empty.style.margin = '0';
+          empty.textContent = syncId
+            ? 'Nenhuma pesquisa enviada ainda. Cole uma URL acima para ler a página com o Obscura.'
+            : 'Ative o Sync ID (Configurações → Sincronização & Drive) para enfileirar pesquisas no Firestore.';
+          el.obscuraTasksList.appendChild(empty);
+          return;
+        }
+
+        list.forEach((task) => {
+          const card = document.createElement('div');
+          card.className = 'obscura-task-card';
+
+          const top = document.createElement('div');
+          top.className = 'obscura-task-top';
+
+          const urlEl = document.createElement('a');
+          urlEl.className = 'obscura-task-url';
+          urlEl.href = isValidHttpUrlSimple(task.url) ? task.url : '#';
+          urlEl.target = '_blank';
+          urlEl.rel = 'noopener noreferrer';
+          urlEl.textContent = task.url || '(sem URL)';
+
+          const badge = document.createElement('span');
+          const st = String(task.status || 'pendente').toLowerCase();
+          badge.className = `obscura-status-badge ${st}`;
+          badge.textContent = getWebResearchStatusLabel(st);
+          top.append(urlEl, badge);
+          card.appendChild(top);
+
+          const ag = agents.find((a) => a.id === task.agentId);
+          const agLabel = ag ? (ag.fullName || ag.name || ag.id) : (task.agentId || 'Dih');
+          const timeStr = task.updatedAt || task.createdAt
+            ? new Date(Number(task.updatedAt || task.createdAt)).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+            : '';
+          const meta = document.createElement('div');
+          meta.className = 'obscura-task-meta';
+          meta.textContent = [
+            `Agente: ${agLabel}`,
+            task.engine ? `Engine: ${task.engine}` : '',
+            timeStr
+          ].filter(Boolean).join(' • ');
+          card.appendChild(meta);
+
+          if (task.prompt) {
+            const pr = document.createElement('div');
+            pr.className = 'obscura-task-meta';
+            pr.style.color = 'var(--text-dim)';
+            pr.textContent = `Objetivo: ${task.prompt}`;
+            card.appendChild(pr);
+          }
+
+          if (task.status === 'concluido' && task.resumo) {
+            const sum = document.createElement('div');
+            sum.className = 'obscura-task-summary';
+            sum.textContent = String(task.resumo).slice(0, 600) + (String(task.resumo).length > 600 ? '...' : '');
+            card.appendChild(sum);
+          } else if (task.status === 'erro' && task.errorMessage) {
+            const errEl = document.createElement('div');
+            errEl.className = 'obscura-task-summary';
+            errEl.style.color = '#f87171';
+            errEl.textContent = String(task.errorMessage);
+            card.appendChild(errEl);
+          }
+
+          el.obscuraTasksList.appendChild(card);
+        });
+      }
+
+      async function enqueueWebResearchTask({ url, prompt = '', agentId = '', origin = 'manual' } = {}) {
+        const cleanUrl = String(url || '').trim();
+        if (!isValidHttpUrlSimple(cleanUrl)) {
+          return { ok: false, error: 'Informe uma URL válida iniciada por http:// ou https://.' };
+        }
+        const resolvedAgentId = agentId
+          ? String(agentId).trim()
+          : (activeAgentId !== HOME_CHAT_ID ? activeAgentId : 'dih');
+        const now = Date.now();
+        const taskId = `research_${now}_${Math.random().toString(36).slice(2, 7)}`;
+        const record = {
+          id: taskId,
+          type: 'web_research',
+          url: cleanUrl,
+          prompt: String(prompt || '').trim(),
+          agentId: resolvedAgentId,
+          origin,
+          status: 'pendente',
+          createdAt: now,
+          updatedAt: now,
+          clientId: 'web-pwa'
+        };
+
+        webResearchTasks = [record, ...webResearchTasks.filter((t) => t.id !== taskId)];
+        renderObscuraTasksList();
+
+        if (!syncId || !initFirebase() || !navigator.onLine) {
+          return {
+            ok: false,
+            error: 'Sincronização Firestore indisponível (verifique o Sync ID e a conexão com a internet).'
+          };
+        }
+
+        try {
+          await db.collection(FIRESTORE_COLLECTION)
+            .doc(syncId)
+            .collection('web_research')
+            .doc(taskId)
+            .set(record, { merge: true });
+          startWebResearchListener();
+          return {
+            ok: true,
+            taskId,
+            status: 'pendente',
+            url: cleanUrl,
+            agentId: resolvedAgentId,
+            workflow: '.github/workflows/web-research.yml',
+            message: 'Tarefa salva em dih_sync/{syncId}/web_research para o Obscura no GitHub Actions.'
+          };
+        } catch (err) {
+          return { ok: false, error: `Falha ao salvar tarefa no Firestore: ${err?.message || err}` };
+        }
+      }
+
+      function startWebResearchListener() {
+        if (!syncId || !initFirebase()) return;
+        if (unsubWebResearch && webResearchListenerSyncId === syncId) return;
+        if (unsubWebResearch) {
+          try { unsubWebResearch(); } catch {}
+          unsubWebResearch = null;
+        }
+        webResearchListenerSyncId = syncId;
+        let initialLoaded = false;
+
+        unsubWebResearch = db.collection(FIRESTORE_COLLECTION)
+          .doc(syncId)
+          .collection('web_research')
+          .limit(30)
+          .onSnapshot(
+            (snap) => {
+              const items = [];
+              snap.forEach((doc) => {
+                const d = doc.data() || {};
+                items.push({ id: doc.id, ...d });
+              });
+              items.sort((a, b) => (Number(b.updatedAt || b.createdAt) || 0) - (Number(a.updatedAt || a.createdAt) || 0));
+              webResearchTasks = items;
+
+              if (!initialLoaded) {
+                // Avoid flooding chat with historical completed tasks on initial page load
+                items.forEach((t) => {
+                  if (t.status === 'concluido') deliveredWebResearchIds.add(t.id);
+                });
+                saveDeliveredWebResearchIds();
+                initialLoaded = true;
+              } else {
+                items.forEach((t) => {
+                  if (t.status === 'concluido' && t.resumo && !deliveredWebResearchIds.has(t.id)) {
+                    deliverWebResearchResultToChat(t);
+                  }
+                });
+              }
+
+              renderObscuraTasksList();
+            },
+            (err) => console.warn('[Obscura Listener] Erro:', err)
+          );
+      }
+
+      if (el.obscuraResearchBtn) {
+        el.obscuraResearchBtn.addEventListener('click', () => {
+          startWebResearchListener();
+          const draft = String(el.messageInput?.value || '').trim();
+          const urlMatch = draft.match(/https?:\/\/[^\s"'<>]+/i);
+          if (urlMatch && el.obscuraUrlInput && !el.obscuraUrlInput.value.trim()) {
+            el.obscuraUrlInput.value = urlMatch[0];
+          }
+          renderObscuraTasksList();
+          openModal('obscuraResearchModal');
+          if (el.obscuraUrlInput) el.obscuraUrlInput.focus();
+        });
+      }
+
+      if (el.obscuraSubmitBtn) {
+        el.obscuraSubmitBtn.addEventListener('click', async () => {
+          const url = String(el.obscuraUrlInput?.value || '').trim();
+          const prompt = String(el.obscuraPromptInput?.value || '').trim();
+          if (!isValidHttpUrlSimple(url)) {
+            showToast('Informe uma URL válida (http:// ou https://).');
+            return;
+          }
+          el.obscuraSubmitBtn.disabled = true;
+          const prevLabel = el.obscuraSubmitBtn.textContent;
+          el.obscuraSubmitBtn.textContent = 'Enviando...';
+          try {
+            const res = await enqueueWebResearchTask({
+              url,
+              prompt,
+              agentId: activeAgentId !== HOME_CHAT_ID ? activeAgentId : 'dih',
+              origin: 'manual'
+            });
+            if (res.ok) {
+              if (el.obscuraUrlInput) el.obscuraUrlInput.value = '';
+              if (el.obscuraPromptInput) el.obscuraPromptInput.value = '';
+              showToast('🔎 Tarefa enviada para o Obscura (GitHub Actions)! O resumo aparecerá no chat.');
+            } else {
+              showToast(res.error || 'Erro ao enfileirar pesquisa.');
+            }
+          } finally {
+            el.obscuraSubmitBtn.disabled = false;
+            el.obscuraSubmitBtn.textContent = prevLabel;
+          }
+        });
+      }
+
       // Initialize app
       loadState();
       updateApiIndicators();
@@ -22929,6 +23394,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       updateOfficeCount();
       updateIdeasCount();
       startRootPurchasesListener();
+      startWebResearchListener();
       if (isLoggedIn) {
         completeLogin();
       } else {
