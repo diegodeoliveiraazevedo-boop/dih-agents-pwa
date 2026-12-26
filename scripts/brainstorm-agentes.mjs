@@ -1,5 +1,7 @@
 // Autonomous agent brainstorming runner for Dih Agents PWA.
-// Uses native Node 20 fetch against Firestore REST API v1 and Gemini API (gemini-2.5-flash).
+// Uses firebase-admin (authenticated via FIREBASE_SERVICE_ACCOUNT) and Gemini API (gemini-2.5-flash).
+
+import admin from 'firebase-admin';
 
 const COLLECTION = 'dih_sync';
 const DAILY_GLOBAL_LIMIT = 5;
@@ -23,6 +25,24 @@ function getEnv(name, required = true) {
   return val;
 }
 
+function initAdmin(projectIdOverride = '') {
+  const rawSa = getEnv('FIREBASE_SERVICE_ACCOUNT', true);
+  let serviceAccount;
+  try {
+    serviceAccount = JSON.parse(rawSa);
+  } catch {
+    throw new Error('FIREBASE_SERVICE_ACCOUNT não é um JSON válido.');
+  }
+
+  if (!admin.apps.length) {
+    admin.initializeApp({
+      credential: admin.credential.cert(serviceAccount),
+      ...(projectIdOverride ? { projectId: projectIdOverride } : {})
+    });
+  }
+  return admin.firestore();
+}
+
 function getTodayDateKey() {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Sao_Paulo',
@@ -30,62 +50,6 @@ function getTodayDateKey() {
     month: '2-digit',
     day: '2-digit'
   }).format(new Date());
-}
-
-function toFirestoreValue(val) {
-  if (val === null || val === undefined) return { nullValue: null };
-  if (typeof val === 'boolean') return { booleanValue: val };
-  if (typeof val === 'number') {
-    return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
-  }
-  if (typeof val === 'string') return { stringValue: val };
-  if (Array.isArray(val)) {
-    return { arrayValue: { values: val.map(toFirestoreValue) } };
-  }
-  if (typeof val === 'object') {
-    const fields = {};
-    for (const [k, v] of Object.entries(val)) {
-      if (v !== undefined) fields[k] = toFirestoreValue(v);
-    }
-    return { mapValue: { fields } };
-  }
-  return { stringValue: String(val) };
-}
-
-function fromFirestoreValue(v) {
-  if (!v || typeof v !== 'object') return null;
-  if ('stringValue' in v) return v.stringValue;
-  if ('integerValue' in v) return Number(v.integerValue);
-  if ('doubleValue' in v) return Number(v.doubleValue);
-  if ('booleanValue' in v) return Boolean(v.booleanValue);
-  if ('nullValue' in v) return null;
-  if ('arrayValue' in v) {
-    return (v.arrayValue?.values || []).map(fromFirestoreValue);
-  }
-  if ('mapValue' in v) {
-    const out = {};
-    for (const [k, inner] of Object.entries(v.mapValue?.fields || {})) {
-      out[k] = fromFirestoreValue(inner);
-    }
-    return out;
-  }
-  return null;
-}
-
-function fromFirestoreDoc(doc) {
-  const fields = doc?.fields || {};
-  const obj = {};
-  for (const [k, v] of Object.entries(fields)) {
-    obj[k] = fromFirestoreValue(v);
-  }
-  const parts = String(doc?.name || '').split('/');
-  obj._docId = parts[parts.length - 1] || '';
-  return obj;
-}
-
-function firestoreUrl(projectId, path, apiKey) {
-  const base = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${path}`;
-  return apiKey ? `${base}?key=${encodeURIComponent(apiKey)}` : base;
 }
 
 function normalizeAuthorKey(author) {
@@ -125,57 +89,26 @@ function tsToDateKey(ts) {
   }).format(d);
 }
 
-async function listIdeasFromFirestore(projectId, apiKey, syncId) {
-  const url = `${firestoreUrl(projectId, `${COLLECTION}/${encodeURIComponent(syncId)}/ideas`, apiKey)}${apiKey ? '&' : '?'}pageSize=100`;
-  const res = await fetch(url);
-  if (!res.ok) {
-    if (res.status === 404) return [];
-    const errText = await res.text().catch(() => '');
-    throw new Error(`Falha ao ler ideias do Firestore (${res.status}): ${errText.slice(0, 240)}`);
-  }
-  const data = await res.json();
-  return (data.documents || []).map(fromFirestoreDoc);
+async function listIdeasFromFirestore(db, syncId) {
+  const snap = await db.collection(COLLECTION).doc(syncId).collection('ideas').limit(100).get();
+  if (snap.empty) return [];
+  return snap.docs.map((doc) => ({ _docId: doc.id, ...(doc.data() || {}) }));
 }
 
-async function readQuotaDoc(projectId, apiKey, syncId) {
-  const url = firestoreUrl(projectId, `${COLLECTION}/${encodeURIComponent(syncId)}/usage/idea_quotas`, apiKey);
-  const res = await fetch(url);
-  if (!res.ok) return null;
-  const doc = await res.json();
-  return fromFirestoreDoc(doc);
+async function readQuotaDoc(db, syncId) {
+  const snap = await db.collection(COLLECTION).doc(syncId).collection('usage').doc('idea_quotas').get();
+  return snap.exists ? (snap.data() || null) : null;
 }
 
-async function saveIdeaToFirestore(projectId, apiKey, syncId, ideaId, record) {
-  const url = firestoreUrl(projectId, `${COLLECTION}/${encodeURIComponent(syncId)}/ideas/${encodeURIComponent(ideaId)}`, apiKey);
-  const fields = {};
-  for (const [k, v] of Object.entries(record)) {
-    if (v !== undefined) fields[k] = toFirestoreValue(v);
-  }
-  const res = await fetch(url, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fields })
-  });
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    throw new Error(`Falha ao salvar ideia no Firestore (${res.status}): ${errText.slice(0, 240)}`);
-  }
+async function saveIdeaToFirestore(db, syncId, ideaId, record) {
+  await db.collection(COLLECTION).doc(syncId).collection('ideas').doc(ideaId).set(record, { merge: true });
 }
 
-async function saveQuotaToFirestore(projectId, apiKey, syncId, quotaRecord) {
-  const url = firestoreUrl(projectId, `${COLLECTION}/${encodeURIComponent(syncId)}/usage/idea_quotas`, apiKey);
-  const fields = {};
-  for (const [k, v] of Object.entries(quotaRecord)) {
-    if (v !== undefined) fields[k] = toFirestoreValue(v);
-  }
-  const res = await fetch(url, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fields })
-  });
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    console.warn(`Aviso: não foi possível atualizar idea_quotas (${res.status}): ${errText.slice(0, 200)}`);
+async function saveQuotaToFirestore(db, syncId, quotaRecord) {
+  try {
+    await db.collection(COLLECTION).doc(syncId).collection('usage').doc('idea_quotas').set(quotaRecord, { merge: true });
+  } catch (err) {
+    console.warn(`Aviso: não foi possível atualizar idea_quotas: ${err?.message || err}`);
   }
 }
 
@@ -249,13 +182,14 @@ async function generateBrainstormIdea(geminiApiKey, existingTitles) {
 
 async function main() {
   const geminiApiKey = getEnv('GEMINI_API_KEY', true);
-  const projectId = getEnv('FIREBASE_PROJECT_ID', true);
-  const firebaseApiKey = getEnv('FIREBASE_API_KEY', false);
+  const projectId = getEnv('FIREBASE_PROJECT_ID', false);
+  const db = initAdmin(projectId);
+  const resolvedProjectId = projectId || admin.app().options?.projectId || admin.app().options?.credential?.projectId || 'firebase';
   const today = getTodayDateKey();
 
-  console.log(`[Brainstorm] Data (America/Sao_Paulo): ${today} | Projeto: ${projectId} | Workspace: ${DEFAULT_SYNC_ID}`);
+  console.log(`[Brainstorm] Data (America/Sao_Paulo): ${today} | Projeto: ${resolvedProjectId} | Workspace: ${DEFAULT_SYNC_ID}`);
 
-  const existingIdeas = await listIdeasFromFirestore(projectId, firebaseApiKey, DEFAULT_SYNC_ID);
+  const existingIdeas = await listIdeasFromFirestore(db, DEFAULT_SYNC_ID);
   const existingTitles = existingIdeas
     .map((i) => String(i.title || i.titulo || '').trim())
     .filter(Boolean);
@@ -266,7 +200,7 @@ async function main() {
     return isAuto && tsToDateKey(i.createdAt) === today;
   }).length;
 
-  const remoteQuota = await readQuotaDoc(projectId, firebaseApiKey, DEFAULT_SYNC_ID);
+  const remoteQuota = await readQuotaDoc(db, DEFAULT_SYNC_ID);
   const quotaDateMatches = remoteQuota && remoteQuota.date === today;
   const quotaTotal = quotaDateMatches ? Math.max(0, Number(remoteQuota.totalAgentesHoje) || 0) : 0;
   const currentTotalToday = Math.max(autoCountFromIdeas, quotaTotal);
@@ -343,7 +277,7 @@ async function main() {
     updatedAt: now
   };
 
-  await saveIdeaToFirestore(projectId, firebaseApiKey, DEFAULT_SYNC_ID, ideaId, record);
+  await saveIdeaToFirestore(db, DEFAULT_SYNC_ID, ideaId, record);
 
   const nextByAuthor = quotaDateMatches && remoteQuota?.byAuthor && typeof remoteQuota.byAuthor === 'object'
     ? { ...remoteQuota.byAuthor }
@@ -351,7 +285,7 @@ async function main() {
   const authorKey = normalizeAuthorKey(autor);
   nextByAuthor[authorKey] = (Number(nextByAuthor[authorKey]) || 0) + 1;
 
-  await saveQuotaToFirestore(projectId, firebaseApiKey, DEFAULT_SYNC_ID, {
+  await saveQuotaToFirestore(db, DEFAULT_SYNC_ID, {
     date: today,
     byAuthor: nextByAuthor,
     totalAgentesHoje: currentTotalToday + 1,
