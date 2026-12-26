@@ -10905,66 +10905,110 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       }
 
       function getDefaultAvatarUrl(agent) {
-        const seed = (agent && (agent.name || agent.fullName || agent.id)) || 'Dih';
-        return `https://api.dicebear.com/9.x/personas/svg?seed=${encodeURIComponent(String(seed).trim() || 'Dih')}&backgroundColor=1e1b4b,312e81,0f172a`;
+        try {
+          const rawSeed = agent && (agent.name || agent.fullName || agent.id);
+          const seed = String(rawSeed || 'Dih').trim() || 'Dih';
+          return `https://api.dicebear.com/9.x/personas/svg?seed=${encodeURIComponent(seed)}&backgroundColor=1e1b4b,312e81,0f172a`;
+        } catch {
+          return 'https://api.dicebear.com/9.x/personas/svg?seed=Dih&backgroundColor=1e1b4b,312e81,0f172a';
+        }
       }
 
       function generateDiceBearAvatar(seed) {
-        const cleanSeed = String(seed || 'Dih Agents').trim() || 'Dih Agents';
-        return `https://api.dicebear.com/9.x/personas/svg?seed=${encodeURIComponent(cleanSeed)}&backgroundColor=1e1b4b,312e81,0f172a`;
+        try {
+          const cleanSeed = String(seed || 'Dih Agents').trim() || 'Dih Agents';
+          return `https://api.dicebear.com/9.x/personas/svg?seed=${encodeURIComponent(cleanSeed)}&backgroundColor=1e1b4b,312e81,0f172a`;
+        } catch {
+          return 'https://api.dicebear.com/9.x/personas/svg?seed=Dih&backgroundColor=1e1b4b,312e81,0f172a';
+        }
       }
 
       function getAgentAvatarUrl(agent) {
-        if (agent && isValidAvatarUrl(agent.avatarUrl)) {
-          return agent.avatarUrl.trim();
+        try {
+          if (agent && isValidAvatarUrl(agent.avatarUrl)) {
+            return agent.avatarUrl.trim();
+          }
+          return getDefaultAvatarUrl(agent);
+        } catch {
+          return 'https://api.dicebear.com/9.x/personas/svg?seed=Dih&backgroundColor=1e1b4b,312e81,0f172a';
         }
-        return getDefaultAvatarUrl(agent);
       }
 
       function updateAvatarStateClasses() {
-        const activeIdForState = activeAgentId === HOME_CHAT_ID ? 'dih' : activeAgentId;
-        if (el.headerAvatar) {
-          const activeAgent = getAgent(activeIdForState);
-          const color = (activeAgent && activeAgent.color) || theme.accent || '#7c5cff';
-          el.headerAvatar.style.setProperty('--avatar-state-color', color);
-          const isThinking = isAgentPending(activeIdForState) || (activeAgentId === HOME_CHAT_ID && pendingRequests.has(HOME_CHAT_ID));
-          const isSpeaking = Boolean(speakingMessageId) && (!speakingAgentId || speakingAgentId === activeIdForState);
-          el.headerAvatar.classList.toggle('is-speaking', isSpeaking);
-          el.headerAvatar.classList.toggle('is-thinking', !isSpeaking && isThinking);
+        try {
+          if (typeof activeAgentId === 'undefined' || typeof HOME_CHAT_ID === 'undefined') return;
+          const activeIdForState = activeAgentId === HOME_CHAT_ID ? 'dih' : activeAgentId;
+          const hasPendingMap = typeof pendingRequests !== 'undefined' && pendingRequests instanceof Map;
+          const safeIsPending = (id) => {
+            try {
+              return typeof isAgentPending === 'function' ? isAgentPending(id) : (hasPendingMap && pendingRequests.has(id));
+            } catch {
+              return false;
+            }
+          };
+          const safeColor = (ag) => {
+            try {
+              return (ag && ag.color) || (typeof theme !== 'undefined' && theme && theme.accent) || '#7c5cff';
+            } catch {
+              return '#7c5cff';
+            }
+          };
+
+          if (typeof el !== 'undefined' && el && el.headerAvatar) {
+            const activeAgent = typeof getAgent === 'function' ? getAgent(activeIdForState) : null;
+            const color = safeColor(activeAgent);
+            el.headerAvatar.style.setProperty('--avatar-state-color', color);
+            const isThinking = safeIsPending(activeIdForState) || (activeAgentId === HOME_CHAT_ID && hasPendingMap && pendingRequests.has(HOME_CHAT_ID));
+            const isSpeaking = Boolean(typeof speakingMessageId !== 'undefined' && speakingMessageId) && (typeof speakingAgentId === 'undefined' || !speakingAgentId || speakingAgentId === activeIdForState);
+            el.headerAvatar.classList.toggle('is-speaking', isSpeaking);
+            el.headerAvatar.classList.toggle('is-thinking', !isSpeaking && isThinking);
+          }
+
+          document.querySelectorAll('.sidebar-agent-avatar[data-avatar-agent-id]').forEach((node) => {
+            const aid = node.getAttribute('data-avatar-agent-id');
+            if (!aid) return;
+            const ag = typeof getAgent === 'function' ? getAgent(aid) : null;
+            const color = safeColor(ag);
+            node.style.setProperty('--avatar-state-color', color);
+            const isThinking = safeIsPending(aid);
+            const isSpeaking = Boolean(typeof speakingMessageId !== 'undefined' && speakingMessageId) && (typeof speakingAgentId !== 'undefined' && speakingAgentId === aid);
+            node.classList.toggle('is-speaking', isSpeaking);
+            node.classList.toggle('is-thinking', !isSpeaking && isThinking);
+          });
+        } catch (err) {
+          console.warn('[Dih Agents] Falha ao atualizar estado visual do avatar:', err);
         }
-        document.querySelectorAll('.sidebar-agent-avatar[data-avatar-agent-id]').forEach((node) => {
-          const aid = node.getAttribute('data-avatar-agent-id');
-          if (!aid) return;
-          const ag = getAgent(aid);
-          const color = (ag && ag.color) || theme.accent || '#7c5cff';
-          node.style.setProperty('--avatar-state-color', color);
-          const isThinking = isAgentPending(aid);
-          const isSpeaking = Boolean(speakingMessageId) && speakingAgentId === aid;
-          node.classList.toggle('is-speaking', isSpeaking);
-          node.classList.toggle('is-thinking', !isSpeaking && isThinking);
-        });
       }
 
       function renderAvatarInto(container, agent, borderColor = null) {
         if (!container) return;
-        const displayName = getAgentDisplayTitle(agent);
-        const initial = displayName.trim().charAt(0).toUpperCase() || 'D';
+        const displayName = (() => {
+          try { return getAgentDisplayTitle(agent); } catch { return 'Dih'; }
+        })();
+        const initial = String(displayName || 'D').trim().charAt(0).toUpperCase() || 'D';
         const color = borderColor || (agent && agent.color) || '#7c5cff';
-        const url = getAgentAvatarUrl(agent);
 
-        container.innerHTML = '';
-        container.style.borderColor = color;
-        container.style.background = `linear-gradient(135deg, ${color}, color-mix(in srgb, ${color} 68%, #000))`;
-
-        const img = document.createElement('img');
-        img.src = url;
-        img.alt = displayName;
-        img.loading = 'lazy';
-        img.onerror = () => {
+        try {
+          const url = getAgentAvatarUrl(agent);
           container.innerHTML = '';
+          container.style.borderColor = color;
+          container.style.background = `linear-gradient(135deg, ${color}, color-mix(in srgb, ${color} 68%, #000))`;
+
+          const img = document.createElement('img');
+          img.src = url;
+          img.alt = displayName;
+          img.loading = 'lazy';
+          img.onerror = () => {
+            container.innerHTML = '';
+            container.textContent = initial;
+          };
+          container.appendChild(img);
+        } catch (err) {
+          console.warn('[Dih Agents] Fallback de avatar para inicial:', err);
+          container.innerHTML = '';
+          container.style.borderColor = color;
           container.textContent = initial;
-        };
-        container.appendChild(img);
+        }
       }
 
       function resizeAvatarUpload(file, maxSize = 256, quality = 0.78) {
@@ -14093,80 +14137,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           abortedByUser: false
         };
         pendingRequests.set(requestKey, pendingEntry);
-        updateAvatarStateClasses();
-
-        el.messageInput.value = '';
-        autoResize();
-        clearPendingAttachments();
-        updateSendButton();
-
-        // Upload originals losslessly to Google Drive if connected
-        const driveConnectedNow = isDriveTokenValid();
-        if (attachmentsToSend.length > 0) {
-          if (driveConnectedNow) {
-            for (let i = 0; i < attachmentsToSend.length; i++) {
-              const att = attachmentsToSend[i];
-              if (!att.rawFile) continue;
-              setPendingLabel(requestKey, `Enviando "${att.name}" ao Google Drive (${i + 1}/${attachmentsToSend.length})...`);
-              try {
-                const uploaded = await uploadFileToDrive(att.rawFile, att.mimeType);
-                att.driveFileId = uploaded.driveFileId;
-                att.driveWebViewLink = uploaded.driveWebViewLink;
-                att.driveDownloadLink = uploaded.driveDownloadLink;
-              } catch (err) {
-                console.warn('Erro no upload para o Google Drive:', err);
-                showToast(`Falha ao salvar "${att.name}" no Drive: ${err.message || 'erro'}`);
-              }
-            }
-            if (activeAgentId === requestKey) removeTyping();
-          } else if (!driveTokenWarned) {
-            driveTokenWarned = true;
-            showToast(driveAccessToken
-              ? 'Sessão do Google Drive expirada — original não salvo no Drive.'
-              : 'Google Drive desconectado — original não salvo no Drive.');
-          }
-        }
-
-        // Save metadata + Drive links + compressed JPEG thumbnail (max 480px, q=0.7) only — never raw full Base64
-        const attachmentsMeta = attachmentsToSend.map((a) => {
-          const meta = {
-            name: a.name,
-            mimeType: a.mimeType,
-            kind: a.kind,
-            size: a.size
-          };
-          if (a.driveFileId) meta.driveFileId = a.driveFileId;
-          if (a.driveWebViewLink) meta.driveWebViewLink = a.driveWebViewLink;
-          if (a.driveDownloadLink) meta.driveDownloadLink = a.driveDownloadLink;
-          if (a.kind === 'image' && a.thumbDataUrl) {
-            meta.thumb = a.thumbDataUrl;
-          }
-          return meta;
-        });
-
-        const currentUserParts = buildTurnParts(text, attachmentsToSend);
-        const detectedYouTubeUrls = extractYouTubeUrls(text);
-        const ytNeedsGeminiWarning = detectedYouTubeUrls.length > 0 && activeProvider !== 'gemini';
-
-        const userMsg = { role: 'user', text, ts: Date.now() };
-        if (ytNeedsGeminiWarning) {
-          userMsg.ytRequiresGeminiNotice = true;
-          showToast('ℹ️ Análise direta de links do YouTube requer o provedor Google Gemini.');
-        }
-        if (attachmentsMeta.length > 0) {
-          userMsg.attachments = attachmentsMeta;
-        }
-        history.push(userMsg);
-        if (!isHomeChat) saveHistories(targetAgentId);
-        renderAgentsBar();
-        if (activeAgentId === requestKey) renderChat();
-
-        setPendingLabel(
-          requestKey,
-          detectedYouTubeUrls.length > 0 && activeProvider === 'gemini'
-            ? '▶️ Analisando vídeo do YouTube...'
-            : (isDirector ? 'Dih pensando...' : `${currentAgent.name} pensando...`)
-        );
 
         const appendReplyToTargetHistory = (msgObj) => {
           if (isHomeChat && activeAgentId !== HOME_CHAT_ID) {
@@ -14178,6 +14148,95 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         };
 
         try {
+          try { updateAvatarStateClasses(); } catch (avErr) { console.warn('[Dih Agents] Erro ao animar avatar:', avErr); }
+
+          el.messageInput.value = '';
+          autoResize();
+          clearPendingAttachments();
+          updateSendButton();
+
+          // Render user message IMMEDIATELY so avatar/Drive/network errors never hide it
+          const detectedYouTubeUrls = (() => {
+            try { return extractYouTubeUrls(text); } catch { return []; }
+          })();
+          const ytNeedsGeminiWarning = detectedYouTubeUrls.length > 0 && activeProvider !== 'gemini';
+          const initialAttachmentsMeta = attachmentsToSend.map((a) => {
+            const meta = {
+              name: a.name,
+              mimeType: a.mimeType,
+              kind: a.kind,
+              size: a.size
+            };
+            if (a.driveFileId) meta.driveFileId = a.driveFileId;
+            if (a.driveWebViewLink) meta.driveWebViewLink = a.driveWebViewLink;
+            if (a.driveDownloadLink) meta.driveDownloadLink = a.driveDownloadLink;
+            if (a.kind === 'image' && a.thumbDataUrl) {
+              meta.thumb = a.thumbDataUrl;
+            }
+            return meta;
+          });
+
+          const userMsg = { role: 'user', text, ts: Date.now() };
+          if (ytNeedsGeminiWarning) {
+            userMsg.ytRequiresGeminiNotice = true;
+            showToast('ℹ️ Análise direta de links do YouTube requer o provedor Google Gemini.');
+          }
+          if (initialAttachmentsMeta.length > 0) {
+            userMsg.attachments = initialAttachmentsMeta;
+          }
+          history.push(userMsg);
+          if (!isHomeChat) {
+            try { saveHistories(targetAgentId); } catch (saveErr) { console.warn('[Dih Agents] Falha ao salvar histórico:', saveErr); }
+          }
+          try { renderAgentsBar(); } catch (barErr) { console.warn('[Dih Agents] Falha ao atualizar barra de agentes:', barErr); }
+          if (activeAgentId === requestKey) {
+            try { renderChat(); } catch (chatErr) { console.error('[Dih Agents] Falha ao renderizar chat:', chatErr); }
+          }
+
+          // Upload originals losslessly to Google Drive if connected (after showing the user bubble)
+          const driveConnectedNow = isDriveTokenValid();
+          if (attachmentsToSend.length > 0) {
+            if (driveConnectedNow) {
+              for (let i = 0; i < attachmentsToSend.length; i++) {
+                const att = attachmentsToSend[i];
+                if (!att.rawFile) continue;
+                setPendingLabel(requestKey, `Enviando "${att.name}" ao Google Drive (${i + 1}/${attachmentsToSend.length})...`);
+                try {
+                  const uploaded = await uploadFileToDrive(att.rawFile, att.mimeType);
+                  att.driveFileId = uploaded.driveFileId;
+                  att.driveWebViewLink = uploaded.driveWebViewLink;
+                  att.driveDownloadLink = uploaded.driveDownloadLink;
+                  if (userMsg.attachments && userMsg.attachments[i]) {
+                    userMsg.attachments[i].driveFileId = uploaded.driveFileId;
+                    userMsg.attachments[i].driveWebViewLink = uploaded.driveWebViewLink;
+                    userMsg.attachments[i].driveDownloadLink = uploaded.driveDownloadLink;
+                  }
+                } catch (err) {
+                  console.warn('Erro no upload para o Google Drive:', err);
+                  showToast(`Falha ao salvar "${att.name}" no Drive: ${err.message || 'erro'}`);
+                }
+              }
+              if (!isHomeChat) {
+                try { saveHistories(targetAgentId); } catch {}
+              }
+              if (activeAgentId === requestKey) removeTyping();
+            } else if (!driveTokenWarned) {
+              driveTokenWarned = true;
+              showToast(driveAccessToken
+                ? 'Sessão do Google Drive expirada — original não salvo no Drive.'
+                : 'Google Drive desconectado — original não salvo no Drive.');
+            }
+          }
+
+          const currentUserParts = buildTurnParts(text, attachmentsToSend);
+
+          setPendingLabel(
+            requestKey,
+            detectedYouTubeUrls.length > 0 && activeProvider === 'gemini'
+              ? '▶️ Analisando vídeo do YouTube...'
+              : (isDirector ? 'Dih pensando...' : `${currentAgent.name} pensando...`)
+          );
+
           const responder = currentAgent;
           const routedFrom = null;
           const routedToId = null;
@@ -14247,38 +14306,46 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             }, responder);
           }
         } catch (err) {
+          console.error('[Dih Agents] Erro em sendMessage:', err);
           const isAbort = pendingEntry.abortedByUser || err?.name === 'AbortError' || controller.signal.aborted;
           if (isAbort) {
             appendReplyToTargetHistory({
               role: 'assistant',
               text: '*(Resposta interrompida)*',
               ts: Date.now(),
-              agentName: currentAgent.name
+              agentName: currentAgent?.name || 'Dih'
             });
           } else {
             appendReplyToTargetHistory({
               role: 'assistant',
-              text: `Erro: ${err.message}`,
+              text: `Erro: ${err?.message || 'Falha ao enviar mensagem.'}`,
               ts: Date.now(),
               error: true,
-              agentName: currentAgent.name
+              agentName: currentAgent?.name || 'Dih'
             });
           }
         } finally {
           if (pendingRequests.get(requestKey) === pendingEntry) {
             pendingRequests.delete(requestKey);
           }
-          if (isHomeChat && activeAgentId === HOME_CHAT_ID) {
-            archiveFreshChatIfNeeded();
-          } else {
-            saveHistories(targetAgentId);
+          try {
+            if (isHomeChat && activeAgentId === HOME_CHAT_ID) {
+              archiveFreshChatIfNeeded();
+            } else {
+              saveHistories(targetAgentId);
+            }
+          } catch (saveErr) {
+            console.warn('[Dih Agents] Falha ao persistir histórico no finally:', saveErr);
           }
-          renderAgentsBar();
+          try { renderAgentsBar(); } catch (barErr) { console.warn('[Dih Agents] Falha ao atualizar sidebar no finally:', barErr); }
           if (activeAgentId === requestKey) {
-            renderChat();
-            syncTypingForActiveAgent();
-            updateSendButton();
-            el.messageInput.focus();
+            try { renderChat(); } catch (chatErr) { console.error('[Dih Agents] Falha ao renderizar chat no finally:', chatErr); }
+            try { syncTypingForActiveAgent(); } catch {}
+          }
+          try { updateSendButton(); } catch {}
+          try { updateAvatarStateClasses(); } catch {}
+          if (activeAgentId === requestKey) {
+            try { el.messageInput.focus(); } catch {}
           }
         }
       }
