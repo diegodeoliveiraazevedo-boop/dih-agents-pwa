@@ -21247,6 +21247,38 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         updateIdeaModalCounter();
       }
 
+      function setIdeaCategorySelectValue(selectEl, rawCategory) {
+        if (!selectEl) return;
+        const raw = String(rawCategory || '').trim() || 'Outro';
+        const norm = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+        // Remove previously injected dynamic option so the list stays clean
+        selectEl.querySelectorAll('option[data-dynamic-category="true"]').forEach((opt) => opt.remove());
+
+        const options = Array.from(selectEl.options);
+        const exact = options.find((o) => norm(o.value) === norm(raw));
+        if (exact) {
+          selectEl.value = exact.value;
+          return;
+        }
+
+        // Add exact Firestore category dynamically so the field is never blank and preserves original value
+        const dynOpt = document.createElement('option');
+        dynOpt.value = raw;
+        dynOpt.textContent = raw;
+        dynOpt.dataset.dynamicCategory = 'true';
+        selectEl.appendChild(dynOpt);
+        selectEl.value = raw;
+
+        if (!selectEl.value) {
+          const rawNorm = norm(raw);
+          const closest = options.find((o) => o.value !== 'Outro' && rawNorm.includes(norm(o.value)))
+            || options.find((o) => o.value === 'Outro')
+            || options[0];
+          if (closest) selectEl.value = closest.value;
+        }
+      }
+
       function openIdeaModal(idea, mode = 'preview') {
         if (!el.ideaEditorModal || !idea) return;
         const normSt = normalizeIdeaStatus(idea.status);
@@ -21254,7 +21286,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         if (el.ideaModalId) el.ideaModalId.value = idea.id || '';
         if (el.ideaEditorModalTitle) el.ideaEditorModalTitle.textContent = idea.title ? `💡 ${idea.title}` : '💡 Detalhes da Ideia';
         if (el.ideaModalTitleInput) el.ideaModalTitleInput.value = idea.title || '';
-        if (el.ideaModalCategorySelect) el.ideaModalCategorySelect.value = idea.category || 'Outro';
+        setIdeaCategorySelectValue(el.ideaModalCategorySelect, idea.category || idea.categoria || 'Outro');
         if (el.ideaModalPrioritySelect) el.ideaModalPrioritySelect.value = idea.priority || 'Média';
         if (el.ideaModalImpactSelect) el.ideaModalImpactSelect.value = normImp;
         if (el.ideaModalStatusSelect) el.ideaModalStatusSelect.value = normSt;
