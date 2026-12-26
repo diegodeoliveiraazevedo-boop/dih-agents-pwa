@@ -10071,7 +10071,28 @@
         });
       }
 
+      let currentTtsAudio = null;
+      let currentTtsObjectUrl = null;
+      let currentTtsAbort = null;
+
       function stopSpeaking() {
+        if (currentTtsAbort) {
+          try { currentTtsAbort.abort(); } catch {}
+          currentTtsAbort = null;
+        }
+        if (currentTtsAudio) {
+          try {
+            currentTtsAudio.onended = null;
+            currentTtsAudio.onerror = null;
+            currentTtsAudio.pause();
+            currentTtsAudio.src = '';
+          } catch {}
+          currentTtsAudio = null;
+        }
+        if (currentTtsObjectUrl) {
+          try { URL.revokeObjectURL(currentTtsObjectUrl); } catch {}
+          currentTtsObjectUrl = null;
+        }
         if (window.speechSynthesis) {
           window.speechSynthesis.cancel();
         }
@@ -10079,15 +10100,11 @@
         updateSpeakButtons();
       }
 
-      function speakText(rawText, msgKey = null, onEnd = null) {
+      function speakWithBrowserSynthesis(cleaned, msgKey = null, onEnd = null) {
         if (!window.speechSynthesis) {
           showToast('Leitura em voz alta não suportada neste navegador.');
-          if (onEnd) onEnd();
-          return;
-        }
-        stopSpeaking();
-        const cleaned = cleanTextForSpeech(rawText);
-        if (!cleaned) {
+          speakingMessageId = null;
+          updateSpeakButtons();
           if (onEnd) onEnd();
           return;
         }
@@ -10112,6 +10129,93 @@
           if (onEnd) onEnd();
         };
         window.speechSynthesis.speak(utter);
+      }
+
+      async function speakText(rawText, msgKey = null, onEnd = null) {
+        stopSpeaking();
+        const cleaned = cleanTextForSpeech(rawText);
+        if (!cleaned) {
+          if (onEnd) onEnd();
+          return;
+        }
+
+        // Local provider (LM Studio / OpenAI-compatible local): try /audio/speech (Phonon / Harper)
+        if (activeProvider === 'custom') {
+          const apiBase = cleanBaseUrl(baseUrl || PROVIDER_META.custom.baseUrl || '');
+          if (apiBase) {
+            const abortController = new AbortController();
+            currentTtsAbort = abortController;
+            speakingMessageId = msgKey;
+            updateSpeakButtons();
+
+            try {
+              const headers = { 'Content-Type': 'application/json' };
+              if (apiKey && apiKey.trim()) {
+                headers.Authorization = `Bearer ${apiKey.trim()}`;
+              }
+
+              const res = await fetch(`${apiBase}/audio/speech`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                  model: 'phonon',
+                  input: cleaned,
+                  voice: 'Harper',
+                  speed: 1
+                }),
+                signal: abortController.signal
+              });
+
+              if (abortController.signal.aborted) return;
+
+              if (res.ok) {
+                const blob = await res.blob();
+                if (abortController.signal.aborted) return;
+                if (blob && blob.size > 0) {
+                  currentTtsAbort = null;
+                  const objectUrl = URL.createObjectURL(blob);
+                  currentTtsObjectUrl = objectUrl;
+                  const audio = new Audio(objectUrl);
+                  currentTtsAudio = audio;
+
+                  const cleanupAudio = () => {
+                    if (currentTtsAudio === audio) currentTtsAudio = null;
+                    if (currentTtsObjectUrl === objectUrl) {
+                      try { URL.revokeObjectURL(objectUrl); } catch {}
+                      currentTtsObjectUrl = null;
+                    }
+                  };
+
+                  audio.onended = () => {
+                    cleanupAudio();
+                    speakingMessageId = null;
+                    updateSpeakButtons();
+                    if (onEnd) onEnd();
+                  };
+                  audio.onerror = () => {
+                    cleanupAudio();
+                    if (speakingMessageId === msgKey) {
+                      speakWithBrowserSynthesis(cleaned, msgKey, onEnd);
+                    }
+                  };
+
+                  await audio.play();
+                  return;
+                }
+              } else {
+                console.warn(`[Dih Agents] TTS local indisponível (${res.status}). Usando fallback pt-BR.`);
+              }
+            } catch (err) {
+              if (abortController.signal.aborted) return;
+              console.warn('[Dih Agents] Falha no TTS local, usando fallback pt-BR:', err?.message || err);
+            } finally {
+              if (currentTtsAbort === abortController) currentTtsAbort = null;
+            }
+          }
+        }
+
+        // Google Gemini and fallback: native browser speechSynthesis in pt-BR
+        speakWithBrowserSynthesis(cleaned, msgKey, onEnd);
       }
 
       function setVoiceUIState(mode, statusText, captionText = null) {
