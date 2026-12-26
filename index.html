@@ -4395,6 +4395,166 @@
       text-overflow: ellipsis;
     }
 
+    .idea-badge.status-nova {
+      color: #93c5fd;
+      border-color: rgba(147, 197, 253, 0.35);
+      background: rgba(147, 197, 253, 0.1);
+    }
+    .idea-badge.status-em_discussao {
+      color: #c4b5fd;
+      border-color: rgba(196, 181, 253, 0.45);
+      background: rgba(139, 92, 246, 0.14);
+    }
+    .idea-badge.status-aprovada_dih {
+      color: #34d399;
+      border-color: rgba(52, 211, 153, 0.45);
+      background: rgba(52, 211, 153, 0.12);
+    }
+    .idea-badge.status-aguardando_voce {
+      color: #fbbf24;
+      border-color: rgba(251, 191, 36, 0.5);
+      background: rgba(251, 191, 36, 0.14);
+    }
+    .idea-badge.status-rejeitada {
+      color: #f87171;
+      border-color: rgba(248, 113, 113, 0.45);
+      background: rgba(248, 113, 113, 0.12);
+    }
+
+    .idea-badge.impact-baixo {
+      color: #34d399;
+      border-color: rgba(52, 211, 153, 0.35);
+    }
+    .idea-badge.impact-medio {
+      color: #fbbf24;
+      border-color: rgba(251, 191, 36, 0.35);
+    }
+    .idea-badge.impact-alto {
+      color: #f87171;
+      border-color: rgba(248, 113, 113, 0.4);
+    }
+
+    .idea-decision-preview {
+      font-size: 12px;
+      color: var(--text-dim);
+      background: var(--surface-2);
+      border-left: 3px solid var(--accent);
+      border-radius: 6px;
+      padding: 6px 9px;
+      line-height: 1.4;
+    }
+
+    .idea-discussion-section {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .idea-discussion-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .idea-comments-timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .idea-comment-bubble {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .idea-comment-bubble.autor-dih {
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+      background: color-mix(in srgb, var(--accent-soft) 65%, var(--surface-2));
+    }
+
+    .idea-comment-bubble.autor-voce {
+      border-color: rgba(52, 211, 153, 0.45);
+      background: rgba(52, 211, 153, 0.08);
+    }
+
+    .idea-comment-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+    }
+
+    .idea-comment-author {
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .idea-comment-date {
+      color: var(--text-dim);
+      font-size: 10.5px;
+    }
+
+    .idea-comment-text {
+      font-size: 12.5px;
+      color: var(--text);
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+
+    .idea-approval-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .idea-approval-btn {
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .idea-approval-btn:hover { transform: translateY(-1px); }
+    .idea-approval-btn.approve {
+      background: rgba(52, 211, 153, 0.18);
+      border-color: rgba(52, 211, 153, 0.55);
+      color: #34d399;
+    }
+    .idea-approval-btn.reject {
+      background: rgba(248, 113, 113, 0.16);
+      border-color: rgba(248, 113, 113, 0.5);
+      color: #f87171;
+    }
+    .idea-approval-status {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-dim);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
     .idea-action-btn.dih-send {
       border-color: rgba(124, 92, 255, 0.35);
       color: var(--accent);
@@ -7298,15 +7458,21 @@
               <option value="Média" selected>Prioridade: Média</option>
               <option value="Baixa">Prioridade: Baixa</option>
             </select>
+            <select id="ideaImpactSelect" aria-label="Impacto">
+              <option value="baixo">Impacto: Baixo</option>
+              <option value="medio" selected>Impacto: Médio</option>
+              <option value="alto">Impacto: Alto</option>
+            </select>
             <select id="ideaStatusSelect" aria-label="Status">
-              <option value="Nova" selected>Status: Nova</option>
-              <option value="Em andamento">Status: Em andamento</option>
-              <option value="Concluída">Status: Concluída</option>
-              <option value="Arquivada">Status: Arquivada</option>
+              <option value="nova" selected>Status: Nova</option>
+              <option value="em_discussao">Status: Em discussão</option>
+              <option value="aprovada_dih">Status: Aprovada pelo Dih</option>
+              <option value="aguardando_voce">Status: Aguardando você</option>
+              <option value="rejeitada">Status: Rejeitada</option>
             </select>
           </div>
           <div class="idea-form-actions">
-            <span class="idea-form-hint" id="ideaFormModeHint">Suporta Markdown e [[Nome da Ideia]]. Data e hora salvas automaticamente.</span>
+            <span class="idea-form-hint" id="ideaFormModeHint">Suporta Markdown e [[Nome da Ideia]]. Ao salvar, inicia a Reunião Rápida automaticamente.</span>
             <div style="display:flex; gap:8px;">
               <button type="button" class="btn btn-sm" id="cancelIdeaEditBtn" style="display:none; padding:8px 12px;">Cancelar</button>
               <button type="submit" class="btn btn-primary btn-sm" id="saveIdeaBtn" style="padding:8px 14px;">+ Salvar ideia</button>
@@ -7329,8 +7495,11 @@
           <select id="ideasStatusFilter" aria-label="Filtrar por status">
             <option value="Ativas" selected>Status: Ativas</option>
             <option value="Todas">Status: Todas</option>
-            <option value="Nova">Nova</option>
-            <option value="Em andamento">Em andamento</option>
+            <option value="nova">Nova</option>
+            <option value="em_discussao">Em discussão</option>
+            <option value="aguardando_voce">Aguardando você</option>
+            <option value="aprovada_dih">Aprovada pelo Dih</option>
+            <option value="rejeitada">Rejeitada</option>
             <option value="Concluída">Concluída</option>
             <option value="Arquivada">Arquivada</option>
           </select>
@@ -8443,9 +8612,17 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             <option value="Média">Prioridade: Média</option>
             <option value="Baixa">Prioridade: Baixa</option>
           </select>
+          <select id="ideaModalImpactSelect" aria-label="Impacto">
+            <option value="baixo">Impacto: Baixo</option>
+            <option value="medio">Impacto: Médio</option>
+            <option value="alto">Impacto: Alto</option>
+          </select>
           <select id="ideaModalStatusSelect" aria-label="Status">
-            <option value="Nova">Status: Nova</option>
-            <option value="Em andamento">Status: Em andamento</option>
+            <option value="nova">Status: Nova</option>
+            <option value="em_discussao">Status: Em discussão</option>
+            <option value="aprovada_dih">Status: Aprovada pelo Dih</option>
+            <option value="aguardando_voce">Status: Aguardando você</option>
+            <option value="rejeitada">Status: Rejeitada</option>
             <option value="Concluída">Status: Concluída</option>
             <option value="Arquivada">Status: Arquivada</option>
           </select>
@@ -8462,6 +8639,19 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
         <textarea id="ideaModalTextInput" class="idea-modal-textarea" placeholder="Escreva em Markdown... (# título, **negrito**, *itálico*, - lista, ```código```, [link](https://...), [[Nome da Ideia]])"></textarea>
         <div id="ideaModalPreview" class="idea-modal-preview idea-md" style="display:none;"></div>
+
+        <div class="idea-discussion-section" id="ideaModalDiscussionSection">
+          <div class="idea-discussion-header">
+            <span>💬 Discussão da equipe (Reunião Rápida)</span>
+            <button type="button" class="btn btn-sm" id="ideaModalDiscussBtn">🤝 Discutir com a equipe</button>
+          </div>
+          <div id="ideaModalDecisionBox" class="idea-decision-preview" style="display:none;"></div>
+          <div id="ideaModalApprovalBar" class="idea-approval-bar" style="display:none;">
+            <button type="button" class="idea-approval-btn approve" id="ideaModalApproveBtn">✅ Aprovar</button>
+            <button type="button" class="idea-approval-btn reject" id="ideaModalRejectBtn">❌ Recusar</button>
+          </div>
+          <div class="idea-comments-timeline" id="ideaModalCommentsTimeline"></div>
+        </div>
       </div>
       <div class="idea-modal-footer">
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -9754,6 +9944,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         ideaTagsInput: document.getElementById('ideaTagsInput'),
         ideaCategorySelect: document.getElementById('ideaCategorySelect'),
         ideaPrioritySelect: document.getElementById('ideaPrioritySelect'),
+        ideaImpactSelect: document.getElementById('ideaImpactSelect'),
         ideaStatusSelect: document.getElementById('ideaStatusSelect'),
         ideaFormModeHint: document.getElementById('ideaFormModeHint'),
         cancelIdeaEditBtn: document.getElementById('cancelIdeaEditBtn'),
@@ -9772,6 +9963,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         ideaModalTitleInput: document.getElementById('ideaModalTitleInput'),
         ideaModalCategorySelect: document.getElementById('ideaModalCategorySelect'),
         ideaModalPrioritySelect: document.getElementById('ideaModalPrioritySelect'),
+        ideaModalImpactSelect: document.getElementById('ideaModalImpactSelect'),
         ideaModalStatusSelect: document.getElementById('ideaModalStatusSelect'),
         ideaModalTagsInput: document.getElementById('ideaModalTagsInput'),
         ideaModalTabEdit: document.getElementById('ideaModalTabEdit'),
@@ -9779,6 +9971,12 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         ideaModalCounter: document.getElementById('ideaModalCounter'),
         ideaModalTextInput: document.getElementById('ideaModalTextInput'),
         ideaModalPreview: document.getElementById('ideaModalPreview'),
+        ideaModalDiscussBtn: document.getElementById('ideaModalDiscussBtn'),
+        ideaModalDecisionBox: document.getElementById('ideaModalDecisionBox'),
+        ideaModalApprovalBar: document.getElementById('ideaModalApprovalBar'),
+        ideaModalApproveBtn: document.getElementById('ideaModalApproveBtn'),
+        ideaModalRejectBtn: document.getElementById('ideaModalRejectBtn'),
+        ideaModalCommentsTimeline: document.getElementById('ideaModalCommentsTimeline'),
         ideaModalExportBtn: document.getElementById('ideaModalExportBtn'),
         ideaModalSendAgentBtn: document.getElementById('ideaModalSendAgentBtn'),
         ideaModalDeleteBtn: document.getElementById('ideaModalDeleteBtn'),
@@ -10835,7 +11033,20 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                 text: String(d.text || '').trim(),
                 category: String(d.category || 'Outro').trim(),
                 priority: ['Alta', 'Média', 'Baixa'].includes(d.priority) ? d.priority : 'Média',
-                status: ['Nova', 'Em andamento', 'Concluída', 'Arquivada'].includes(d.status) ? d.status : 'Nova',
+                status: (typeof normalizeIdeaStatus === 'function')
+                  ? normalizeIdeaStatus(d.status)
+                  : (['nova', 'em_discussao', 'aprovada_dih', 'aguardando_voce', 'rejeitada', 'Concluída', 'Arquivada'].includes(d.status) ? d.status : 'nova'),
+                impacto: ['baixo', 'medio', 'alto'].includes(String(d.impacto || '').toLowerCase())
+                  ? String(d.impacto).toLowerCase()
+                  : 'medio',
+                comentarios: Array.isArray(d.comentarios)
+                  ? d.comentarios.filter((c) => c && typeof c.texto === 'string' && c.texto.trim()).map((c) => ({
+                      autor: String(c.autor || 'Equipe').trim(),
+                      texto: String(c.texto || '').trim(),
+                      data: c.data || Date.now()
+                    }))
+                  : [],
+                decisaoDih: typeof d.decisaoDih === 'string' ? d.decisaoDih.trim() : '',
                 tags: Array.isArray(d.tags) ? d.tags.map((t) => String(t || '').trim().replace(/^#+/, '').toLowerCase()).filter(Boolean) : [],
                 pinned: Boolean(d.pinned),
                 createdAt: Number(d.createdAt) || Date.now(),
@@ -12217,6 +12428,55 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               fbNote.style.cssText = 'font-size:11px; margin-top:4px; opacity:0.78;';
               fbNote.textContent = `ℹ️ ${msg.fallbackNotice}`;
               row.appendChild(fbNote);
+            }
+
+            if (msg.ideaApproval && msg.ideaApproval.ideaId) {
+              const apBar = document.createElement('div');
+              apBar.className = 'idea-approval-bar';
+              const ideaRefId = msg.ideaApproval.ideaId;
+              const liveIdea = ideas.find((i) => i.id === ideaRefId);
+              const apState = liveIdea
+                ? (liveIdea.status === 'aprovada_dih' ? 'approved' : (liveIdea.status === 'rejeitada' ? 'rejected' : 'pending'))
+                : (msg.ideaApproval.status || 'pending');
+
+              if (apState === 'pending') {
+                const approveBtn = document.createElement('button');
+                approveBtn.type = 'button';
+                approveBtn.className = 'idea-approval-btn approve';
+                approveBtn.textContent = '✅ Aprovar';
+                approveBtn.addEventListener('click', () => {
+                  if (typeof resolveIdeaApproval === 'function') resolveIdeaApproval(ideaRefId, true);
+                });
+
+                const rejectBtn = document.createElement('button');
+                rejectBtn.type = 'button';
+                rejectBtn.className = 'idea-approval-btn reject';
+                rejectBtn.textContent = '❌ Recusar';
+                rejectBtn.addEventListener('click', () => {
+                  if (typeof resolveIdeaApproval === 'function') resolveIdeaApproval(ideaRefId, false);
+                });
+
+                const openBtn = document.createElement('button');
+                openBtn.type = 'button';
+                openBtn.className = 'idea-action-btn';
+                openBtn.textContent = '👁️ Ver ideia';
+                openBtn.addEventListener('click', () => {
+                  if (liveIdea && typeof openIdeaModal === 'function') {
+                    openIdeasView();
+                    openIdeaModal(liveIdea, 'preview');
+                  } else {
+                    openIdeasView();
+                  }
+                });
+
+                apBar.append(approveBtn, rejectBtn, openBtn);
+              } else {
+                const statusBadge = document.createElement('span');
+                statusBadge.className = 'idea-approval-status';
+                statusBadge.textContent = apState === 'approved' ? '✅ Ideia aprovada por você' : '❌ Ideia recusada por você';
+                apBar.appendChild(statusBadge);
+              }
+              row.appendChild(apBar);
             }
 
           }
@@ -20196,11 +20456,319 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         });
       }
 
-      // === Aba Ideias 2.0 (Markdown, Tags, [[Wiki-links]], Modal Amplo, Enviar para Agente, Export .md + Firestore dih_sync) ===
+      // === Aba Ideias 2.0 (Markdown, Tags, [[Wiki-links]], Modal Amplo, Enviar para Agente, Export .md + Reunião Rápida + Firestore dih_sync) ===
       const IDEA_PRIORITY_WEIGHT = { Alta: 0, Média: 1, Baixa: 2 };
+      const IDEA_STATUS_LABELS = {
+        nova: 'Nova',
+        em_discussao: 'Em discussão',
+        aprovada_dih: 'Aprovada pelo Dih',
+        aguardando_voce: 'Aguardando você',
+        rejeitada: 'Rejeitada',
+        Concluída: 'Concluída',
+        Arquivada: 'Arquivada'
+      };
+      const IDEA_IMPACT_LABELS = {
+        baixo: 'Baixo',
+        medio: 'Médio',
+        alto: 'Alto'
+      };
+      const runningIdeaMeetings = new Set();
       let ideasTagFilter = '';
       let pendingIdeaForAgent = null;
       let ideaModalMode = 'edit';
+
+      function normalizeIdeaStatus(raw) {
+        const v = String(raw || '').trim();
+        if (!v) return 'nova';
+        if (['nova', 'em_discussao', 'aprovada_dih', 'aguardando_voce', 'rejeitada', 'Concluída', 'Arquivada'].includes(v)) return v;
+        const low = v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (low === 'nova' || low === 'new') return 'nova';
+        if (low === 'em andamento' || low === 'em discussao' || low === 'em_discussao') return 'em_discussao';
+        if (low === 'aprovada' || low === 'aprovada_dih' || low === 'aprovada pelo dih') return 'aprovada_dih';
+        if (low === 'aguardando' || low === 'aguardando voce' || low === 'aguardando_voce') return 'aguardando_voce';
+        if (low === 'rejeitada' || low === 'recusada') return 'rejeitada';
+        if (low === 'concluida') return 'Concluída';
+        if (low === 'arquivada') return 'Arquivada';
+        return 'nova';
+      }
+
+      function normalizeIdeaImpact(raw) {
+        const low = String(raw || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (low === 'baixo' || low === 'low') return 'baixo';
+        if (low === 'alto' || low === 'high') return 'alto';
+        return 'medio';
+      }
+
+      function formatIdeaCommentDate(ts) {
+        const d = new Date(ts || Date.now());
+        if (Number.isNaN(d.getTime())) return '';
+        return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      }
+
+      function pickSpecialistForIdea(idea) {
+        const activeList = agents.filter((a) => a && a.id !== 'dih' && a.status !== 'paused');
+        const hay = `${idea.category || ''} ${idea.title || ''} ${(idea.tags || []).join(' ')}`
+          .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+        const findByRegex = (re) => activeList.find((a) => {
+          const ah = `${a.id || ''} ${a.name || ''} ${a.fullName || ''} ${a.role || ''} ${a.department || ''}`
+            .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          return re.test(ah);
+        });
+
+        let spec = null;
+        if (/(compra|logist|shopee|entrega|frete|pedido|encomenda)/.test(hay)) {
+          spec = findByRegex(/(larissa|logist|compra|shopee|opera|entrega)/);
+        } else if (/(financ|custo|preco|gasto|orcamento|dinheiro|pagar|compra)/.test(hay)) {
+          spec = findByRegex(/(rafael|financ|custo|orcamento|contabil)/);
+        } else if (/(youtube|marketing|conteudo|video|social|instagram|roteiro|copy)/.test(hay)) {
+          spec = findByRegex(/(camila|matheus|marketing|conteudo|youtube|social|copy)/);
+        } else if (/(rh|equipe|contrat|pessoa|agente)/.test(hay)) {
+          spec = findByRegex(/(beatriz|rh|recursos humanos|equipe)/);
+        } else if (/(app|dev|tech|pwa|codigo|automac|ia|sistema|setup|pc|make|n8n)/.test(hay)) {
+          spec = findByRegex(/(thiago|tiago|dev|tech|setup|codigo|automac|app)/);
+        }
+
+        return spec || activeList[0] || getAgent('dih');
+      }
+
+      function renderIdeaModalDiscussion(idea) {
+        if (!el.ideaModalCommentsTimeline) return;
+        const comments = Array.isArray(idea?.comentarios) ? idea.comentarios : [];
+        const isRunning = Boolean(idea?.id && runningIdeaMeetings.has(idea.id));
+        const st = normalizeIdeaStatus(idea?.status);
+
+        if (el.ideaModalDiscussBtn) {
+          el.ideaModalDiscussBtn.disabled = isRunning;
+          el.ideaModalDiscussBtn.textContent = isRunning ? '⏳ Em reunião...' : '🤝 Discutir com a equipe';
+        }
+
+        if (el.ideaModalDecisionBox) {
+          if (idea?.decisaoDih) {
+            el.ideaModalDecisionBox.style.display = 'block';
+            el.ideaModalDecisionBox.textContent = `👑 Decisão do Dih (${IDEA_IMPACT_LABELS[normalizeIdeaImpact(idea.impacto)] || 'Médio'} impacto): ${idea.decisaoDih}`;
+          } else {
+            el.ideaModalDecisionBox.style.display = 'none';
+            el.ideaModalDecisionBox.textContent = '';
+          }
+        }
+
+        if (el.ideaModalApprovalBar) {
+          el.ideaModalApprovalBar.style.display = st === 'aguardando_voce' ? 'flex' : 'none';
+        }
+
+        el.ideaModalCommentsTimeline.innerHTML = '';
+        if (comments.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'helper-text';
+          empty.textContent = isRunning
+            ? 'Os agentes estão analisando esta ideia...'
+            : 'Nenhum comentário da equipe ainda. Clique em "Discutir com a equipe" para iniciar uma Reunião Rápida.';
+          el.ideaModalCommentsTimeline.appendChild(empty);
+          return;
+        }
+
+        comments.forEach((c) => {
+          const bubble = document.createElement('div');
+          const authorLow = String(c.autor || '').toLowerCase();
+          const roleCls = authorLow.includes('dih') ? ' autor-dih' : (authorLow.includes('você') || authorLow.includes('voce') ? ' autor-voce' : '');
+          bubble.className = `idea-comment-bubble${roleCls}`;
+
+          const head = document.createElement('div');
+          head.className = 'idea-comment-head';
+          const authorEl = document.createElement('span');
+          authorEl.className = 'idea-comment-author';
+          authorEl.textContent = authorLow.includes('dih') ? `👑 ${c.autor}` : (roleCls.includes('voce') ? `🧑 ${c.autor}` : `🤖 ${c.autor}`);
+          const dateEl = document.createElement('span');
+          dateEl.className = 'idea-comment-date';
+          dateEl.textContent = formatIdeaCommentDate(c.data);
+          head.append(authorEl, dateEl);
+
+          const body = document.createElement('div');
+          body.className = 'idea-comment-text';
+          body.textContent = String(c.texto || '');
+
+          bubble.append(head, body);
+          el.ideaModalCommentsTimeline.appendChild(bubble);
+        });
+      }
+
+      async function resolveIdeaApproval(ideaId, approved) {
+        const idx = ideas.findIndex((i) => i.id === ideaId);
+        if (idx < 0) return;
+        const target = ideas[idx];
+        const nextStatus = approved ? 'aprovada_dih' : 'rejeitada';
+        const note = approved ? 'Aprovado por você.' : 'Recusado por você.';
+        const nextComments = [
+          ...(Array.isArray(target.comentarios) ? target.comentarios : []),
+          { autor: 'Você', texto: note, data: Date.now() }
+        ];
+        await upsertIdea({
+          id: target.id,
+          status: nextStatus,
+          comentarios: nextComments
+        });
+
+        // Update matching approval message inside Dih's chat history
+        if (Array.isArray(histories.dih)) {
+          let changed = false;
+          histories.dih.forEach((m) => {
+            if (m && m.ideaApproval && m.ideaApproval.ideaId === ideaId) {
+              m.ideaApproval.status = approved ? 'approved' : 'rejected';
+              changed = true;
+            }
+          });
+          if (changed) saveHistories('dih');
+        }
+
+        if (activeAgentId === 'dih' || activeAgentId === HOME_CHAT_ID) {
+          try { renderChat(); } catch {}
+        }
+        if (el.ideaEditorModal?.classList.contains('open') && el.ideaModalId?.value === ideaId) {
+          const updated = ideas.find((i) => i.id === ideaId);
+          if (updated) {
+            if (el.ideaModalStatusSelect) el.ideaModalStatusSelect.value = updated.status;
+            renderIdeaModalDiscussion(updated);
+          }
+        }
+        showToast(approved ? '✅ Ideia aprovada!' : '❌ Ideia recusada.');
+      }
+
+      async function runQuickTeamMeeting(ideaId) {
+        const idea = ideas.find((i) => i.id === ideaId);
+        if (!idea || runningIdeaMeetings.has(ideaId)) return;
+        if (!isProviderConfigured()) {
+          showToast('Configure um provedor de IA para iniciar a Reunião Rápida.');
+          return;
+        }
+
+        runningIdeaMeetings.add(ideaId);
+        const specialist = pickSpecialistForIdea(idea);
+        const specName = getAgentDisplayTitle(specialist);
+        const baseComments = Array.isArray(idea.comentarios) ? [...idea.comentarios] : [];
+
+        try {
+          await upsertIdea({ id: ideaId, status: 'em_discussao', comentarios: baseComments });
+          if (el.ideaEditorModal?.classList.contains('open') && el.ideaModalId?.value === ideaId) {
+            const cur = ideas.find((i) => i.id === ideaId);
+            if (cur) {
+              if (el.ideaModalStatusSelect) el.ideaModalStatusSelect.value = 'em_discussao';
+              renderIdeaModalDiscussion(cur);
+            }
+          }
+          showToast(`🤝 Reunião Rápida: ${specName} analisando ideia...`);
+
+          // Passo 1: Comentário técnico/melhoria do especialista
+          const specPrompt =
+            `Você é ${specName} (${specialist.role || specialist.department || 'Especialista'}). ` +
+            `Analise esta ideia e dê EXATAMENTE 1 comentário curto, técnico e prático (máximo 2-3 frases) com sugestão de melhoria ou alerta.\n\n` +
+            `Título: ${idea.title || 'Sem título'}\n` +
+            `Categoria: ${idea.category || 'Outro'} | Prioridade: ${idea.priority || 'Média'}\n` +
+            `Conteúdo: ${idea.text}`;
+
+          const specComment = await callAI({
+            systemPrompt: specialist.systemPrompt || `Você é ${specName}, especialista objetivo em português do Brasil.`,
+            contents: [{ role: 'user', parts: [{ text: specPrompt }] }],
+            enableTools: false,
+            modelRole: 'executor'
+          });
+
+          const commentsAfterSpec = [
+            ...baseComments,
+            { autor: specName, texto: String(specComment || '').trim(), data: Date.now() }
+          ];
+          await upsertIdea({ id: ideaId, status: 'em_discussao', comentarios: commentsAfterSpec });
+          if (el.ideaEditorModal?.classList.contains('open') && el.ideaModalId?.value === ideaId) {
+            renderIdeaModalDiscussion(ideas.find((i) => i.id === ideaId));
+          }
+
+          // Passo 2: Dih lê a ideia + comentário e decide impacto e status
+          const dihAgent = getAgent('dih');
+          const dihPrompt =
+            `Você é o Diretor Geral Dih. Avalie a ideia abaixo e o comentário do especialista ${specName}.\n` +
+            `Responda SOMENTE com um JSON válido no formato:\n` +
+            `{"impacto":"baixo|medio|alto","justificativa":"resumo curto e objetivo em 1-2 frases"}\n\n` +
+            `Regras: Use "alto" ou "medio" se envolver compras, dinheiro, riscos ou mudanças grandes no app; use "baixo" apenas para melhorias simples e seguras.\n\n` +
+            `Ideia: ${idea.title || 'Sem título'} — ${idea.text}\n` +
+            `Categoria: ${idea.category || 'Outro'} | Prioridade: ${idea.priority || 'Média'}\n` +
+            `Comentário de ${specName}: ${specComment}`;
+
+          const dihRaw = await callAI({
+            systemPrompt: dihAgent?.systemPrompt || 'Você é Dih, Diretor Geral objetivo em português do Brasil.',
+            contents: [{ role: 'user', parts: [{ text: dihPrompt }] }],
+            enableTools: false,
+            jsonMode: activeProvider === 'gemini',
+            modelRole: 'orchestrator'
+          });
+
+          let parsedDecision = null;
+          try {
+            const jsonMatch = String(dihRaw || '').match(/\{[\s\S]*\}/);
+            if (jsonMatch) parsedDecision = JSON.parse(jsonMatch[0]);
+          } catch {}
+
+          let decidedImpact = normalizeIdeaImpact(parsedDecision?.impacto || idea.impacto || 'medio');
+          const needsPurchaseOrBigChange = /(compra|comprar|pagar|reais|r\$|assinatura|gasto|deletar|apagar tudo|migra)/i.test(`${idea.title} ${idea.text}`);
+          if (needsPurchaseOrBigChange && decidedImpact === 'baixo') decidedImpact = 'medio';
+
+          const justificativa = String(parsedDecision?.justificativa || dihRaw || 'Avaliada pelo Dih.').trim().slice(0, 420);
+          const finalStatus = decidedImpact === 'baixo' ? 'aprovada_dih' : 'aguardando_voce';
+
+          const finalComments = [
+            ...commentsAfterSpec,
+            { autor: 'Dih', texto: justificativa, data: Date.now() }
+          ];
+
+          await upsertIdea({
+            id: ideaId,
+            status: finalStatus,
+            impacto: decidedImpact,
+            decisaoDih: justificativa,
+            comentarios: finalComments
+          });
+
+          // Passo 3: Se impacto médio/alto, envia resumo consolidado no chat principal da Dih pedindo aprovação
+          if (finalStatus === 'aguardando_voce') {
+            if (!Array.isArray(histories.dih)) histories.dih = [];
+            const summaryMsg = {
+              role: 'assistant',
+              agentName: 'Dih',
+              ts: Date.now(),
+              text:
+                `💡 **Reunião Rápida — Aprovação necessária**\n\n` +
+                `**Ideia:** ${idea.title || 'Sem título'}\n` +
+                `**Impacto:** ${IDEA_IMPACT_LABELS[decidedImpact]} | **Categoria:** ${idea.category || 'Outro'}\n` +
+                `**Parecer de ${specName}:** ${String(specComment || '').trim()}\n` +
+                `**Decisão do Dih:** ${justificativa}\n\n` +
+                `Como envolve impacto **${IDEA_IMPACT_LABELS[decidedImpact].toLowerCase()}**, preciso da sua aprovação para seguir.`,
+              ideaApproval: { ideaId, status: 'pending' }
+            };
+            histories.dih.push(summaryMsg);
+            saveHistories('dih');
+            if (activeAgentId === 'dih') {
+              try { renderChat(); } catch {}
+            }
+            showToast(`⏳ "${idea.title || 'Ideia'}" aguarda sua aprovação no chat da Dih!`);
+          } else {
+            showToast(`✅ Dih aprovou "${idea.title || 'Ideia'}" automaticamente (baixo impacto).`);
+          }
+        } catch (err) {
+          console.warn('[Dih Agents] Erro na Reunião Rápida:', err);
+          showToast(`Falha na Reunião Rápida: ${err?.message || 'erro'}`);
+          await upsertIdea({ id: ideaId, status: 'nova' });
+        } finally {
+          runningIdeaMeetings.delete(ideaId);
+          renderIdeasView();
+          if (el.ideaEditorModal?.classList.contains('open') && el.ideaModalId?.value === ideaId) {
+            const latest = ideas.find((i) => i.id === ideaId);
+            if (latest) {
+              if (el.ideaModalStatusSelect) el.ideaModalStatusSelect.value = latest.status;
+              if (el.ideaModalImpactSelect) el.ideaModalImpactSelect.value = normalizeIdeaImpact(latest.impacto);
+              renderIdeaModalDiscussion(latest);
+            }
+          }
+        }
+      }
 
       function parseIdeaTags(raw) {
         if (Array.isArray(raw)) {
@@ -20424,14 +20992,18 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
       function openIdeaModal(idea, mode = 'preview') {
         if (!el.ideaEditorModal || !idea) return;
+        const normSt = normalizeIdeaStatus(idea.status);
+        const normImp = normalizeIdeaImpact(idea.impacto);
         if (el.ideaModalId) el.ideaModalId.value = idea.id || '';
         if (el.ideaEditorModalTitle) el.ideaEditorModalTitle.textContent = idea.title ? `💡 ${idea.title}` : '💡 Detalhes da Ideia';
         if (el.ideaModalTitleInput) el.ideaModalTitleInput.value = idea.title || '';
         if (el.ideaModalCategorySelect) el.ideaModalCategorySelect.value = idea.category || 'Outro';
         if (el.ideaModalPrioritySelect) el.ideaModalPrioritySelect.value = idea.priority || 'Média';
-        if (el.ideaModalStatusSelect) el.ideaModalStatusSelect.value = idea.status || 'Nova';
+        if (el.ideaModalImpactSelect) el.ideaModalImpactSelect.value = normImp;
+        if (el.ideaModalStatusSelect) el.ideaModalStatusSelect.value = normSt;
         if (el.ideaModalTagsInput) el.ideaModalTagsInput.value = formatIdeaTagsInput(idea.tags);
         if (el.ideaModalTextInput) el.ideaModalTextInput.value = idea.text || '';
+        renderIdeaModalDiscussion({ ...idea, status: normSt, impacto: normImp });
         setIdeaModalMode(mode);
         openModal('ideaEditorModal');
         if (mode === 'edit' && el.ideaModalTextInput) {
@@ -20446,7 +21018,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           text: el.ideaModalTextInput?.value?.trim() || '',
           category: el.ideaModalCategorySelect?.value || 'Outro',
           priority: el.ideaModalPrioritySelect?.value || 'Média',
-          status: el.ideaModalStatusSelect?.value || 'Nova',
+          impacto: normalizeIdeaImpact(el.ideaModalImpactSelect?.value || 'medio'),
+          status: normalizeIdeaStatus(el.ideaModalStatusSelect?.value || 'nova'),
           tags: parseIdeaTags(el.ideaModalTagsInput?.value || '')
         };
       }
@@ -20505,10 +21078,11 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         if (el.ideaTagsInput) el.ideaTagsInput.value = '';
         el.ideaCategorySelect.value = 'App Dih Agents';
         el.ideaPrioritySelect.value = 'Média';
-        el.ideaStatusSelect.value = 'Nova';
+        if (el.ideaImpactSelect) el.ideaImpactSelect.value = 'medio';
+        el.ideaStatusSelect.value = 'nova';
         if (el.saveIdeaBtn) el.saveIdeaBtn.textContent = '+ Salvar ideia';
         if (el.cancelIdeaEditBtn) el.cancelIdeaEditBtn.style.display = 'none';
-        if (el.ideaFormModeHint) el.ideaFormModeHint.textContent = 'Suporta Markdown e [[Nome da Ideia]]. Data e hora salvas automaticamente.';
+        if (el.ideaFormModeHint) el.ideaFormModeHint.textContent = 'Suporta Markdown e [[Nome da Ideia]]. Ao salvar, inicia a Reunião Rápida automaticamente.';
       }
 
       function startEditIdea(idea) {
@@ -20546,7 +21120,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             text: String(data.text ?? prev.text).trim(),
             category: String(data.category || prev.category || 'Outro').trim(),
             priority: ['Alta', 'Média', 'Baixa'].includes(data.priority) ? data.priority : prev.priority,
-            status: ['Nova', 'Em andamento', 'Concluída', 'Arquivada'].includes(data.status) ? data.status : prev.status,
+            status: data.status !== undefined ? normalizeIdeaStatus(data.status) : normalizeIdeaStatus(prev.status),
+            impacto: data.impacto !== undefined ? normalizeIdeaImpact(data.impacto) : normalizeIdeaImpact(prev.impacto),
+            comentarios: Array.isArray(data.comentarios) ? data.comentarios : (Array.isArray(prev.comentarios) ? prev.comentarios : []),
+            decisaoDih: data.decisaoDih !== undefined ? String(data.decisaoDih || '').trim() : String(prev.decisaoDih || '').trim(),
             tags: data.tags !== undefined ? parseIdeaTags(data.tags) : parseIdeaTags(prev.tags),
             pinned: data.pinned !== undefined ? Boolean(data.pinned) : Boolean(prev.pinned),
             createdAt: Number(prev.createdAt) || now,
@@ -20561,7 +21138,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             text: String(data.text || '').trim(),
             category: String(data.category || 'Outro').trim(),
             priority: ['Alta', 'Média', 'Baixa'].includes(data.priority) ? data.priority : 'Média',
-            status: ['Nova', 'Em andamento', 'Concluída', 'Arquivada'].includes(data.status) ? data.status : 'Nova',
+            status: normalizeIdeaStatus(data.status || 'nova'),
+            impacto: normalizeIdeaImpact(data.impacto || 'medio'),
+            comentarios: Array.isArray(data.comentarios) ? data.comentarios : [],
+            decisaoDih: String(data.decisaoDih || '').trim(),
             tags: parseIdeaTags(data.tags),
             pinned: Boolean(data.pinned),
             createdAt: now,
@@ -20688,11 +21268,26 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         priB.textContent = idea.priority || 'Média';
         badges.appendChild(priB);
 
+        const normSt = normalizeIdeaStatus(idea.status);
+        const normImp = normalizeIdeaImpact(idea.impacto);
+        const commentsCount = Array.isArray(idea.comentarios) ? idea.comentarios.length : 0;
+
         const stB = document.createElement('span');
-        const stCls = idea.status === 'Concluída' ? ' status-concluida' : (idea.status === 'Em andamento' ? ' status-andamento' : '');
-        stB.className = `idea-badge${stCls}`;
-        stB.textContent = idea.status || 'Nova';
+        stB.className = `idea-badge status-${normSt}`;
+        stB.textContent = IDEA_STATUS_LABELS[normSt] || idea.status || 'Nova';
         badges.appendChild(stB);
+
+        const impB = document.createElement('span');
+        impB.className = `idea-badge impact-${normImp}`;
+        impB.textContent = `Impacto: ${IDEA_IMPACT_LABELS[normImp] || 'Médio'}`;
+        badges.appendChild(impB);
+
+        if (commentsCount > 0) {
+          const comB = document.createElement('span');
+          comB.className = 'idea-badge';
+          comB.textContent = `💬 ${commentsCount}`;
+          badges.appendChild(comB);
+        }
 
         const timeEl = document.createElement('span');
         timeEl.className = 'idea-time';
@@ -20714,6 +21309,13 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         textEl.innerHTML = renderIdeaMarkdown(idea.text);
         bindIdeaWikiLinks(textEl);
         card.appendChild(textEl);
+
+        if (idea.decisaoDih) {
+          const decEl = document.createElement('div');
+          decEl.className = 'idea-decision-preview';
+          decEl.textContent = `👑 Dih: ${idea.decisaoDih}`;
+          card.appendChild(decEl);
+        }
 
         const tags = parseIdeaTags(idea.tags);
         if (tags.length > 0) {
@@ -20745,6 +21347,17 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         const actions = document.createElement('div');
         actions.className = 'idea-card-actions';
 
+        const discussBtn = document.createElement('button');
+        discussBtn.type = 'button';
+        discussBtn.className = 'idea-action-btn';
+        const isMeeting = runningIdeaMeetings.has(idea.id);
+        discussBtn.disabled = isMeeting;
+        discussBtn.textContent = isMeeting ? '⏳ Em reunião...' : '🤝 Discutir com a equipe';
+        discussBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          runQuickTeamMeeting(idea.id);
+        });
+
         const pinBtn = document.createElement('button');
         pinBtn.type = 'button';
         pinBtn.className = 'idea-action-btn' + (idea.pinned ? ' active-pin' : '');
@@ -20760,7 +21373,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         doneBtn.textContent = isDone ? '↩️ Reabrir' : '✅ Concluir';
         doneBtn.addEventListener('click', (e) => {
           e.stopPropagation();
-          upsertIdea({ id: idea.id, status: isDone ? 'Nova' : 'Concluída' });
+          upsertIdea({ id: idea.id, status: isDone ? 'nova' : 'Concluída' });
         });
 
         const editBtn = document.createElement('button');
@@ -20790,7 +21403,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           removeIdea(idea.id);
         });
 
-        actions.append(pinBtn, doneBtn, editBtn, sendAgentBtn, delBtn);
+        actions.append(discussBtn, pinBtn, doneBtn, editBtn, sendAgentBtn, delBtn);
         card.appendChild(actions);
         return card;
       }
@@ -20806,15 +21419,16 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
         const filtered = ideas.filter((i) => {
           const iTags = parseIdeaTags(i.tags);
+          const normSt = normalizeIdeaStatus(i.status);
           if (ideasTagFilter && !iTags.includes(ideasTagFilter)) return false;
           if (catFilter !== 'Todas' && i.category !== catFilter) return false;
           if (statusFilter === 'Ativas') {
-            if (i.status === 'Concluída' || i.status === 'Arquivada') return false;
-          } else if (statusFilter !== 'Todas' && i.status !== statusFilter) {
+            if (normSt === 'Concluída' || normSt === 'Arquivada' || normSt === 'rejeitada') return false;
+          } else if (statusFilter !== 'Todas' && normSt !== normalizeIdeaStatus(statusFilter)) {
             return false;
           }
           if (query) {
-            const hay = `${i.title || ''} ${i.text || ''} ${i.category || ''} ${iTags.map((t) => '#' + t).join(' ')}`.toLowerCase();
+            const hay = `${i.title || ''} ${i.text || ''} ${i.category || ''} ${i.decisaoDih || ''} ${iTags.map((t) => '#' + t).join(' ')}`.toLowerCase();
             if (!hay.includes(query)) return false;
           }
           return true;
@@ -20931,17 +21545,21 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           const text = el.ideaTextInput.value.trim();
           if (!text) return;
           const isEditing = Boolean(el.editingIdeaId.value.trim());
-          await upsertIdea({
+          const saved = await upsertIdea({
             id: el.editingIdeaId.value.trim() || undefined,
             title: el.ideaTitleInput.value.trim(),
             text,
             tags: parseIdeaTags(el.ideaTagsInput?.value || ''),
             category: el.ideaCategorySelect.value,
             priority: el.ideaPrioritySelect.value,
-            status: el.ideaStatusSelect.value
+            impacto: el.ideaImpactSelect?.value || 'medio',
+            status: el.ideaStatusSelect.value || 'nova'
           });
           resetIdeaForm();
-          showToast(isEditing ? 'Ideia atualizada!' : 'Ideia salva!');
+          showToast(isEditing ? 'Ideia atualizada!' : 'Ideia salva! Iniciando Reunião Rápida...');
+          if (!isEditing && saved && saved.id && isProviderConfigured()) {
+            runQuickTeamMeeting(saved.id);
+          }
         });
       }
 
@@ -20968,6 +21586,24 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       }
       if (el.ideaModalTextInput) {
         el.ideaModalTextInput.addEventListener('input', updateIdeaModalCounter);
+      }
+      if (el.ideaModalDiscussBtn) {
+        el.ideaModalDiscussBtn.addEventListener('click', () => {
+          const id = el.ideaModalId?.value?.trim();
+          if (id) runQuickTeamMeeting(id);
+        });
+      }
+      if (el.ideaModalApproveBtn) {
+        el.ideaModalApproveBtn.addEventListener('click', () => {
+          const id = el.ideaModalId?.value?.trim();
+          if (id) resolveIdeaApproval(id, true);
+        });
+      }
+      if (el.ideaModalRejectBtn) {
+        el.ideaModalRejectBtn.addEventListener('click', () => {
+          const id = el.ideaModalId?.value?.trim();
+          if (id) resolveIdeaApproval(id, false);
+        });
       }
       if (el.ideaModalSaveBtn) {
         el.ideaModalSaveBtn.addEventListener('click', async () => {
