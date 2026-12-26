@@ -20831,6 +20831,9 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           });
           el.officeSectorFilters.appendChild(chip);
         });
+        if (typeof checkOfficeFiltersLayout === 'function') {
+          requestAnimationFrame(() => checkOfficeFiltersLayout());
+        }
 
         const visibleSectors = officeSectorFilter === 'Tudo'
           ? sortedSectors
@@ -22537,6 +22540,167 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         ctrl.addEventListener(ctrl.tagName === 'INPUT' ? 'input' : 'change', () => {
           renderIdeasView();
         });
+      });
+
+      // === Auto-Heal: coletor leve de erros em tempo de execução e checagem de layout ===
+      const AUTO_HEAL_STORAGE_KEY = 'dih_agents_auto_heal_v1';
+      const AUTO_HEAL_MAX_DAILY = 15;
+      let autoHealReporting = false;
+      let autoHealResizeTimer = null;
+
+      function getAutoHealDateKey() {
+        try {
+          return new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/Sao_Paulo',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+          }).format(new Date());
+        } catch {
+          return new Date().toISOString().slice(0, 10);
+        }
+      }
+
+      function getActiveAppTab() {
+        try {
+          if (officeViewOpen) return `escritorio_${officeViewMode || '2d'}`;
+          if (typeof ideasViewOpen !== 'undefined' && ideasViewOpen) return 'ideias';
+          if (el.settingsModal && el.settingsModal.classList.contains('open')) return 'configuracoes';
+          return 'chat';
+        } catch {
+          return 'desconhecida';
+        }
+      }
+
+      function autoHealHash(str) {
+        let h = 5381;
+        const s = String(str || '');
+        for (let i = 0; i < s.length; i++) {
+          h = ((h << 5) + h) ^ s.charCodeAt(i);
+        }
+        return (h >>> 0).toString(36);
+      }
+
+      function loadAutoHealState() {
+        const today = getAutoHealDateKey();
+        try {
+          const parsed = JSON.parse(localStorage.getItem(AUTO_HEAL_STORAGE_KEY) || '{}');
+          if (parsed && parsed.date === today && Array.isArray(parsed.hashes)) {
+            return {
+              date: today,
+              count: Math.max(0, Number(parsed.count) || 0),
+              hashes: parsed.hashes.slice(-100)
+            };
+          }
+        } catch {}
+        return { date: today, count: 0, hashes: [] };
+      }
+
+      function saveAutoHealState(state) {
+        try {
+          localStorage.setItem(AUTO_HEAL_STORAGE_KEY, JSON.stringify(state));
+        } catch {}
+      }
+
+      function reportAppError(payload) {
+        if (autoHealReporting) return;
+        autoHealReporting = true;
+        try {
+          const type = String(payload?.type || 'error');
+          const message = String(payload?.message || 'Erro desconhecido').trim().slice(0, 500);
+          if (!message) return;
+          // Ignore benign browser noise
+          if (/ResizeObserver loop limit exceeded|ResizeObserver loop completed/i.test(message)) return;
+          if (message === 'Script error.' && !payload?.stack) return;
+
+          const activeTab = getActiveAppTab();
+          const state = loadAutoHealState();
+          if (state.count >= AUTO_HEAL_MAX_DAILY) return;
+
+          const fingerprint = autoHealHash(`${type}|${message.slice(0, 180)}|${activeTab}`);
+          if (state.hashes.includes(fingerprint)) return;
+
+          state.hashes.push(fingerprint);
+          state.count += 1;
+          saveAutoHealState(state);
+
+          const now = Date.now();
+          const docId = `err_${state.date}_${fingerprint}_${now.toString(36)}`;
+          const record = {
+            id: docId,
+            type,
+            message,
+            stack: String(payload?.stack || '').slice(0, 2000),
+            source: String(payload?.source || '').slice(0, 300),
+            url: String(location.href || '').slice(0, 300),
+            activeTab,
+            fingerprint,
+            date: state.date,
+            timestamp: now,
+            status: 'pendente',
+            userAgent: String(navigator.userAgent || '').slice(0, 160),
+            clientId: 'web-pwa'
+          };
+
+          if (syncId && initFirebase() && navigator.onLine) {
+            db.collection(FIRESTORE_COLLECTION)
+              .doc(syncId)
+              .collection('app_errors')
+              .doc(docId)
+              .set(record, { merge: true })
+              .catch(() => {});
+          }
+        } catch {} finally {
+          autoHealReporting = false;
+        }
+      }
+
+      function checkOfficeFiltersLayout() {
+        try {
+          if (!officeViewOpen || !el.officeSectorFilters) return;
+          const rect = el.officeSectorFilters.getBoundingClientRect();
+          const scrollH = el.officeSectorFilters.scrollHeight;
+          if (rect.height > 0 && scrollH > Math.ceil(rect.height) + 4) {
+            const msg = `Barra de filtros do Escritório com corte vertical (altura=${Math.round(rect.height)}px, scrollHeight=${scrollH}px).`;
+            console.warn('[Auto-Heal]', msg);
+            reportAppError({
+              type: 'layout_warning',
+              message: msg,
+              source: '#officeSectorFilters',
+              stack: `mode=${officeViewMode} width=${window.innerWidth} height=${window.innerHeight}`
+            });
+          }
+        } catch {}
+      }
+
+      window.addEventListener('error', (event) => {
+        if (!event) return;
+        const msg = event.message || (event.error && event.error.message) || 'Erro de runtime';
+        reportAppError({
+          type: 'error',
+          message: msg,
+          stack: event.error?.stack || '',
+          source: event.filename ? `${event.filename}:${event.lineno || 0}:${event.colno || 0}` : ''
+        });
+      });
+
+      window.addEventListener('unhandledrejection', (event) => {
+        const reason = event?.reason;
+        const msg = (reason && typeof reason === 'object' && reason.message)
+          ? reason.message
+          : String(reason || 'Promise rejeitada sem tratamento');
+        reportAppError({
+          type: 'unhandledrejection',
+          message: msg,
+          stack: reason?.stack || '',
+          source: 'Promise'
+        });
+      });
+
+      window.addEventListener('resize', () => {
+        if (!officeViewOpen) return;
+        clearTimeout(autoHealResizeTimer);
+        autoHealResizeTimer = setTimeout(() => checkOfficeFiltersLayout(), 250);
       });
 
       // Initialize app
