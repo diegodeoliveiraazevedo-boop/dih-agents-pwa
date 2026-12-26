@@ -7711,17 +7711,17 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             </div>
 
             <details class="models-advanced" id="voiceAdvancedDetails">
-              <summary>Avançado: Motor TTS, LM Studio Phonon &amp; Voz por agente</summary>
+              <summary>Avançado: Motor TTS, Kokoro-FastAPI &amp; Voz por agente</summary>
               <div class="models-advanced-body">
                 <div class="field" style="margin-bottom:0;">
                   <label for="voiceEngineSelect">Motor de voz</label>
                   <select id="voiceEngineSelect">
-                    <option value="auto">Automático (segue o provedor ativo: Gemini TTS ou LM Studio Phonon)</option>
+                    <option value="auto">Automático (segue o provedor ativo: Gemini TTS ou Kokoro-FastAPI)</option>
                     <option value="gemini">Apenas Google Gemini TTS</option>
-                    <option value="local">Apenas LM Studio Local (Phonon)</option>
+                    <option value="local">Apenas Kokoro-FastAPI Local (porta 8880)</option>
                     <option value="browser">Apenas Navegador (speechSynthesis pt-BR)</option>
                   </select>
-                  <span class="helper-text">Se a API escolhida falhar (ex.: cota 429 ou servidor local offline), o app usa automaticamente a voz do navegador em pt-BR.</span>
+                  <span class="helper-text">Se a API escolhida falhar (ex.: cota 429 ou Kokoro offline), o app usa automaticamente a voz do navegador em pt-BR.</span>
                 </div>
 
                 <div class="field" style="margin-bottom:0;">
@@ -7739,12 +7739,20 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                 </div>
 
                 <div class="field" style="margin-bottom:0;">
-                  <label for="voiceLocalInput">Nome da voz do LM Studio (Phonon)</label>
-                  <input type="text" id="voiceLocalInput" placeholder="Harper" value="Harper" />
+                  <label for="voiceLocalBaseUrlInput">URL base do Kokoro-FastAPI</label>
+                  <div class="input-with-btn">
+                    <input type="text" id="voiceLocalBaseUrlInput" placeholder="http://localhost:8880/v1" value="http://localhost:8880/v1" autocomplete="off" spellcheck="false" />
+                    <button type="button" class="btn btn-sm" id="refreshKokoroVoicesBtn" title="Buscar vozes em /v1/audio/voices" style="white-space:nowrap;">🔄 Atualizar vozes</button>
+                  </div>
                 </div>
 
                 <div class="field" style="margin-bottom:0;">
-                  <label for="voiceLocalSpeedRange">Velocidade da fala (LM Studio): <strong id="voiceLocalSpeedVal">1.0x</strong></label>
+                  <label for="voiceLocalInput">Nome da voz do Kokoro-FastAPI (ex.: pf_dora, pm_alex)</label>
+                  <input type="text" id="voiceLocalInput" placeholder="pf_dora" value="pf_dora" />
+                </div>
+
+                <div class="field" style="margin-bottom:0;">
+                  <label for="voiceLocalSpeedRange">Velocidade da fala (Kokoro): <strong id="voiceLocalSpeedVal">1.0x</strong></label>
                   <input type="range" id="voiceLocalSpeedRange" min="0.5" max="2.0" step="0.1" value="1.0" style="width:100%; accent-color:var(--accent);" />
                 </div>
 
@@ -9239,10 +9247,14 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       let purchases = [];
       const GEMINI_VOICE_OPTIONS = ['Kore', 'Puck', 'Charon', 'Fenrir', 'Aoede', 'Zephyr', 'Orus', 'Leda'];
       let unsubVoice = null;
+      const DEFAULT_KOKORO_BASE_URL = 'http://localhost:8880/v1';
+      let kokoroVoices = [];
+      let kokoroVoicesLoadedOnce = false;
       const DEFAULT_VOICE_CONFIG = {
         engine: 'auto',
         geminiVoice: 'Kore',
-        localVoice: 'Harper',
+        localBaseUrl: DEFAULT_KOKORO_BASE_URL,
+        localVoice: 'pf_dora',
         localSpeed: 1.0,
         browserVoiceName: '',
         micDeviceId: '',
@@ -9408,6 +9420,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         },
         voiceEngineSelect: document.getElementById('voiceEngineSelect'),
         voiceGeminiSelect: document.getElementById('voiceGeminiSelect'),
+        voiceLocalBaseUrlInput: document.getElementById('voiceLocalBaseUrlInput'),
+        refreshKokoroVoicesBtn: document.getElementById('refreshKokoroVoicesBtn'),
         voiceLocalInput: document.getElementById('voiceLocalInput'),
         voiceLocalSpeedRange: document.getElementById('voiceLocalSpeedRange'),
         voiceLocalSpeedVal: document.getElementById('voiceLocalSpeedVal'),
@@ -9625,7 +9639,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             voiceConfig = {
               engine: eng,
               geminiVoice: gemV,
-              localVoice: typeof savedVoice.localVoice === 'string' && savedVoice.localVoice.trim() ? savedVoice.localVoice.trim() : 'Harper',
+              localBaseUrl: typeof savedVoice.localBaseUrl === 'string' && savedVoice.localBaseUrl.trim() ? savedVoice.localBaseUrl.trim() : DEFAULT_KOKORO_BASE_URL,
+              localVoice: typeof savedVoice.localVoice === 'string' && savedVoice.localVoice.trim() ? savedVoice.localVoice.trim() : 'pf_dora',
               localSpeed: Number.isFinite(spd) ? Math.min(2.0, Math.max(0.5, spd)) : 1.0,
               browserVoiceName: typeof savedVoice.browserVoiceName === 'string' ? savedVoice.browserVoiceName : '',
               agentVoices: savedVoice.agentVoices && typeof savedVoice.agentVoices === 'object' ? { ...savedVoice.agentVoices } : {}
@@ -15198,6 +15213,9 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         } else if (key === 'voice') {
           syncVoiceCardUI();
           enumerateAudioInputDevices();
+          if (!kokoroVoicesLoadedOnce) {
+            fetchKokoroVoices({ silent: true });
+          }
         } else if (key === 'theme') {
           syncAppearanceUI();
           updateAppCodePreview(theme);
@@ -16015,7 +16033,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           return voiceConfig.browserVoiceName || 'Automática (pt-BR)';
         }
         if (voiceConfig.engine === 'local') {
-          return voiceConfig.localVoice ? `${voiceConfig.localVoice} (Local)` : 'Harper (Local)';
+          return voiceConfig.localVoice ? `${voiceConfig.localVoice} (Kokoro)` : 'pf_dora (Kokoro)';
         }
         if (voiceConfig.browserVoiceName && voiceConfig.engine !== 'gemini') {
           return voiceConfig.browserVoiceName;
@@ -16099,16 +16117,69 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         });
       }
 
-      function getLocalPhononVoiceOptions() {
-        const configured = String(el.voiceLocalInput?.value || voiceConfig.localVoice || 'Harper').trim();
-        const defaults = ['Harper'];
-        const list = [];
-        [configured, ...defaults].forEach((v) => {
-          if (v && !list.some((item) => item.toLowerCase() === v.toLowerCase())) {
-            list.push(v);
-          }
+      function getEffectiveKokoroBaseUrl(overrideCfg = null) {
+        const settingsOpen = document.getElementById('settingsModal')?.classList.contains('open');
+        const liveVal = (settingsOpen && el.voiceLocalBaseUrlInput?.value)
+          ? el.voiceLocalBaseUrlInput.value
+          : '';
+        const raw = liveVal || overrideCfg?.localBaseUrl || voiceConfig.localBaseUrl || DEFAULT_KOKORO_BASE_URL;
+        return cleanBaseUrl(raw) || DEFAULT_KOKORO_BASE_URL;
+      }
+
+      function sortKokoroVoices(names) {
+        const unique = [];
+        names.forEach((n) => {
+          const clean = String(n || '').trim();
+          if (clean && !unique.includes(clean)) unique.push(clean);
         });
-        return list;
+        return unique.sort((a, b) => {
+          const aPt = /^(pf_|pm_)/i.test(a) ? 0 : 1;
+          const bPt = /^(pf_|pm_)/i.test(b) ? 0 : 1;
+          if (aPt !== bPt) return aPt - bPt;
+          return a.localeCompare(b);
+        });
+      }
+
+      async function fetchKokoroVoices({ silent = true } = {}) {
+        const apiBase = getEffectiveKokoroBaseUrl();
+        const hostLabel = (() => {
+          try { return new URL(apiBase).host; } catch { return apiBase; }
+        })();
+        try {
+          const res = await fetch(`${apiBase}/audio/voices`, { method: 'GET' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const rawList = Array.isArray(data)
+            ? data
+            : (Array.isArray(data?.voices) ? data.voices : (Array.isArray(data?.data) ? data.data : []));
+          const names = rawList.map((v) => (typeof v === 'string' ? v : (v?.id || v?.name || v?.voice || ''))).filter(Boolean);
+          kokoroVoices = sortKokoroVoices(names);
+          kokoroVoicesLoadedOnce = true;
+          if (!silent) {
+            showToast(`${kokoroVoices.length} vozes carregadas do Kokoro-FastAPI.`);
+          }
+          const pop = document.getElementById('voicePickerPopover');
+          if (pop && pop.classList.contains('open')) {
+            renderVoicePickerPopover();
+          }
+          return kokoroVoices;
+        } catch (err) {
+          kokoroVoicesLoadedOnce = true;
+          if (!silent) {
+            showToast(`Kokoro-FastAPI offline em ${hostLabel}`);
+            setVoiceTestStatus(`Kokoro-FastAPI offline em ${hostLabel}`, 'warn');
+          }
+          console.warn(`[Dih Agents] Não foi possível buscar vozes do Kokoro-FastAPI em ${apiBase}/audio/voices:`, err?.message || err);
+          return [];
+        }
+      }
+
+      function getLocalKokoroVoiceOptions() {
+        const configured = String(el.voiceLocalInput?.value || voiceConfig.localVoice || 'pf_dora').trim();
+        if (kokoroVoices.length > 0) {
+          return sortKokoroVoices([configured, ...kokoroVoices]);
+        }
+        return sortKokoroVoices([configured, 'pf_dora', 'pm_alex', 'Harper']);
       }
 
       function renderVoicePickerPopover() {
@@ -16116,15 +16187,18 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         if (!pop) return;
         pop.innerHTML = '';
 
-        // 1. Local / LM Studio (Phonon) voices
+        // 1. Local / Kokoro-FastAPI voices (prioritizing pf_ and pm_ pt-BR)
         const localLabel = document.createElement('div');
         localLabel.className = 'voice-picker-group-label';
-        localLabel.textContent = 'Vozes Locais (LM Studio / Phonon)';
+        localLabel.textContent = kokoroVoices.length > 0
+          ? `Vozes Locais — Kokoro-FastAPI (${kokoroVoices.length})`
+          : 'Vozes Locais — Kokoro-FastAPI (fallback)';
         pop.appendChild(localLabel);
 
-        const activeLocalName = String(el.voiceLocalInput?.value || voiceConfig.localVoice || 'Harper').trim();
-        getLocalPhononVoiceOptions().forEach((name) => {
+        const activeLocalName = String(el.voiceLocalInput?.value || voiceConfig.localVoice || 'pf_dora').trim();
+        getLocalKokoroVoiceOptions().forEach((name) => {
           const isActive = voiceConfig.engine === 'local' && activeLocalName.toLowerCase() === name.toLowerCase();
+          const isPtBr = /^(pf_|pm_)/i.test(name);
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = `voice-picker-item${isActive ? ' active' : ''}`;
@@ -16133,7 +16207,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           nm.textContent = name;
           const meta = document.createElement('span');
           meta.className = 'voice-picker-item-meta';
-          meta.textContent = isActive ? '✓' : 'Local';
+          meta.textContent = isActive ? '✓' : (isPtBr ? 'pt-BR' : 'Kokoro');
           btn.append(nm, meta);
           btn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -16144,7 +16218,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             saveVoiceConfig(true);
             syncVoiceCardUI();
             closeVoicePickerPopover();
-            showToast(`Voz selecionada: ${name} (Local)`);
+            showToast(`Voz selecionada: ${name} (Kokoro)`);
           });
           pop.appendChild(btn);
         });
@@ -16349,7 +16423,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       function syncVoiceControls() {
         if (el.voiceEngineSelect) el.voiceEngineSelect.value = voiceConfig.engine || 'auto';
         if (el.voiceGeminiSelect) el.voiceGeminiSelect.value = GEMINI_VOICE_OPTIONS.includes(voiceConfig.geminiVoice) ? voiceConfig.geminiVoice : 'Kore';
-        if (el.voiceLocalInput) el.voiceLocalInput.value = voiceConfig.localVoice || 'Harper';
+        if (el.voiceLocalBaseUrlInput) el.voiceLocalBaseUrlInput.value = voiceConfig.localBaseUrl || DEFAULT_KOKORO_BASE_URL;
+        if (el.voiceLocalInput) el.voiceLocalInput.value = voiceConfig.localVoice || 'pf_dora';
         if (el.voiceLocalSpeedRange) {
           const spd = Number(voiceConfig.localSpeed);
           const safeSpd = Number.isFinite(spd) ? Math.min(2.0, Math.max(0.5, spd)) : 1.0;
@@ -16358,12 +16433,14 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         }
         populateBrowserVoices(voiceConfig.browserVoiceName || '');
         renderVoiceAgentOverrides();
+        syncVoiceCardUI();
         setVoiceTestStatus('');
       }
 
       function readVoiceConfigFromForm() {
         const eng = el.voiceEngineSelect ? el.voiceEngineSelect.value : voiceConfig.engine;
         const gemV = el.voiceGeminiSelect ? el.voiceGeminiSelect.value : voiceConfig.geminiVoice;
+        const locBase = el.voiceLocalBaseUrlInput ? el.voiceLocalBaseUrlInput.value.trim() : (voiceConfig.localBaseUrl || DEFAULT_KOKORO_BASE_URL);
         const locV = el.voiceLocalInput ? el.voiceLocalInput.value.trim() : voiceConfig.localVoice;
         const spdRaw = el.voiceLocalSpeedRange ? Number(el.voiceLocalSpeedRange.value) : voiceConfig.localSpeed;
         const brV = el.voiceBrowserSelect ? el.voiceBrowserSelect.value : voiceConfig.browserVoiceName;
@@ -16384,7 +16461,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         return {
           engine: ['auto', 'gemini', 'local', 'browser'].includes(eng) ? eng : 'auto',
           geminiVoice: GEMINI_VOICE_OPTIONS.includes(gemV) ? gemV : 'Kore',
-          localVoice: locV || 'Harper',
+          localBaseUrl: cleanBaseUrl(locBase) || DEFAULT_KOKORO_BASE_URL,
+          localVoice: locV || 'pf_dora',
           localSpeed: Number.isFinite(spdRaw) ? Math.min(2.0, Math.max(0.5, spdRaw)) : 1.0,
           browserVoiceName: typeof brV === 'string' ? brV : '',
           micDeviceId: micId,
@@ -16406,6 +16484,9 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             renderVoicePickerPopover();
             voicePickerPopover.classList.add('open');
             voiceChangeBtn.setAttribute('aria-expanded', 'true');
+            if (!kokoroVoicesLoadedOnce) {
+              fetchKokoroVoices({ silent: true });
+            }
           }
         });
         document.addEventListener('click', (e) => {
@@ -16491,9 +16572,21 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           syncVoiceCardUI();
         });
       }
+      if (el.refreshKokoroVoicesBtn) {
+        el.refreshKokoroVoicesBtn.addEventListener('click', () => {
+          fetchKokoroVoices({ silent: false });
+        });
+      }
+      if (el.voiceLocalBaseUrlInput) {
+        el.voiceLocalBaseUrlInput.addEventListener('change', () => {
+          voiceConfig.localBaseUrl = cleanBaseUrl(el.voiceLocalBaseUrlInput.value) || DEFAULT_KOKORO_BASE_URL;
+          kokoroVoicesLoadedOnce = false;
+          saveVoiceConfig(true);
+        });
+      }
       if (el.voiceLocalInput) {
         el.voiceLocalInput.addEventListener('input', () => {
-          voiceConfig.localVoice = el.voiceLocalInput.value.trim() || 'Harper';
+          voiceConfig.localVoice = el.voiceLocalInput.value.trim() || 'pf_dora';
           syncVoiceCardUI();
         });
       }
@@ -16846,49 +16939,35 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           }
         }
 
-        // 2. Local provider (LM Studio / OpenAI-compatible local): try /audio/speech (Phonon)
+        // 2. Local TTS provider: Kokoro-FastAPI (default http://localhost:8880/v1/audio/speech)
         if (effectiveEngine === 'local') {
-          const liveLocalBase = (overrideConfig && settingsOpen && el.providerSelect?.value === 'custom' && el.baseUrlInput?.value)
-            ? el.baseUrlInput.value
-            : '';
-          const localCfgBase = liveLocalBase || (activeProvider === 'custom'
-            ? (baseUrl || providersConfig.custom?.baseUrl || PROVIDER_META.custom.baseUrl)
-            : (providersConfig.custom?.baseUrl || PROVIDER_META.custom.baseUrl));
-          const apiBase = cleanBaseUrl(localCfgBase || '');
-          const liveLocalKey = (overrideConfig && settingsOpen && el.providerSelect?.value === 'custom' && el.apiKeyInput?.value)
-            ? el.apiKeyInput.value
-            : '';
-          const localKey = (liveLocalKey || (activeProvider === 'custom' ? apiKey : (providersConfig.custom?.apiKey || ''))).trim();
-          const localVoice = String(cfg?.localVoice || 'Harper').trim() || 'Harper';
+          const apiBase = getEffectiveKokoroBaseUrl(cfg);
+          const hostLabel = (() => {
+            try { return new URL(apiBase).host; } catch { return apiBase; }
+          })();
+          const localVoice = String(cfg?.localVoice || 'pf_dora').trim() || 'pf_dora';
           const localSpeedRaw = Number(cfg?.localSpeed);
           const localSpeed = Number.isFinite(localSpeedRaw) ? Math.min(2.0, Math.max(0.5, localSpeedRaw)) : 1.0;
 
           if (!apiBase) {
-            fallbackReason = 'URL base do LM Studio / Local não configurada';
+            fallbackReason = 'URL base do Kokoro-FastAPI não configurada';
           } else {
             const abortController = new AbortController();
             currentTtsAbort = abortController;
             speakingMessageId = msgKey;
             updateSpeakButtons();
 
-            const speechPath = (() => {
-              try { return new URL(`${apiBase}/audio/speech`).pathname; } catch { return '/v1/audio/speech'; }
-            })();
-            if (onStatus) onStatus(`Carregando áudio via LM Studio Phonon (${localVoice})...`, 'neutral');
+            if (onStatus) onStatus(`Carregando áudio via Kokoro-FastAPI (${localVoice})...`, 'neutral');
 
             try {
-              const headers = { 'Content-Type': 'application/json' };
-              if (localKey) {
-                headers.Authorization = `Bearer ${localKey}`;
-              }
-
               const res = await fetch(`${apiBase}/audio/speech`, {
                 method: 'POST',
-                headers,
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                  model: 'phonon',
+                  model: 'kokoro',
                   input: cleaned,
                   voice: localVoice,
+                  response_format: 'mp3',
                   speed: localSpeed
                 }),
                 signal: abortController.signal
@@ -16901,25 +16980,25 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                 if (abortController.signal.aborted) return;
                 if (blob && blob.size > 0) {
                   currentTtsAbort = null;
-                  if (onStatus) onStatus(`Tocando via LM Studio Phonon (${localVoice})`, 'ok');
+                  if (onStatus) onStatus(`Tocando via Kokoro-FastAPI (${localVoice})`, 'ok');
                   await playAudioBlob(
                     blob,
                     msgKey,
-                    () => fallbackToBrowser(`erro ao reproduzir áudio de ${speechPath}`),
+                    () => fallbackToBrowser(`erro ao reproduzir MP3 do Kokoro-FastAPI (${hostLabel})`),
                     onEnd,
                     cfg?.volume
                   );
                   return;
                 }
-                fallbackReason = `resposta vazia em ${speechPath}`;
+                fallbackReason = `Kokoro-FastAPI retornou áudio vazio em ${hostLabel}`;
               } else {
-                fallbackReason = `${res.status} em ${speechPath}`;
-                console.warn(`[Dih Agents] TTS local indisponível (${res.status}). Usando fallback pt-BR.`);
+                fallbackReason = `Kokoro-FastAPI retornou HTTP ${res.status} em ${hostLabel}`;
+                console.warn(`[Dih Agents] ${fallbackReason}. Usando fallback pt-BR.`);
               }
             } catch (err) {
               if (abortController.signal.aborted) return;
-              fallbackReason = `servidor local offline ou CORS em ${speechPath}`;
-              console.warn('[Dih Agents] Falha no TTS local, usando fallback pt-BR:', err?.message || err);
+              fallbackReason = `Kokoro-FastAPI offline em ${hostLabel}`;
+              console.warn(`[Dih Agents] ${fallbackReason}:`, err?.message || err);
             } finally {
               if (currentTtsAbort === abortController) currentTtsAbort = null;
             }
