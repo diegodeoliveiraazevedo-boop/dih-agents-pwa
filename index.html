@@ -6304,6 +6304,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
+  <!-- Token Optimizer (economia de tokens e janela deslizante) -->
+  <script src="./token-optimizer.js"></script>
   <script>
     (() => {
       const STORAGE_KEYS = {
@@ -6453,6 +6455,9 @@
       };
       const HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
       const MAX_HISTORY_SENT = 12;
+      const tokenOptimizer = (typeof window !== 'undefined' && typeof window.TokenOptimizer === 'function')
+        ? new window.TokenOptimizer({ maxHistory: MAX_HISTORY_SENT })
+        : null;
       const HOME_CHAT_ID = '__home__';
       const DEFAULT_AGENT_IDS = new Set(['dih', 'oliveiras', 'financas', 'setup', 'pesquisa']);
       const MAX_FILE_SIZE_MB = 15;
@@ -9623,7 +9628,6 @@
         while (contents.length > 0 && contents[0].role !== 'user') {
           contents.shift();
         }
-        console.info(`[Dih Agents] Contexto enviado para a API: ${contents.length} de ${eligible.length} mensagem(ns) (limite: ${MAX_HISTORY_SENT}).`);
         return contents;
       }
 
@@ -9662,12 +9666,19 @@
         const modelChain = buildGeminiModelChain(primaryModel);
         let modelIdx = 0;
         let workingContents = contents.map((c) => ({ ...c, parts: [...(c.parts || [])] }));
+        let effectiveSystemPrompt = systemPrompt;
+        if (tokenOptimizer && typeof tokenOptimizer.optimizeGeminiContents === 'function') {
+          const opt = tokenOptimizer.optimizeGeminiContents(workingContents, systemPrompt);
+          workingContents = opt.contents;
+          effectiveSystemPrompt = opt.systemPrompt;
+          console.log('[TokenOptimizer ativo]', 'Gemini', opt.metrics);
+        }
         const maxLoops = (enableTools && !jsonMode && !useWebSearch) ? 4 : 1;
 
         for (let step = 0; step < maxLoops; step++) {
           const body = {
             system_instruction: {
-              parts: [{ text: systemPrompt }]
+              parts: [{ text: effectiveSystemPrompt }]
             },
             contents: workingContents,
             generationConfig: {
@@ -9891,7 +9902,12 @@
           headers['X-Title'] = 'Dih Agents';
         }
 
-        const messages = convertContentsToOpenAIMessages(systemPrompt, contents);
+        let messages = convertContentsToOpenAIMessages(systemPrompt, contents);
+        if (tokenOptimizer && typeof tokenOptimizer.optimizeMessages === 'function') {
+          const opt = tokenOptimizer.optimizeMessages(messages, systemPrompt);
+          messages = opt.messages;
+          console.log('[TokenOptimizer ativo]', effectiveLabel, opt.metrics);
+        }
         const tools = enableTools ? toOpenAIToolsFormat() : null;
         const maxLoops = enableTools ? 4 : 1;
 
