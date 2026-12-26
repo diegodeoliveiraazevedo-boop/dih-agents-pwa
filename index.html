@@ -3619,6 +3619,7 @@
         <button type="button" class="settings-tab-btn active" role="tab" aria-selected="true" data-settings-tab="api">API &amp; Modelo</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="theme">Aparência / Tema</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="sync">Sincronização &amp; Drive</button>
+        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="voice">Voz / TTS</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="updates">Atualizações</button>
       </div>
 
@@ -3771,7 +3772,81 @@
             </div>
           </div>
 
-          <!-- Tab 4: Atualizações -->
+          <!-- Tab: Voz / TTS -->
+          <div class="settings-tab-panel" id="settingsTab-voice" role="tabpanel">
+            <div class="settings-section">
+              <div class="settings-section-title">
+                <span>Motor de Voz / TTS</span>
+              </div>
+              <div class="field">
+                <label for="voiceEngineSelect">Motor de voz</label>
+                <select id="voiceEngineSelect">
+                  <option value="auto">Automático (segue o provedor ativo: Gemini TTS ou LM Studio Phonon)</option>
+                  <option value="gemini">Apenas Google Gemini TTS</option>
+                  <option value="local">Apenas LM Studio Local (Phonon)</option>
+                  <option value="browser">Apenas Navegador (speechSynthesis pt-BR)</option>
+                </select>
+                <span class="helper-text">Se a API escolhida falhar (ex.: cota 429 ou servidor local offline), o app usa automaticamente a voz do navegador em pt-BR.</span>
+              </div>
+
+              <div class="field">
+                <label for="voiceGeminiSelect">Voz padrão do Gemini (prebuiltVoiceConfig.voiceName)</label>
+                <select id="voiceGeminiSelect">
+                  <option value="Kore">Kore</option>
+                  <option value="Puck">Puck</option>
+                  <option value="Charon">Charon</option>
+                  <option value="Fenrir">Fenrir</option>
+                  <option value="Aoede">Aoede</option>
+                  <option value="Zephyr">Zephyr</option>
+                  <option value="Orus">Orus</option>
+                  <option value="Leda">Leda</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="settings-section">
+              <div class="settings-section-title">
+                <span>LM Studio Local (Phonon)</span>
+              </div>
+              <div class="field">
+                <label for="voiceLocalInput">Nome da voz do LM Studio</label>
+                <input type="text" id="voiceLocalInput" placeholder="Harper" value="Harper" />
+              </div>
+              <div class="field">
+                <label for="voiceLocalSpeedRange">Velocidade da fala: <strong id="voiceLocalSpeedVal">1.0x</strong></label>
+                <input type="range" id="voiceLocalSpeedRange" min="0.5" max="2.0" step="0.1" value="1.0" style="width:100%; accent-color:var(--accent);" />
+                <span class="helper-text">Usa a URL base do provedor Local configurada na aba API &amp; Modelo (ex.: http://localhost:1235/v1/audio/speech).</span>
+              </div>
+            </div>
+
+            <div class="settings-section">
+              <div class="settings-section-title">
+                <span>Voz do Navegador (speechSynthesis)</span>
+              </div>
+              <div class="field">
+                <label for="voiceBrowserSelect">Voz preferida (prioriza pt-BR)</label>
+                <select id="voiceBrowserSelect">
+                  <option value="">Automática (melhor pt-BR disponível)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="settings-section">
+              <div class="settings-section-title">
+                <span>Voz individual por agente (opcional)</span>
+              </div>
+              <div id="voiceAgentOverridesList" style="display:flex; flex-direction:column; gap:8px;"></div>
+              <span class="helper-text" style="display:block; margin-top:8px;">Escolha uma voz específica do Gemini para cada agente ou mantenha "Usar voz padrão".</span>
+            </div>
+
+            <div class="settings-section" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" id="testVoiceBtn" style="padding:9px 14px;">▶ Testar voz</button>
+              <button type="button" class="btn btn-sm" id="stopTestVoiceBtn" style="padding:9px 12px;">⏹ Parar</button>
+              <span class="helper-text">Lê uma frase de exemplo usando a configuração selecionada acima.</span>
+            </div>
+          </div>
+
+          <!-- Tab 5: Atualizações -->
           <div class="settings-tab-panel" id="settingsTab-updates" role="tabpanel">
             <div class="update-hero-card">
               <div class="update-hero-top">
@@ -4137,7 +4212,8 @@
         departments: 'dih_agents_departments_v1',
         globalMemory: 'dih_agents_global_memory_v1',
         agentMemory: 'dih_agents_agent_memory_v1',
-        purchases: 'dih_agents_purchases_v1'
+        purchases: 'dih_agents_purchases_v1',
+        voice: 'dih_agents_voice_v1'
       };
 
       const FIREBASE_CONFIG = {
@@ -4393,6 +4469,16 @@
       let rootCollectionPurchases = [];
       let subCollectionPurchases = [];
       let purchases = [];
+      const GEMINI_VOICE_OPTIONS = ['Kore', 'Puck', 'Charon', 'Fenrir', 'Aoede', 'Zephyr', 'Orus', 'Leda'];
+      const DEFAULT_VOICE_CONFIG = {
+        engine: 'auto',
+        geminiVoice: 'Kore',
+        localVoice: 'Harper',
+        localSpeed: 1.0,
+        browserVoiceName: '',
+        agentVoices: {}
+      };
+      let voiceConfig = { ...DEFAULT_VOICE_CONFIG, agentVoices: {} };
       let purchaseFilter = 'active';
       let departments = [];
       let globalMemory = [];
@@ -4499,8 +4585,18 @@
           api: document.getElementById('settingsTab-api'),
           theme: document.getElementById('settingsTab-theme'),
           sync: document.getElementById('settingsTab-sync'),
+          voice: document.getElementById('settingsTab-voice'),
           updates: document.getElementById('settingsTab-updates')
         },
+        voiceEngineSelect: document.getElementById('voiceEngineSelect'),
+        voiceGeminiSelect: document.getElementById('voiceGeminiSelect'),
+        voiceLocalInput: document.getElementById('voiceLocalInput'),
+        voiceLocalSpeedRange: document.getElementById('voiceLocalSpeedRange'),
+        voiceLocalSpeedVal: document.getElementById('voiceLocalSpeedVal'),
+        voiceBrowserSelect: document.getElementById('voiceBrowserSelect'),
+        voiceAgentOverridesList: document.getElementById('voiceAgentOverridesList'),
+        testVoiceBtn: document.getElementById('testVoiceBtn'),
+        stopTestVoiceBtn: document.getElementById('stopTestVoiceBtn'),
         currentVersionDisplay: document.getElementById('currentVersionDisplay'),
         buildDateDisplay: document.getElementById('buildDateDisplay'),
         updateStatusPill: document.getElementById('updateStatusPill'),
@@ -4692,6 +4788,26 @@
           const savedPurchases = JSON.parse(localStorage.getItem(STORAGE_KEYS.purchases) || '[]');
           purchases = Array.isArray(savedPurchases) ? savedPurchases : [];
         } catch { purchases = []; }
+        try {
+          const savedVoice = JSON.parse(localStorage.getItem(STORAGE_KEYS.voice) || 'null');
+          if (savedVoice && typeof savedVoice === 'object') {
+            const eng = ['auto', 'gemini', 'local', 'browser'].includes(savedVoice.engine) ? savedVoice.engine : 'auto';
+            const gemV = GEMINI_VOICE_OPTIONS.includes(savedVoice.geminiVoice) ? savedVoice.geminiVoice : 'Kore';
+            const spd = Number(savedVoice.localSpeed);
+            voiceConfig = {
+              engine: eng,
+              geminiVoice: gemV,
+              localVoice: typeof savedVoice.localVoice === 'string' && savedVoice.localVoice.trim() ? savedVoice.localVoice.trim() : 'Harper',
+              localSpeed: Number.isFinite(spd) ? Math.min(2.0, Math.max(0.5, spd)) : 1.0,
+              browserVoiceName: typeof savedVoice.browserVoiceName === 'string' ? savedVoice.browserVoiceName : '',
+              agentVoices: savedVoice.agentVoices && typeof savedVoice.agentVoices === 'object' ? { ...savedVoice.agentVoices } : {}
+            };
+          } else {
+            voiceConfig = { ...DEFAULT_VOICE_CONFIG, agentVoices: {} };
+          }
+        } catch {
+          voiceConfig = { ...DEFAULT_VOICE_CONFIG, agentVoices: {} };
+        }
         try {
           const savedDrive = JSON.parse(localStorage.getItem(STORAGE_KEYS.driveToken) || 'null');
           if (savedDrive && typeof savedDrive.token === 'string' && typeof savedDrive.expiresAt === 'number') {
@@ -8517,6 +8633,7 @@
         applyProviderFormUI(activeProvider);
         syncThemeControls(theme);
         syncSettingsControls();
+        syncVoiceControls();
         updateDriveUI();
         switchSettingsTab('api');
         if (isMobileViewport()) closeSidebar();
@@ -8999,6 +9116,8 @@
         syncActiveProviderVars();
         saveProvidersConfig();
         saveTheme();
+        voiceConfig = readVoiceConfigFromForm();
+        saveVoiceConfig();
 
         updateApiIndicators();
         closeModal('settingsModal');
@@ -10061,9 +10180,169 @@
           .trim();
       }
 
-      function selectPtBrVoice() {
+      function saveVoiceConfig() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.voice, JSON.stringify(voiceConfig));
+        } catch {}
+      }
+
+      function populateBrowserVoices(selectedName = '') {
+        if (!el.voiceBrowserSelect) return;
+        const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+        const prev = selectedName !== '' ? selectedName : (el.voiceBrowserSelect.value || voiceConfig.browserVoiceName || '');
+        el.voiceBrowserSelect.innerHTML = '';
+
+        const autoOpt = document.createElement('option');
+        autoOpt.value = '';
+        autoOpt.textContent = 'Automática (melhor pt-BR disponível)';
+        el.voiceBrowserSelect.appendChild(autoOpt);
+
+        const sorted = [...voices].sort((a, b) => {
+          const aBr = /pt[-_]BR/i.test(a.lang) ? 0 : (/^pt/i.test(a.lang) ? 1 : 2);
+          const bBr = /pt[-_]BR/i.test(b.lang) ? 0 : (/^pt/i.test(b.lang) ? 1 : 2);
+          if (aBr !== bBr) return aBr - bBr;
+          return String(a.name || '').localeCompare(String(b.name || ''));
+        });
+
+        sorted.forEach((v) => {
+          const opt = document.createElement('option');
+          opt.value = v.name;
+          opt.textContent = `${v.name} (${v.lang})`;
+          el.voiceBrowserSelect.appendChild(opt);
+        });
+
+        if (prev && sorted.some((v) => v.name === prev)) {
+          el.voiceBrowserSelect.value = prev;
+        } else {
+          el.voiceBrowserSelect.value = '';
+        }
+      }
+
+      function renderVoiceAgentOverrides() {
+        if (!el.voiceAgentOverridesList) return;
+        el.voiceAgentOverridesList.innerHTML = '';
+        const list = Array.isArray(agents) ? agents : [];
+        if (list.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'helper-text';
+          empty.textContent = 'Nenhum agente cadastrado.';
+          el.voiceAgentOverridesList.appendChild(empty);
+          return;
+        }
+
+        list.forEach((a) => {
+          const row = document.createElement('div');
+          row.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 8px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface-2);';
+
+          const info = document.createElement('div');
+          info.style.cssText = 'display:flex; align-items:center; gap:8px; min-width:0; flex:1;';
+
+          const av = document.createElement('span');
+          av.className = 'msg-agent-avatar';
+          av.style.cssText = 'width:22px; height:22px; flex-shrink:0;';
+          renderAvatarInto(av, a, a.color || theme.accent);
+
+          const label = document.createElement('span');
+          label.style.cssText = 'font-size:13px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;';
+          label.textContent = a.fullName || a.name || a.id;
+
+          info.append(av, label);
+
+          const sel = document.createElement('select');
+          sel.dataset.voiceAgentId = a.id;
+          sel.style.cssText = 'width:auto; min-width:140px; max-width:170px; padding:5px 8px; font-size:12.5px;';
+
+          const defOpt = document.createElement('option');
+          defOpt.value = '';
+          defOpt.textContent = 'Usar voz padrão';
+          sel.appendChild(defOpt);
+
+          GEMINI_VOICE_OPTIONS.forEach((vName) => {
+            const opt = document.createElement('option');
+            opt.value = vName;
+            opt.textContent = vName;
+            sel.appendChild(opt);
+          });
+
+          sel.value = voiceConfig.agentVoices?.[a.id] || '';
+          row.append(info, sel);
+          el.voiceAgentOverridesList.appendChild(row);
+        });
+      }
+
+      function syncVoiceControls() {
+        if (el.voiceEngineSelect) el.voiceEngineSelect.value = voiceConfig.engine || 'auto';
+        if (el.voiceGeminiSelect) el.voiceGeminiSelect.value = GEMINI_VOICE_OPTIONS.includes(voiceConfig.geminiVoice) ? voiceConfig.geminiVoice : 'Kore';
+        if (el.voiceLocalInput) el.voiceLocalInput.value = voiceConfig.localVoice || 'Harper';
+        if (el.voiceLocalSpeedRange) {
+          const spd = Number(voiceConfig.localSpeed);
+          const safeSpd = Number.isFinite(spd) ? Math.min(2.0, Math.max(0.5, spd)) : 1.0;
+          el.voiceLocalSpeedRange.value = String(safeSpd);
+          if (el.voiceLocalSpeedVal) el.voiceLocalSpeedVal.textContent = `${safeSpd.toFixed(1)}x`;
+        }
+        populateBrowserVoices(voiceConfig.browserVoiceName || '');
+        renderVoiceAgentOverrides();
+      }
+
+      function readVoiceConfigFromForm() {
+        const eng = el.voiceEngineSelect ? el.voiceEngineSelect.value : voiceConfig.engine;
+        const gemV = el.voiceGeminiSelect ? el.voiceGeminiSelect.value : voiceConfig.geminiVoice;
+        const locV = el.voiceLocalInput ? el.voiceLocalInput.value.trim() : voiceConfig.localVoice;
+        const spdRaw = el.voiceLocalSpeedRange ? Number(el.voiceLocalSpeedRange.value) : voiceConfig.localSpeed;
+        const brV = el.voiceBrowserSelect ? el.voiceBrowserSelect.value : voiceConfig.browserVoiceName;
+        const overrides = {};
+        if (el.voiceAgentOverridesList) {
+          el.voiceAgentOverridesList.querySelectorAll('select[data-voice-agent-id]').forEach((sel) => {
+            const aid = sel.getAttribute('data-voice-agent-id');
+            const val = sel.value;
+            if (aid && val && GEMINI_VOICE_OPTIONS.includes(val)) {
+              overrides[aid] = val;
+            }
+          });
+        }
+        return {
+          engine: ['auto', 'gemini', 'local', 'browser'].includes(eng) ? eng : 'auto',
+          geminiVoice: GEMINI_VOICE_OPTIONS.includes(gemV) ? gemV : 'Kore',
+          localVoice: locV || 'Harper',
+          localSpeed: Number.isFinite(spdRaw) ? Math.min(2.0, Math.max(0.5, spdRaw)) : 1.0,
+          browserVoiceName: typeof brV === 'string' ? brV : '',
+          agentVoices: overrides
+        };
+      }
+
+      if (el.voiceLocalSpeedRange && el.voiceLocalSpeedVal) {
+        el.voiceLocalSpeedRange.addEventListener('input', () => {
+          const val = Number(el.voiceLocalSpeedRange.value) || 1.0;
+          el.voiceLocalSpeedVal.textContent = `${val.toFixed(1)}x`;
+        });
+      }
+
+      if (el.testVoiceBtn) {
+        el.testVoiceBtn.addEventListener('click', () => {
+          const previewCfg = readVoiceConfigFromForm();
+          speakText('Olá, Diego! Esta é a minha voz atual no Dih Agents.', '__voice_test__', null, getAgent('dih'), previewCfg);
+        });
+      }
+
+      if (el.stopTestVoiceBtn) {
+        el.stopTestVoiceBtn.addEventListener('click', () => stopSpeaking());
+      }
+
+      if (window.speechSynthesis && 'onvoiceschanged' in window.speechSynthesis) {
+        window.speechSynthesis.onvoiceschanged = () => {
+          if (document.getElementById('settingsModal')?.classList.contains('open')) {
+            populateBrowserVoices();
+          }
+        };
+      }
+
+      function selectPtBrVoice(cfg = voiceConfig) {
         const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
         if (!voices.length) return null;
+        if (cfg && cfg.browserVoiceName) {
+          const exact = voices.find((v) => v.name === cfg.browserVoiceName);
+          if (exact) return exact;
+        }
         const ptBr = voices.filter((v) => /pt[-_]BR/i.test(v.lang));
         const natural = ptBr.find((v) => /google|natural|luciana|francisca|maria|antonio|neural/i.test(v.name));
         return natural || ptBr[0] || voices.find((v) => /^pt/i.test(v.lang)) || null;
@@ -10104,7 +10383,7 @@
         updateSpeakButtons();
       }
 
-      function speakWithBrowserSynthesis(cleaned, msgKey = null, onEnd = null) {
+      function speakWithBrowserSynthesis(cleaned, msgKey = null, onEnd = null, cfg = voiceConfig) {
         if (!window.speechSynthesis) {
           showToast('Leitura em voz alta não suportada neste navegador.');
           speakingMessageId = null;
@@ -10115,8 +10394,11 @@
 
         const utter = new SpeechSynthesisUtterance(cleaned);
         utter.lang = 'pt-BR';
-        const voice = selectPtBrVoice();
-        if (voice) utter.voice = voice;
+        const voice = selectPtBrVoice(cfg);
+        if (voice) {
+          utter.voice = voice;
+          if (voice.lang) utter.lang = voice.lang;
+        }
         utter.rate = 1.03;
 
         speakingMessageId = msgKey;
@@ -10135,7 +10417,10 @@
         window.speechSynthesis.speak(utter);
       }
 
-      function getGeminiVoiceForAgent(agentObj) {
+      function getGeminiVoiceForAgent(agentObj, cfg = voiceConfig) {
+        if (agentObj && agentObj.id && cfg?.agentVoices?.[agentObj.id]) {
+          return String(cfg.agentVoices[agentObj.id]).trim();
+        }
         if (agentObj && (agentObj.voiceName || agentObj.voice)) {
           return String(agentObj.voiceName || agentObj.voice).trim();
         }
@@ -10147,7 +10432,7 @@
         if (/\b(larissa|beatriz|camila|ana|maria|julia|clara|fernanda|sofia|sophia|patricia|carolina|carol|amanda|laura|leticia|mariana|luiza|helena|gabriela|gabi|bruna|isabela|bella|bianca|renata|vanessa|aline|paula|juliana)\b/.test(hint)) {
           return 'Aoede';
         }
-        return 'Kore';
+        return (cfg && cfg.geminiVoice) ? cfg.geminiVoice : 'Kore';
       }
 
       function pcmBase64ToWavBlob(base64Data, mimeType = 'audio/L16;rate=24000') {
@@ -10225,7 +10510,7 @@
         await audio.play();
       }
 
-      async function speakText(rawText, msgKey = null, onEnd = null, targetAgent = null) {
+      async function speakText(rawText, msgKey = null, onEnd = null, targetAgent = null, overrideConfig = null) {
         stopSpeaking();
         const cleaned = cleanTextForSpeech(rawText);
         if (!cleaned) {
@@ -10233,18 +10518,29 @@
           return;
         }
 
-        const fallbackToBrowser = () => speakWithBrowserSynthesis(cleaned, msgKey, onEnd);
+        const cfg = overrideConfig || voiceConfig;
+        const fallbackToBrowser = () => speakWithBrowserSynthesis(cleaned, msgKey, onEnd, cfg);
+        const engine = cfg?.engine || 'auto';
+        const effectiveEngine = engine === 'auto'
+          ? (activeProvider === 'gemini' ? 'gemini' : (activeProvider === 'custom' ? 'local' : 'browser'))
+          : engine;
+
+        if (effectiveEngine === 'browser') {
+          fallbackToBrowser();
+          return;
+        }
 
         // 1. Google Gemini TTS (gemini-2.5-flash-preview-tts)
-        if (activeProvider === 'gemini' && apiKey && apiKey.trim()) {
+        const geminiKey = (activeProvider === 'gemini' ? apiKey : (providersConfig.gemini?.apiKey || '')).trim();
+        if (effectiveEngine === 'gemini' && geminiKey) {
           const abortController = new AbortController();
           currentTtsAbort = abortController;
           speakingMessageId = msgKey;
           updateSpeakButtons();
 
           try {
-            const voiceName = getGeminiVoiceForAgent(targetAgent || getAgent(currentAgentId));
-            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+            const voiceName = getGeminiVoiceForAgent(targetAgent || getAgent(currentAgentId), cfg);
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(geminiKey)}`;
             const res = await fetch(endpoint, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -10290,9 +10586,17 @@
           }
         }
 
-        // 2. Local provider (LM Studio / OpenAI-compatible local): try /audio/speech (Phonon / Harper)
-        if (activeProvider === 'custom') {
-          const apiBase = cleanBaseUrl(baseUrl || PROVIDER_META.custom.baseUrl || '');
+        // 2. Local provider (LM Studio / OpenAI-compatible local): try /audio/speech (Phonon)
+        if (effectiveEngine === 'local') {
+          const localCfgBase = activeProvider === 'custom'
+            ? (baseUrl || providersConfig.custom?.baseUrl || PROVIDER_META.custom.baseUrl)
+            : (providersConfig.custom?.baseUrl || PROVIDER_META.custom.baseUrl);
+          const apiBase = cleanBaseUrl(localCfgBase || '');
+          const localKey = (activeProvider === 'custom' ? apiKey : (providersConfig.custom?.apiKey || '')).trim();
+          const localVoice = String(cfg?.localVoice || 'Harper').trim() || 'Harper';
+          const localSpeedRaw = Number(cfg?.localSpeed);
+          const localSpeed = Number.isFinite(localSpeedRaw) ? Math.min(2.0, Math.max(0.5, localSpeedRaw)) : 1.0;
+
           if (apiBase) {
             const abortController = new AbortController();
             currentTtsAbort = abortController;
@@ -10301,8 +10605,8 @@
 
             try {
               const headers = { 'Content-Type': 'application/json' };
-              if (apiKey && apiKey.trim()) {
-                headers.Authorization = `Bearer ${apiKey.trim()}`;
+              if (localKey) {
+                headers.Authorization = `Bearer ${localKey}`;
               }
 
               const res = await fetch(`${apiBase}/audio/speech`, {
@@ -10311,8 +10615,8 @@
                 body: JSON.stringify({
                   model: 'phonon',
                   input: cleaned,
-                  voice: 'Harper',
-                  speed: 1
+                  voice: localVoice,
+                  speed: localSpeed
                 }),
                 signal: abortController.signal
               });
