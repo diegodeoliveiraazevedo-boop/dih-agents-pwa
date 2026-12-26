@@ -8655,6 +8655,45 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         { id: '__lm_studio__', name: 'LM Studio (Local)', icon: '💻', provider: 'custom' }
       ];
       const REASONING_LABELS = { baixo: 'Baixo', medio: 'Médio', alto: 'Alto' };
+      const REASONING_PROFILES = {
+        baixo: {
+          key: 'baixo',
+          label: 'Baixo',
+          effort: 'low',
+          thinkingBudget: 256,
+          maxTokens: 512,
+          temperature: 0.2,
+          instruction: '[Nível de raciocínio: Baixo] Seja direto e objetivo na resposta, sem rodeios nem explicações longas.'
+        },
+        medio: {
+          key: 'medio',
+          label: 'Médio',
+          effort: 'medium',
+          thinkingBudget: 1024,
+          maxTokens: 1536,
+          temperature: 0.6,
+          instruction: ''
+        },
+        alto: {
+          key: 'alto',
+          label: 'Alto',
+          effort: 'high',
+          thinkingBudget: 4096,
+          maxTokens: 4096,
+          temperature: 0.5,
+          instruction: '[Nível de raciocínio: Alto] Faça uma análise detalhada passo a passo antes de entregar a resposta final, revisando consistência, riscos e alternativas.'
+        }
+      };
+
+      function getReasoningProfile(modelRole = '') {
+        const cfg = (modelRole && orchestratorConfig && orchestratorConfig[modelRole])
+          ? orchestratorConfig[modelRole]
+          : null;
+        const rawKey = cfg && cfg.reasoning ? String(cfg.reasoning).toLowerCase() : '';
+        if (!REASONING_PROFILES[rawKey]) return null;
+        return REASONING_PROFILES[rawKey];
+      }
+
       let orchestratorConfig = {
         orchestrator: { modelId: 'gemini-helium', reasoning: 'alto' },
         executor: { modelId: 'gemini-3.5-flash-lite', reasoning: 'baixo' },
@@ -12419,17 +12458,19 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       async function callGemini({ systemPrompt, contents, temperature = 0.7, jsonMode = false, useWebSearch = false, onSources = null, enableTools = false, signal = null, onUsage = null, onFallback = null, modelRole = '' }) {
         const roleCfg = (modelRole && orchestratorConfig && orchestratorConfig[modelRole]) ? orchestratorConfig[modelRole] : null;
         const roleMeta = roleCfg ? getCatalogModel(roleCfg.modelId) : null;
+        const rProfile = getReasoningProfile(modelRole);
         const preferredFromRole = (roleMeta && roleMeta.provider === 'gemini') ? roleMeta.id : '';
         const primaryModel = String(preferredFromRole || model || DEFAULT_MODEL).trim();
-        if (roleCfg) {
-          console.info(`[Orquestrador] papel=${modelRole} | modelo=${roleMeta ? roleMeta.name : primaryModel} (${primaryModel}) | raciocínio=${REASONING_LABELS[roleCfg.reasoning] || roleCfg.reasoning}`);
-        }
+        const effectiveTemp = rProfile && !jsonMode ? rProfile.temperature : temperature;
         const modelChain = buildGeminiModelChain(primaryModel);
         let modelIdx = 0;
         let workingContents = contents.map((c) => ({ ...c, parts: [...(c.parts || [])] }));
         let effectiveSystemPrompt = systemPrompt;
+        if (rProfile && rProfile.instruction && !jsonMode) {
+          effectiveSystemPrompt = `${effectiveSystemPrompt || ''}\n\n${rProfile.instruction}`.trim();
+        }
         if (tokenOptimizer && typeof tokenOptimizer.optimizeGeminiContents === 'function') {
-          const opt = tokenOptimizer.optimizeGeminiContents(workingContents, systemPrompt, 'gemini');
+          const opt = tokenOptimizer.optimizeGeminiContents(workingContents, effectiveSystemPrompt, 'gemini');
           workingContents = opt.contents;
           effectiveSystemPrompt = opt.systemPrompt;
           console.log('[TokenOptimizer ativo]', {
@@ -12441,17 +12482,34 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             midiasAntigasRemovidas: opt.metrics.midiasAntigasRemovidas
           });
         }
+        console.info('[Raciocínio aplicado]', {
+          provedor: 'gemini',
+          papel: modelRole || 'padrao',
+          modelo: primaryModel,
+          nivel: rProfile ? rProfile.label : 'Padrão',
+          thinkingBudget: (rProfile && !jsonMode) ? rProfile.thinkingBudget : null,
+          maxOutputTokens: (rProfile && !jsonMode) ? rProfile.maxTokens : null,
+          temperature: effectiveTemp,
+          instrucaoExtra: Boolean(rProfile && rProfile.instruction && !jsonMode)
+        });
         const maxLoops = (enableTools && !jsonMode && !useWebSearch) ? 4 : 1;
 
         for (let step = 0; step < maxLoops; step++) {
+          const generationConfig = {
+            temperature: effectiveTemp
+          };
+          if (rProfile && !jsonMode) {
+            generationConfig.maxOutputTokens = rProfile.maxTokens;
+            generationConfig.thinkingConfig = {
+              thinkingBudget: rProfile.thinkingBudget
+            };
+          }
           const body = {
             system_instruction: {
               parts: [{ text: effectiveSystemPrompt }]
             },
             contents: workingContents,
-            generationConfig: {
-              temperature
-            }
+            generationConfig
           };
 
           if (jsonMode) {
@@ -12472,7 +12530,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             const activeModel = modelChain[modelIdx];
             const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
 
-            const res = await fetch(endpoint, {
+            let res = await fetch(endpoint, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(body),
@@ -12480,6 +12538,18 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             });
 
             data = await res.json().catch(() => ({}));
+            // Retry without thinkingConfig if this specific Gemini model rejects it with HTTP 400
+            if (!res.ok && res.status === 400 && body.generationConfig.thinkingConfig && /thinking/i.test(String(data?.error?.message || ''))) {
+              console.warn(`[Dih Agents] Modelo "${activeModel}" não aceitou thinkingConfig. Reenviando sem thinkingConfig (mantendo temperature/maxOutputTokens/instrução).`);
+              delete body.generationConfig.thinkingConfig;
+              res = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+                ...(signal ? { signal } : {})
+              });
+              data = await res.json().catch(() => ({}));
+            }
             if (res.ok) {
               succeeded = true;
               usedModel = activeModel;
@@ -12526,6 +12596,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                   enableTools,
                   signal,
                   onUsage,
+                  modelRole,
                   endpointOverride: localBase,
                   apiKeyOverride: (localCfg && localCfg.apiKey) || '',
                   modelOverride: (localCfg && localCfg.model) || '',
@@ -12652,7 +12723,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         return messages;
       }
 
-      async function callOpenAICompatible({ systemPrompt, contents, temperature = 0.7, enableTools = false, signal = null, onUsage = null, endpointOverride = '', apiKeyOverride = null, modelOverride = '', providerLabel = '' }) {
+      async function callOpenAICompatible({ systemPrompt, contents, temperature = 0.7, enableTools = false, signal = null, onUsage = null, endpointOverride = '', apiKeyOverride = null, modelOverride = '', providerLabel = '', modelRole = '' }) {
         const endpointBase = cleanBaseUrl(endpointOverride || baseUrl || PROVIDER_META[activeProvider]?.baseUrl || '');
         if (!endpointBase) {
           throw new Error('URL Base (Endpoint) não configurada.');
@@ -12661,6 +12732,16 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         const effectiveKey = apiKeyOverride !== null ? String(apiKeyOverride || '') : String(apiKey || '');
         const effectiveModel = String(modelOverride || model || '').trim();
         const effectiveLabel = providerLabel || activeProvider;
+        const rProfile = getReasoningProfile(modelRole);
+        const isLocalOrCustom = Boolean(endpointOverride) || activeProvider === 'custom' || /localhost|127\.0\.0\.1|192\.168\.|10\.\d+\.\d+\./i.test(endpointBase);
+        const supportsNativeEffort = !isLocalOrCustom && ['openrouter', 'openai', 'groq'].includes(activeProvider);
+        const effectiveTemp = rProfile ? rProfile.temperature : temperature;
+        const effectiveMaxTokens = rProfile ? rProfile.maxTokens : null;
+
+        let effectiveSystemPrompt = systemPrompt || '';
+        if (rProfile && rProfile.instruction) {
+          effectiveSystemPrompt = `${effectiveSystemPrompt}\n\n${rProfile.instruction}`.trim();
+        }
 
         const headers = { 'Content-Type': 'application/json' };
         if (effectiveKey.trim()) {
@@ -12671,9 +12752,9 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           headers['X-Title'] = 'Dih Agents';
         }
 
-        let messages = convertContentsToOpenAIMessages(systemPrompt, contents);
+        let messages = convertContentsToOpenAIMessages(effectiveSystemPrompt, contents);
         if (tokenOptimizer && typeof tokenOptimizer.optimizeMessages === 'function') {
-          const opt = tokenOptimizer.optimizeMessages(messages, systemPrompt, 'local/openai');
+          const opt = tokenOptimizer.optimizeMessages(messages, effectiveSystemPrompt, 'local/openai');
           messages = opt.messages;
           console.log('[TokenOptimizer ativo]', {
             provedor: opt.metrics.provedor,
@@ -12684,11 +12765,27 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             midiasAntigasRemovidas: opt.metrics.midiasAntigasRemovidas
           });
         }
+        console.info('[Raciocínio aplicado]', {
+          provedor: effectiveLabel,
+          papel: modelRole || 'padrao',
+          modelo: effectiveModel,
+          nivel: rProfile ? rProfile.label : 'Padrão',
+          reasoning_effort: (rProfile && supportsNativeEffort) ? rProfile.effort : null,
+          max_tokens: effectiveMaxTokens,
+          temperature: effectiveTemp,
+          instrucaoExtra: Boolean(rProfile && rProfile.instruction)
+        });
         const tools = enableTools ? toOpenAIToolsFormat() : null;
         const maxLoops = enableTools ? 4 : 1;
 
         for (let step = 0; step < maxLoops; step++) {
-          const payload = { model: effectiveModel, messages, temperature };
+          const payload = { model: effectiveModel, messages, temperature: effectiveTemp };
+          if (effectiveMaxTokens) {
+            payload.max_tokens = effectiveMaxTokens;
+          }
+          if (rProfile && supportsNativeEffort) {
+            payload.reasoning_effort = rProfile.effort;
+          }
           if (tools && step < maxLoops - 1) {
             payload.tools = tools;
           }
@@ -12701,7 +12798,18 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           });
 
           let data = await res.json().catch(() => ({}));
-          // Fallback gracefully if a local/free model rejects tool schemas
+          // Fallback gracefully if a provider rejects reasoning_effort or tool schemas
+          if (!res.ok && res.status === 400 && payload.reasoning_effort && /reasoning/i.test(String(data?.error?.message || data?.message || ''))) {
+            console.warn(`[Dih Agents] Endpoint "${effectiveLabel}" rejeitou reasoning_effort. Reenviando com max_tokens/temperature/instrução.`);
+            delete payload.reasoning_effort;
+            res = await fetch(`${endpointBase}/chat/completions`, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify(payload),
+              ...(signal ? { signal } : {})
+            });
+            data = await res.json().catch(() => ({}));
+          }
           if (!res.ok && payload.tools && res.status === 400) {
             delete payload.tools;
             res = await fetch(`${endpointBase}/chat/completions`, {
