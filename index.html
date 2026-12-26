@@ -4153,21 +4153,19 @@
       display: none;
       position: relative;
       flex: 1;
-      min-height: 440px;
+      min-height: 460px;
       border-radius: var(--radius-md);
       border: 1px solid var(--border);
       background:
-        radial-gradient(ellipse at 50% 42%, var(--accent-soft) 0%, transparent 62%),
-        var(--surface);
+        radial-gradient(ellipse at 50% 42%, var(--accent-soft) 0%, transparent 65%),
+        var(--bg);
       overflow: hidden;
-      align-items: center;
-      justify-content: center;
-      perspective: 1200px;
-      padding: 24px 12px 58px;
+      touch-action: none;
+      user-select: none;
     }
 
     .office-3d-wrap.open {
-      display: flex;
+      display: block;
     }
 
     .office-3d-viewport {
@@ -4514,6 +4512,112 @@
         display: none;
       }
     }
+    /* === Three.js Canvas & Floating Projected Labels === */
+    .office-3d-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+      cursor: grab;
+    }
+
+    .office-3d-canvas:active {
+      cursor: grabbing;
+    }
+
+    .office-3d-canvas.hovering-station {
+      cursor: pointer;
+    }
+
+    .office-3d-labels {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 6;
+    }
+
+    .office-3d-label {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform: translate(-50%, -100%);
+      background: rgba(15, 16, 22, 0.88);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      color: #f4f4f8;
+      border: 1px solid var(--station-color, var(--accent));
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      pointer-events: auto;
+      cursor: pointer;
+      transition: transform 0.06s linear, border-color 0.15s ease, background 0.15s ease;
+      font-family: inherit;
+    }
+
+    .office-3d-label:hover {
+      background: rgba(28, 30, 44, 0.96);
+    }
+
+    [data-theme="light"] .office-3d-label {
+      background: rgba(255, 255, 255, 0.92);
+      color: #161822;
+    }
+
+    .office-3d-label-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      flex-shrink: 0;
+    }
+
+    .office-3d-label.working {
+      border-color: #f59e0b;
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.45), 0 6px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    .office-3d-label.working .office-3d-label-dot {
+      background: #f59e0b;
+      animation: officePulse 1s ease-in-out infinite;
+    }
+
+    .office-3d-label.paused .office-3d-label-dot {
+      background: #6b7280;
+    }
+
+    .office-3d-label-status {
+      font-size: 9.5px;
+      font-weight: 600;
+      opacity: 0.8;
+    }
+
+    .office-3d-loading {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 10px;
+      background: rgba(15, 16, 22, 0.72);
+      backdrop-filter: blur(4px);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 15;
+    }
+
+    .office-3d-loading.show {
+      display: flex;
+    }
   </style>
 </head>
 <body>
@@ -4667,15 +4771,18 @@
 
         <div class="office-sectors-container" id="officeSectorsContainer"></div>
 
-        <div class="office-3d-wrap" id="office3dWrap" aria-label="Escritório 3D isométrico">
-          <div class="office-3d-viewport" id="office3dViewport">
-            <div class="iso-floor" id="officeIsoFloor"></div>
+        <div class="office-3d-wrap" id="office3dWrap" aria-label="Escritório 3D Three.js">
+          <canvas class="office-3d-canvas" id="office3dCanvas"></canvas>
+          <div class="office-3d-labels" id="office3dLabels"></div>
+          <div class="office-3d-loading" id="office3dLoading">
+            <span>Carregando escritório 3D...</span>
           </div>
-          <span class="office-3d-hint">Clique em qualquer mesa para abrir o chat</span>
-          <div class="office-3d-zoom" role="group" aria-label="Controle de zoom 3D">
+          <span class="office-3d-hint">Arraste para girar • Scroll para zoom • Clique em uma mesa para conversar</span>
+          <div class="office-3d-zoom" role="group" aria-label="Controle de câmera e zoom 3D">
             <button type="button" class="office-zoom-btn" id="officeZoomOutBtn" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
-            <button type="button" class="office-zoom-btn" id="officeZoomResetBtn" title="Redefinir zoom">100%</button>
+            <button type="button" class="office-zoom-btn" id="officeZoomResetBtn" title="Zoom 100%">100%</button>
             <button type="button" class="office-zoom-btn" id="officeZoomInBtn" title="Aumentar zoom" aria-label="Aumentar zoom">+</button>
+            <button type="button" class="office-zoom-btn" id="officeCamResetBtn" title="Resetar câmera">↺ Resetar câmera</button>
           </div>
         </div>
       </section>
@@ -5786,11 +5893,13 @@
         officeMode2dBtn: document.getElementById('officeMode2dBtn'),
         officeMode3dBtn: document.getElementById('officeMode3dBtn'),
         office3dWrap: document.getElementById('office3dWrap'),
-        office3dViewport: document.getElementById('office3dViewport'),
-        officeIsoFloor: document.getElementById('officeIsoFloor'),
+        office3dCanvas: document.getElementById('office3dCanvas'),
+        office3dLabels: document.getElementById('office3dLabels'),
+        office3dLoading: document.getElementById('office3dLoading'),
         officeZoomOutBtn: document.getElementById('officeZoomOutBtn'),
         officeZoomResetBtn: document.getElementById('officeZoomResetBtn'),
         officeZoomInBtn: document.getElementById('officeZoomInBtn'),
+        officeCamResetBtn: document.getElementById('officeCamResetBtn'),
         ideasBtn: document.getElementById('ideasBtn'),
         sidebarIdeasCount: document.getElementById('sidebarIdeasCount'),
         ideasView: document.getElementById('ideasView'),
@@ -13203,22 +13312,719 @@
         });
       }
 
-      function getDefaultOffice3dZoom() {
-        const w = window.innerWidth || 1200;
-        if (w < 460) return 0.58;
-        if (w < 680) return 0.72;
-        if (w < 960) return 0.85;
-        return 1.0;
+      // === Three.js Realistic 3D Office Engine (Lazy-loaded via CDN) ===
+      const office3dState = {
+        THREE: null,
+        OrbitControls: null,
+        loadingPromise: null,
+        renderer: null,
+        scene: null,
+        camera: null,
+        controls: null,
+        worldGroup: null,
+        rafId: null,
+        resizeObserver: null,
+        raycaster: null,
+        pointer: null,
+        stations: [], // { group, hitTargets, agentId, labelEl, screenMat, ringMat, ringMesh, beaconLight, baseColor, working, paused, labelAnchor }
+        hoveredStation: null,
+        defaultCamPos: { x: 13.5, y: 12.0, z: 14.5 },
+        defaultTarget: { x: 0, y: 0.7, z: 0 },
+        defaultDist: 23,
+        eventsBound: false,
+        downPos: { x: 0, y: 0 },
+        lastBuildKey: ''
+      };
+
+      function getDefaultOfficeViewMode() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEYS.officeViewMode);
+          if (saved === '3d' || saved === '2d') return saved;
+        } catch {}
+        // Performance tip: keep 2D as initial default on small/mobile screens
+        return (window.innerWidth || 1200) < 768 ? '2d' : '2d';
       }
 
-      function applyOffice3dZoom() {
-        const z = Math.min(1.5, Math.max(0.5, Number(office3dZoom) || 1));
-        office3dZoom = Number(z.toFixed(2));
-        if (el.officeIsoFloor) {
-          el.officeIsoFloor.style.setProperty('--office-zoom', String(office3dZoom));
+      function setOffice3dLoading(show, text = 'Carregando escritório 3D...') {
+        if (!el.office3dLoading) return;
+        el.office3dLoading.classList.toggle('show', Boolean(show));
+        const span = el.office3dLoading.querySelector('span');
+        if (span) span.textContent = text;
+      }
+
+      function stopOffice3dLoop() {
+        if (office3dState.rafId !== null) {
+          cancelAnimationFrame(office3dState.rafId);
+          office3dState.rafId = null;
         }
-        if (el.officeZoomResetBtn) {
-          el.officeZoomResetBtn.textContent = `${Math.round(office3dZoom * 100)}%`;
+      }
+
+      function updateZoomReadout() {
+        if (!el.officeZoomResetBtn || !office3dState.camera || !office3dState.controls) return;
+        const dist = office3dState.camera.position.distanceTo(office3dState.controls.target);
+        if (!dist || !office3dState.defaultDist) return;
+        const pct = Math.round((office3dState.defaultDist / dist) * 100);
+        el.officeZoomResetBtn.textContent = `${Math.min(250, Math.max(40, pct))}%`;
+      }
+
+      function resetOffice3dCamera() {
+        if (!office3dState.camera || !office3dState.controls) return;
+        const { x, y, z } = office3dState.defaultCamPos;
+        const t = office3dState.defaultTarget;
+        office3dState.camera.position.set(x, y, z);
+        office3dState.controls.target.set(t.x, t.y, t.z);
+        office3dState.controls.update();
+        office3dState.defaultDist = office3dState.camera.position.distanceTo(office3dState.controls.target);
+        updateZoomReadout();
+      }
+
+      function zoomOffice3dBy(factor) {
+        if (!office3dState.camera || !office3dState.controls) return;
+        const cam = office3dState.camera;
+        const tgt = office3dState.controls.target;
+        const offset = cam.position.clone().sub(tgt);
+        const newLen = Math.min(38, Math.max(7.5, offset.length() * factor));
+        offset.setLength(newLen);
+        cam.position.copy(tgt).add(offset);
+        office3dState.controls.update();
+        updateZoomReadout();
+      }
+
+      function disposeOffice3dWorld() {
+        const s = office3dState;
+        if (s.worldGroup) {
+          s.worldGroup.traverse((obj) => {
+            if (obj.geometry) {
+              try { obj.geometry.dispose(); } catch {}
+            }
+            if (obj.material) {
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              mats.forEach((m) => {
+                if (m.map) { try { m.map.dispose(); } catch {} }
+                try { m.dispose(); } catch {}
+              });
+            }
+          });
+          if (s.scene) s.scene.remove(s.worldGroup);
+          s.worldGroup = null;
+        }
+        s.stations = [];
+        s.hoveredStation = null;
+        if (el.office3dLabels) el.office3dLabels.innerHTML = '';
+      }
+
+      function createFloorGridTexture(THREE) {
+        const size = 512;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const isLight = theme && theme.base === 'light';
+        ctx.fillStyle = isLight ? '#e9edf5' : '#1b1d28';
+        ctx.fillRect(0, 0, size, size);
+
+        const tiles = 8;
+        const step = size / tiles;
+        for (let i = 0; i < tiles; i++) {
+          for (let j = 0; j < tiles; j++) {
+            if ((i + j) % 2 === 0) {
+              ctx.fillStyle = isLight ? 'rgba(0,0,0,0.035)' : 'rgba(255,255,255,0.025)';
+              ctx.fillRect(i * step, j * step, step, step);
+            }
+          }
+        }
+        ctx.strokeStyle = isLight ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.055)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i <= tiles; i++) {
+          const p = i * step;
+          ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, size); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(size, p); ctx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      async function ensureThreeLoaded() {
+        if (office3dState.THREE && office3dState.OrbitControls) return true;
+        if (office3dState.loadingPromise) return office3dState.loadingPromise;
+        setOffice3dLoading(true, 'Carregando motor 3D (Three.js)...');
+        office3dState.loadingPromise = (async () => {
+          try {
+            const [threeMod, orbitMod] = await Promise.all([
+              import('https://esm.sh/three@0.170.0'),
+              import('https://esm.sh/three@0.170.0/examples/jsm/controls/OrbitControls.js')
+            ]);
+            office3dState.THREE = threeMod;
+            office3dState.OrbitControls = orbitMod.OrbitControls;
+            return true;
+          } catch (err) {
+            console.warn('[Dih Agents] Falha ao carregar Three.js via CDN:', err);
+            setOffice3dLoading(true, 'Não foi possível carregar o 3D (verifique sua conexão).');
+            return false;
+          } finally {
+            office3dState.loadingPromise = null;
+          }
+        })();
+        return office3dState.loadingPromise;
+      }
+
+      function initOffice3dCore() {
+        const s = office3dState;
+        const THREE = s.THREE;
+        if (!THREE || !el.office3dCanvas || !el.office3dWrap) return false;
+        if (s.renderer) return true;
+
+        const width = Math.max(300, el.office3dWrap.clientWidth || 800);
+        const height = Math.max(340, el.office3dWrap.clientHeight || 480);
+
+        const renderer = new THREE.WebGLRenderer({
+          canvas: el.office3dCanvas,
+          antialias: true,
+          alpha: true,
+          powerPreference: 'high-performance'
+        });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(width, height, false);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(36, width / height, 0.5, 120);
+        camera.position.set(s.defaultCamPos.x, s.defaultCamPos.y, s.defaultCamPos.z);
+
+        const controls = new s.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+        controls.target.set(s.defaultTarget.x, s.defaultTarget.y, s.defaultTarget.z);
+        controls.minDistance = 7.5;
+        controls.maxDistance = 38;
+        controls.maxPolarAngle = Math.PI / 2 - 0.08;
+        controls.addEventListener('change', updateZoomReadout);
+        controls.update();
+
+        // Ambient + Hemisphere + Soft Directional Shadow Light
+        const hemiLight = new THREE.HemisphereLight(0xdce6ff, 0x161822, 0.95);
+        scene.add(hemiLight);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.42);
+        scene.add(ambientLight);
+
+        const keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
+        keyLight.position.set(11, 18, 12);
+        keyLight.castShadow = true;
+        keyLight.shadow.mapSize.set(1024, 1024);
+        keyLight.shadow.camera.near = 2;
+        keyLight.shadow.camera.far = 48;
+        const d = 14;
+        keyLight.shadow.camera.left = -d;
+        keyLight.shadow.camera.right = d;
+        keyLight.shadow.camera.top = d;
+        keyLight.shadow.camera.bottom = -d;
+        keyLight.shadow.bias = -0.0005;
+        scene.add(keyLight);
+
+        const fillLight = new THREE.DirectionalLight(0x7c5cff, 0.45);
+        fillLight.position.set(-12, 8, -10);
+        scene.add(fillLight);
+
+        s.renderer = renderer;
+        s.scene = scene;
+        s.camera = camera;
+        s.controls = controls;
+        s.raycaster = new THREE.Raycaster();
+        s.pointer = new THREE.Vector2();
+        s.defaultDist = camera.position.distanceTo(controls.target);
+
+        if (!s.resizeObserver && typeof ResizeObserver !== 'undefined') {
+          s.resizeObserver = new ResizeObserver(() => resizeOffice3d());
+          s.resizeObserver.observe(el.office3dWrap);
+        }
+
+        if (!s.eventsBound) {
+          s.eventsBound = true;
+          const canvas = el.office3dCanvas;
+
+          const getHitStation = (clientX, clientY) => {
+            const rect = canvas.getBoundingClientRect();
+            if (!rect.width || !rect.height) return null;
+            s.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            s.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+            s.raycaster.setFromCamera(s.pointer, s.camera);
+            const allTargets = [];
+            s.stations.forEach((st) => allTargets.push(...st.hitTargets));
+            const hits = s.raycaster.intersectObjects(allTargets, false);
+            if (!hits.length) return null;
+            return hits[0].object.userData.stationRef || null;
+          };
+
+          canvas.addEventListener('pointermove', (e) => {
+            if (!officeViewOpen || officeViewMode !== '3d') return;
+            const st = getHitStation(e.clientX, e.clientY);
+            if (s.hoveredStation && s.hoveredStation !== st) {
+              s.hoveredStation.hovered = false;
+            }
+            s.hoveredStation = st;
+            if (st) {
+              st.hovered = true;
+              canvas.classList.add('hovering-station');
+            } else {
+              canvas.classList.remove('hovering-station');
+            }
+          });
+
+          canvas.addEventListener('pointerleave', () => {
+            if (s.hoveredStation) {
+              s.hoveredStation.hovered = false;
+              s.hoveredStation = null;
+            }
+            canvas.classList.remove('hovering-station');
+          });
+
+          canvas.addEventListener('pointerdown', (e) => {
+            s.downPos.x = e.clientX;
+            s.downPos.y = e.clientY;
+          });
+
+          canvas.addEventListener('pointerup', (e) => {
+            if (!officeViewOpen || officeViewMode !== '3d') return;
+            const dx = Math.abs(e.clientX - s.downPos.x);
+            const dy = Math.abs(e.clientY - s.downPos.y);
+            // Ignore orbit drags
+            if (dx > 6 || dy > 6) return;
+            const st = getHitStation(e.clientX, e.clientY);
+            if (st && st.agentId) {
+              selectAgent(st.agentId);
+            }
+          });
+        }
+
+        return true;
+      }
+
+      function resizeOffice3d() {
+        const s = office3dState;
+        if (!s.renderer || !s.camera || !el.office3dWrap) return;
+        const w = el.office3dWrap.clientWidth;
+        const h = el.office3dWrap.clientHeight;
+        if (w < 10 || h < 10) return;
+        s.camera.aspect = w / h;
+        s.camera.updateProjectionMatrix();
+        s.renderer.setSize(w, h, false);
+      }
+
+      function addPottedPlant3d(THREE, parent, x, z) {
+        const plant = new THREE.Group();
+        plant.position.set(x, 0, z);
+
+        const potMat = new THREE.MeshStandardMaterial({ color: 0x2b2f3e, roughness: 0.78 });
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.48, 12), potMat);
+        pot.position.y = 0.24;
+        pot.castShadow = true;
+        pot.receiveShadow = true;
+        plant.add(pot);
+
+        const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x2f9e66, roughness: 0.65 });
+        const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x3ec47d, roughness: 0.6 });
+        const foliageOffsets = [
+          [0, 0.78, 0, 0.34, leafMat1],
+          [0.18, 0.94, 0.12, 0.24, leafMat2],
+          [-0.18, 0.9, -0.1, 0.26, leafMat2],
+          [0.08, 1.08, -0.12, 0.2, leafMat1]
+        ];
+        foliageOffsets.forEach(([lx, ly, lz, r, mat]) => {
+          const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), mat);
+          leaf.position.set(lx, ly, lz);
+          leaf.castShadow = true;
+          plant.add(leaf);
+        });
+        parent.add(plant);
+      }
+
+      function buildStation3d(THREE, opts) {
+        const { x, z, rotY = 0, label, colorHex, agentId, featured = false, working = false, paused = false } = opts;
+        const accentHex = isValidHex(colorHex) ? colorHex : (theme.accent || '#7c5cff');
+        const accentColor = new THREE.Color(accentHex);
+
+        const group = new THREE.Group();
+        group.position.set(x, 0, z);
+        group.rotation.y = rotY;
+
+        const hitTargets = [];
+        const registerHit = (mesh) => {
+          mesh.userData.stationRef = stationRef;
+          hitTargets.push(mesh);
+        };
+
+        // Station floor rug/pad
+        const padW = featured ? 3.2 : 2.6;
+        const padD = featured ? 2.6 : 2.25;
+        const padMat = new THREE.MeshStandardMaterial({
+          color: accentColor,
+          transparent: true,
+          opacity: featured ? 0.18 : 0.11,
+          roughness: 0.9
+        });
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(padW, 0.04, padD), padMat);
+        pad.position.y = 0.02;
+        pad.receiveShadow = true;
+        group.add(pad);
+
+        // Desk tabletop + legs
+        const deskW = featured ? 2.35 : 1.9;
+        const deskD = featured ? 1.05 : 0.92;
+        const deskTopMat = new THREE.MeshStandardMaterial({
+          color: theme.base === 'light' ? 0xd9dfec : 0x292d3d,
+          roughness: 0.52,
+          metalness: 0.12
+        });
+        const deskLegMat = new THREE.MeshStandardMaterial({ color: 0x161822, roughness: 0.6, metalness: 0.35 });
+
+        const tabletop = new THREE.Mesh(new THREE.BoxGeometry(deskW, 0.1, deskD), deskTopMat);
+        tabletop.position.set(0, 0.78, -0.25);
+        tabletop.castShadow = true;
+        tabletop.receiveShadow = true;
+        group.add(tabletop);
+
+        const legGeo = new THREE.BoxGeometry(0.08, 0.76, 0.08);
+        [
+          [-deskW / 2 + 0.14, -0.25 - deskD / 2 + 0.12],
+          [deskW / 2 - 0.14, -0.25 - deskD / 2 + 0.12],
+          [-deskW / 2 + 0.14, -0.25 + deskD / 2 - 0.12],
+          [deskW / 2 - 0.14, -0.25 + deskD / 2 - 0.12]
+        ].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(legGeo, deskLegMat);
+          leg.position.set(lx, 0.38, lz);
+          leg.castShadow = true;
+          group.add(leg);
+        });
+
+        // Monitor(s) with status-reactive glowing screen
+        const frameMat = new THREE.MeshStandardMaterial({ color: 0x11131b, roughness: 0.4, metalness: 0.4 });
+        const screenMat = new THREE.MeshStandardMaterial({
+          color: working ? 0xf59e0b : accentColor,
+          emissive: working ? new THREE.Color(0xf59e0b) : accentColor,
+          emissiveIntensity: working ? 1.55 : 0.45,
+          roughness: 0.2
+        });
+
+        const addMonitor = (mx) => {
+          const stand = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, 0.08), frameMat);
+          stand.position.set(mx, 0.94, -0.5);
+          group.add(stand);
+
+          const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.46, 0.05), frameMat);
+          bezel.position.set(mx, 1.16, -0.52);
+          bezel.castShadow = true;
+          group.add(bezel);
+
+          const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.38), screenMat);
+          screen.position.set(mx, 1.16, -0.49);
+          group.add(screen);
+        };
+
+        if (featured) {
+          addMonitor(-0.44);
+          addMonitor(0.44);
+        } else {
+          addMonitor(0);
+        }
+
+        // Office chair
+        const chairMat = new THREE.MeshStandardMaterial({ color: 0x202330, roughness: 0.72 });
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.08, 0.52), chairMat);
+        seat.position.set(0, 0.46, 0.48);
+        seat.castShadow = true;
+        group.add(seat);
+
+        const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.58, 0.08), chairMat);
+        backrest.position.set(0, 0.78, 0.72);
+        backrest.castShadow = true;
+        group.add(backrest);
+
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.44, 8), deskLegMat);
+        stem.position.set(0, 0.22, 0.48);
+        group.add(stem);
+
+        // Stylized seated 3D Avatar figurine in agent color
+        const bodyMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.42, metalness: 0.1 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1d2b6, roughness: 0.65 });
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.52, 12), bodyMat);
+        torso.position.set(0, 0.78, 0.44);
+        torso.castShadow = true;
+        group.add(torso);
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 14), skinMat);
+        head.position.set(0, 1.24, 0.44);
+        head.castShadow = true;
+        group.add(head);
+
+        // Subtle headset / crown ring matching agent color
+        const hatBand = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.032, 8, 20), bodyMat);
+        hatBand.position.set(0, 1.29, 0.44);
+        hatBand.rotation.x = Math.PI / 2 - 0.18;
+        group.add(hatBand);
+
+        // Reactive floating status ring above station
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: working ? 0xf59e0b : (paused ? 0x6b7280 : accentColor),
+          transparent: true,
+          opacity: working ? 0.9 : 0.22,
+          side: THREE.DoubleSide
+        });
+        const ringMesh = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.54, 28), ringMat);
+        ringMesh.position.set(0, 1.85, 0.1);
+        ringMesh.rotation.x = -Math.PI / 2;
+        group.add(ringMesh);
+
+        // Subtle HTML floating overlay label
+        const labelEl = document.createElement('button');
+        labelEl.type = 'button';
+        labelEl.className = 'office-3d-label' + (working ? ' working' : (paused ? ' paused' : ''));
+        labelEl.style.setProperty('--station-color', accentHex);
+        const dot = document.createElement('span');
+        dot.className = 'office-3d-label-dot';
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = label;
+        const stSpan = document.createElement('span');
+        stSpan.className = 'office-3d-label-status';
+        stSpan.textContent = working ? 'Trabalhando...' : (paused ? 'Pausado' : 'Disponível');
+        labelEl.append(dot, nameSpan, stSpan);
+        labelEl.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (agentId) selectAgent(agentId);
+        });
+        if (el.office3dLabels) el.office3dLabels.appendChild(labelEl);
+
+        const stationRef = {
+          group,
+          hitTargets,
+          agentId,
+          labelEl,
+          screenMat,
+          ringMat,
+          ringMesh,
+          accentColor,
+          working,
+          paused,
+          hovered: false,
+          labelAnchor: new THREE.Vector3(0, 2.15, 0.1)
+        };
+
+        // Register clickable meshes for Raycaster
+        [pad, tabletop, seat, backrest, torso, head].forEach(registerHit);
+
+        return stationRef;
+      }
+
+      function buildOffice3dWorld(allAgents, visibleSectors, groups) {
+        const s = office3dState;
+        const THREE = s.THREE;
+        if (!THREE || !s.scene) return;
+
+        disposeOffice3dWorld();
+
+        const worldGroup = new THREE.Group();
+        s.worldGroup = worldGroup;
+
+        // Collect real active team agents (excluding Dih, who has the featured desk)
+        const teamAgents = [];
+        visibleSectors.forEach((sec) => {
+          (groups.get(sec) || []).forEach((a) => {
+            if (a.id !== 'dih') teamAgents.push(a);
+          });
+        });
+
+        const cols = Math.min(4, Math.max(2, Math.ceil(Math.sqrt(Math.max(1, teamAgents.length)))));
+        const teamRows = Math.ceil(teamAgents.length / cols);
+        const spacingX = 3.6;
+        const spacingZ = 3.3;
+
+        const floorW = Math.max(11.5, cols * spacingX + 3.6);
+        const floorD = Math.max(8.5, 4.4 + teamRows * spacingZ + 2.4);
+
+        // Floor diorama slab
+        const floorTex = createFloorGridTexture(THREE);
+        floorTex.repeat.set(Math.max(2, Math.round(floorW / 4)), Math.max(2, Math.round(floorD / 4)));
+        const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.85, metalness: 0.08 });
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(floorW, 0.36, floorD), floorMat);
+        floor.position.set(0, -0.18, 0);
+        floor.receiveShadow = true;
+        worldGroup.add(floor);
+
+        // Low back architectural diorama walls
+        const wallColor = theme.base === 'light' ? 0xd2d8e6 : 0x202331;
+        const wallMat = new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.82 });
+        const trimMat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(theme.accent || '#7c5cff'),
+          emissive: new THREE.Color(theme.accent || '#7c5cff'),
+          emissiveIntensity: 0.35,
+          roughness: 0.35
+        });
+
+        const backWall = new THREE.Mesh(new THREE.BoxGeometry(floorW, 1.5, 0.22), wallMat);
+        backWall.position.set(0, 0.75, -floorD / 2 + 0.11);
+        backWall.receiveShadow = true;
+        backWall.castShadow = true;
+        worldGroup.add(backWall);
+
+        const backTrim = new THREE.Mesh(new THREE.BoxGeometry(floorW, 0.08, 0.25), trimMat);
+        backTrim.position.set(0, 1.52, -floorD / 2 + 0.11);
+        worldGroup.add(backTrim);
+
+        const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.5, floorD), wallMat);
+        sideWall.position.set(-floorW / 2 + 0.11, 0.75, 0);
+        sideWall.receiveShadow = true;
+        sideWall.castShadow = true;
+        worldGroup.add(sideWall);
+
+        const sideTrim = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.08, floorD), trimMat);
+        sideTrim.position.set(-floorW / 2 + 0.11, 1.52, 0);
+        worldGroup.add(sideTrim);
+
+        // Decorative potted plants in corners
+        addPottedPlant3d(THREE, worldGroup, -floorW / 2 + 0.9, -floorD / 2 + 0.9);
+        addPottedPlant3d(THREE, worldGroup, floorW / 2 - 0.9, -floorD / 2 + 0.9);
+        addPottedPlant3d(THREE, worldGroup, -floorW / 2 + 0.9, floorD / 2 - 0.9);
+
+        // Featured Executive Zone: Você & Dih (Diretor)
+        const execZ = -floorD / 2 + 2.55;
+        const youStation = buildStation3d(THREE, {
+          x: -2.2,
+          z: execZ,
+          label: 'Você',
+          colorHex: theme.accent || '#7c5cff',
+          agentId: 'dih',
+          featured: true,
+          working: false,
+          paused: false
+        });
+        worldGroup.add(youStation.group);
+        s.stations.push(youStation);
+
+        const dihAgent = allAgents.find((a) => a.id === 'dih') || getAgent('dih');
+        if (dihAgent) {
+          const dihStation = buildStation3d(THREE, {
+            x: 2.2,
+            z: execZ,
+            label: 'Dih (Diretor)',
+            colorHex: dihAgent.color || theme.accent || '#7c5cff',
+            agentId: 'dih',
+            featured: true,
+            working: isAgentWorking(dihAgent),
+            paused: dihAgent.status === 'paused'
+          });
+          worldGroup.add(dihStation.group);
+          s.stations.push(dihStation);
+        }
+
+        // Dynamic Team Bays arranged in a clean grid
+        const startZ = execZ + 3.45;
+        teamAgents.forEach((agent, idx) => {
+          const r = Math.floor(idx / cols);
+          const c = idx % cols;
+          const itemsInRow = Math.min(cols, teamAgents.length - r * cols);
+          const rowWidth = (itemsInRow - 1) * spacingX;
+          const sx = -rowWidth / 2 + c * spacingX;
+          const sz = startZ + r * spacingZ;
+          const working = isAgentWorking(agent);
+          const paused = !working && agent.status === 'paused';
+
+          const st = buildStation3d(THREE, {
+            x: sx,
+            z: sz,
+            label: agent.fullName || agent.name || agent.id,
+            colorHex: agent.color || theme.accent || '#7c5cff',
+            agentId: agent.id,
+            featured: false,
+            working,
+            paused
+          });
+          worldGroup.add(st.group);
+          s.stations.push(st);
+        });
+
+        // Adjust default camera framing to fit the room cleanly
+        const fitScale = Math.max(floorW, floorD) / 11.5;
+        s.defaultCamPos = { x: 11.5 * fitScale, y: 10.2 * fitScale, z: 12.6 * fitScale };
+        s.defaultTarget = { x: 0, y: 0.7, z: 0.2 };
+
+        s.scene.add(worldGroup);
+        resizeOffice3d();
+        if (!s.lastBuildKey) resetOffice3dCamera();
+      }
+
+      function animateOffice3d() {
+        const s = office3dState;
+        if (!officeViewOpen || officeViewMode !== '3d' || document.hidden || !s.renderer || !s.scene || !s.camera) {
+          stopOffice3dLoop();
+          return;
+        }
+        s.rafId = requestAnimationFrame(animateOffice3d);
+
+        const now = performance.now() * 0.001;
+        const w = el.office3dWrap?.clientWidth || 1;
+        const h = el.office3dWrap?.clientHeight || 1;
+        const tmpVec = new s.THREE.Vector3();
+
+        s.stations.forEach((st) => {
+          // Hover gentle lift
+          const targetY = st.hovered ? 0.14 : 0;
+          st.group.position.y += (targetY - st.group.position.y) * 0.18;
+
+          // Reactive monitor & floating status ring pulse when working
+          if (st.working) {
+            const pulse = 0.5 + 0.5 * Math.sin(now * 5.0);
+            st.screenMat.emissiveIntensity = 1.0 + pulse * 1.1;
+            st.ringMat.opacity = 0.45 + pulse * 0.5;
+            st.ringMesh.scale.setScalar(0.95 + pulse * 0.2);
+          } else {
+            st.screenMat.emissiveIntensity = st.hovered ? 0.85 : 0.42;
+            st.ringMat.opacity = st.hovered ? 0.55 : 0.18;
+            st.ringMesh.scale.setScalar(1.0);
+          }
+
+          // Project 3D label anchor to 2D screen coordinates
+          tmpVec.copy(st.labelAnchor);
+          st.group.localToWorld(tmpVec);
+          tmpVec.project(s.camera);
+          const visible = tmpVec.z >= -1 && tmpVec.z <= 1;
+          if (visible) {
+            const sx = (tmpVec.x * 0.5 + 0.5) * w;
+            const sy = (-tmpVec.y * 0.5 + 0.5) * h;
+            st.labelEl.style.display = 'inline-flex';
+            st.labelEl.style.left = `${sx.toFixed(1)}px`;
+            st.labelEl.style.top = `${sy.toFixed(1)}px`;
+          } else {
+            st.labelEl.style.display = 'none';
+          }
+        });
+
+        s.controls.update();
+        s.renderer.render(s.scene, s.camera);
+      }
+
+      async function renderOffice3dScene(allAgents, visibleSectors, groups) {
+        const ok = await ensureThreeLoaded();
+        if (!ok || !officeViewOpen || officeViewMode !== '3d') return;
+        setOffice3dLoading(false);
+        if (!initOffice3dCore()) return;
+
+        const key = `${theme.base}|${officeSectorFilter}|` + allAgents.map((a) => `${a.id}:${a.name}:${a.fullName}:${a.color}:${a.status}:${isAgentWorking(a)}`).join(',');
+        const shouldResetCam = !office3dState.lastBuildKey;
+        if (key !== office3dState.lastBuildKey || !office3dState.worldGroup) {
+          buildOffice3dWorld(allAgents, visibleSectors, groups);
+          office3dState.lastBuildKey = key;
+          if (shouldResetCam) resetOffice3dCamera();
+        }
+        resizeOffice3d();
+        if (office3dState.rafId === null) {
+          animateOffice3d();
         }
       }
 
@@ -13239,147 +14045,10 @@
         if (el.office3dWrap) {
           el.office3dWrap.classList.toggle('open', officeViewMode === '3d');
         }
-        if (officeViewMode === '3d') {
-          if (!office3dManualZoom) office3dZoom = getDefaultOffice3dZoom();
-          applyOffice3dZoom();
+        if (officeViewMode !== '3d') {
+          stopOffice3dLoop();
         }
         if (officeViewOpen) renderOfficeView();
-      }
-
-      function createIsoStation({ label, statusText, statusClass, color, featured = false, agent = null, fallbackIcon = '👤', onClick }) {
-        const st = document.createElement('button');
-        st.type = 'button';
-        st.className = 'iso-station'
-          + (featured ? ' featured' : '')
-          + (statusClass ? ` ${statusClass}` : '');
-        st.style.setProperty('--station-color', color || theme.accent);
-
-        // Floating upright label
-        const lbl = document.createElement('div');
-        lbl.className = 'iso-label';
-        const dot = document.createElement('span');
-        dot.className = 'iso-label-dot';
-        const nameSpan = document.createElement('span');
-        nameSpan.textContent = label;
-        lbl.append(dot, nameSpan);
-        if (statusText) {
-          const sub = document.createElement('span');
-          sub.className = 'iso-label-sub';
-          sub.textContent = `• ${statusText}`;
-          lbl.appendChild(sub);
-        }
-
-        // Stylized upright avatar
-        const av = document.createElement('div');
-        av.className = 'iso-avatar';
-        if (agent) {
-          renderAvatarInto(av, agent, color || theme.accent);
-        } else {
-          av.textContent = fallbackIcon;
-        }
-
-        // 3D Desk + glowing monitor + chair
-        const chair = document.createElement('div');
-        chair.className = 'iso-chair';
-        const desk = document.createElement('div');
-        desk.className = 'iso-desk';
-        const monitor = document.createElement('div');
-        monitor.className = 'iso-monitor';
-        desk.appendChild(monitor);
-        if (featured) {
-          const monitor2 = document.createElement('div');
-          monitor2.className = 'iso-monitor';
-          desk.appendChild(monitor2);
-        }
-
-        st.append(lbl, av, chair, desk);
-        if (onClick) st.addEventListener('click', onClick);
-        return st;
-      }
-
-      function renderOffice3dScene(allAgents, visibleSectors, groups) {
-        if (!el.officeIsoFloor) return;
-        el.officeIsoFloor.innerHTML = '';
-
-        // 1. Featured Executive Zone: Você & Dih (Diretor)
-        const execLabel = document.createElement('div');
-        execLabel.className = 'iso-zone-label';
-        execLabel.textContent = 'Direção • Mesa Executiva';
-        el.officeIsoFloor.appendChild(execLabel);
-
-        const execRow = document.createElement('div');
-        execRow.className = 'iso-row-exec';
-
-        execRow.appendChild(
-          createIsoStation({
-            label: 'Você',
-            statusText: 'Online',
-            statusClass: '',
-            color: theme.accent,
-            featured: true,
-            fallbackIcon: '👤',
-            onClick: () => selectAgent('dih')
-          })
-        );
-
-        const dihAgent = allAgents.find((a) => a.id === 'dih') || getAgent('dih');
-        if (dihAgent) {
-          const dihWorking = isAgentWorking(dihAgent);
-          execRow.appendChild(
-            createIsoStation({
-              label: 'Dih (Diretor)',
-              statusText: dihWorking ? 'Trabalhando...' : 'Disponível',
-              statusClass: dihWorking ? 'working' : '',
-              color: dihAgent.color || theme.accent,
-              featured: true,
-              agent: dihAgent,
-              onClick: () => selectAgent('dih')
-            })
-          );
-        }
-        el.officeIsoFloor.appendChild(execRow);
-
-        // 2. Dynamic Team Bays (real active agents only, filtered by selected sector)
-        const teamAgents = [];
-        visibleSectors.forEach((sec) => {
-          (groups.get(sec) || []).forEach((a) => {
-            if (a.id !== 'dih') teamAgents.push(a);
-          });
-        });
-
-        const teamLabel = document.createElement('div');
-        teamLabel.className = 'iso-zone-label';
-        teamLabel.textContent = officeSectorFilter === 'Tudo'
-          ? `Estações da Equipe (${teamAgents.length})`
-          : `Setor: ${officeSectorFilter} (${teamAgents.length})`;
-        el.officeIsoFloor.appendChild(teamLabel);
-
-        const teamRow = document.createElement('div');
-        teamRow.className = 'iso-row-team';
-
-        if (teamAgents.length === 0) {
-          const empty = document.createElement('div');
-          empty.style.cssText = 'grid-column:1 / -1; text-align:center; padding:18px; color:var(--text-dim); font-size:12.5px; border:1px dashed var(--border); border-radius:12px;';
-          empty.textContent = 'Nenhum agente especialista neste setor.';
-          teamRow.appendChild(empty);
-        } else {
-          teamAgents.forEach((agent) => {
-            const working = isAgentWorking(agent);
-            const paused = !working && agent.status === 'paused';
-            teamRow.appendChild(
-              createIsoStation({
-                label: agent.fullName || agent.name || agent.id,
-                statusText: working ? 'Trabalhando...' : (paused ? 'Pausado' : 'Disponível'),
-                statusClass: working ? 'working' : (paused ? 'paused' : ''),
-                color: agent.color || theme.accent,
-                agent,
-                onClick: () => selectAgent(agent.id)
-              })
-            );
-          });
-        }
-        el.officeIsoFloor.appendChild(teamRow);
-        applyOffice3dZoom();
       }
 
       if (el.officeMode2dBtn) {
@@ -13389,30 +14058,22 @@
         el.officeMode3dBtn.addEventListener('click', () => setOfficeViewMode('3d'));
       }
       if (el.officeZoomOutBtn) {
-        el.officeZoomOutBtn.addEventListener('click', () => {
-          office3dManualZoom = true;
-          office3dZoom = Math.max(0.5, office3dZoom - 0.12);
-          applyOffice3dZoom();
-        });
+        el.officeZoomOutBtn.addEventListener('click', () => zoomOffice3dBy(1.18));
       }
       if (el.officeZoomInBtn) {
-        el.officeZoomInBtn.addEventListener('click', () => {
-          office3dManualZoom = true;
-          office3dZoom = Math.min(1.5, office3dZoom + 0.12);
-          applyOffice3dZoom();
-        });
+        el.officeZoomInBtn.addEventListener('click', () => zoomOffice3dBy(0.84));
       }
       if (el.officeZoomResetBtn) {
-        el.officeZoomResetBtn.addEventListener('click', () => {
-          office3dManualZoom = false;
-          office3dZoom = getDefaultOffice3dZoom();
-          applyOffice3dZoom();
-        });
+        el.officeZoomResetBtn.addEventListener('click', () => resetOffice3dCamera());
       }
-      window.addEventListener('resize', () => {
-        if (officeViewOpen && officeViewMode === '3d' && !office3dManualZoom) {
-          office3dZoom = getDefaultOffice3dZoom();
-          applyOffice3dZoom();
+      if (el.officeCamResetBtn) {
+        el.officeCamResetBtn.addEventListener('click', () => resetOffice3dCamera());
+      }
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          stopOffice3dLoop();
+        } else if (officeViewOpen && officeViewMode === '3d' && office3dState.renderer && office3dState.rafId === null) {
+          animateOffice3d();
         }
       });
 
@@ -13471,6 +14132,8 @@
           renderOffice3dScene(list, visibleSectors, groups);
           return;
         }
+
+        stopOffice3dLoop();
 
         // Render 2D workstation grid grouped by sector
         el.officeSectorsContainer.innerHTML = '';
@@ -13564,11 +14227,7 @@
       function openOfficeView() {
         if (typeof closeIdeasView === 'function') closeIdeasView();
         officeViewOpen = true;
-        try {
-          const savedMode = localStorage.getItem(STORAGE_KEYS.officeViewMode);
-          if (savedMode === '3d' || savedMode === '2d') officeViewMode = savedMode;
-        } catch {}
-        if (!office3dManualZoom) office3dZoom = getDefaultOffice3dZoom();
+        officeViewMode = getDefaultOfficeViewMode();
         if (el.officeView) el.officeView.classList.add('open');
         if (el.chatArea) el.chatArea.style.display = 'none';
         if (el.composerWrap) el.composerWrap.style.display = 'none';
@@ -13580,6 +14239,7 @@
       function closeOfficeView() {
         if (!officeViewOpen) return;
         officeViewOpen = false;
+        stopOffice3dLoop();
         if (el.officeView) el.officeView.classList.remove('open');
         if (el.chatArea) el.chatArea.style.display = '';
         if (el.composerWrap) el.composerWrap.style.display = '';
