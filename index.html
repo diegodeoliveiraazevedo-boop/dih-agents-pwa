@@ -18781,6 +18781,26 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         hatBand.rotation.x = Math.PI / 2 - 0.18;
         group.add(hatBand);
 
+        // Subtle pulsing floor ring for speaking/thinking highlight
+        const floorRingMat = new THREE.MeshBasicMaterial({
+          color: accentColor,
+          transparent: true,
+          opacity: 0.0,
+          side: THREE.DoubleSide
+        });
+        const floorRingMesh = new THREE.Mesh(new THREE.RingGeometry(1.12, 1.32, 36), floorRingMat);
+        floorRingMesh.position.set(0, 0.085, 0.08);
+        floorRingMesh.rotation.x = -Math.PI / 2;
+        group.add(floorRingMesh);
+
+        // Deterministic phase offset per agent so avatars never move in sync
+        const seedStr = String(agentId || label || 'agent');
+        let phaseHash = 0;
+        for (let i = 0; i < seedStr.length; i++) {
+          phaseHash = ((phaseHash << 5) - phaseHash + seedStr.charCodeAt(i)) | 0;
+        }
+        const phase = (Math.abs(phaseHash) % 628) / 100;
+
         // Reactive floating status ring above station
         const ringMat = new THREE.MeshBasicMaterial({
           color: working ? 0xf59e0b : (paused ? 0x6b7280 : accentColor),
@@ -18828,6 +18848,12 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           screenMat,
           ringMat,
           ringMesh,
+          floorRingMat,
+          floorRingMesh,
+          torso,
+          head,
+          hatBand,
+          phase,
           accentColor,
           working,
           paused,
@@ -19338,23 +19364,106 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           }
         });
 
-        s.stations.forEach((st) => {
+        s.stations.forEach((st, idx) => {
           // Hover gentle lift
-          const baseY = st.labelEl ? 0.05 : 0.05;
+          const baseY = 0.05;
           const targetY = st.hovered ? baseY + 0.14 : baseY;
           st.group.position.y += (targetY - st.group.position.y) * 0.18;
 
-          // Reactive monitor & floating status ring pulse when working
+          const phase = typeof st.phase === 'number' ? st.phase : idx * 1.37;
+          const liveThinking = Boolean(st.working || (st.agentId && typeof isAgentPending === 'function' && isAgentPending(st.agentId)));
+          const liveSpeaking = Boolean(st.agentId && typeof speakingMessageId !== 'undefined' && speakingMessageId && typeof speakingAgentId !== 'undefined' && speakingAgentId === st.agentId);
+
+          // Live figurine animation (breathing/idle, faster pulse when thinking, rhythmic sway/scale when speaking)
+          if (st.torso && st.head) {
+            if (liveSpeaking) {
+              const talkPulse = 0.5 + 0.5 * Math.sin(now * 9.0 + phase);
+              const bob = Math.sin(now * 7.2 + phase) * 0.045;
+              const swayY = Math.sin(now * 3.8 + phase) * 0.14;
+              const tiltZ = Math.sin(now * 7.8 + phase) * 0.085;
+              const scaleAmt = 1.0 + talkPulse * 0.065;
+              st.torso.position.y = 0.78 + bob * 0.55;
+              st.torso.rotation.y = swayY * 0.65;
+              st.torso.scale.setScalar(scaleAmt);
+              st.head.position.y = 1.24 + bob;
+              st.head.rotation.y = swayY;
+              st.head.rotation.z = tiltZ;
+              st.head.scale.setScalar(scaleAmt);
+              if (st.hatBand) {
+                st.hatBand.position.y = 1.29 + bob;
+                st.hatBand.rotation.z = tiltZ * 0.85;
+                st.hatBand.scale.setScalar(scaleAmt);
+              }
+            } else if (liveThinking) {
+              const thinkPulse = 0.5 + 0.5 * Math.sin(now * 6.5 + phase);
+              const bounce = Math.sin(now * 5.6 + phase) * 0.05;
+              const lookY = Math.sin(now * 2.8 + phase) * 0.16;
+              const scaleAmt = 1.0 + thinkPulse * 0.045;
+              st.torso.position.y = 0.78 + bounce * 0.6;
+              st.torso.rotation.y = lookY * 0.4;
+              st.torso.scale.setScalar(scaleAmt);
+              st.head.position.y = 1.24 + bounce;
+              st.head.rotation.y = lookY;
+              st.head.rotation.z = Math.sin(now * 3.2 + phase) * 0.05;
+              st.head.scale.setScalar(scaleAmt);
+              if (st.hatBand) {
+                st.hatBand.position.y = 1.29 + bounce;
+                st.hatBand.rotation.z = st.head.rotation.z * 0.85;
+                st.hatBand.scale.setScalar(scaleAmt);
+              }
+            } else if (!st.paused) {
+              const breath = Math.sin(now * 1.85 + phase) * 0.026;
+              const headBreath = Math.sin(now * 1.85 + phase - 0.35) * 0.03;
+              const swayY = Math.sin(now * 0.85 + phase) * 0.075;
+              st.torso.position.y = 0.78 + breath;
+              st.torso.rotation.y = swayY * 0.45;
+              st.torso.scale.setScalar(1.0 + Math.sin(now * 1.85 + phase) * 0.012);
+              st.head.position.y = 1.24 + headBreath;
+              st.head.rotation.y = swayY;
+              st.head.rotation.z = 0;
+              st.head.scale.setScalar(1.0);
+              if (st.hatBand) {
+                st.hatBand.position.y = 1.29 + headBreath;
+                st.hatBand.rotation.z = 0;
+                st.hatBand.scale.setScalar(1.0);
+              }
+            }
+          }
+
+          // Reactive monitor glow, top indicator ring & floor highlight ring
           if (st.screenMat && st.ringMat && st.ringMesh) {
-            if (st.working) {
-              const pulse = 0.5 + 0.5 * Math.sin(now * 5.0);
-              st.screenMat.emissiveIntensity = 1.0 + pulse * 1.1;
-              st.ringMat.opacity = 0.45 + pulse * 0.5;
-              st.ringMesh.scale.setScalar(0.95 + pulse * 0.2);
+            if (liveSpeaking) {
+              const pulse = 0.5 + 0.5 * Math.sin(now * 8.2 + phase);
+              st.screenMat.emissiveIntensity = 0.95 + pulse * 0.85;
+              st.ringMat.color.setHex(st.accentColor);
+              st.ringMat.opacity = 0.62 + pulse * 0.36;
+              st.ringMesh.scale.setScalar(1.0 + pulse * 0.24);
+              if (st.floorRingMat && st.floorRingMesh) {
+                st.floorRingMat.color.setHex(st.accentColor);
+                st.floorRingMat.opacity = 0.42 + pulse * 0.52;
+                st.floorRingMesh.scale.setScalar(0.96 + pulse * 0.22);
+              }
+            } else if (liveThinking) {
+              const pulse = 0.5 + 0.5 * Math.sin(now * 6.5 + phase);
+              st.screenMat.emissiveIntensity = 1.05 + pulse * 1.25;
+              st.ringMat.color.setHex(0xf59e0b);
+              st.ringMat.opacity = 0.55 + pulse * 0.45;
+              st.ringMesh.scale.setScalar(0.95 + pulse * 0.3);
+              if (st.floorRingMat && st.floorRingMesh) {
+                st.floorRingMat.color.setHex(0xf59e0b);
+                st.floorRingMat.opacity = 0.16 + pulse * 0.24;
+                st.floorRingMesh.scale.setScalar(0.95 + pulse * 0.1);
+              }
             } else {
-              st.screenMat.emissiveIntensity = st.hovered ? 0.85 : 0.42;
-              st.ringMat.opacity = st.hovered ? 0.55 : 0.18;
-              st.ringMesh.scale.setScalar(1.0);
+              const shimmer = 0.5 + 0.5 * Math.sin(now * 1.6 + phase);
+              st.screenMat.emissiveIntensity = (st.hovered ? 0.85 : 0.42) + shimmer * 0.14;
+              st.ringMat.color.setHex(st.paused ? 0x6b7280 : st.accentColor);
+              st.ringMat.opacity = st.hovered ? 0.55 : (0.16 + shimmer * 0.12);
+              st.ringMesh.scale.setScalar(st.hovered ? 1.06 : (0.98 + shimmer * 0.04));
+              if (st.floorRingMat && st.floorRingMesh) {
+                st.floorRingMat.opacity = st.hovered ? 0.22 : 0.0;
+                st.floorRingMesh.scale.setScalar(1.0);
+              }
             }
           }
 
