@@ -18,6 +18,7 @@
     :root {
       --bg: #0f1016;
       --surface: #161822;
+      --card: var(--surface);
       --bg-elevated: var(--surface);
       --bg-surface: #1d202e;
       --bg-hover: #25283a;
@@ -59,7 +60,7 @@
       color-scheme: light;
     }
 
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
     }
@@ -4853,6 +4854,378 @@
       border: 1px solid rgba(255, 255, 255, 0.9);
       color: #241914;
       border-radius: 16px;
+    }
+
+    /* ============================================================
+       Global Layout, Framing & Alignment Audit / Standardization
+       ============================================================ */
+
+    /* 1. Prevent horizontal overflow & enforce min-width: 0 on flex/grid children */
+    html,
+    body,
+    .app-shell,
+    .main-pane {
+      overflow-x: hidden;
+      max-width: 100%;
+    }
+
+    .app-shell,
+    .main-pane,
+    .chat-area,
+    .composer-wrap,
+    .composer-inner,
+    .composer,
+    .composer textarea,
+    .msg-row,
+    .msg-bubble,
+    .msg-header,
+    .msg-footer,
+    .sidebar-agent-item,
+    .sidebar-agent-meta,
+    .sidebar-footer-btn,
+    .office-view,
+    .office-header,
+    .office-header-actions,
+    .office-card,
+    .ideas-view,
+    .idea-card,
+    .modal,
+    .modal-header,
+    .settings-tabs-body,
+    .apps-scroll,
+    .purchases-list,
+    .purchase-card,
+    .field,
+    .input-with-btn {
+      min-width: 0;
+    }
+
+    /* 2. Centered, viewport-safe Modals (Fixed header, scrollable body, fixed footer) */
+    .modal-backdrop {
+      align-items: center;
+      justify-content: center;
+      padding:
+        max(16px, var(--safe-top))
+        max(12px, var(--safe-right))
+        max(16px, var(--safe-bottom))
+        max(12px, var(--safe-left));
+    }
+
+    .modal {
+      width: calc(100% - 24px);
+      max-width: 520px;
+      max-height: calc(100dvh - 32px);
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-radius: var(--radius-lg, 18px);
+      padding: 18px;
+      background: var(--bg-elevated, var(--surface));
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+    }
+
+    .modal.modal-settings {
+      width: min(calc(100% - 24px), 760px);
+      max-width: 760px;
+    }
+
+    .modal.modal-apps {
+      width: min(calc(100% - 24px), 720px);
+      max-width: 720px;
+    }
+
+    .modal.modal-map {
+      width: min(calc(100% - 24px), 680px);
+      max-width: 680px;
+    }
+
+    .modal-header {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .modal-title {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      line-height: 1.3;
+    }
+
+    .settings-form-shell,
+    #agentForm {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-right: 2px;
+    }
+
+    .settings-tabs {
+      flex-shrink: 0;
+    }
+
+    .settings-tabs-body,
+    .apps-scroll,
+    .purchases-list,
+    .forward-targets {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .modal-footer-fixed,
+    .modal-actions,
+    .map-modal-footer {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 12px;
+      margin-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Keep agentModal footer buttons visible while scrolling form fields */
+    #agentForm .modal-actions {
+      position: sticky;
+      bottom: 0;
+      z-index: 2;
+      background: var(--bg-elevated, var(--surface));
+      padding-bottom: 2px;
+    }
+
+    :root[data-theme="fluid"] #agentForm .modal-actions {
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-radius: 14px;
+      padding: 10px 8px 6px;
+    }
+
+    .modal-footer-fixed .btn,
+    .modal-actions .btn,
+    .map-modal-footer .map-card-btn {
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .modal-actions:not(.split) {
+      justify-content: flex-end;
+    }
+
+    .modal-actions.split {
+      justify-content: space-between;
+    }
+
+    @media (max-width: 599px) {
+      .modal-backdrop {
+        padding:
+          max(12px, var(--safe-top))
+          max(12px, var(--safe-right))
+          max(12px, var(--safe-bottom))
+          max(12px, var(--safe-left));
+      }
+
+      .modal {
+        width: calc(100% - 24px);
+        max-height: calc(100dvh - 32px);
+        padding: 16px;
+        border-radius: var(--radius-lg, 18px);
+      }
+
+      .modal-actions:not(.split) > .btn {
+        flex: 1 1 0;
+      }
+
+      .modal-actions.split > div {
+        flex: 1 1 auto;
+        display: flex;
+        gap: 8px;
+      }
+
+      .modal-actions.split > div > .btn {
+        flex: 1 1 0;
+      }
+    }
+
+    /* 3. Sidebar alignment (icons, avatars, badges & text) */
+    .sidebar-new-btn,
+    .sidebar-home-btn,
+    .sidebar-agent-item,
+    .sidebar-footer-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .sidebar-agent-item > *,
+    .sidebar-footer-btn > * {
+      flex-shrink: 0;
+    }
+
+    .sidebar-agent-item .sidebar-agent-meta,
+    .sidebar-footer-btn .sidebar-footer-label,
+    .sidebar-footer-btn > span:first-of-type {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: left;
+    }
+
+    /* 4. Chat bubbles, attachments, images, timestamps & action bar */
+    .msg-bubble,
+    .msg-bubble p,
+    .msg-bubble li,
+    .msg-bubble a,
+    .msg-bubble code {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .msg-bubble pre {
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    .msg-attachments,
+    .msg-drive-card,
+    .map-card,
+    .grounding-sources {
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    .msg-footer {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .msg-time,
+    .msg-time-user {
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      vertical-align: middle;
+    }
+
+    /* 5. Bottom Composer baseline alignment & safe area */
+    .composer-wrap {
+      padding-bottom: max(12px, var(--safe-bottom));
+    }
+
+    .composer {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .composer .attach-btn,
+    .composer .composer-tool-btn,
+    .composer .send-btn {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      align-self: center;
+    }
+
+    .composer textarea {
+      flex: 1 1 auto;
+      align-self: center;
+      min-height: 24px;
+      max-height: 140px;
+      line-height: 1.4;
+      margin: 0;
+    }
+
+    /* 6. Login screen symmetric centering */
+    .login-screen {
+      align-items: center;
+      justify-content: center;
+      padding:
+        max(20px, var(--safe-top))
+        max(16px, var(--safe-right))
+        max(20px, var(--safe-bottom))
+        max(16px, var(--safe-left));
+      overflow-y: auto;
+    }
+
+    .login-card {
+      width: min(calc(100% - 8px), 400px);
+      margin: auto;
+    }
+
+    /* 7. Office (2D/3D) & Purchases responsive headers/cards */
+    .office-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .office-header-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .purchases-filters {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .purchase-grid-2,
+    .agent-form-grid-2 {
+      min-width: 0;
+    }
+
+    @media (max-width: 520px) {
+      .purchase-grid-2,
+      .agent-form-grid-2 {
+        grid-template-columns: 1fr !important;
+      }
+
+      .office-header-actions {
+        width: 100%;
+        justify-content: space-between;
+      }
+    }
+
+    /* 8. Respect theme-color consistency on neutral form controls & swatches */
+    .color-swatch.selected {
+      border-color: var(--text);
+    }
+
+    .field input[type="text"],
+    .field input[type="password"],
+    .field input[type="number"],
+    .field input[type="url"],
+    .field select,
+    .field textarea {
+      width: 100%;
+      max-width: 100%;
     }
   </style>
 </head>
