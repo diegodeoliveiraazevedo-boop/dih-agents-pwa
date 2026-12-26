@@ -6397,7 +6397,11 @@
                 if (speakingMessageId === msgKey) {
                   stopSpeaking();
                 } else {
-                  speakText(msg.text, msgKey);
+                  const speakerAgent =
+                    (msg.routedToId && agents.find((a) => a.id === msg.routedToId)) ||
+                    agents.find((a) => a.name === msg.agentName || a.fullName === msg.agentName) ||
+                    agent;
+                  speakText(msg.text, msgKey, null, speakerAgent);
                 }
               });
               footer.append(copyBtn, speakBtn);
@@ -8460,7 +8464,7 @@
               if (voiceModeActive) {
                 startVoiceModeListening();
               }
-            });
+            }, responder);
           }
         } catch (err) {
           const isAbort = wasAbortedByUser || err?.name === 'AbortError' || controller.signal.aborted;
@@ -10131,7 +10135,97 @@
         window.speechSynthesis.speak(utter);
       }
 
-      async function speakText(rawText, msgKey = null, onEnd = null) {
+      function getGeminiVoiceForAgent(agentObj) {
+        if (agentObj && (agentObj.voiceName || agentObj.voice)) {
+          return String(agentObj.voiceName || agentObj.voice).trim();
+        }
+        const hint = [
+          agentObj?.id || '',
+          agentObj?.name || '',
+          agentObj?.fullName || ''
+        ].join(' ').toLowerCase();
+        if (/\b(larissa|beatriz|camila|ana|maria|julia|clara|fernanda|sofia|sophia|patricia|carolina|carol|amanda|laura|leticia|mariana|luiza|helena|gabriela|gabi|bruna|isabela|bella|bianca|renata|vanessa|aline|paula|juliana)\b/.test(hint)) {
+          return 'Aoede';
+        }
+        return 'Kore';
+      }
+
+      function pcmBase64ToWavBlob(base64Data, mimeType = 'audio/L16;rate=24000') {
+        const binaryStr = atob(base64Data);
+        const len = binaryStr.length;
+        const pcmBytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+          pcmBytes[i] = binaryStr.charCodeAt(i);
+        }
+
+        const mt = String(mimeType || '').toLowerCase();
+        if (mt.includes('wav') || mt.includes('mpeg') || mt.includes('mp3') || mt.includes('ogg')) {
+          return new Blob([pcmBytes], { type: mimeType || 'audio/wav' });
+        }
+
+        const rateMatch = mt.match(/rate=(\d+)/);
+        const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+        const numChannels = 1;
+        const bitsPerSample = 16;
+        const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+        const blockAlign = numChannels * (bitsPerSample / 8);
+        const dataSize = pcmBytes.byteLength;
+
+        const buffer = new ArrayBuffer(44 + dataSize);
+        const view = new DataView(buffer);
+        const writeStr = (offset, str) => {
+          for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+        };
+
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + dataSize, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); // PCM
+        view.setUint16(22, numChannels, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, byteRate, true);
+        view.setUint16(32, blockAlign, true);
+        view.setUint16(34, bitsPerSample, true);
+        writeStr(36, 'data');
+        view.setUint32(40, dataSize, true);
+
+        new Uint8Array(buffer, 44).set(pcmBytes);
+        return new Blob([buffer], { type: 'audio/wav' });
+      }
+
+      async function playAudioBlob(blob, msgKey, fallbackFn, onEnd = null) {
+        const objectUrl = URL.createObjectURL(blob);
+        currentTtsObjectUrl = objectUrl;
+        const audio = new Audio(objectUrl);
+        currentTtsAudio = audio;
+
+        const cleanupAudio = () => {
+          if (currentTtsAudio === audio) currentTtsAudio = null;
+          if (currentTtsObjectUrl === objectUrl) {
+            try { URL.revokeObjectURL(objectUrl); } catch {}
+            currentTtsObjectUrl = null;
+          }
+        };
+
+        audio.onended = () => {
+          cleanupAudio();
+          speakingMessageId = null;
+          updateSpeakButtons();
+          if (onEnd) onEnd();
+        };
+        audio.onerror = () => {
+          cleanupAudio();
+          if (speakingMessageId === msgKey && fallbackFn) {
+            fallbackFn();
+          }
+        };
+
+        await audio.play();
+      }
+
+      async function speakText(rawText, msgKey = null, onEnd = null, targetAgent = null) {
         stopSpeaking();
         const cleaned = cleanTextForSpeech(rawText);
         if (!cleaned) {
@@ -10139,7 +10233,64 @@
           return;
         }
 
-        // Local provider (LM Studio / OpenAI-compatible local): try /audio/speech (Phonon / Harper)
+        const fallbackToBrowser = () => speakWithBrowserSynthesis(cleaned, msgKey, onEnd);
+
+        // 1. Google Gemini TTS (gemini-2.5-flash-preview-tts)
+        if (activeProvider === 'gemini' && apiKey && apiKey.trim()) {
+          const abortController = new AbortController();
+          currentTtsAbort = abortController;
+          speakingMessageId = msgKey;
+          updateSpeakButtons();
+
+          try {
+            const voiceName = getGeminiVoiceForAgent(targetAgent || getAgent(currentAgentId));
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+            const res = await fetch(endpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: cleaned }] }],
+                generationConfig: {
+                  responseModalities: ['AUDIO'],
+                  speechConfig: {
+                    voiceConfig: {
+                      prebuiltVoiceConfig: { voiceName }
+                    }
+                  }
+                }
+              }),
+              signal: abortController.signal
+            });
+
+            if (abortController.signal.aborted) return;
+
+            if (res.ok) {
+              const data = await res.json().catch(() => ({}));
+              const parts = data?.candidates?.[0]?.content?.parts || [];
+              const audioPart = parts.find((p) => p?.inlineData?.data);
+              if (audioPart && audioPart.inlineData.data) {
+                const wavBlob = pcmBase64ToWavBlob(
+                  audioPart.inlineData.data,
+                  audioPart.inlineData.mimeType || 'audio/L16;rate=24000'
+                );
+                if (abortController.signal.aborted) return;
+                currentTtsAbort = null;
+                await playAudioBlob(wavBlob, msgKey, fallbackToBrowser, onEnd);
+                return;
+              }
+              console.warn('[Dih Agents] Resposta TTS do Gemini sem áudio inlineData. Usando fallback pt-BR.');
+            } else {
+              console.warn(`[Dih Agents] TTS Gemini indisponível (HTTP ${res.status}). Usando fallback pt-BR.`);
+            }
+          } catch (err) {
+            if (abortController.signal.aborted) return;
+            console.warn('[Dih Agents] Falha no TTS Gemini, usando fallback pt-BR:', err?.message || err);
+          } finally {
+            if (currentTtsAbort === abortController) currentTtsAbort = null;
+          }
+        }
+
+        // 2. Local provider (LM Studio / OpenAI-compatible local): try /audio/speech (Phonon / Harper)
         if (activeProvider === 'custom') {
           const apiBase = cleanBaseUrl(baseUrl || PROVIDER_META.custom.baseUrl || '');
           if (apiBase) {
@@ -10173,33 +10324,7 @@
                 if (abortController.signal.aborted) return;
                 if (blob && blob.size > 0) {
                   currentTtsAbort = null;
-                  const objectUrl = URL.createObjectURL(blob);
-                  currentTtsObjectUrl = objectUrl;
-                  const audio = new Audio(objectUrl);
-                  currentTtsAudio = audio;
-
-                  const cleanupAudio = () => {
-                    if (currentTtsAudio === audio) currentTtsAudio = null;
-                    if (currentTtsObjectUrl === objectUrl) {
-                      try { URL.revokeObjectURL(objectUrl); } catch {}
-                      currentTtsObjectUrl = null;
-                    }
-                  };
-
-                  audio.onended = () => {
-                    cleanupAudio();
-                    speakingMessageId = null;
-                    updateSpeakButtons();
-                    if (onEnd) onEnd();
-                  };
-                  audio.onerror = () => {
-                    cleanupAudio();
-                    if (speakingMessageId === msgKey) {
-                      speakWithBrowserSynthesis(cleaned, msgKey, onEnd);
-                    }
-                  };
-
-                  await audio.play();
+                  await playAudioBlob(blob, msgKey, fallbackToBrowser, onEnd);
                   return;
                 }
               } else {
@@ -10214,8 +10339,8 @@
           }
         }
 
-        // Google Gemini and fallback: native browser speechSynthesis in pt-BR
-        speakWithBrowserSynthesis(cleaned, msgKey, onEnd);
+        // 3. Fallback: native browser speechSynthesis in pt-BR
+        fallbackToBrowser();
       }
 
       function setVoiceUIState(mode, statusText, captionText = null) {
