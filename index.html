@@ -5735,6 +5735,386 @@
       font-size: 11.5px;
       color: var(--text-dim);
     }
+
+    /* 11. Settings Tab — Modelos (Antigravity-inspired One UI Models & Orchestrator Panel) */
+    .models-header {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 14px;
+    }
+
+    .models-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+
+    .models-subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin: 0;
+      line-height: 1.4;
+    }
+
+    .models-section {
+      margin-bottom: 16px;
+    }
+
+    .models-section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+      margin: 0 0 4px 4px;
+    }
+
+    .models-section-desc {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin: 0 0 10px 4px;
+      line-height: 1.4;
+    }
+
+    .models-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      overflow: visible;
+    }
+
+    :root[data-theme="fluid"] .models-card {
+      background: rgba(255, 255, 255, 0.58);
+      backdrop-filter: blur(24px) saturate(155%);
+      -webkit-backdrop-filter: blur(24px) saturate(155%);
+      border: 1.5px solid rgba(255, 255, 255, 0.88);
+      border-radius: 22px;
+    }
+
+    .models-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      min-width: 0;
+      position: relative;
+    }
+
+    .models-row + .models-row {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .models-row-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      flex: 1 1 180px;
+    }
+
+    .models-row-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .models-row-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .models-dropdown-wrap {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .models-dropdown-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 205px;
+      max-width: 260px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated, var(--surface));
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .models-dropdown-btn:hover,
+    .models-dropdown-btn[aria-expanded="true"] {
+      border-color: var(--accent);
+      background: var(--bg-hover);
+    }
+
+    .models-dropdown-btn-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .models-dropdown-btn-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .models-dropdown-level {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--subtle-fill);
+      flex-shrink: 0;
+    }
+
+    .models-dropdown-chevron {
+      font-size: 12px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      transition: transform 0.15s ease;
+    }
+
+    .models-dropdown-btn[aria-expanded="true"] .models-dropdown-chevron {
+      transform: rotate(180deg);
+    }
+
+    .models-popover {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: 280px;
+      max-width: min(88vw, 300px);
+      background: #141620;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+      z-index: 60;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .models-popover.open {
+      display: flex;
+    }
+
+    .models-option {
+      display: flex;
+      flex-direction: column;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .models-option-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      padding: 8px 10px;
+      border: none;
+      background: transparent;
+      color: #f3f4f8;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      border-radius: 10px;
+      transition: background 0.12s ease;
+    }
+
+    .models-option-head:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .models-option.selected .models-option-head {
+      background: rgba(124, 92, 255, 0.2);
+      color: #ffffff;
+    }
+
+    .models-option-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .models-option-icon {
+      width: 18px;
+      text-align: center;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    .models-option-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .models-option-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      font-size: 11px;
+      color: rgba(243, 244, 248, 0.72);
+    }
+
+    .models-option-check {
+      color: var(--accent);
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .models-levels-row {
+      display: none;
+      gap: 4px;
+      padding: 4px 10px 8px 34px;
+    }
+
+    .models-option.expanded .models-levels-row {
+      display: flex;
+    }
+
+    .models-level-pill {
+      flex: 1 1 0;
+      padding: 4px 6px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(243, 244, 248, 0.85);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .models-level-pill:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .models-level-pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    /* API Key Horizontal Row */
+    .models-apikey-control {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 0 1 280px;
+      min-width: 190px;
+    }
+
+    .models-apikey-control input[type="password"],
+    .models-apikey-control input[type="text"] {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated, var(--surface));
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    .models-apikey-control .btn {
+      flex-shrink: 0;
+      border-radius: 12px;
+      padding: 8px 10px;
+      min-height: 36px;
+    }
+
+    /* Collapsible Advanced Section */
+    .models-advanced {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-top: 4px;
+    }
+
+    .models-advanced > summary {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .models-advanced > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .models-advanced > summary::after {
+      content: "▾";
+      font-size: 12px;
+      transition: transform 0.15s ease;
+    }
+
+    .models-advanced[open] > summary::after {
+      transform: rotate(180deg);
+    }
+
+    .models-advanced-body {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    @media (max-width: 560px) {
+      .models-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+      }
+
+      .models-dropdown-wrap,
+      .models-dropdown-btn,
+      .models-apikey-control {
+        width: 100%;
+        max-width: 100%;
+        flex: none;
+      }
+
+      .models-popover {
+        left: 0;
+        right: auto;
+        width: 100%;
+        max-width: 100%;
+      }
+    }
   </style>
 </head>
 <body>
@@ -6053,7 +6433,7 @@
       </div>
 
       <div class="settings-tabs" role="tablist" aria-label="Seções de configurações">
-        <button type="button" class="settings-tab-btn active" role="tab" aria-selected="true" data-settings-tab="api">API &amp; Modelo</button>
+        <button type="button" class="settings-tab-btn active" role="tab" aria-selected="true" data-settings-tab="api">Modelos</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="usage">Uso</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="theme">Aparência / Tema</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="sync">Sincronização &amp; Drive</button>
@@ -6063,48 +6443,108 @@
 
       <form id="settingsForm" class="settings-form-shell">
         <div class="settings-tabs-body">
-          <!-- Tab 1: API & Modelo -->
+          <!-- Tab 1: Modelos (Orquestrador, Executor & Chaves de API) -->
           <div class="settings-tab-panel active" id="settingsTab-api" role="tabpanel">
-            <div class="field">
-              <label for="providerSelect">Provedor de IA</label>
-              <select id="providerSelect">
-                <option value="gemini">Google Gemini (AI Studio)</option>
-                <option value="openrouter">OpenRouter (Claude, GPT, DeepSeek, Gemini...)</option>
-                <option value="openai">OpenAI (GPT)</option>
-                <option value="groq">Groq (Rápido / cota grátis)</option>
-                <option value="custom">Personalizado / IA Local (Ollama / LM Studio)</option>
-              </select>
+            <div class="models-header">
+              <h3 class="models-title">Modelos</h3>
+              <p class="models-subtitle">Configure a seleção de modelo, o roteamento do orquestrador e as chaves de API.</p>
             </div>
 
-            <div class="field" id="baseUrlField" style="display:none;">
-              <label for="baseUrlInput">URL Base (Endpoint)</label>
-              <input type="text" id="baseUrlInput" placeholder="https://openrouter.ai/api/v1" autocomplete="off" spellcheck="false" />
-              <div class="provider-notice" id="localCorsNotice">
-                <strong>Dica para IA Local:</strong> no <strong>Ollama</strong> ou <strong>LM Studio</strong>, é necessário liberar <strong>CORS</strong> para a origem do GitHub Pages (ex.: <code>OLLAMA_ORIGINS=*</code>).
+            <div class="models-section">
+              <div class="models-section-label">Configurações do Orquestrador</div>
+              <p class="models-section-desc">Escolha os modelos que o Orquestrador usa. Um modelo mais inteligente planeja e um mais rápido executa com menos tokens.</p>
+              <div class="models-card">
+                <div class="models-row">
+                  <div class="models-row-info">
+                    <span class="models-row-title">Modelo orquestrador</span>
+                    <span class="models-row-desc">Planeja o trabalho, toma decisões de design e revisa o resultado.</span>
+                  </div>
+                  <div class="models-dropdown-wrap" data-role-dropdown="orchestrator">
+                    <button type="button" class="models-dropdown-btn" id="orchModelBtn" aria-haspopup="listbox" aria-expanded="false">
+                      <span class="models-dropdown-btn-left">
+                        <span id="orchModelIcon">✦</span>
+                        <span class="models-dropdown-btn-label" id="orchModelLabel">Gemini Helium</span>
+                        <span class="models-dropdown-level" id="orchModelLevel">Alto</span>
+                      </span>
+                      <span class="models-dropdown-chevron">▾</span>
+                    </button>
+                    <div class="models-popover" id="orchModelPopover" role="listbox" aria-label="Escolher modelo orquestrador"></div>
+                  </div>
+                </div>
+
+                <div class="models-row">
+                  <div class="models-row-info">
+                    <span class="models-row-title">Modelo executor</span>
+                    <span class="models-row-desc">Executa o plano: pesquisa, edita, compila e testa.</span>
+                  </div>
+                  <div class="models-dropdown-wrap" data-role-dropdown="executor">
+                    <button type="button" class="models-dropdown-btn" id="execModelBtn" aria-haspopup="listbox" aria-expanded="false">
+                      <span class="models-dropdown-btn-left">
+                        <span id="execModelIcon">⚡</span>
+                        <span class="models-dropdown-btn-label" id="execModelLabel">Gemini 3.5 Flash-Lite</span>
+                        <span class="models-dropdown-level" id="execModelLevel">Baixo</span>
+                      </span>
+                      <span class="models-dropdown-chevron">▾</span>
+                    </button>
+                    <div class="models-popover" id="execModelPopover" role="listbox" aria-label="Escolher modelo executor"></div>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div class="field">
-              <label for="apiKeyInput" id="apiKeyLabel">Chave da API do Gemini (Google AI Studio)</label>
-              <div class="input-with-btn">
-                <input type="password" id="apiKeyInput" placeholder="AIza..." autocomplete="off" />
-                <button class="btn" type="button" id="toggleKeyVisibility" title="Mostrar ou ocultar chave">👁</button>
+            <div class="models-section">
+              <div class="models-section-label">Chaves de API</div>
+              <p class="models-section-desc">Adicione sua chave do Google AI Studio para usar os modelos Gemini diretamente.</p>
+              <div class="models-card">
+                <div class="models-row">
+                  <div class="models-row-info">
+                    <label class="models-row-title" for="apiKeyInput" id="apiKeyLabel">Chave de API do Gemini</label>
+                    <span class="models-row-desc" id="apiKeyHelper">Salva automaticamente no <code>localStorage</code> deste aparelho (nunca enviada ao Firestore).</span>
+                  </div>
+                  <div class="models-apikey-control">
+                    <input type="password" id="apiKeyInput" placeholder="Digite a chave de API" autocomplete="off" />
+                    <button class="btn" type="button" id="toggleKeyVisibility" title="Mostrar ou ocultar chave" aria-label="Mostrar ou ocultar chave">👁</button>
+                  </div>
+                </div>
               </div>
-              <span class="helper-text" id="apiKeyHelper">Salva separadamente por provedor apenas no <code>localStorage</code> deste aparelho (nunca enviada ao Firestore).</span>
             </div>
 
-            <div class="field">
-              <label for="modelSelect" id="modelLabel">Modelo</label>
-              <div class="model-select-row">
-                <select id="modelSelect"></select>
-                <button type="button" class="btn btn-sm" id="refreshModelsBtn" title="Buscar modelos disponíveis na API" style="padding:10px 11px; white-space:nowrap;">🔄 Atualizar modelos</button>
-              </div>
-            </div>
+            <details class="models-advanced" id="modelsAdvancedDetails">
+              <summary>Avançado: Outros provedores &amp; Endpoint local</summary>
+              <div class="models-advanced-body">
+                <div class="field" style="margin-bottom:0;">
+                  <label for="providerSelect">Provedor de IA</label>
+                  <select id="providerSelect">
+                    <option value="gemini">Google Gemini (AI Studio)</option>
+                    <option value="openrouter">OpenRouter (Claude, GPT, DeepSeek, Gemini...)</option>
+                    <option value="openai">OpenAI (GPT)</option>
+                    <option value="groq">Groq (Rápido / cota grátis)</option>
+                    <option value="custom">Personalizado / IA Local (Ollama / LM Studio)</option>
+                  </select>
+                </div>
 
-            <div class="field" id="customModelField" style="display:none;">
-              <label for="customModelInput">Nome do modelo personalizado</label>
-              <input type="text" id="customModelInput" placeholder="Ex: gemini-helium" />
-            </div>
+                <div class="field" id="baseUrlField" style="display:none; margin-bottom:0;">
+                  <label for="baseUrlInput">URL Base (Endpoint)</label>
+                  <input type="text" id="baseUrlInput" placeholder="https://openrouter.ai/api/v1" autocomplete="off" spellcheck="false" />
+                  <div class="provider-notice" id="localCorsNotice">
+                    <strong>Dica para IA Local:</strong> no <strong>Ollama</strong> ou <strong>LM Studio</strong>, é necessário liberar <strong>CORS</strong> para a origem do GitHub Pages (ex.: <code>OLLAMA_ORIGINS=*</code>).
+                  </div>
+                </div>
+
+                <div class="field" style="margin-bottom:0;">
+                  <label for="modelSelect" id="modelLabel">Modelo ativo da lista</label>
+                  <div class="model-select-row">
+                    <select id="modelSelect"></select>
+                    <button type="button" class="btn btn-sm" id="refreshModelsBtn" title="Buscar modelos disponíveis na API" style="padding:10px 11px; white-space:nowrap;">🔄 Atualizar modelos</button>
+                  </div>
+                </div>
+
+                <div class="field" id="customModelField" style="display:none; margin-bottom:0;">
+                  <label for="customModelInput">Nome do modelo personalizado</label>
+                  <input type="text" id="customModelInput" placeholder="Ex: gemini-helium" />
+                </div>
+              </div>
+            </details>
           </div>
 
           <!-- Tab: Uso (Cotas & Consumo) -->
@@ -6790,7 +7230,8 @@
         ideas: 'dih_agents_ideas_v1',
         officeViewMode: 'dih_agents_office_view_v1',
         metrics: 'dih_agents_metrics_v1',
-        usage: 'dih_agents_usage_v1'
+        usage: 'dih_agents_usage_v1',
+        orchestrator: 'dih_agents_orchestrator_v1'
       };
 
       const FIREBASE_CONFIG = {
@@ -7285,6 +7726,173 @@
       }
 
       loadUsageState();
+
+      // Orchestrator / Models tab configuration (localStorage + Firestore)
+      let unsubOrchestrator = null;
+      const ORCHESTRATOR_MODEL_CATALOG = [
+        { id: 'gemini-neon', name: 'Gemini Neon', icon: '⭐', provider: 'gemini' },
+        { id: 'gemini-helium', name: 'Gemini Helium', icon: '✦', provider: 'gemini' },
+        { id: 'gemini-hydrogen', name: 'Gemini Hydrogen', icon: '◇', provider: 'gemini' },
+        { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', icon: '⚡', provider: 'gemini' },
+        { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite', icon: '⚡', provider: 'gemini' },
+        { id: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5', icon: '✳', provider: 'openrouter' },
+        { id: '__lm_studio__', name: 'LM Studio (Local)', icon: '💻', provider: 'custom' }
+      ];
+      const REASONING_LABELS = { baixo: 'Baixo', medio: 'Médio', alto: 'Alto' };
+      let orchestratorConfig = {
+        orchestrator: { modelId: 'gemini-helium', reasoning: 'alto' },
+        executor: { modelId: 'gemini-3.5-flash-lite', reasoning: 'baixo' },
+        updatedAt: 0
+      };
+
+      function getCatalogModel(modelId) {
+        return ORCHESTRATOR_MODEL_CATALOG.find((m) => m.id === modelId) || ORCHESTRATOR_MODEL_CATALOG[1];
+      }
+
+      function loadOrchestratorConfig() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.orchestrator) || 'null');
+          if (raw && typeof raw === 'object') {
+            if (raw.orchestrator && raw.orchestrator.modelId) {
+              orchestratorConfig.orchestrator = {
+                modelId: String(raw.orchestrator.modelId),
+                reasoning: REASONING_LABELS[raw.orchestrator.reasoning] ? raw.orchestrator.reasoning : 'alto'
+              };
+            }
+            if (raw.executor && raw.executor.modelId) {
+              orchestratorConfig.executor = {
+                modelId: String(raw.executor.modelId),
+                reasoning: REASONING_LABELS[raw.executor.reasoning] ? raw.executor.reasoning : 'baixo'
+              };
+            }
+            orchestratorConfig.updatedAt = Number(raw.updatedAt) || 0;
+          }
+        } catch {
+          // Keep defaults
+        }
+      }
+
+      function saveOrchestratorLocal() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.orchestrator, JSON.stringify(orchestratorConfig));
+        } catch {}
+      }
+
+      async function persistOrchestratorConfig() {
+        orchestratorConfig.updatedAt = Date.now();
+        saveOrchestratorLocal();
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('usage').doc('orchestrator').set(orchestratorConfig, { merge: true });
+          } catch (err) {
+            console.warn('Erro ao sincronizar configurações do orquestrador no Firestore:', err);
+          }
+        }
+      }
+
+      function closeAllModelPopovers() {
+        document.querySelectorAll('.models-popover.open').forEach((p) => p.classList.remove('open'));
+        document.querySelectorAll('.models-dropdown-btn[aria-expanded="true"]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+      }
+
+      function renderModelRoleDropdown(roleKey) {
+        const isOrch = roleKey === 'orchestrator';
+        const cfg = orchestratorConfig[roleKey] || { modelId: 'gemini-helium', reasoning: 'medio' };
+        const meta = getCatalogModel(cfg.modelId);
+        const iconEl = document.getElementById(isOrch ? 'orchModelIcon' : 'execModelIcon');
+        const labelEl = document.getElementById(isOrch ? 'orchModelLabel' : 'execModelLabel');
+        const levelEl = document.getElementById(isOrch ? 'orchModelLevel' : 'execModelLevel');
+        const popoverEl = document.getElementById(isOrch ? 'orchModelPopover' : 'execModelPopover');
+
+        if (iconEl) iconEl.textContent = meta.icon;
+        if (labelEl) labelEl.textContent = meta.name;
+        if (levelEl) levelEl.textContent = REASONING_LABELS[cfg.reasoning] || 'Médio';
+        if (!popoverEl) return;
+
+        popoverEl.innerHTML = '';
+        ORCHESTRATOR_MODEL_CATALOG.forEach((item) => {
+          const isSelected = cfg.modelId === item.id;
+          const wrap = document.createElement('div');
+          wrap.className = `models-option${isSelected ? ' selected expanded' : ''}`;
+          wrap.setAttribute('role', 'option');
+          wrap.setAttribute('aria-selected', String(isSelected));
+
+          const head = document.createElement('button');
+          head.type = 'button';
+          head.className = 'models-option-head';
+
+          const left = document.createElement('span');
+          left.className = 'models-option-left';
+          const ic = document.createElement('span');
+          ic.className = 'models-option-icon';
+          ic.textContent = item.icon;
+          const nm = document.createElement('span');
+          nm.className = 'models-option-name';
+          nm.textContent = item.name;
+          left.append(ic, nm);
+
+          const right = document.createElement('span');
+          right.className = 'models-option-right';
+          if (isSelected) {
+            const lvl = document.createElement('span');
+            lvl.textContent = REASONING_LABELS[cfg.reasoning] || 'Médio';
+            const chk = document.createElement('span');
+            chk.className = 'models-option-check';
+            chk.textContent = '✓';
+            right.append(lvl, chk);
+          } else {
+            const arr = document.createElement('span');
+            arr.textContent = '›';
+            right.appendChild(arr);
+          }
+
+          head.append(left, right);
+          head.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!wrap.classList.contains('expanded')) {
+              popoverEl.querySelectorAll('.models-option.expanded').forEach((elItem) => elItem.classList.remove('expanded'));
+              wrap.classList.add('expanded');
+              return;
+            }
+            orchestratorConfig[roleKey] = {
+              modelId: item.id,
+              reasoning: cfg.reasoning || (isOrch ? 'alto' : 'baixo')
+            };
+            persistOrchestratorConfig();
+            renderModelRoleDropdown(roleKey);
+            closeAllModelPopovers();
+            showToast(`${isOrch ? 'Orquestrador' : 'Executor'}: ${item.name} (${REASONING_LABELS[orchestratorConfig[roleKey].reasoning]})`);
+          });
+
+          const levelsRow = document.createElement('div');
+          levelsRow.className = 'models-levels-row';
+          ['baixo', 'medio', 'alto'].forEach((lvlKey) => {
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = `models-level-pill${(isSelected && cfg.reasoning === lvlKey) ? ' active' : ''}`;
+            pill.textContent = REASONING_LABELS[lvlKey];
+            pill.addEventListener('click', (e) => {
+              e.stopPropagation();
+              orchestratorConfig[roleKey] = { modelId: item.id, reasoning: lvlKey };
+              persistOrchestratorConfig();
+              renderModelRoleDropdown(roleKey);
+              closeAllModelPopovers();
+              showToast(`${isOrch ? 'Orquestrador' : 'Executor'}: ${item.name} (${REASONING_LABELS[lvlKey]})`);
+            });
+            levelsRow.appendChild(pill);
+          });
+
+          wrap.append(head, levelsRow);
+          popoverEl.appendChild(wrap);
+        });
+      }
+
+      function renderOrchestratorUI() {
+        renderModelRoleDropdown('orchestrator');
+        renderModelRoleDropdown('executor');
+      }
+
+      loadOrchestratorConfig();
       let agentMetrics = {};
       function getCurrentMonthKey() {
         const d = new Date();
@@ -7884,6 +8492,10 @@
         if (unsubUsage) {
           unsubUsage();
           unsubUsage = null;
+        }
+        if (unsubOrchestrator) {
+          unsubOrchestrator();
+          unsubOrchestrator = null;
         }
         clearTimeout(metaPushTimer);
         setSyncStatus('offline');
@@ -8570,6 +9182,32 @@
             }
           },
           (err) => console.warn('Erro no listener Firestore (usage):', err)
+        );
+
+        unsubOrchestrator = rootDoc.collection('usage').doc('orchestrator').onSnapshot(
+          (doc) => {
+            if (!doc.exists) return;
+            const d = doc.data() || {};
+            const remoteUpdated = Number(d.updatedAt) || 0;
+            if (remoteUpdated >= (Number(orchestratorConfig.updatedAt) || 0)) {
+              if (d.orchestrator?.modelId) {
+                orchestratorConfig.orchestrator = {
+                  modelId: String(d.orchestrator.modelId),
+                  reasoning: REASONING_LABELS[d.orchestrator.reasoning] ? d.orchestrator.reasoning : 'alto'
+                };
+              }
+              if (d.executor?.modelId) {
+                orchestratorConfig.executor = {
+                  modelId: String(d.executor.modelId),
+                  reasoning: REASONING_LABELS[d.executor.reasoning] ? d.executor.reasoning : 'baixo'
+                };
+              }
+              orchestratorConfig.updatedAt = remoteUpdated;
+              saveOrchestratorLocal();
+              renderOrchestratorUI();
+            }
+          },
+          (err) => console.warn('Erro no listener Firestore (orchestrator):', err)
         );
       }
 
@@ -10357,8 +10995,14 @@
         );
       }
 
-      async function callGemini({ systemPrompt, contents, temperature = 0.7, jsonMode = false, useWebSearch = false, onSources = null, enableTools = false, signal = null, onUsage = null, onFallback = null }) {
-        const primaryModel = String(model || DEFAULT_MODEL).trim();
+      async function callGemini({ systemPrompt, contents, temperature = 0.7, jsonMode = false, useWebSearch = false, onSources = null, enableTools = false, signal = null, onUsage = null, onFallback = null, modelRole = '' }) {
+        const roleCfg = (modelRole && orchestratorConfig && orchestratorConfig[modelRole]) ? orchestratorConfig[modelRole] : null;
+        const roleMeta = roleCfg ? getCatalogModel(roleCfg.modelId) : null;
+        const preferredFromRole = (roleMeta && roleMeta.provider === 'gemini') ? roleMeta.id : '';
+        const primaryModel = String(preferredFromRole || model || DEFAULT_MODEL).trim();
+        if (roleCfg) {
+          console.info(`[Orquestrador] papel=${modelRole} | modelo=${roleMeta ? roleMeta.name : primaryModel} (${primaryModel}) | raciocínio=${REASONING_LABELS[roleCfg.reasoning] || roleCfg.reasoning}`);
+        }
         const modelChain = buildGeminiModelChain(primaryModel);
         let modelIdx = 0;
         let workingContents = contents.map((c) => ({ ...c, parts: [...(c.parts || [])] }));
@@ -11897,6 +12541,7 @@
             contents,
             useWebSearch: useWeb,
             enableTools: true,
+            modelRole: isDirector ? 'orchestrator' : 'executor',
             onSources: (sources) => { groundingSources = sources; },
             onUsage: (t) => { actualTokens += Number(t) || 0; },
             onFallback: (info) => { fallbackInfo = info; },
@@ -13002,8 +13647,60 @@
         });
         if (key === 'usage') {
           renderUsageTab();
+        } else if (key === 'api') {
+          renderOrchestratorUI();
         }
       }
+
+      // Modelos tab — floating Orchestrator & Executor dropdowns + API Key auto-save
+      const orchModelBtn = document.getElementById('orchModelBtn');
+      const orchModelPopover = document.getElementById('orchModelPopover');
+      const execModelBtn = document.getElementById('execModelBtn');
+      const execModelPopover = document.getElementById('execModelPopover');
+
+      function bindRoleDropdownToggle(btn, popover, roleKey) {
+        if (!btn || !popover) return;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const willOpen = !popover.classList.contains('open');
+          closeAllModelPopovers();
+          if (willOpen) {
+            renderModelRoleDropdown(roleKey);
+            popover.classList.add('open');
+            btn.setAttribute('aria-expanded', 'true');
+          }
+        });
+      }
+      bindRoleDropdownToggle(orchModelBtn, orchModelPopover, 'orchestrator');
+      bindRoleDropdownToggle(execModelBtn, execModelPopover, 'executor');
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.models-dropdown-wrap')) {
+          closeAllModelPopovers();
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeAllModelPopovers();
+      });
+
+      if (el.apiKeyInput) {
+        let apiKeyAutoSaveTimer = null;
+        const autoSaveApiKey = () => {
+          const pId = el.providerSelect ? el.providerSelect.value : activeProvider;
+          if (!providersConfig[pId]) providersConfig[pId] = {};
+          providersConfig[pId].apiKey = el.apiKeyInput.value.trim();
+          if (pId === activeProvider) apiKey = providersConfig[pId].apiKey;
+          saveProvidersConfig();
+          updateApiIndicators();
+        };
+        el.apiKeyInput.addEventListener('input', () => {
+          clearTimeout(apiKeyAutoSaveTimer);
+          apiKeyAutoSaveTimer = setTimeout(autoSaveApiKey, 300);
+        });
+        el.apiKeyInput.addEventListener('change', autoSaveApiKey);
+      }
+
+      renderOrchestratorUI();
 
       // Uso tab interactive controls
       const usageReloadBtn = document.getElementById('usageReloadBtn');
