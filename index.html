@@ -6556,6 +6556,216 @@
         max-width: 100%;
       }
     }
+
+    /* 14. Settings Tab — Aparência (Antigravity-inspired One UI Appearance Panel) */
+    :root {
+      --app-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
+      --app-font-size: 15px;
+    }
+
+    html, body {
+      font-family: var(--app-font);
+      font-size: var(--app-font-size);
+    }
+
+    :root[data-contrast="strong"] {
+      --border: rgba(255, 255, 255, 0.22);
+      --border-strong: rgba(255, 255, 255, 0.36);
+    }
+
+    :root[data-theme="light"][data-contrast="strong"],
+    :root[data-theme="fluid"][data-contrast="strong"] {
+      --border: rgba(20, 22, 33, 0.26);
+      --border-strong: rgba(20, 22, 33, 0.42);
+    }
+
+    :root[data-seasonal="on"] .topbar::after {
+      content: "✨";
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 12px;
+      opacity: 0.55;
+      pointer-events: none;
+    }
+
+    .app-seg {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px;
+      border-radius: 12px;
+      background: var(--bg-elevated, var(--surface));
+      border: 1px solid var(--border-strong);
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .app-seg-btn {
+      padding: 6px 12px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .app-seg-btn:hover {
+      color: var(--text);
+    }
+
+    .app-seg-btn.active {
+      background: var(--accent-soft);
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
+    .app-select {
+      min-width: 170px;
+      max-width: 220px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated, var(--surface));
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .app-select:focus {
+      border-color: var(--accent);
+    }
+
+    .app-preset-control {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .app-reset-icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated, var(--surface));
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 15px;
+      flex-shrink: 0;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .app-reset-icon-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text);
+      border-color: var(--accent);
+    }
+
+    .app-hex-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px 4px 5px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated, var(--surface));
+      min-width: 132px;
+    }
+
+    .app-hex-pill input[type="color"] {
+      width: 26px;
+      height: 24px;
+      border: none;
+      border-radius: 7px;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .app-hex-pill input[type="text"] {
+      width: 74px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      font-weight: 600;
+      outline: none;
+      text-transform: uppercase;
+    }
+
+    .app-inline-details {
+      padding: 12px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .app-inline-details > summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      user-select: none;
+    }
+
+    .app-inline-details > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .app-inline-details > summary::after {
+      content: "›";
+      font-size: 16px;
+      transition: transform 0.15s ease;
+    }
+
+    .app-inline-details[open] > summary::after {
+      transform: rotate(90deg);
+    }
+
+    .app-code-preview {
+      margin-top: 10px;
+      border-radius: 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--border-strong);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      overflow-x: auto;
+    }
+
+    @media (max-width: 560px) {
+      .app-seg,
+      .app-select,
+      .app-preset-control {
+        width: 100%;
+        max-width: 100%;
+      }
+
+      .app-seg-btn {
+        flex: 1 1 0;
+      }
+
+      .app-preset-control .app-select {
+        flex: 1 1 auto;
+      }
+    }
   </style>
 </head>
 <body>
@@ -6877,7 +7087,7 @@
         <button type="button" class="settings-tab-btn active" role="tab" aria-selected="true" data-settings-tab="api">Modelos</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="usage">Uso</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="context">Contexto / Tokens</button>
-        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="theme">Aparência / Tema</button>
+        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="theme">Aparência</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="voice">Voz</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="sync">Sincronização &amp; Drive</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="updates">Atualizações</button>
@@ -7177,55 +7387,213 @@
             </div>
           </div>
 
-          <!-- Tab 2: Aparência / Tema -->
+          <!-- Tab: Aparência (Antigravity-inspired One UI Appearance Panel) -->
           <div class="settings-tab-panel" id="settingsTab-theme" role="tabpanel">
-            <div class="settings-section">
-              <div class="settings-section-title">
-                <span>Aparência / Tema</span>
-                <button type="button" class="btn btn-sm" id="resetThemeBtn">Restaurar tema padrão</button>
-              </div>
-
-              <div class="theme-base-toggle" role="group" aria-label="Tema base">
-                <button type="button" class="theme-base-btn active" id="themeDarkBtn" data-theme-base="dark">🌙 Escuro</button>
-                <button type="button" class="theme-base-btn" id="themeLightBtn" data-theme-base="light">☀️ Claro</button>
-                <button type="button" class="theme-base-btn" id="themeFluidBtn" data-theme-base="fluid">✨ One UI Fluid AI</button>
-              </div>
-
-              <div class="hex-grid">
-                <div class="hex-field">
-                  <label for="accentHexInput">Destaque / acento</label>
-                  <div class="hex-control">
-                    <input type="color" id="accentColorPicker" value="#7c5cff" aria-label="Seletor de cor de destaque" />
-                    <input type="text" id="accentHexInput" value="#7c5cff" maxlength="7" placeholder="#7c5cff" spellcheck="false" autocomplete="off" />
-                  </div>
-                </div>
-
-                <div class="hex-field">
-                  <label for="bgHexInput">Fundo principal</label>
-                  <div class="hex-control">
-                    <input type="color" id="bgColorPicker" value="#0f1016" aria-label="Seletor de cor de fundo principal" />
-                    <input type="text" id="bgHexInput" value="#0f1016" maxlength="7" placeholder="#0f1016" spellcheck="false" autocomplete="off" />
-                  </div>
-                </div>
-
-                <div class="hex-field">
-                  <label for="surfaceHexInput">Cartões / bolhas / barra</label>
-                  <div class="hex-control">
-                    <input type="color" id="surfaceColorPicker" value="#161822" aria-label="Seletor de cor de superfície" />
-                    <input type="text" id="surfaceHexInput" value="#161822" maxlength="7" placeholder="#161822" spellcheck="false" autocomplete="off" />
-                  </div>
-                </div>
-
-                <div class="hex-field">
-                  <label for="textHexInput">Texto</label>
-                  <div class="hex-control">
-                    <input type="color" id="textColorPicker" value="#f3f4f8" aria-label="Seletor de cor do texto" />
-                    <input type="text" id="textHexInput" value="#f3f4f8" maxlength="7" placeholder="#f3f4f8" spellcheck="false" autocomplete="off" />
-                  </div>
-                </div>
-              </div>
-              <span class="helper-text" style="display:block; margin-top:8px;">As cores aplicam em tempo real e aceitam código HEX de 6 dígitos (<code>#RRGGBB</code>).</span>
+            <div class="models-header">
+              <h3 class="models-title">Aparência</h3>
+              <p class="models-subtitle">Configure o tema visual e as preferências de exibição do agente.</p>
             </div>
+
+            <!-- Seção: Conversa -->
+            <div class="usage-group">
+              <div class="usage-group-label">Conversa</div>
+              <div class="voice-card">
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <span class="voice-row-title">Etapas da conversa</span>
+                    <span class="voice-row-desc">Escolha quantos detalhes são mostrados durante uma conversa.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <div class="app-seg" role="group" aria-label="Etapas da conversa">
+                      <button type="button" class="app-seg-btn active" id="convStepsStdBtn" data-conv-steps="standard">Padrão</button>
+                      <button type="button" class="app-seg-btn" id="convStepsDetBtn" data-conv-steps="detailed">Detalhado</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Seção: Aparência -->
+            <div class="usage-group">
+              <div class="usage-group-label">Aparência</div>
+              <div class="voice-card">
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <label class="voice-row-title" for="appLangSelect">Idioma</label>
+                    <span class="voice-row-desc">Idioma de exibição da interface do aplicativo</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <select class="app-select" id="appLangSelect">
+                      <option value="system">Padrão do sistema</option>
+                      <option value="pt-BR">Português (Brasil)</option>
+                      <option value="en-US">English (US)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <span class="voice-row-title">Tema</span>
+                    <span class="voice-row-desc">Escolha o modo de cor da interface.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <div class="app-seg" role="group" aria-label="Tema base">
+                      <button type="button" class="app-seg-btn" id="themeSystemBtn" data-theme-mode="system" title="Sistema">🖥️</button>
+                      <button type="button" class="app-seg-btn" id="themeLightBtn" data-theme-base="light" title="Claro">☀️</button>
+                      <button type="button" class="app-seg-btn active" id="themeDarkBtn" data-theme-base="dark" title="Escuro">🌙</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <span class="voice-row-title">Contraste</span>
+                    <span class="voice-row-desc">Intensidade das bordas e textos secundários.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <div class="app-seg" role="group" aria-label="Contraste">
+                      <button type="button" class="app-seg-btn active" id="contrastStdBtn" data-contrast="standard">Padrão</button>
+                      <button type="button" class="app-seg-btn" id="contrastStrongBtn" data-contrast="strong">Forte</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <label class="voice-row-title" for="appFontSelect">Fonte</label>
+                    <span class="voice-row-desc">Tipografia principal do aplicativo.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <select class="app-select" id="appFontSelect">
+                      <option value="system">System UI</option>
+                      <option value="inter">Inter</option>
+                      <option value="google-sans">Google Sans</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <label class="voice-row-title" for="appFontSizeSelect">Tamanho da fonte</label>
+                    <span class="voice-row-desc">Escala de leitura das mensagens e menus.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <select class="app-select" id="appFontSizeSelect" style="min-width:110px;">
+                      <option value="12px">12px</option>
+                      <option value="14px">14px</option>
+                      <option value="16px">16px</option>
+                      <option value="18px">18px</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <span class="voice-row-title">Toques sazonais</span>
+                    <span class="voice-row-desc">Pequenos detalhes de fim de ano até 1º de janeiro</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <label class="usage-switch" aria-label="Ativar toques sazonais">
+                      <input type="checkbox" id="appSeasonalToggle" />
+                      <span class="usage-slider"></span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Seção: Tema escuro -->
+            <div class="usage-group">
+              <div class="usage-group-label" id="themePaletteGroupLabel">Tema escuro</div>
+              <div class="voice-card">
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <label class="voice-row-title" for="themePresetSelect">Predefinição</label>
+                    <span class="voice-row-desc">Esquema de cores base editável em tempo real.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <div class="app-preset-control">
+                      <button type="button" class="app-reset-icon-btn" id="resetThemeBtn" title="Restaurar tema padrão" aria-label="Restaurar tema padrão">↺</button>
+                      <select class="app-select" id="themePresetSelect">
+                        <option value="dark">Escuro Padrão</option>
+                        <option value="oled">Escuro OLED</option>
+                        <option value="fluid">One UI Fluid AI</option>
+                        <option value="light">Claro Padrão</option>
+                        <option value="custom">Personalizado</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <label class="voice-row-title" for="bgHexInput">Plano de fundo</label>
+                    <span class="voice-row-desc">Cor principal do fundo da janela.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <div class="app-hex-pill">
+                      <input type="color" id="bgColorPicker" value="#0f1016" aria-label="Seletor de cor de plano de fundo" />
+                      <input type="text" id="bgHexInput" value="#0f1016" maxlength="7" placeholder="#000000" spellcheck="false" autocomplete="off" />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <label class="voice-row-title" for="textHexInput">Primeiro plano</label>
+                    <span class="voice-row-desc">Cor principal de textos e títulos.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <div class="app-hex-pill">
+                      <input type="color" id="textColorPicker" value="#f3f4f8" aria-label="Seletor de cor de primeiro plano" />
+                      <input type="text" id="textHexInput" value="#f3f4f8" maxlength="7" placeholder="#FFFFFF" spellcheck="false" autocomplete="off" />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <label class="voice-row-title" for="accentHexInput">Destaque</label>
+                    <span class="voice-row-desc">Cor de botões, links e seleções ativas.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <div class="app-hex-pill">
+                      <input type="color" id="accentColorPicker" value="#7c5cff" aria-label="Seletor de cor de destaque" />
+                      <input type="text" id="accentHexInput" value="#7c5cff" maxlength="7" placeholder="#2F71E3" spellcheck="false" autocomplete="off" />
+                    </div>
+                  </div>
+                </div>
+
+                <details class="app-inline-details" id="appCodePreviewDetails">
+                  <summary>Prévia do código</summary>
+                  <pre class="app-code-preview" id="appCodePreviewBox"><code>const agent = { name: "Dih", status: "ativo" };
+await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
+                </details>
+              </div>
+            </div>
+
+            <!-- Rodapé: Configurações avançadas -->
+            <details class="models-advanced" id="appAdvancedDetails">
+              <summary>Configurações avançadas</summary>
+              <div class="models-advanced-body">
+                <div class="voice-row" style="padding:4px 0;">
+                  <div class="voice-row-info">
+                    <label class="voice-row-title" for="surfaceHexInput">Cartões / bolhas / barra</label>
+                    <span class="voice-row-desc">Cor de superfície dos cartões, bolhas e barra lateral.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <div class="app-hex-pill">
+                      <input type="color" id="surfaceColorPicker" value="#161822" aria-label="Seletor de cor de superfície" />
+                      <input type="text" id="surfaceHexInput" value="#161822" maxlength="7" placeholder="#161822" spellcheck="false" autocomplete="off" />
+                    </div>
+                  </div>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding-top:8px; border-top:1px solid var(--border);">
+                  <span class="helper-text">Ativar tema vidro fosco Samsung:</span>
+                  <button type="button" class="theme-base-btn" id="themeFluidBtn" data-theme-base="fluid" style="width:auto; min-height:36px; padding:6px 14px;">✨ One UI Fluid AI</button>
+                </div>
+              </div>
+            </details>
           </div>
 
           <!-- Tab 3: Sincronização & Drive -->
@@ -7771,7 +8139,8 @@
         metrics: 'dih_agents_metrics_v1',
         usage: 'dih_agents_usage_v1',
         orchestrator: 'dih_agents_orchestrator_v1',
-        context: 'dih_agents_context_v1'
+        context: 'dih_agents_context_v1',
+        appearance: 'dih_agents_appearance_v1'
       };
 
       const FIREBASE_CONFIG = {
@@ -7879,6 +8248,13 @@
           bg: '#0f1016',
           surface: '#161822',
           text: '#f3f4f8'
+        },
+        oled: {
+          base: 'dark',
+          accent: '#2F71E3',
+          bg: '#000000',
+          surface: '#0b0b0d',
+          text: '#FFFFFF'
         },
         light: {
           base: 'light',
@@ -9342,6 +9718,10 @@
           unsubVoice();
           unsubVoice = null;
         }
+        if (unsubAppearance) {
+          unsubAppearance();
+          unsubAppearance = null;
+        }
         clearTimeout(metaPushTimer);
         setSyncStatus('offline');
       }
@@ -10099,6 +10479,26 @@
           },
           (err) => console.warn('Erro no listener Firestore (voice):', err)
         );
+
+        unsubAppearance = rootDoc.collection('usage').doc('appearance').onSnapshot(
+          (doc) => {
+            if (!doc.exists) return;
+            const d = doc.data() || {};
+            const remoteUpdated = Number(d.updatedAt) || 0;
+            if (remoteUpdated >= (Number(appearancePrefs.updatedAt) || 0)) {
+              appearancePrefs = { ...appearancePrefs, ...d, updatedAt: remoteUpdated };
+              delete appearancePrefs.theme;
+              saveAppearancePrefsLocal();
+              if (d.theme && typeof d.theme === 'object' && d.theme.bg && d.theme.text && d.theme.accent) {
+                theme = { ...theme, ...d.theme };
+                applyTheme(theme);
+                syncThemeControls(theme);
+              }
+              applyAppearancePrefs();
+            }
+          },
+          (err) => console.warn('Erro no listener Firestore (appearance):', err)
+        );
       }
 
       // Theme helpers
@@ -10179,12 +10579,16 @@
         if (el.metaThemeColor) {
           el.metaThemeColor.setAttribute('content', isFluid ? '#E9966B' : t.bg);
         }
+        if (typeof updateAppCodePreview === 'function') {
+          updateAppCodePreview(t);
+        }
       }
 
       function syncThemeControls(t) {
         if (!el.themeDarkBtn) return;
-        el.themeDarkBtn.classList.toggle('active', t.base === 'dark');
-        el.themeLightBtn.classList.toggle('active', t.base === 'light');
+        const isSys = typeof appearancePrefs === 'object' && appearancePrefs && appearancePrefs.themeMode === 'system';
+        el.themeDarkBtn.classList.toggle('active', !isSys && t.base === 'dark');
+        el.themeLightBtn.classList.toggle('active', !isSys && t.base === 'light');
         if (el.themeFluidBtn) el.themeFluidBtn.classList.toggle('active', t.base === 'fluid');
 
         const pairs = [
@@ -10194,10 +10598,137 @@
           ['text', el.textColorPicker, el.textHexInput]
         ];
         pairs.forEach(([key, picker, hexInput]) => {
-          picker.value = t[key];
-          hexInput.value = t[key];
+          if (picker) picker.value = t[key];
+          if (hexInput) hexInput.value = t[key];
         });
       }
+
+      // Extended Appearance Preferences (localStorage + Firestore)
+      let unsubAppearance = null;
+      const FONT_STACK_MAP = {
+        'system': '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+        'inter': '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        'google-sans': '"Google Sans", "Product Sans", Roboto, -apple-system, BlinkMacSystemFont, sans-serif'
+      };
+      let appearancePrefs = {
+        conversationSteps: 'standard',
+        language: 'system',
+        themeMode: 'dark',
+        contrast: 'standard',
+        fontFamily: 'system',
+        fontSize: '15px',
+        seasonal: false,
+        preset: 'dark',
+        updatedAt: 0
+      };
+
+      function loadAppearancePrefs() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.appearance) || 'null');
+          if (raw && typeof raw === 'object') {
+            appearancePrefs = { ...appearancePrefs, ...raw };
+          }
+        } catch {}
+      }
+
+      function saveAppearancePrefsLocal() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.appearance, JSON.stringify(appearancePrefs));
+        } catch {}
+      }
+
+      async function persistAppearancePrefs() {
+        appearancePrefs.updatedAt = Date.now();
+        saveAppearancePrefsLocal();
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('usage').doc('appearance').set(
+              { ...appearancePrefs, theme },
+              { merge: true }
+            );
+          } catch (err) {
+            console.warn('Erro ao sincronizar preferências de aparência no Firestore:', err);
+          }
+        }
+      }
+
+      function updateAppCodePreview(t = theme) {
+        const box = document.getElementById('appCodePreviewBox');
+        if (!box || !t) return;
+        const bg = t.bg || '#0f1016';
+        const fg = t.text || '#f3f4f8';
+        const acc = t.accent || '#7c5cff';
+        box.style.background = bg;
+        box.style.color = fg;
+        box.style.borderColor = acc;
+        box.innerHTML = `<code><span style="color:${acc};font-weight:700;">const</span> agent = { <span style="color:${acc};">name</span>: "Dih", <span style="color:${acc};">status</span>: "ativo" };\n<span style="color:${acc};font-weight:700;">await</span> sendPrompt(agent, { tokensMax: 12000 });</code>`;
+      }
+
+      function applyAppearancePrefs() {
+        const root = document.documentElement;
+        root.dataset.convSteps = appearancePrefs.conversationSteps || 'standard';
+        root.dataset.contrast = appearancePrefs.contrast || 'standard';
+        root.dataset.seasonal = appearancePrefs.seasonal ? 'on' : 'off';
+        const fontStack = FONT_STACK_MAP[appearancePrefs.fontFamily] || FONT_STACK_MAP.system;
+        root.style.setProperty('--app-font', fontStack);
+        const fSize = ['12px', '14px', '15px', '16px', '18px'].includes(appearancePrefs.fontSize) ? appearancePrefs.fontSize : '15px';
+        root.style.setProperty('--app-font-size', fSize);
+        if (appearancePrefs.language && appearancePrefs.language !== 'system') {
+          root.lang = appearancePrefs.language;
+        }
+        updateAppCodePreview(theme);
+        syncAppearanceUI();
+      }
+
+      function syncAppearanceUI() {
+        const stdSteps = document.getElementById('convStepsStdBtn');
+        const detSteps = document.getElementById('convStepsDetBtn');
+        if (stdSteps && detSteps) {
+          stdSteps.classList.toggle('active', appearancePrefs.conversationSteps !== 'detailed');
+          detSteps.classList.toggle('active', appearancePrefs.conversationSteps === 'detailed');
+        }
+        const langSel = document.getElementById('appLangSelect');
+        if (langSel) langSel.value = appearancePrefs.language || 'system';
+
+        const sysBtn = document.getElementById('themeSystemBtn');
+        if (sysBtn) sysBtn.classList.toggle('active', appearancePrefs.themeMode === 'system');
+        if (appearancePrefs.themeMode === 'system') {
+          if (el.themeDarkBtn) el.themeDarkBtn.classList.remove('active');
+          if (el.themeLightBtn) el.themeLightBtn.classList.remove('active');
+        }
+
+        const cStd = document.getElementById('contrastStdBtn');
+        const cStr = document.getElementById('contrastStrongBtn');
+        if (cStd && cStr) {
+          cStd.classList.toggle('active', appearancePrefs.contrast !== 'strong');
+          cStr.classList.toggle('active', appearancePrefs.contrast === 'strong');
+        }
+
+        const fSel = document.getElementById('appFontSelect');
+        if (fSel) fSel.value = appearancePrefs.fontFamily || 'system';
+
+        const fsSel = document.getElementById('appFontSizeSelect');
+        if (fsSel) {
+          const v = appearancePrefs.fontSize || '14px';
+          if ([...fsSel.options].some((o) => o.value === v)) fsSel.value = v;
+        }
+
+        const seaToggle = document.getElementById('appSeasonalToggle');
+        if (seaToggle) seaToggle.checked = Boolean(appearancePrefs.seasonal);
+
+        const pSel = document.getElementById('themePresetSelect');
+        if (pSel && [...pSel.options].some((o) => o.value === (appearancePrefs.preset || theme.base))) {
+          pSel.value = appearancePrefs.preset || theme.base;
+        }
+
+        const grpLabel = document.getElementById('themePaletteGroupLabel');
+        if (grpLabel) {
+          grpLabel.textContent = theme.base === 'light' ? 'Tema claro' : (theme.base === 'fluid' ? 'Tema One UI Fluid AI' : 'Tema escuro');
+        }
+      }
+
+      loadAppearancePrefs();
+      applyAppearancePrefs();
 
       function saveAgents() {
         localStorage.setItem(STORAGE_KEYS.agents, JSON.stringify(agents));
@@ -14558,10 +15089,157 @@
         } else if (key === 'voice') {
           syncVoiceCardUI();
           enumerateAudioInputDevices();
+        } else if (key === 'theme') {
+          syncAppearanceUI();
+          updateAppCodePreview(theme);
         } else if (key === 'api') {
           renderOrchestratorUI();
         }
       }
+
+      // Wire Antigravity-inspired Aparência controls
+      const convStepsStdBtn = document.getElementById('convStepsStdBtn');
+      const convStepsDetBtn = document.getElementById('convStepsDetBtn');
+      if (convStepsStdBtn) {
+        convStepsStdBtn.addEventListener('click', () => {
+          appearancePrefs.conversationSteps = 'standard';
+          applyAppearancePrefs();
+          persistAppearancePrefs();
+        });
+      }
+      if (convStepsDetBtn) {
+        convStepsDetBtn.addEventListener('click', () => {
+          appearancePrefs.conversationSteps = 'detailed';
+          applyAppearancePrefs();
+          persistAppearancePrefs();
+        });
+      }
+
+      const appLangSelect = document.getElementById('appLangSelect');
+      if (appLangSelect) {
+        appLangSelect.addEventListener('change', () => {
+          appearancePrefs.language = appLangSelect.value || 'system';
+          applyAppearancePrefs();
+          persistAppearancePrefs();
+          showToast('Idioma atualizado.');
+        });
+      }
+
+      const themeSystemBtn = document.getElementById('themeSystemBtn');
+      if (themeSystemBtn) {
+        themeSystemBtn.addEventListener('click', () => {
+          appearancePrefs.themeMode = 'system';
+          const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+          const presetKey = prefersLight ? 'light' : 'dark';
+          theme = { ...THEME_PRESETS[presetKey] };
+          appearancePrefs.preset = presetKey;
+          saveTheme();
+          applyTheme(theme);
+          syncThemeControls(theme);
+          applyAppearancePrefs();
+          persistAppearancePrefs();
+          showToast(`Tema: Sistema (${prefersLight ? 'Claro' : 'Escuro'})`);
+        });
+      }
+      if (el.themeDarkBtn) {
+        el.themeDarkBtn.addEventListener('click', () => {
+          appearancePrefs.themeMode = 'dark';
+          appearancePrefs.preset = 'dark';
+          syncAppearanceUI();
+          persistAppearancePrefs();
+        });
+      }
+      if (el.themeLightBtn) {
+        el.themeLightBtn.addEventListener('click', () => {
+          appearancePrefs.themeMode = 'light';
+          appearancePrefs.preset = 'light';
+          syncAppearanceUI();
+          persistAppearancePrefs();
+        });
+      }
+      if (el.themeFluidBtn) {
+        el.themeFluidBtn.addEventListener('click', () => {
+          appearancePrefs.themeMode = 'fluid';
+          appearancePrefs.preset = 'fluid';
+          syncAppearanceUI();
+          persistAppearancePrefs();
+        });
+      }
+
+      const contrastStdBtn = document.getElementById('contrastStdBtn');
+      const contrastStrongBtn = document.getElementById('contrastStrongBtn');
+      if (contrastStdBtn) {
+        contrastStdBtn.addEventListener('click', () => {
+          appearancePrefs.contrast = 'standard';
+          applyAppearancePrefs();
+          persistAppearancePrefs();
+        });
+      }
+      if (contrastStrongBtn) {
+        contrastStrongBtn.addEventListener('click', () => {
+          appearancePrefs.contrast = 'strong';
+          applyAppearancePrefs();
+          persistAppearancePrefs();
+        });
+      }
+
+      const appFontSelect = document.getElementById('appFontSelect');
+      if (appFontSelect) {
+        appFontSelect.addEventListener('change', () => {
+          appearancePrefs.fontFamily = appFontSelect.value || 'system';
+          applyAppearancePrefs();
+          persistAppearancePrefs();
+        });
+      }
+
+      const appFontSizeSelect = document.getElementById('appFontSizeSelect');
+      if (appFontSizeSelect) {
+        appFontSizeSelect.addEventListener('change', () => {
+          appearancePrefs.fontSize = appFontSizeSelect.value || '14px';
+          applyAppearancePrefs();
+          persistAppearancePrefs();
+        });
+      }
+
+      const appSeasonalToggle = document.getElementById('appSeasonalToggle');
+      if (appSeasonalToggle) {
+        appSeasonalToggle.addEventListener('change', () => {
+          appearancePrefs.seasonal = Boolean(appSeasonalToggle.checked);
+          applyAppearancePrefs();
+          persistAppearancePrefs();
+        });
+      }
+
+      const themePresetSelect = document.getElementById('themePresetSelect');
+      if (themePresetSelect) {
+        themePresetSelect.addEventListener('change', () => {
+          const val = themePresetSelect.value;
+          appearancePrefs.preset = val;
+          if (val !== 'custom' && THEME_PRESETS[val]) {
+            theme = { ...THEME_PRESETS[val] };
+            appearancePrefs.themeMode = val === 'oled' ? 'dark' : val;
+            saveTheme();
+            applyTheme(theme);
+            syncThemeControls(theme);
+            applyAppearancePrefs();
+            persistAppearancePrefs();
+            showToast(`Predefinição aplicada: ${themePresetSelect.options[themePresetSelect.selectedIndex].text}`);
+          } else {
+            persistAppearancePrefs();
+          }
+        });
+      }
+
+      [el.bgColorPicker, el.bgHexInput, el.textColorPicker, el.textHexInput, el.accentColorPicker, el.accentHexInput, el.surfaceColorPicker, el.surfaceHexInput].forEach((inp) => {
+        if (!inp) return;
+        inp.addEventListener('change', () => {
+          appearancePrefs.preset = 'custom';
+          syncAppearanceUI();
+          persistAppearancePrefs();
+        });
+      });
+
+      syncAppearanceUI();
 
       // Modelos tab — floating Orchestrator & Executor dropdowns + API Key auto-save
       const orchModelBtn = document.getElementById('orchModelBtn');
