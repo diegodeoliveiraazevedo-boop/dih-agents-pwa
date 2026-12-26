@@ -1,11 +1,11 @@
 // Autonomous agent brainstorming runner for Dih Agents PWA.
-// Uses firebase-admin (authenticated via FIREBASE_SERVICE_ACCOUNT) and Gemini API (gemini-2.5-flash).
+// Uses firebase-admin (authenticated via FIREBASE_SERVICE_ACCOUNT) and Gemini API (gemini-3.5-flash-lite).
 
 import admin from 'firebase-admin';
 
 const COLLECTION = 'dih_sync';
 const DAILY_GLOBAL_LIMIT = 5;
-const GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_SYNC_ID = (process.env.FIREBASE_SYNC_ID || 'diego-dih-2026').trim();
 
 const TEAM_AGENTS = [
