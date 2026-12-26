@@ -83,6 +83,20 @@ jobs:
           rm -rf /tmp/obscura.tar.gz /tmp/obscura_extract
           exit 0
 
+      - name: Instalar yt-dlp (extração leve de metadados e legendas)
+        run: |
+          set +e
+          if sudo curl -fsSL --retry 2 --connect-timeout 10 \
+            "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp" \
+            -o /usr/local/bin/yt-dlp; then
+            sudo chmod a+rx /usr/local/bin/yt-dlp
+            echo "YT_DLP_BIN=/usr/local/bin/yt-dlp" >> "$GITHUB_ENV"
+            echo "yt-dlp instalado: $(/usr/local/bin/yt-dlp --version 2>/dev/null || echo 'ok')"
+          else
+            echo "Aviso: não foi possível baixar yt-dlp; URLs de vídeo usarão fallback."
+          fi
+          exit 0
+
       - name: Executar pesquisa web
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

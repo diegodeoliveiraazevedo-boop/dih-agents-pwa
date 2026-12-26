@@ -30,11 +30,11 @@
 
 ## Workflows (`.github/workflows/`)
 - `run-routines.yml` — Rotinas agendadas (cron `*/30 * * * *`): executa `run-routines.mjs`, `brainstorm-agentes.mjs`, `auditoria-custos.mjs` e `auto-heal.mjs`.
-- `web-research.yml` — Pesquisa web via `workflow_dispatch` (inputs opcionais `url` e `prompt`): baixa o binário `h4ckf0r0day/obscura` (`v0.2.9` Linux `x86_64`, com fallback) e executa `scripts/pesquisa-web.mjs`.
+- `web-research.yml` — Pesquisa web via `workflow_dispatch` (inputs opcionais `url` e `prompt`): baixa o binário `h4ckf0r0day/obscura` (`v0.2.9` Linux `x86_64`, com fallback), instala `yt-dlp` para vídeos/Shorts e executa `scripts/pesquisa-web.mjs`.
 
 ## Scripts (`scripts/`)
 - `run-routines.mjs` — Executa rotinas agendadas no Firestore e envia notificações Web Push.
 - `brainstorm-agentes.mjs` — Gera 1 ideia autônoma/execução respeitando o teto diário (`5/dia`) em `dih_sync/{syncId}/ideas`.
 - `auditoria-custos.mjs` — Estima consumo diário de chamadas/tokens e grava `metrics/cost_audit_YYYY-MM-DD`.
 - `auto-heal.mjs` — Lê `app_errors` com `status == 'pendente'`, diagnostica via `gemini-3.5-flash-lite` e envia proposta para **Ideias**.
-- `pesquisa-web.mjs` — Extrai texto via Obscura headless (fallback HTTP), resume de forma enxuta via `gemini-3.5-flash-lite` e grava em `dih_sync/{syncId}/web_research`.
+- `pesquisa-web.mjs` — Roteia vídeos/Shorts (YouTube e redes suportadas) para `yt-dlp` (metadados JSON + legendas VTT limpas) e URLs comuns para Obscura headless (fallback HTTP), resume de forma enxuta via `gemini-3.5-flash-lite` e grava em `dih_sync/{syncId}/web_research`.

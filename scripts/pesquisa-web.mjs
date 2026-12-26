@@ -1,9 +1,11 @@
-// Web research runner for Dih Agents PWA using h4ckf0r0day/obscura (headless) + Gemini (gemini-3.5-flash-lite).
+// Web research runner for Dih Agents PWA using yt-dlp (videos/Shorts) + h4ckf0r0day/obscura (headless pages) + Gemini (gemini-3.5-flash-lite).
 // Authenticates with Firestore via firebase-admin using FIREBASE_SERVICE_ACCOUNT (reusing serviceAccount.project_id).
 
 import admin from 'firebase-admin';
 import { execFile } from 'node:child_process';
-import { accessSync, constants } from 'node:fs';
+import { accessSync, constants, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
@@ -15,6 +17,7 @@ const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const MAX_PENDING_TASKS = Math.max(1, Number(process.env.MAX_WEB_RESEARCH_TASKS) || 5);
 const MAX_EXTRACTED_CHARS = 18000;
 const OBSCURA_TIMEOUT_MS = 45000;
+const YT_DLP_TIMEOUT_MS = 45000;
 
 function getEnv(name, required = true) {
   const val = (process.env[name] || '').trim();
@@ -161,6 +164,163 @@ async function fetchPageText(url) {
   }
 }
 
+function isVideoUrl(rawUrl) {
+  try {
+    const u = new URL(String(rawUrl || '').trim());
+    const host = u.hostname.replace(/^www\./i, '').toLowerCase();
+    const path = u.pathname.toLowerCase();
+    if (host === 'youtu.be') return true;
+    if (host === 'youtube.com' || host.endsWith('.youtube.com')) {
+      return path.startsWith('/watch') || path.startsWith('/shorts/') || path.startsWith('/live/');
+    }
+    if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) return true;
+    if (host === 'vimeo.com' || host.endsWith('.vimeo.com')) return true;
+    if (host === 'twitch.tv' || host.endsWith('.twitch.tv')) return true;
+    if (host === 'dailymotion.com' || host === 'dai.ly') return true;
+    if (host === 'instagram.com' || host.endsWith('.instagram.com')) {
+      return path.startsWith('/reel/') || path.startsWith('/reels/') || path.startsWith('/p/');
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function resolveYtDlpBin() {
+  const candidates = [
+    process.env.YT_DLP_BIN,
+    '/usr/local/bin/yt-dlp',
+    `${process.env.HOME || ''}/.local/bin/yt-dlp`,
+    'yt-dlp'
+  ].filter(Boolean);
+
+  for (const bin of candidates) {
+    if (bin === 'yt-dlp') return bin;
+    try {
+      accessSync(bin, constants.X_OK);
+      return bin;
+    } catch {
+      // try next candidate
+    }
+  }
+  return null;
+}
+
+function cleanVttToText(vtt) {
+  const lines = String(vtt || '').replace(/\r/g, '').split('\n');
+  const out = [];
+  let prev = '';
+
+  for (let line of lines) {
+    line = line.trim();
+    if (!line) continue;
+    if (/^(WEBVTT|Kind:|Language:|NOTE\b|STYLE\b)/i.test(line)) continue;
+    if (/^\d{1,2}:\d{2}(:\d{2})?[.,]\d{3}\s*-->/.test(line)) continue;
+    if (/^\d+$/.test(line)) continue;
+
+    // Remove inline VTT tags and HTML entities
+    line = line
+      .replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&#39;/gi, "'")
+      .replace(/&quot;/gi, '"')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (!line || line === prev) continue;
+    out.push(line);
+    prev = line;
+  }
+  return out.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+async function extractWithYtDlp(url) {
+  const bin = resolveYtDlpBin();
+  if (!bin) {
+    throw new Error('Binário do yt-dlp não encontrado no ambiente.');
+  }
+
+  let videoMeta = {};
+  const parts = [];
+
+  // 1. Metadata JSON (without downloading video)
+  try {
+    const { stdout } = await execFileAsync(
+      bin,
+      ['--dump-json', '--no-playlist', '--skip-download', url],
+      { timeout: YT_DLP_TIMEOUT_MS, maxBuffer: 8 * 1024 * 1024 }
+    );
+    const metaLine = String(stdout || '').trim().split('\n').find(Boolean);
+    if (metaLine) {
+      const json = JSON.parse(metaLine);
+      const title = String(json.title || '').trim();
+      const channel = String(json.channel || json.uploader || '').trim();
+      const duration = String(json.duration_string || (json.duration ? `${json.duration}s` : '')).trim();
+      const description = String(json.description || '').trim().slice(0, 1600);
+      videoMeta = { title, channel, duration };
+      if (title) parts.push(`Título do vídeo: ${title}`);
+      if (channel) parts.push(`Canal: ${channel}`);
+      if (duration) parts.push(`Duração: ${duration}`);
+      if (description) parts.push(`Descrição:\n${description}`);
+    }
+  } catch (err) {
+    console.warn(`[Pesquisa Web] yt-dlp metadados falhou (${err?.message || err})`);
+  }
+
+  // 2. Subtitles / auto-captions (VTT, pt then en, without downloading video)
+  const tmpDir = mkdtempSync(join(tmpdir(), 'dih-ytdlp-'));
+  try {
+    try {
+      await execFileAsync(
+        bin,
+        [
+          '--write-auto-sub',
+          '--write-sub',
+          '--sub-lang', 'pt,en',
+          '--sub-format', 'vtt',
+          '--skip-download',
+          '--no-playlist',
+          '-o', join(tmpDir, 'sub'),
+          url
+        ],
+        { timeout: YT_DLP_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024 }
+      );
+    } catch (err) {
+      console.warn(`[Pesquisa Web] yt-dlp legendas indisponíveis (${err?.message || err})`);
+    }
+
+    const vttFiles = readdirSync(tmpDir).filter((f) => f.toLowerCase().endsWith('.vtt'));
+    if (vttFiles.length > 0) {
+      // Prefer Portuguese subtitles over English
+      vttFiles.sort((a, b) => {
+        const aPt = /\.pt/i.test(a) ? 0 : 1;
+        const bPt = /\.pt/i.test(b) ? 0 : 1;
+        return aPt - bPt;
+      });
+      const chosen = vttFiles[0];
+      const rawVtt = readFileSync(join(tmpDir, chosen), 'utf8');
+      const transcript = cleanVttToText(rawVtt);
+      if (transcript) {
+        videoMeta.subtitleFile = chosen;
+        parts.push(`Legenda / Transcrição:\n${transcript}`);
+      }
+    }
+  } finally {
+    try {
+      rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
+  }
+
+  const combined = parts.join('\n\n').trim().slice(0, MAX_EXTRACTED_CHARS);
+  if (!combined) {
+    throw new Error('yt-dlp não retornou metadados nem legendas.');
+  }
+  return { text: combined, engine: 'yt-dlp', videoMeta };
+}
+
 const MAX_SUMMARY_CHARS = 1800;
 
 async function summarizeWithGemini(geminiApiKey, url, promptObjective, extractedText) {
@@ -227,7 +387,20 @@ async function processTask(workspaceRef, geminiApiKey, task) {
   }
 
   console.log(`[Pesquisa Web] Processando ${docId}: ${task.url}`);
-  const { text, engine } = await fetchPageText(task.url);
+  let extracted;
+  if (isVideoUrl(task.url)) {
+    try {
+      extracted = await extractWithYtDlp(task.url);
+      console.log(`[Pesquisa Web] Vídeo extraído via yt-dlp (${extracted.text.length} chars)`);
+    } catch (err) {
+      console.warn(`[Pesquisa Web] yt-dlp falhou (${err?.message || err}); usando Obscura/HTTP como fallback...`);
+      extracted = await fetchPageText(task.url);
+    }
+  } else {
+    extracted = await fetchPageText(task.url);
+  }
+
+  const { text, engine, videoMeta } = extracted;
 
   if (!text || text.length < 20) {
     throw new Error(`Conteúdo extraído muito curto ou vazio (${text.length} chars) para ${task.url}`);
@@ -246,10 +419,11 @@ async function processTask(workspaceRef, geminiApiKey, task) {
     rawChars: text.length,
     summaryChars: resumo.length,
     resumo,
+    ...(videoMeta && Object.keys(videoMeta).length > 0 ? { videoMeta } : {}),
     completedAt,
     updatedAt: completedAt,
     createdAt: task.createdAt || now,
-    clientId: 'github-actions-obscura'
+    clientId: engine === 'yt-dlp' ? 'github-actions-yt-dlp' : 'github-actions-obscura'
   };
 
   await docRef.set(record, { merge: true });
