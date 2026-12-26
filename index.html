@@ -6115,6 +6115,213 @@
         max-width: 100%;
       }
     }
+
+    /* 12. Settings Tab — Contexto / Tokens (Antigravity-inspired One UI Token Budget Monitor) */
+    .ctx-budget-item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ctx-budget-item + .ctx-budget-item {
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .ctx-budget-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .ctx-budget-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .ctx-budget-counter {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .ctx-progress-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--subtle-fill);
+      overflow: hidden;
+    }
+
+    :root[data-theme="fluid"] .ctx-progress-track {
+      background: rgba(36, 25, 20, 0.14);
+    }
+
+    .ctx-progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--success, #34d399);
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+
+    .ctx-breakdown-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 14px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+    }
+
+    @media (max-width: 480px) {
+      .ctx-breakdown-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .ctx-breakdown-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      min-width: 0;
+    }
+
+    .ctx-breakdown-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      color: var(--text-muted);
+    }
+
+    .ctx-breakdown-left span:last-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .ctx-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .ctx-breakdown-val {
+      font-weight: 600;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .ctx-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ctx-item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      min-width: 0;
+    }
+
+    .ctx-item-row:first-child {
+      padding-top: 0;
+    }
+
+    .ctx-item-row:last-child {
+      padding-bottom: 0;
+    }
+
+    .ctx-item-row + .ctx-item-row {
+      border-top: 1px solid var(--border);
+    }
+
+    .ctx-item-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .ctx-item-title-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .ctx-item-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+
+    .ctx-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--subtle-fill);
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+      flex-shrink: 0;
+    }
+
+    .ctx-badge.global {
+      background: rgba(124, 92, 255, 0.16);
+      color: var(--accent);
+    }
+
+    .ctx-badge.agente {
+      background: rgba(56, 189, 248, 0.16);
+      color: #38bdf8;
+    }
+
+    .ctx-badge.integracao {
+      background: rgba(52, 211, 153, 0.16);
+      color: var(--success, #34d399);
+    }
+
+    .ctx-item-desc {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ctx-item-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .ctx-item-tokens {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-dim);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body>
@@ -6435,6 +6642,7 @@
       <div class="settings-tabs" role="tablist" aria-label="Seções de configurações">
         <button type="button" class="settings-tab-btn active" role="tab" aria-selected="true" data-settings-tab="api">Modelos</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="usage">Uso</button>
+        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="context">Contexto / Tokens</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="theme">Aparência / Tema</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="sync">Sincronização &amp; Drive</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="voice">Voz / TTS</button>
@@ -6672,6 +6880,65 @@
                   <span class="usage-sync-note" id="usageSyncNote">Salvo localmente • sincroniza com Firestore</span>
                   <button type="button" class="btn btn-sm" id="usageResetBtn">Zerar contador</button>
                 </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab: Contexto / Tokens -->
+          <div class="settings-tab-panel" id="settingsTab-context" role="tabpanel">
+            <div class="models-header">
+              <h3 class="models-title">Contexto / Tokens</h3>
+              <p class="models-subtitle">Acompanhe o uso estimado de tokens das instruções, ferramentas e integrações antes de enviar cada mensagem.</p>
+            </div>
+
+            <div class="usage-group">
+              <div class="usage-group-label">Orçamento de Prompt Fixo</div>
+              <div class="usage-card">
+                <div class="ctx-budget-item">
+                  <div class="ctx-budget-head">
+                    <span class="ctx-budget-label">Instruções / Regras dos Agentes</span>
+                    <span class="ctx-budget-counter" id="ctxInstructionsCounter">0 / 20.000 tokens (0%)</span>
+                  </div>
+                  <div class="ctx-progress-track">
+                    <div class="ctx-progress-fill" id="ctxInstructionsBar"></div>
+                  </div>
+                </div>
+
+                <div class="ctx-budget-item">
+                  <div class="ctx-budget-head">
+                    <span class="ctx-budget-label">Ferramentas / Integrações / Memória</span>
+                    <span class="ctx-budget-counter" id="ctxToolsCounter">0 / 20.000 tokens (0%)</span>
+                  </div>
+                  <div class="ctx-progress-track">
+                    <div class="ctx-progress-fill" id="ctxToolsBar"></div>
+                  </div>
+                </div>
+
+                <div class="ctx-breakdown-grid" id="ctxBreakdownGrid">
+                  <div class="ctx-breakdown-row">
+                    <span class="ctx-breakdown-left"><span class="ctx-dot" style="background:#7c5cff;"></span><span>Regras / Prompts</span></span>
+                    <span class="ctx-breakdown-val" id="ctxBreakRules">0 tok (0%)</span>
+                  </div>
+                  <div class="ctx-breakdown-row">
+                    <span class="ctx-breakdown-left"><span class="ctx-dot" style="background:#38bdf8;"></span><span>Agentes ativos</span></span>
+                    <span class="ctx-breakdown-val" id="ctxBreakAgents">0 tok (0%)</span>
+                  </div>
+                  <div class="ctx-breakdown-row">
+                    <span class="ctx-breakdown-left"><span class="ctx-dot" style="background:#34d399;"></span><span>Integrações</span></span>
+                    <span class="ctx-breakdown-val" id="ctxBreakInts">0 tok (0%)</span>
+                  </div>
+                  <div class="ctx-breakdown-row">
+                    <span class="ctx-breakdown-left"><span class="ctx-dot" style="background:#f59e0b;"></span><span>Memória Firestore</span></span>
+                    <span class="ctx-breakdown-val" id="ctxBreakMem">0 tok (0%)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="usage-group">
+              <div class="usage-group-label">Habilidades e Integrações Ativas</div>
+              <div class="usage-card">
+                <div class="ctx-list" id="ctxItemsList"></div>
               </div>
             </div>
           </div>
@@ -7231,7 +7498,8 @@
         officeViewMode: 'dih_agents_office_view_v1',
         metrics: 'dih_agents_metrics_v1',
         usage: 'dih_agents_usage_v1',
-        orchestrator: 'dih_agents_orchestrator_v1'
+        orchestrator: 'dih_agents_orchestrator_v1',
+        context: 'dih_agents_context_v1'
       };
 
       const FIREBASE_CONFIG = {
@@ -7893,6 +8161,298 @@
       }
 
       loadOrchestratorConfig();
+
+      // Contexto / Tokens budget monitor & toggle state (localStorage + Firestore)
+      let unsubContext = null;
+      const CONTEXT_BUDGET_LIMIT = 20000;
+      const CONTEXT_SKILL_DEFS = [
+        { key: 'memoryGlobal', name: 'Memória Global do Usuário', badge: 'Global', desc: 'Fatos e preferências salvas em global_memory no Firestore.', group: 'memory' },
+        { key: 'teamRoster', name: 'Equipe & Salas do Escritório 3D', badge: 'Global', desc: 'Lista atualizada de agentes e departamentos ativos.', group: 'agents' },
+        { key: 'purchasesContext', name: 'Compras em Tempo Real (dih_sync)', badge: 'Global', desc: 'Lista de pedidos recebidos via integração Make.', group: 'memory' },
+        { key: 'toolsGuide', name: 'Ferramentas de Gestão (Function Calling)', badge: 'Global', desc: 'Declarações de tools para criar/editar agentes, salas e memória.', group: 'tools' },
+        { key: 'purchasesPrints', name: 'Análise de Prints de Compras', badge: 'Global', desc: 'Instrução para extrair loja, item e rastreio de imagens.', group: 'rules' },
+        { key: 'youtubeAnalysis', name: 'Vídeos e Shorts do YouTube (fileData)', badge: 'Global', desc: 'Regra para assistir e analisar links do YouTube no Gemini.', group: 'rules' },
+        { key: 'themeControl', name: 'Controle de Tema (SET_THEME)', badge: 'Global', desc: 'Permite aos agentes alterar cores HEX e tema do app.', group: 'rules' },
+        { key: 'mapsRoutes', name: 'Google Maps & Roteiros', badge: 'Global', desc: 'Organização de itinerários e links diretos de rotas.', group: 'rules' }
+      ];
+      const CONTEXT_INT_DEFS = [
+        { id: 'google', name: 'Google OAuth (Drive, Gmail, Agenda, Docs...)', desc: 'Sinaliza APIs Google conectadas no prompt do sistema.' },
+        { id: 'github', name: 'GitHub', desc: 'Permite mencionar e acionar integração GitHub.' },
+        { id: 'spotify', name: 'Spotify', desc: 'Permite mencionar e acionar integração Spotify.' },
+        { id: 'whatsapp', name: 'WhatsApp (Webhook)', desc: 'Permite disparar payloads para webhook do WhatsApp.' },
+        { id: 'instagram', name: 'Instagram (Meta API / Webhook)', desc: 'Permite mencionar e acionar integração Instagram.' },
+        { id: 'automation', name: 'Webhooks / Automação Externa', desc: 'n8n, Make, Discord ou Zapier configurados.' }
+      ];
+
+      let contextConfig = {
+        skills: {
+          memoryGlobal: true,
+          teamRoster: true,
+          purchasesContext: true,
+          toolsGuide: true,
+          purchasesPrints: true,
+          youtubeAnalysis: true,
+          themeControl: true,
+          mapsRoutes: true
+        },
+        disabledAgents: {},
+        disabledIntegrations: {},
+        updatedAt: 0
+      };
+
+      function estimateCtxTokens(val) {
+        if (!val) return 0;
+        const str = typeof val === 'string' ? val : JSON.stringify(val);
+        return Math.ceil(str.length / 4);
+      }
+
+      function formatNumberBR(n) {
+        return (Number(n) || 0).toLocaleString('pt-BR');
+      }
+
+      function isContextSkillEnabled(skillKey) {
+        return !contextConfig.skills || contextConfig.skills[skillKey] !== false;
+      }
+
+      function isContextAgentEnabled(agentId) {
+        return !(contextConfig.disabledAgents && contextConfig.disabledAgents[agentId]);
+      }
+
+      function isContextIntEnabled(intId) {
+        return !(contextConfig.disabledIntegrations && contextConfig.disabledIntegrations[intId]);
+      }
+
+      function loadContextConfig() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.context) || 'null');
+          if (raw && typeof raw === 'object') {
+            contextConfig.skills = { ...contextConfig.skills, ...(raw.skills || {}) };
+            contextConfig.disabledAgents = raw.disabledAgents && typeof raw.disabledAgents === 'object' ? raw.disabledAgents : {};
+            contextConfig.disabledIntegrations = raw.disabledIntegrations && typeof raw.disabledIntegrations === 'object' ? raw.disabledIntegrations : {};
+            contextConfig.updatedAt = Number(raw.updatedAt) || 0;
+          }
+        } catch {
+          // Keep defaults
+        }
+      }
+
+      function saveContextConfigLocal() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.context, JSON.stringify(contextConfig));
+        } catch {}
+      }
+
+      async function persistContextConfig() {
+        contextConfig.updatedAt = Date.now();
+        saveContextConfigLocal();
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('usage').doc('context').set(contextConfig, { merge: true });
+          } catch (err) {
+            console.warn('Erro ao sincronizar Contexto / Tokens no Firestore:', err);
+          }
+        }
+      }
+
+      function setCtxProgressBar(barEl, counterEl, tokens, limit) {
+        const safeLimit = Math.max(1, limit);
+        const pct = Math.min(100, Math.round((tokens / safeLimit) * 100));
+        if (counterEl) {
+          counterEl.textContent = `${formatNumberBR(tokens)} / ${formatNumberBR(safeLimit)} tokens (${pct}%)`;
+        }
+        if (barEl) {
+          barEl.style.width = `${pct}%`;
+          if (pct > 85) {
+            barEl.style.background = 'var(--danger, #f05a6e)';
+          } else if (pct >= 60) {
+            barEl.style.background = 'var(--warning, #f59e0b)';
+          } else {
+            barEl.style.background = 'var(--success, #34d399)';
+          }
+        }
+      }
+
+      function renderContextTab() {
+        const listEl = document.getElementById('ctxItemsList');
+        const activeAgentList = (typeof getActiveVisibleAgents === 'function' ? getActiveVisibleAgents() : agents) || [];
+
+        // Real token calculations using Math.ceil(texto.length / 4)
+        const baseRuleText = (DEFAULT_AGENTS[0]?.systemPrompt || '') + '\n[Data e Hora Atual] + [REGRA INTEGRIDADE]';
+        const skillTokenMap = {
+          memoryGlobal: estimateCtxTokens(globalMemory.map((m) => `- ${m.key}: ${m.content}`).join('\n') || 'Memória global vazia'),
+          teamRoster: estimateCtxTokens(
+            departments.map((d) => `${d.name} (${d.type || 'equipe'})`).join(', ') +
+            activeAgentList.filter((a) => isContextAgentEnabled(a.id)).map((a) => `- id="${a.id}" | ${a.name}: ${a.role || ''}`).join('\n')
+          ),
+          purchasesContext: estimateCtxTokens(
+            (Array.isArray(purchases) ? purchases : []).map((p) => `- ${p.item} | ${p.store} | ${p.status} | ${p.lastEvent || ''} | ${p.trackingCode || ''} | ${p.eta || ''}`).join('\n') || '0 pedidos em dih_sync'
+          ),
+          toolsGuide: estimateCtxTokens(typeof DIH_TOOLS_DECLARATIONS !== 'undefined' ? DIH_TOOLS_DECLARATIONS : []) + 220,
+          purchasesPrints: 195,
+          youtubeAnalysis: 110,
+          themeControl: estimateCtxTokens(typeof THEME_SYSTEM_INSTRUCTION !== 'undefined' ? THEME_SYSTEM_INSTRUCTION : ''),
+          mapsRoutes: estimateCtxTokens(typeof MAPS_SYSTEM_INSTRUCTION !== 'undefined' ? MAPS_SYSTEM_INSTRUCTION : '')
+        };
+
+        let rulesTokens = estimateCtxTokens(baseRuleText);
+        if (isContextSkillEnabled('purchasesPrints')) rulesTokens += skillTokenMap.purchasesPrints;
+        if (isContextSkillEnabled('youtubeAnalysis')) rulesTokens += skillTokenMap.youtubeAnalysis;
+        if (isContextSkillEnabled('themeControl')) rulesTokens += skillTokenMap.themeControl;
+        if (isContextSkillEnabled('mapsRoutes')) rulesTokens += skillTokenMap.mapsRoutes;
+
+        let agentsTokens = 0;
+        activeAgentList.forEach((a) => {
+          if (isContextAgentEnabled(a.id)) {
+            agentsTokens += estimateCtxTokens(`${a.name} ${a.fullName || ''} ${a.role || ''} ${a.systemPrompt || ''}`);
+          }
+        });
+        const instructionsTotal = rulesTokens + agentsTokens;
+
+        let memoryTokens = 0;
+        if (isContextSkillEnabled('memoryGlobal')) memoryTokens += skillTokenMap.memoryGlobal;
+        if (isContextSkillEnabled('purchasesContext')) memoryTokens += skillTokenMap.purchasesContext;
+
+        let toolsTokens = isContextSkillEnabled('toolsGuide') ? skillTokenMap.toolsGuide : 0;
+        let intsTokens = 0;
+        CONTEXT_INT_DEFS.forEach((it) => {
+          const isConfigured = it.id === 'google' ? (typeof isDriveTokenValid === 'function' && isDriveTokenValid()) : (typeof isThirdPartyConfigured === 'function' && isThirdPartyConfigured(it.id));
+          if (isContextIntEnabled(it.id)) {
+            intsTokens += isConfigured ? 28 : 12;
+          }
+        });
+        const toolsAndMemTotal = toolsTokens + intsTokens + memoryTokens;
+
+        setCtxProgressBar(
+          document.getElementById('ctxInstructionsBar'),
+          document.getElementById('ctxInstructionsCounter'),
+          instructionsTotal,
+          CONTEXT_BUDGET_LIMIT
+        );
+        setCtxProgressBar(
+          document.getElementById('ctxToolsBar'),
+          document.getElementById('ctxToolsCounter'),
+          toolsAndMemTotal,
+          CONTEXT_BUDGET_LIMIT
+        );
+
+        const grandTotal = Math.max(1, instructionsTotal + toolsAndMemTotal);
+        const setBreak = (id, val) => {
+          const elVal = document.getElementById(id);
+          if (!elVal) return;
+          const pct = Math.round((val / grandTotal) * 100);
+          elVal.textContent = `${formatNumberBR(val)} tok (${pct}%)`;
+        };
+        setBreak('ctxBreakRules', rulesTokens);
+        setBreak('ctxBreakAgents', agentsTokens);
+        setBreak('ctxBreakInts', intsTokens + toolsTokens);
+        setBreak('ctxBreakMem', memoryTokens);
+
+        if (!listEl) return;
+        listEl.innerHTML = '';
+
+        const appendRow = ({ name, badge, badgeClass, desc, tokens, checked, onChange }) => {
+          const row = document.createElement('div');
+          row.className = 'ctx-item-row';
+
+          const info = document.createElement('div');
+          info.className = 'ctx-item-info';
+
+          const titleLine = document.createElement('div');
+          titleLine.className = 'ctx-item-title-line';
+          const nm = document.createElement('span');
+          nm.className = 'ctx-item-name';
+          nm.textContent = name;
+          const bd = document.createElement('span');
+          bd.className = `ctx-badge ${badgeClass}`;
+          bd.textContent = badge;
+          titleLine.append(nm, bd);
+
+          const ds = document.createElement('span');
+          ds.className = 'ctx-item-desc';
+          ds.textContent = desc;
+          info.append(titleLine, ds);
+
+          const right = document.createElement('div');
+          right.className = 'ctx-item-right';
+          const tk = document.createElement('span');
+          tk.className = 'ctx-item-tokens';
+          tk.textContent = `~${formatNumberBR(tokens)} tok`;
+
+          const lbl = document.createElement('label');
+          lbl.className = 'usage-switch';
+          lbl.setAttribute('aria-label', `Ativar ou desativar ${name}`);
+          const chk = document.createElement('input');
+          chk.type = 'checkbox';
+          chk.checked = Boolean(checked);
+          chk.addEventListener('change', () => onChange(chk.checked));
+          const slider = document.createElement('span');
+          slider.className = 'usage-slider';
+          lbl.append(chk, slider);
+
+          right.append(tk, lbl);
+          row.append(info, right);
+          listEl.appendChild(row);
+        };
+
+        // 1. Global Skills & Rules
+        CONTEXT_SKILL_DEFS.forEach((sk) => {
+          appendRow({
+            name: sk.name,
+            badge: sk.badge,
+            badgeClass: 'global',
+            desc: sk.desc,
+            tokens: skillTokenMap[sk.key] || 0,
+            checked: isContextSkillEnabled(sk.key),
+            onChange: (on) => {
+              contextConfig.skills[sk.key] = on;
+              persistContextConfig();
+              renderContextTab();
+            }
+          });
+        });
+
+        // 2. Active Agents
+        activeAgentList.forEach((ag) => {
+          const agTokens = estimateCtxTokens(`${ag.name} ${ag.fullName || ''} ${ag.role || ''} ${ag.systemPrompt || ''}`);
+          appendRow({
+            name: ag.fullName ? `${ag.fullName} (${ag.name})` : ag.name,
+            badge: 'Agente',
+            badgeClass: 'agente',
+            desc: ag.role || ag.department || 'Especialista ativo no chat e Escritório.',
+            tokens: agTokens,
+            checked: isContextAgentEnabled(ag.id),
+            onChange: (on) => {
+              if (on) delete contextConfig.disabledAgents[ag.id];
+              else contextConfig.disabledAgents[ag.id] = true;
+              persistContextConfig();
+              renderContextTab();
+            }
+          });
+        });
+
+        // 3. Integrations
+        CONTEXT_INT_DEFS.forEach((it) => {
+          const isConfigured = it.id === 'google'
+            ? (typeof isDriveTokenValid === 'function' && isDriveTokenValid())
+            : (typeof isThirdPartyConfigured === 'function' && isThirdPartyConfigured(it.id));
+          appendRow({
+            name: it.name,
+            badge: 'Integração',
+            badgeClass: 'integracao',
+            desc: isConfigured ? `Conectada • ${it.desc}` : `Não configurada • ${it.desc}`,
+            tokens: isConfigured ? 28 : 12,
+            checked: isContextIntEnabled(it.id),
+            onChange: (on) => {
+              if (on) delete contextConfig.disabledIntegrations[it.id];
+              else contextConfig.disabledIntegrations[it.id] = true;
+              persistContextConfig();
+              renderContextTab();
+            }
+          });
+        });
+      }
+
+      loadContextConfig();
       let agentMetrics = {};
       function getCurrentMonthKey() {
         const d = new Date();
@@ -8149,6 +8709,7 @@
         settingsTabPanels: {
           api: document.getElementById('settingsTab-api'),
           usage: document.getElementById('settingsTab-usage'),
+          context: document.getElementById('settingsTab-context'),
           theme: document.getElementById('settingsTab-theme'),
           sync: document.getElementById('settingsTab-sync'),
           voice: document.getElementById('settingsTab-voice'),
@@ -8496,6 +9057,10 @@
         if (unsubOrchestrator) {
           unsubOrchestrator();
           unsubOrchestrator = null;
+        }
+        if (unsubContext) {
+          unsubContext();
+          unsubContext = null;
         }
         clearTimeout(metaPushTimer);
         setSyncStatus('offline');
@@ -9208,6 +9773,31 @@
             }
           },
           (err) => console.warn('Erro no listener Firestore (orchestrator):', err)
+        );
+
+        unsubContext = rootDoc.collection('usage').doc('context').onSnapshot(
+          (doc) => {
+            if (!doc.exists) return;
+            const d = doc.data() || {};
+            const remoteUpdated = Number(d.updatedAt) || 0;
+            if (remoteUpdated >= (Number(contextConfig.updatedAt) || 0)) {
+              if (d.skills && typeof d.skills === 'object') {
+                contextConfig.skills = { ...contextConfig.skills, ...d.skills };
+              }
+              if (d.disabledAgents && typeof d.disabledAgents === 'object') {
+                contextConfig.disabledAgents = d.disabledAgents;
+              }
+              if (d.disabledIntegrations && typeof d.disabledIntegrations === 'object') {
+                contextConfig.disabledIntegrations = d.disabledIntegrations;
+              }
+              contextConfig.updatedAt = remoteUpdated;
+              saveContextConfigLocal();
+              if (el.settingsModal && el.settingsModal.classList.contains('open') && el.settingsTabPanels?.context?.classList.contains('active')) {
+                renderContextTab();
+              }
+            }
+          },
+          (err) => console.warn('Erro no listener Firestore (context):', err)
         );
       }
 
@@ -11037,7 +11627,7 @@
             body.generationConfig.responseMimeType = 'application/json';
           } else if (useWebSearch) {
             body.tools = [{ google_search: {} }];
-          } else if (enableTools) {
+          } else if (enableTools && isContextSkillEnabled('toolsGuide')) {
             body.tools = [{ functionDeclarations: DIH_TOOLS_DECLARATIONS }];
           }
 
@@ -11772,7 +12362,7 @@
         }
 
         // 1. Global memory
-        if (globalMemory.length > 0) {
+        if (isContextSkillEnabled('memoryGlobal') && globalMemory.length > 0) {
           const gLines = globalMemory.map((m) => `- ${m.key}: ${m.content}`).join('\n');
           blocks.push(`\n[Memória Global do Usuário]:\n${gLines}`);
         }
@@ -11787,65 +12377,73 @@
         }
 
         // 3. Updated list of active departments/rooms & agents
-        const activeAgents = getSidebarAgents();
-        if (activeAgents.length > 0 || departments.length > 0) {
-          const deptList = departments.map((d) => `${d.name} [tipo: ${d.type || 'equipe'}]${d.description ? ' (' + d.description + ')' : ''}`).join(', ');
-          const agentList = activeAgents
-            .map((a) => `- id="${a.id}" | ${a.name}${a.department ? ' [' + a.department + ']' : ''}: ${a.role || 'especialista'}`)
-            .join('\n');
-          blocks.push(`\n[Equipe Atual / Salas do Escritório 3D]:${deptList ? '\nSalas/Departamentos: ' + deptList : ''}\nAgentes ativos:\n${agentList || '(nenhum)'}`);
+        if (isContextSkillEnabled('teamRoster')) {
+          const activeAgents = getSidebarAgents().filter((a) => isContextAgentEnabled(a.id));
+          if (activeAgents.length > 0 || departments.length > 0) {
+            const deptList = departments.map((d) => `${d.name} [tipo: ${d.type || 'equipe'}]${d.description ? ' (' + d.description + ')' : ''}`).join(', ');
+            const agentList = activeAgents
+              .map((a) => `- id="${a.id}" | ${a.name}${a.department ? ' [' + a.department + ']' : ''}: ${a.role || 'especialista'}`)
+              .join('\n');
+            blocks.push(`\n[Equipe Atual / Salas do Escritório 3D]:${deptList ? '\nSalas/Departamentos: ' + deptList : ''}\nAgentes ativos:\n${agentList || '(nenhum)'}`);
+          }
         }
 
         // 4. Active integrations (NO secret tokens!)
         const activeInts = [];
-        if (isDriveTokenValid()) activeInts.push('Google OAuth conectado (Drive, Gmail, Agenda/Meet, Planilhas, Docs, Apresentações, Contatos, YouTube, Sala de Aula)');
+        if (isContextIntEnabled('google') && isDriveTokenValid()) activeInts.push('Google OAuth conectado (Drive, Gmail, Agenda/Meet, Planilhas, Docs, Apresentações, Contatos, YouTube, Sala de Aula)');
         ['github', 'spotify', 'whatsapp', 'instagram', 'automation'].forEach((id) => {
-          if (isThirdPartyConfigured(id)) activeInts.push(id);
+          if (isContextIntEnabled(id) && isThirdPartyConfigured(id)) activeInts.push(id);
         });
-        blocks.push(`\n[Integrações Ativas]: ${activeInts.length > 0 ? activeInts.join(', ') : 'nenhuma configurada ainda'}`);
+        if (activeInts.length > 0) {
+          blocks.push(`\n[Integrações Ativas]: ${activeInts.join(', ')}`);
+        }
 
         // 4b. Real-time purchases & deliveries from dih_sync (fed automatically by Make)
-        if (Array.isArray(purchases) && purchases.length > 0) {
-          const pLines = purchases.map((p) => {
-            const parts = [
-              `item: ${String(p.item || 'Pedido sem título').trim()}`,
-              `store: ${String(p.store || 'Loja não informada').trim()}`,
-              `status: ${String(p.status || 'sem status').trim()}`
-            ];
-            if (p.lastEvent && String(p.lastEvent).trim()) parts.push(`lastEvent: ${String(p.lastEvent).trim()}`);
-            if (p.trackingCode && String(p.trackingCode).trim()) parts.push(`trackingCode: ${String(p.trackingCode).trim()}`);
-            if (p.eta && String(p.eta).trim()) parts.push(`eta: ${String(p.eta).trim()}`);
-            return `- ${parts.join(' | ')}`;
-          }).join('\n');
-          blocks.push(
-            `\n[Compras e Entregas em Tempo Real — coleção dih_sync (${purchases.length} pedido(s))]:` +
-            '\nOs e-mails de compras já chegam automaticamente via integração da Make na coleção dih_sync do Firestore.' +
-            '\nQuando o usuário perguntar sobre compras, pedidos ou entregas, responda DIRETAMENTE usando a lista abaixo (sem dizer que precisa ler o Gmail ou configurar webhook):' +
-            `\n${pLines}`
-          );
-        } else {
-          blocks.push(
-            '\n[Compras e Entregas em Tempo Real — coleção dih_sync]:' +
-            '\nOs e-mails de compras já são integrados automaticamente via Make na coleção dih_sync do Firestore, mas no momento a lista carregada está vazia (0 pedidos).'
-          );
+        if (isContextSkillEnabled('purchasesContext')) {
+          if (Array.isArray(purchases) && purchases.length > 0) {
+            const pLines = purchases.map((p) => {
+              const parts = [
+                `item: ${String(p.item || 'Pedido sem título').trim()}`,
+                `store: ${String(p.store || 'Loja não informada').trim()}`,
+                `status: ${String(p.status || 'sem status').trim()}`
+              ];
+              if (p.lastEvent && String(p.lastEvent).trim()) parts.push(`lastEvent: ${String(p.lastEvent).trim()}`);
+              if (p.trackingCode && String(p.trackingCode).trim()) parts.push(`trackingCode: ${String(p.trackingCode).trim()}`);
+              if (p.eta && String(p.eta).trim()) parts.push(`eta: ${String(p.eta).trim()}`);
+              return `- ${parts.join(' | ')}`;
+            }).join('\n');
+            blocks.push(
+              `\n[Compras e Entregas em Tempo Real — coleção dih_sync (${purchases.length} pedido(s))]:` +
+              '\nOs e-mails de compras já chegam automaticamente via integração da Make na coleção dih_sync do Firestore.' +
+              '\nQuando o usuário perguntar sobre compras, pedidos ou entregas, responda DIRETAMENTE usando a lista abaixo (sem dizer que precisa ler o Gmail ou configurar webhook):' +
+              `\n${pLines}`
+            );
+          } else {
+            blocks.push(
+              '\n[Compras e Entregas em Tempo Real — coleção dih_sync]:' +
+              '\nOs e-mails de compras já são integrados automaticamente via Make na coleção dih_sync do Firestore, mas no momento a lista carregada está vazia (0 pedidos).'
+            );
+          }
         }
 
         // 5. Dih / RH Function Calling guidance
-        if (includeDihToolsGuide) {
-          blocks.push(
-            '\n[Ferramentas de Gestão e Aprendizado (Function Calling)]:' +
-            '\nVocê TEM permissão total e ferramentas reais: create_agent, update_agent, delete_agent, create_department, create_room, update_department, delete_department, save_memory, save_agent_learning, delegate_parallel e trigger_webhook.' +
-            '\nVocê PODE criar, editar, renomear, pausar e apagar agentes, subagentes, departamentos e salas do Escritório 3D (apenas o Dih não pode ser excluído).' +
-            '\nQuando o usuário pedir para criar uma nova sala ou equipe (ex.: "cria uma sala para o RH", "cria uma sala de entrevistas", "expande o escritório para Marketing"), use create_room ou create_department definindo name, colorHex e type ("sala_exclusiva", "sala_reuniao" para mesa de reunião com cadeiras, ou "equipe").' +
-            '\nSe o usuário pedir para mover um agente para uma sala/departamento, use update_agent atualizando o campo department daquele agente.' +
-            '\nAo criar um agente ou subagente, SEMPRE defina fullName (nome próprio realista), age (idade), personality (tom/jeito de falar), role (cargo), department e systemPrompt.' +
-            '\nSempre que receber feedback, correção ou descobrir um padrão útil/preferência do Diego, registre com save_agent_learning ou save_memory.' +
-            '\nUse delegate_parallel para acionar 2+ agentes em paralelo e trigger_webhook para automações externas.'
-          );
-        } else {
-          blocks.push(
-            '\n[Aprendizado Contínuo]: Se receber correção, feedback ou descobrir uma preferência/padrão útil do Diego, use a tool save_agent_learning para memorizar permanentemente.'
-          );
+        if (isContextSkillEnabled('toolsGuide')) {
+          if (includeDihToolsGuide) {
+            blocks.push(
+              '\n[Ferramentas de Gestão e Aprendizado (Function Calling)]:' +
+              '\nVocê TEM permissão total e ferramentas reais: create_agent, update_agent, delete_agent, create_department, create_room, update_department, delete_department, save_memory, save_agent_learning, delegate_parallel e trigger_webhook.' +
+              '\nVocê PODE criar, editar, renomear, pausar e apagar agentes, subagentes, departamentos e salas do Escritório 3D (apenas o Dih não pode ser excluído).' +
+              '\nQuando o usuário pedir para criar uma nova sala ou equipe (ex.: "cria uma sala para o RH", "cria uma sala de entrevistas", "expande o escritório para Marketing"), use create_room ou create_department definindo name, colorHex e type ("sala_exclusiva", "sala_reuniao" para mesa de reunião com cadeiras, ou "equipe").' +
+              '\nSe o usuário pedir para mover um agente para uma sala/departamento, use update_agent atualizando o campo department daquele agente.' +
+              '\nAo criar um agente ou subagente, SEMPRE defina fullName (nome próprio realista), age (idade), personality (tom/jeito de falar), role (cargo), department e systemPrompt.' +
+              '\nSempre que receber feedback, correção ou descobrir um padrão útil/preferência do Diego, registre com save_agent_learning ou save_memory.' +
+              '\nUse delegate_parallel para acionar 2+ agentes em paralelo e trigger_webhook para automações externas.'
+            );
+          } else {
+            blocks.push(
+              '\n[Aprendizado Contínuo]: Se receber correção, feedback ou descobrir uma preferência/padrão útil do Diego, use a tool save_agent_learning para memorizar permanentemente.'
+            );
+          }
         }
 
         blocks.push(
@@ -11856,25 +12454,33 @@
           'Se a lista realmente estiver vazia (0 pedidos), informe claramente que ainda não há pedidos registrados em dih_sync.'
         );
 
-        blocks.push(
-          '\n[PRINTS DE COMPRAS E RASTREIO]:' +
-          '\nQuando o usuário enviar uma imagem/print de pedido ou compra (ex.: Shopee, Mercado Livre, Amazon, Kabum, AliExpress, Shein), ' +
-          'extraia automaticamente da imagem os dados visíveis: store (loja), item (produto), status (pendente, postado, em_transito, saiu_para_entrega ou entregue), lastEvent (última movimentação visível), ' +
-          'trackingCode (código de rastreio, se houver) e eta (previsão de entrega, se houver). ' +
-          'NÃO invente campos que não estejam visíveis na imagem. ' +
-          'Em seguida, chame IMEDIATAMENTE a tool upsert_purchase para salvar no Firestore (purchases). ' +
-          'Se houver trackingCode, informe o link clicável de rastreio (https://t.17track.net/pt#nums=CODIGO ou Correios se terminar em BR). ' +
-          'Se o print NÃO tiver código público de transportadora (ex.: entrega própria da Amazon ou Mercado Livre), salve o pedido com store, item e eta para acompanhamento manual e avise que irá lembrar quando a data chegar. Sempre avise que a atualização automática em tempo real depende de API de rastreio (17Track configurada em TRACKING_API_KEY) ou do envio de novos prints / webhook.'
-        );
+        if (isContextSkillEnabled('purchasesPrints')) {
+          blocks.push(
+            '\n[PRINTS DE COMPRAS E RASTREIO]:' +
+            '\nQuando o usuário enviar uma imagem/print de pedido ou compra (ex.: Shopee, Mercado Livre, Amazon, Kabum, AliExpress, Shein), ' +
+            'extraia automaticamente da imagem os dados visíveis: store (loja), item (produto), status (pendente, postado, em_transito, saiu_para_entrega ou entregue), lastEvent (última movimentação visível), ' +
+            'trackingCode (código de rastreio, se houver) e eta (previsão de entrega, se houver). ' +
+            'NÃO invente campos que não estejam visíveis na imagem. ' +
+            'Em seguida, chame IMEDIATAMENTE a tool upsert_purchase para salvar no Firestore (purchases). ' +
+            'Se houver trackingCode, informe o link clicável de rastreio (https://t.17track.net/pt#nums=CODIGO ou Correios se terminar em BR). ' +
+            'Se o print NÃO tiver código público de transportadora (ex.: entrega própria da Amazon ou Mercado Livre), salve o pedido com store, item e eta para acompanhamento manual e avise que irá lembrar quando a data chegar. Sempre avise que a atualização automática em tempo real depende de API de rastreio (17Track configurada em TRACKING_API_KEY) ou do envio de novos prints / webhook.'
+          );
+        }
 
-        blocks.push(
-          '\n[VÍDEOS DO YOUTUBE (fileData)]:' +
-          '\nQuando o usuário enviar links do YouTube (youtube.com/watch?v=..., youtube.com/shorts/... ou youtu.be/...) usando o provedor Google Gemini, o app anexa automaticamente cada vídeo nativamente na requisição via fileData (fileUri). ' +
-          'Nesses casos, você PODE e DEVE assistir e analisar diretamente o conteúdo visual e o áudio do vídeo conforme o pedido do usuário — nunca diga que não consegue abrir ou assistir links do YouTube quando o vídeo estiver anexado via fileData.'
-        );
+        if (isContextSkillEnabled('youtubeAnalysis')) {
+          blocks.push(
+            '\n[VÍDEOS DO YOUTUBE (fileData)]:' +
+            '\nQuando o usuário enviar links do YouTube (youtube.com/watch?v=..., youtube.com/shorts/... ou youtu.be/...) usando o provedor Google Gemini, o app anexa automaticamente cada vídeo nativamente na requisição via fileData (fileUri). ' +
+            'Nesses casos, você PODE e DEVE assistir e analisar diretamente o conteúdo visual e o áudio do vídeo conforme o pedido do usuário — nunca diga que não consegue abrir ou assistir links do YouTube quando o vídeo estiver anexado via fileData.'
+          );
+        }
 
-        blocks.push(THEME_SYSTEM_INSTRUCTION);
-        blocks.push(MAPS_SYSTEM_INSTRUCTION);
+        if (isContextSkillEnabled('themeControl')) {
+          blocks.push(THEME_SYSTEM_INSTRUCTION);
+        }
+        if (isContextSkillEnabled('mapsRoutes')) {
+          blocks.push(MAPS_SYSTEM_INSTRUCTION);
+        }
         return blocks.join('\n');
       }
 
@@ -13647,6 +14253,8 @@
         });
         if (key === 'usage') {
           renderUsageTab();
+        } else if (key === 'context') {
+          renderContextTab();
         } else if (key === 'api') {
           renderOrchestratorUI();
         }
