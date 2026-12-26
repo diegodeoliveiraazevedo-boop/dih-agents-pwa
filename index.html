@@ -19008,7 +19008,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         resizeObserver: null,
         raycaster: null,
         pointer: null,
-        stations: [], // { group, hitTargets, agentId, labelEl, screenMat, ringMat, ringMesh, beaconLight, baseColor, working, paused, labelAnchor }
+        stations: [], // { group, hitTargets, agentId, labelEl, screenMat, ringMat, ringMesh, floorRingMat, floorRingMesh, avatarGroup, leftArm, rightArm, leftLeg, rightLeg, torso, head, hatBand, phase, nav, ... }
+        navTargets: [],
+        centralCorridorZ: 0,
+        lastFrameTime: 0,
         hoveredStation: null,
         defaultCamPos: { x: 13.5, y: 12.0, z: 14.5 },
         defaultTarget: { x: 0, y: 0.7, z: 0 },
@@ -19434,36 +19437,92 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         stem.position.set(0, 0.22, 0.48);
         group.add(stem);
 
-        // Stylized seated 3D Avatar figurine in agent color
+        // Articulated 3D Avatar Group (can sit at desk, stand up, walk, and talk)
+        const avatarGroup = new THREE.Group();
+        avatarGroup.position.set(x, 0.05, z + 0.44);
+        avatarGroup.rotation.y = Math.PI; // Facing -Z (toward desk monitor)
+
         const bodyMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.42, metalness: 0.1 });
         const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1d2b6, roughness: 0.65 });
-        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.52, 12), bodyMat);
-        torso.position.set(0, 0.78, 0.44);
-        torso.castShadow = true;
-        group.add(torso);
+        const legMat = new THREE.MeshStandardMaterial({ color: 0x1e2230, roughness: 0.72 });
+        const visorMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.6 });
 
+        // Legs pivoted at hip height
+        const leftLeg = new THREE.Group();
+        leftLeg.position.set(-0.095, 0.48, 0);
+        const leftLegMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.42, 8), legMat);
+        leftLegMesh.position.y = -0.21;
+        leftLegMesh.castShadow = true;
+        leftLeg.add(leftLegMesh);
+        avatarGroup.add(leftLeg);
+
+        const rightLeg = new THREE.Group();
+        rightLeg.position.set(0.095, 0.48, 0);
+        const rightLegMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.42, 8), legMat);
+        rightLegMesh.position.y = -0.21;
+        rightLegMesh.castShadow = true;
+        rightLeg.add(rightLegMesh);
+        avatarGroup.add(rightLeg);
+
+        // Torso
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.23, 0.5, 12), bodyMat);
+        torso.position.set(0, 0.74, 0);
+        torso.castShadow = true;
+        avatarGroup.add(torso);
+
+        // Arms pivoted at shoulder height
+        const leftArm = new THREE.Group();
+        leftArm.position.set(-0.25, 0.92, 0);
+        const leftArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.042, 0.36, 8), bodyMat);
+        leftArmMesh.position.y = -0.17;
+        leftArmMesh.castShadow = true;
+        leftArm.add(leftArmMesh);
+        const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), skinMat);
+        leftHand.position.y = -0.35;
+        leftArm.add(leftHand);
+        avatarGroup.add(leftArm);
+
+        const rightArm = new THREE.Group();
+        rightArm.position.set(0.25, 0.92, 0);
+        const rightArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.042, 0.36, 8), bodyMat);
+        rightArmMesh.position.y = -0.17;
+        rightArmMesh.castShadow = true;
+        rightArm.add(rightArmMesh);
+        const rightHand = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), skinMat);
+        rightHand.position.y = -0.35;
+        rightArm.add(rightHand);
+        avatarGroup.add(rightArm);
+
+        // Head & visor (+Z is forward face direction)
         const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 14), skinMat);
-        head.position.set(0, 1.24, 0.44);
+        head.position.set(0, 1.2, 0);
         head.castShadow = true;
-        group.add(head);
+        avatarGroup.add(head);
+
+        const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), visorMat);
+        eyeL.position.set(-0.07, 1.22, 0.185);
+        avatarGroup.add(eyeL);
+        const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), visorMat);
+        eyeR.position.set(0.07, 1.22, 0.185);
+        avatarGroup.add(eyeR);
 
         // Subtle headset / crown ring matching agent color
         const hatBand = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.032, 8, 20), bodyMat);
-        hatBand.position.set(0, 1.29, 0.44);
+        hatBand.position.set(0, 1.25, 0);
         hatBand.rotation.x = Math.PI / 2 - 0.18;
-        group.add(hatBand);
+        avatarGroup.add(hatBand);
 
-        // Subtle pulsing floor ring for speaking/thinking highlight
+        // Subtle pulsing floor ring for speaking/thinking highlight (follows avatar)
         const floorRingMat = new THREE.MeshBasicMaterial({
           color: accentColor,
           transparent: true,
           opacity: 0.0,
           side: THREE.DoubleSide
         });
-        const floorRingMesh = new THREE.Mesh(new THREE.RingGeometry(1.12, 1.32, 36), floorRingMat);
-        floorRingMesh.position.set(0, 0.085, 0.08);
+        const floorRingMesh = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.72, 32), floorRingMat);
+        floorRingMesh.position.set(0, 0.04, 0);
         floorRingMesh.rotation.x = -Math.PI / 2;
-        group.add(floorRingMesh);
+        avatarGroup.add(floorRingMesh);
 
         // Deterministic phase offset per agent so avatars never move in sync
         const seedStr = String(agentId || label || 'agent');
@@ -19473,17 +19532,17 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         }
         const phase = (Math.abs(phaseHash) % 628) / 100;
 
-        // Reactive floating status ring above station
+        // Reactive floating status ring above avatar (follows avatar)
         const ringMat = new THREE.MeshBasicMaterial({
           color: working ? 0xf59e0b : (paused ? 0x6b7280 : accentColor),
           transparent: true,
           opacity: working ? 0.9 : 0.22,
           side: THREE.DoubleSide
         });
-        const ringMesh = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.54, 28), ringMat);
-        ringMesh.position.set(0, 1.85, 0.1);
+        const ringMesh = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.46, 28), ringMat);
+        ringMesh.position.set(0, 1.72, 0);
         ringMesh.rotation.x = -Math.PI / 2;
-        group.add(ringMesh);
+        avatarGroup.add(ringMesh);
 
         // Subtle HTML floating overlay label
         const labelEl = document.createElement('button');
@@ -19512,11 +19571,17 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         });
         if (el.office3dLabels) el.office3dLabels.appendChild(labelEl);
 
+        const isYou = label === 'Você';
+        const initialWait = 10 + (phase % 15);
         const stationRef = {
           group,
+          avatarGroup,
           hitTargets,
           agentId,
+          label,
+          isYou,
           labelEl,
+          statusEl: stSpan,
           screenMat,
           ringMat,
           ringMesh,
@@ -19525,16 +19590,35 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           torso,
           head,
           hatBand,
+          leftArm,
+          rightArm,
+          leftLeg,
+          rightLeg,
           phase,
           accentColor,
           working,
           paused,
           hovered: false,
-          labelAnchor: new THREE.Vector3(0, 2.15, 0.1)
+          labelAnchor: new THREE.Vector3(0, 2.02, 0),
+          homeX: x,
+          homeZ: z + 0.44,
+          homeRotY: Math.PI,
+          corridorExitX: x,
+          corridorExitZ: z + 1.45,
+          nav: {
+            state: 'trabalhando_mesa', // 'trabalhando_mesa' | 'caminhando' | 'conversando'
+            timer: initialWait,
+            path: [],
+            targetKind: 'desk', // 'desk' | 'room' | 'corridor' | 'agent'
+            faceX: x,
+            faceZ: z,
+            walkCycle: phase,
+            lastStatusLabel: ''
+          }
         };
 
-        // Register clickable meshes for Raycaster
-        [pad, tabletop, seat, backrest, torso, head].forEach(registerHit);
+        // Register clickable meshes for Raycaster (both desk and movable avatar)
+        [pad, tabletop, seat, backrest, torso, head, leftArmMesh, rightArmMesh, leftLegMesh, rightLegMesh].forEach(registerHit);
 
         return stationRef;
       }
@@ -19825,6 +19909,13 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
         // Featured Executive Suite: Você & Dih (Diretor)
         const execZ = -floorD / 2 + 2.55;
+        const centralCorridorZ = execZ + 1.95;
+        s.centralCorridorZ = centralCorridorZ;
+        s.navTargets = [
+          { kind: 'corridor', x: -3.0, z: centralCorridorZ, exitZ: centralCorridorZ, faceX: 0, faceZ: centralCorridorZ },
+          { kind: 'corridor', x: 0.0, z: centralCorridorZ, exitZ: centralCorridorZ, faceX: 2.2, faceZ: execZ },
+          { kind: 'corridor', x: 3.0, z: centralCorridorZ, exitZ: centralCorridorZ, faceX: -2.2, faceZ: execZ }
+        ];
         s.roomPlates.push(
           addRoomPlate(el.office3dLabels, 'Direção • Mesa Executiva', theme.accent || '#C5A059', '👑', { x: 0, y: 2.35, z: execZ - 1.55 }, THREE)
         );
@@ -19839,7 +19930,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           working: false,
           paused: false
         });
+        youStation.corridorExitX = -2.2;
+        youStation.corridorExitZ = centralCorridorZ;
         worldGroup.add(youStation.group);
+        worldGroup.add(youStation.avatarGroup);
         s.stations.push(youStation);
 
         const dihAgent = allAgents.find((a) => a.id === 'dih') || getAgent('dih');
@@ -19854,7 +19948,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             working: isAgentWorking(dihAgent),
             paused: dihAgent.status === 'paused'
           });
+          dihStation.corridorExitX = 2.2;
+          dihStation.corridorExitZ = centralCorridorZ;
           worldGroup.add(dihStation.group);
+          worldGroup.add(dihStation.avatarGroup);
           s.stations.push(dihStation);
         }
 
@@ -19862,7 +19959,11 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         let cursorZ = execZ + 2.65;
         roomRows.forEach((rowObj) => {
           const rowCenterZ = cursorZ + rowObj.depth / 2;
+          const rowFrontCorridorZ = rowCenterZ + rowObj.depth / 2 + gapZ * 0.5;
           let cursorX = -rowObj.width / 2;
+
+          // Add corridor stroll waypoints for this row
+          s.navTargets.push({ kind: 'corridor', x: 0, z: rowFrontCorridorZ, exitZ: rowFrontCorridorZ, faceX: 0, faceZ: rowCenterZ });
 
           rowObj.items.forEach((rb) => {
             const roomCenterX = cursorX + rb.w / 2;
@@ -19927,6 +20028,11 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               const conf = buildConferenceTable3d(THREE, roomColorHex, 'dih');
               conf.group.position.set(roomCenterX, 0.05, rowCenterZ + 0.15);
               worldGroup.add(conf.group);
+              // Register meeting/interview room spots facing the table
+              s.navTargets.push(
+                { kind: 'room', roomName: rb.meta.name, x: roomCenterX - 1.35, z: rowCenterZ + 1.55, exitZ: rowFrontCorridorZ, faceX: roomCenterX, faceZ: rowCenterZ + 0.15 },
+                { kind: 'room', roomName: rb.meta.name, x: roomCenterX + 1.35, z: rowCenterZ + 1.55, exitZ: rowFrontCorridorZ, faceX: roomCenterX, faceZ: rowCenterZ + 0.15 }
+              );
               const fakeStation = {
                 group: conf.group,
                 hitTargets: conf.hitTargets,
@@ -19947,6 +20053,9 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               const emptyDesk = buildEmptyExecutiveDesk3d(THREE, roomColorHex, `${rb.meta.name} • Vaga disponível`);
               emptyDesk.group.position.set(roomCenterX, 0.05, rowCenterZ + 0.2);
               worldGroup.add(emptyDesk.group);
+              s.navTargets.push(
+                { kind: 'room', roomName: rb.meta.name, x: roomCenterX + 0.9, z: rowCenterZ + 1.35, exitZ: rowFrontCorridorZ, faceX: roomCenterX, faceZ: rowCenterZ + 0.2 }
+              );
               const fakeStation = {
                 group: emptyDesk.group,
                 hitTargets: emptyDesk.hitTargets,
@@ -19989,7 +20098,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                   paused
                 });
                 st.group.position.y = 0.05;
+                st.corridorExitX = sx;
+                st.corridorExitZ = rowFrontCorridorZ;
                 worldGroup.add(st.group);
+                worldGroup.add(st.avatarGroup);
                 s.stations.push(st);
               });
             }
@@ -20010,6 +20122,55 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         if (!s.lastBuildKey) resetOffice3dCamera();
       }
 
+      function lerpAngle(current, target, alpha) {
+        let diff = target - current;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        return current + diff * alpha;
+      }
+
+      function buildCorridorPath(fromX, fromZ, fromExitZ, toX, toZ, toExitZ) {
+        const pts = [];
+        // Exit current room into its open corridor
+        if (Math.abs(fromZ - fromExitZ) > 0.25) {
+          pts.push({ x: fromX, z: fromExitZ });
+        }
+        // Move along corridor to destination's corridor line via X then Z
+        if (Math.abs(fromExitZ - toExitZ) > 0.35) {
+          pts.push({ x: toX, z: fromExitZ });
+          pts.push({ x: toX, z: toExitZ });
+        } else if (Math.abs(fromX - toX) > 0.25) {
+          pts.push({ x: toX, z: toExitZ });
+        }
+        // Enter destination spot
+        if (Math.abs(toZ - toExitZ) > 0.2) {
+          pts.push({ x: toX, z: toZ });
+        }
+        return pts;
+      }
+
+      function pickAutonomousDestination(st, allStations, navTargets) {
+        const choices = [];
+        // 1. Rooms & corridor points
+        (navTargets || []).forEach((t) => {
+          choices.push({ ...t });
+        });
+        // 2. Near another active agent's desk
+        (allStations || []).forEach((other) => {
+          if (!other || other === st || !other.avatarGroup || other.isYou || other.paused) return;
+          choices.push({
+            kind: 'agent',
+            x: other.homeX + (other.homeX >= 0 ? -0.95 : 0.95),
+            z: other.homeZ + 0.55,
+            exitZ: other.corridorExitZ,
+            faceX: other.avatarGroup.position.x,
+            faceZ: other.avatarGroup.position.z
+          });
+        });
+        if (choices.length === 0) return null;
+        return choices[Math.floor(Math.random() * choices.length)];
+      }
+
       function animateOffice3d() {
         const s = office3dState;
         if (!officeViewOpen || officeViewMode !== '3d' || document.hidden || !s.renderer || !s.scene || !s.camera) {
@@ -20018,7 +20179,11 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         }
         s.rafId = requestAnimationFrame(animateOffice3d);
 
-        const now = performance.now() * 0.001;
+        const nowMs = performance.now();
+        const now = nowMs * 0.001;
+        const dt = s.lastFrameTime > 0 ? Math.min(0.05, Math.max(0.001, (nowMs - s.lastFrameTime) * 0.001)) : 0.016;
+        s.lastFrameTime = nowMs;
+
         const w = el.office3dWrap?.clientWidth || 1;
         const h = el.office3dWrap?.clientHeight || 1;
         const tmpVec = new s.THREE.Vector3();
@@ -20037,68 +20202,175 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         });
 
         s.stations.forEach((st, idx) => {
-          // Hover gentle lift
+          // Hover gentle lift on desk pad
           const baseY = 0.05;
-          const targetY = st.hovered ? baseY + 0.14 : baseY;
+          const targetY = st.hovered ? baseY + 0.12 : baseY;
           st.group.position.y += (targetY - st.group.position.y) * 0.18;
 
           const phase = typeof st.phase === 'number' ? st.phase : idx * 1.37;
           const liveThinking = Boolean(st.working || (st.agentId && typeof isAgentPending === 'function' && isAgentPending(st.agentId)));
           const liveSpeaking = Boolean(st.agentId && typeof speakingMessageId !== 'undefined' && speakingMessageId && typeof speakingAgentId !== 'undefined' && speakingAgentId === st.agentId);
 
-          // Live figurine animation (breathing/idle, faster pulse when thinking, rhythmic sway/scale when speaking)
-          if (st.torso && st.head) {
-            if (liveSpeaking) {
-              const talkPulse = 0.5 + 0.5 * Math.sin(now * 9.0 + phase);
-              const bob = Math.sin(now * 7.2 + phase) * 0.045;
-              const swayY = Math.sin(now * 3.8 + phase) * 0.14;
-              const tiltZ = Math.sin(now * 7.8 + phase) * 0.085;
-              const scaleAmt = 1.0 + talkPulse * 0.065;
-              st.torso.position.y = 0.78 + bob * 0.55;
-              st.torso.rotation.y = swayY * 0.65;
-              st.torso.scale.setScalar(scaleAmt);
-              st.head.position.y = 1.24 + bob;
-              st.head.rotation.y = swayY;
-              st.head.rotation.z = tiltZ;
-              st.head.scale.setScalar(scaleAmt);
-              if (st.hatBand) {
-                st.hatBand.position.y = 1.29 + bob;
-                st.hatBand.rotation.z = tiltZ * 0.85;
-                st.hatBand.scale.setScalar(scaleAmt);
+          // Autonomous agent navigation state machine
+          const av = st.avatarGroup;
+          const nav = st.nav;
+          let activeStateLabel = liveThinking ? 'Trabalhando...' : (st.paused ? 'Pausado' : 'Disponível');
+
+          if (av && nav) {
+            const canRoam = !st.isYou && !st.paused && s.stations.length > 1;
+            const atHome = Math.hypot(av.position.x - st.homeX, av.position.z - st.homeZ) < 0.15;
+
+            if (canRoam && !liveThinking && !liveSpeaking) {
+              nav.timer -= dt;
+
+              if (nav.state === 'trabalhando_mesa') {
+                if (nav.timer <= 0) {
+                  const dest = pickAutonomousDestination(st, s.stations, s.navTargets);
+                  if (dest) {
+                    const exitZ = typeof st.corridorExitZ === 'number' ? st.corridorExitZ : st.homeZ + 1.0;
+                    nav.path = buildCorridorPath(av.position.x, av.position.z, exitZ, dest.x, dest.z, dest.exitZ);
+                    if (nav.path.length > 0) {
+                      nav.state = 'caminhando';
+                      nav.targetKind = dest.kind;
+                      nav.faceX = dest.faceX;
+                      nav.faceZ = dest.faceZ;
+                    } else {
+                      nav.timer = 10 + Math.random() * 15;
+                    }
+                  } else {
+                    nav.timer = 10 + Math.random() * 15;
+                  }
+                }
+              } else if (nav.state === 'caminhando') {
+                activeStateLabel = 'Caminhando...';
+                const wp = nav.path[0];
+                if (!wp) {
+                  if (nav.targetKind === 'desk') {
+                    nav.state = 'trabalhando_mesa';
+                    nav.timer = 10 + Math.random() * 15;
+                  } else {
+                    nav.state = 'conversando';
+                    nav.timer = 4.5 + Math.random() * 4.5;
+                  }
+                } else {
+                  const dx = wp.x - av.position.x;
+                  const dz = wp.z - av.position.z;
+                  const dist = Math.hypot(dx, dz);
+                  const speed = 1.65;
+                  if (dist < 0.12) {
+                    av.position.x = wp.x;
+                    av.position.z = wp.z;
+                    nav.path.shift();
+                  } else {
+                    const step = Math.min(dist, speed * dt);
+                    av.position.x += (dx / dist) * step;
+                    av.position.z += (dz / dist) * step;
+                    const desiredRot = Math.atan2(dx, dz);
+                    av.rotation.y = lerpAngle(av.rotation.y, desiredRot, Math.min(1, dt * 10));
+                    nav.walkCycle += dt * 9.5;
+                  }
+                }
+              } else if (nav.state === 'conversando') {
+                activeStateLabel = 'Conversando';
+                const fdx = (nav.faceX ?? av.position.x) - av.position.x;
+                const fdz = (nav.faceZ ?? av.position.z) - av.position.z;
+                if (Math.hypot(fdx, fdz) > 0.05) {
+                  av.rotation.y = lerpAngle(av.rotation.y, Math.atan2(fdx, fdz), Math.min(1, dt * 6));
+                }
+                if (nav.timer <= 0) {
+                  const curExitZ = typeof s.centralCorridorZ === 'number' ? s.centralCorridorZ : av.position.z;
+                  const homeExitZ = typeof st.corridorExitZ === 'number' ? st.corridorExitZ : st.homeZ + 1.0;
+                  nav.path = buildCorridorPath(av.position.x, av.position.z, Math.max(curExitZ, av.position.z), st.homeX, st.homeZ, homeExitZ);
+                  nav.targetKind = 'desk';
+                  nav.state = 'caminhando';
+                }
               }
-            } else if (liveThinking) {
-              const thinkPulse = 0.5 + 0.5 * Math.sin(now * 6.5 + phase);
-              const bounce = Math.sin(now * 5.6 + phase) * 0.05;
-              const lookY = Math.sin(now * 2.8 + phase) * 0.16;
-              const scaleAmt = 1.0 + thinkPulse * 0.045;
-              st.torso.position.y = 0.78 + bounce * 0.6;
-              st.torso.rotation.y = lookY * 0.4;
-              st.torso.scale.setScalar(scaleAmt);
-              st.head.position.y = 1.24 + bounce;
-              st.head.rotation.y = lookY;
-              st.head.rotation.z = Math.sin(now * 3.2 + phase) * 0.05;
-              st.head.scale.setScalar(scaleAmt);
-              if (st.hatBand) {
-                st.hatBand.position.y = 1.29 + bounce;
-                st.hatBand.rotation.z = st.head.rotation.z * 0.85;
-                st.hatBand.scale.setScalar(scaleAmt);
+            } else if ((liveThinking || liveSpeaking) && nav.state === 'caminhando') {
+              activeStateLabel = liveSpeaking ? 'Falando...' : 'Trabalhando...';
+            }
+
+            // Seated height vs walking height & limb animations
+            const isWalking = nav.state === 'caminhando' && !st.paused && !st.isYou;
+            const isTalking = nav.state === 'conversando' && !liveThinking && !liveSpeaking && !st.paused;
+
+            if (isWalking) {
+              const stride = Math.sin(nav.walkCycle);
+              av.position.y += (0.05 - av.position.y) * Math.min(1, dt * 10);
+              if (st.leftLeg) st.leftLeg.rotation.x = stride * 0.52;
+              if (st.rightLeg) st.rightLeg.rotation.x = -stride * 0.52;
+              if (st.leftArm) st.leftArm.rotation.x = -stride * 0.42;
+              if (st.rightArm) st.rightArm.rotation.x = stride * 0.42;
+              if (st.torso) {
+                st.torso.position.y = 0.74 + Math.abs(Math.sin(nav.walkCycle)) * 0.03;
+                st.torso.rotation.y = 0;
+                st.torso.scale.setScalar(1.0);
               }
-            } else if (!st.paused) {
-              const breath = Math.sin(now * 1.85 + phase) * 0.026;
-              const headBreath = Math.sin(now * 1.85 + phase - 0.35) * 0.03;
-              const swayY = Math.sin(now * 0.85 + phase) * 0.075;
-              st.torso.position.y = 0.78 + breath;
-              st.torso.rotation.y = swayY * 0.45;
-              st.torso.scale.setScalar(1.0 + Math.sin(now * 1.85 + phase) * 0.012);
-              st.head.position.y = 1.24 + headBreath;
-              st.head.rotation.y = swayY;
-              st.head.rotation.z = 0;
-              st.head.scale.setScalar(1.0);
+              if (st.head) {
+                st.head.position.y = 1.2 + Math.abs(Math.sin(nav.walkCycle)) * 0.035;
+                st.head.rotation.y = 0;
+                st.head.rotation.z = 0;
+                st.head.scale.setScalar(1.0);
+              }
               if (st.hatBand) {
-                st.hatBand.position.y = 1.29 + headBreath;
+                st.hatBand.position.y = 1.25 + Math.abs(Math.sin(nav.walkCycle)) * 0.035;
                 st.hatBand.rotation.z = 0;
                 st.hatBand.scale.setScalar(1.0);
               }
+            } else {
+              // Seated at desk or standing in conversation
+              const seatY = atHome ? 0.05 : 0.05;
+              av.position.y += (seatY - av.position.y) * Math.min(1, dt * 10);
+              if (atHome && nav.state === 'trabalhando_mesa') {
+                av.rotation.y = lerpAngle(av.rotation.y, st.homeRotY ?? Math.PI, Math.min(1, dt * 8));
+              }
+              if (st.leftLeg) st.leftLeg.rotation.x += ((atHome ? -0.9 : 0) - st.leftLeg.rotation.x) * Math.min(1, dt * 8);
+              if (st.rightLeg) st.rightLeg.rotation.x += ((atHome ? -0.9 : 0) - st.rightLeg.rotation.x) * Math.min(1, dt * 8);
+
+              if (liveSpeaking) {
+                const talkPulse = 0.5 + 0.5 * Math.sin(now * 9.0 + phase);
+                const bob = Math.sin(now * 7.2 + phase) * 0.04;
+                const tiltZ = Math.sin(now * 7.8 + phase) * 0.085;
+                const scaleAmt = 1.0 + talkPulse * 0.06;
+                if (st.torso) { st.torso.position.y = 0.74 + bob * 0.5; st.torso.scale.setScalar(scaleAmt); }
+                if (st.head) { st.head.position.y = 1.2 + bob; st.head.rotation.z = tiltZ; st.head.scale.setScalar(scaleAmt); }
+                if (st.hatBand) { st.hatBand.position.y = 1.25 + bob; st.hatBand.rotation.z = tiltZ * 0.85; st.hatBand.scale.setScalar(scaleAmt); }
+                if (st.leftArm) st.leftArm.rotation.x = -0.35 + Math.sin(now * 6.5 + phase) * 0.25;
+                if (st.rightArm) st.rightArm.rotation.x = -0.35 - Math.sin(now * 6.5 + phase) * 0.25;
+              } else if (liveThinking) {
+                const thinkPulse = 0.5 + 0.5 * Math.sin(now * 6.5 + phase);
+                const bounce = Math.sin(now * 5.6 + phase) * 0.045;
+                const lookY = Math.sin(now * 2.8 + phase) * 0.16;
+                const scaleAmt = 1.0 + thinkPulse * 0.045;
+                if (st.torso) { st.torso.position.y = 0.74 + bounce * 0.5; st.torso.scale.setScalar(scaleAmt); }
+                if (st.head) { st.head.position.y = 1.2 + bounce; st.head.rotation.y = lookY; st.head.rotation.z = Math.sin(now * 3.2 + phase) * 0.05; st.head.scale.setScalar(scaleAmt); }
+                if (st.hatBand) { st.hatBand.position.y = 1.25 + bounce; st.hatBand.rotation.z = st.head.rotation.z * 0.85; st.hatBand.scale.setScalar(scaleAmt); }
+                // Fast typing arms
+                if (st.leftArm) st.leftArm.rotation.x = -0.85 + Math.sin(now * 14.0 + phase) * 0.12;
+                if (st.rightArm) st.rightArm.rotation.x = -0.85 - Math.sin(now * 14.0 + phase) * 0.12;
+              } else if (isTalking) {
+                const nod = Math.sin(now * 4.5 + phase) * 0.08;
+                const gesture = Math.sin(now * 3.8 + phase) * 0.28;
+                if (st.torso) { st.torso.position.y = 0.74 + Math.sin(now * 2.4 + phase) * 0.02; st.torso.scale.setScalar(1.0); }
+                if (st.head) { st.head.position.y = 1.2 + Math.sin(now * 2.4 + phase) * 0.025; st.head.rotation.x = nod; st.head.rotation.z = Math.sin(now * 2.0 + phase) * 0.06; st.head.scale.setScalar(1.0); }
+                if (st.hatBand) { st.hatBand.position.y = 1.25 + Math.sin(now * 2.4 + phase) * 0.025; st.hatBand.rotation.z = st.head.rotation.z * 0.85; st.hatBand.scale.setScalar(1.0); }
+                if (st.leftArm) st.leftArm.rotation.x = -0.45 + gesture;
+                if (st.rightArm) st.rightArm.rotation.x = -0.35 - gesture * 0.8;
+              } else if (!st.paused) {
+                // Sitting at desk typing gently with breathing
+                const breath = Math.sin(now * 1.85 + phase) * 0.022;
+                const headBreath = Math.sin(now * 1.85 + phase - 0.35) * 0.026;
+                const swayY = Math.sin(now * 0.85 + phase) * 0.075;
+                if (st.torso) { st.torso.position.y = 0.74 + breath; st.torso.rotation.y = swayY * 0.35; st.torso.scale.setScalar(1.0 + Math.sin(now * 1.85 + phase) * 0.01); }
+                if (st.head) { st.head.position.y = 1.2 + headBreath; st.head.rotation.y = swayY; st.head.rotation.x = 0; st.head.rotation.z = 0; st.head.scale.setScalar(1.0); }
+                if (st.hatBand) { st.hatBand.position.y = 1.25 + headBreath; st.hatBand.rotation.z = 0; st.hatBand.scale.setScalar(1.0); }
+                if (st.leftArm) st.leftArm.rotation.x = -0.68 + Math.sin(now * 5.2 + phase) * 0.07;
+                if (st.rightArm) st.rightArm.rotation.x = -0.68 - Math.sin(now * 5.2 + phase) * 0.07;
+              }
+            }
+
+            if (st.statusEl && nav.lastStatusLabel !== activeStateLabel) {
+              nav.lastStatusLabel = activeStateLabel;
+              st.statusEl.textContent = activeStateLabel;
             }
           }
 
@@ -20139,10 +20411,14 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             }
           }
 
-          // Project 3D label anchor to 2D screen coordinates
+          // Project 3D label anchor (tracks moving avatarGroup in real time!)
           if (st.labelEl) {
             tmpVec.copy(st.labelAnchor);
-            st.group.localToWorld(tmpVec);
+            if (st.avatarGroup) {
+              st.avatarGroup.localToWorld(tmpVec);
+            } else {
+              st.group.localToWorld(tmpVec);
+            }
             tmpVec.project(s.camera);
             const visible = tmpVec.z >= -1 && tmpVec.z <= 1;
             if (visible) {
