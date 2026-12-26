@@ -16101,7 +16101,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
       function getLocalPhononVoiceOptions() {
         const configured = String(el.voiceLocalInput?.value || voiceConfig.localVoice || 'Harper').trim();
-        const defaults = ['Harper', 'Nova', 'Alloy', 'Echo', 'Shimmer', 'Onyx'];
+        const defaults = ['Harper'];
         const list = [];
         [configured, ...defaults].forEach((v) => {
           if (v && !list.some((item) => item.toLowerCase() === v.toLowerCase())) {
