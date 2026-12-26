@@ -4675,6 +4675,19 @@
       background: rgba(255, 255, 255, 0.08);
     }
     /* === Tema Opcional: One UI Fluid AI (Samsung Fluid AI Glassmorphism) === */
+    :root[data-theme="fluid"] {
+      --text: #241914;
+      --text-muted: #4f3d33;
+      --text-dim: #675247;
+      --border: rgba(36, 25, 20, 0.14);
+      --border-strong: rgba(36, 25, 20, 0.24);
+      --surface: rgba(255, 255, 255, 0.62);
+      --bg-surface: rgba(255, 255, 255, 0.56);
+      --bg-hover: rgba(255, 255, 255, 0.78);
+      --accent-soft: rgba(233, 150, 107, 0.24);
+      color-scheme: light;
+    }
+
     :root[data-theme="fluid"] body,
     :root[data-theme="fluid"] .app-shell,
     :root[data-theme="fluid"] .main-pane,
@@ -5227,6 +5240,128 @@
       width: 100%;
       max-width: 100%;
     }
+
+    /* 9. Settings Modal — Aparência / Tema & One UI Fluid AI Contrast Fixes */
+    .theme-base-toggle {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .theme-base-btn {
+      box-sizing: border-box;
+      min-width: 0;
+      width: 100%;
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      white-space: nowrap;
+      padding: 9px 10px;
+      color: var(--text);
+    }
+
+    .theme-base-btn:nth-child(3) {
+      grid-column: 1 / -1;
+    }
+
+    @media (min-width: 520px) {
+      .theme-base-toggle {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .theme-base-btn:nth-child(3) {
+        grid-column: auto;
+      }
+    }
+
+    .settings-tabs-body {
+      padding-bottom: 24px;
+      scroll-padding-bottom: 24px;
+    }
+
+    .settings-tab-panel .settings-section:last-child {
+      margin-bottom: 4px;
+      padding-bottom: 4px;
+    }
+
+    .hex-grid,
+    .hex-field,
+    .hex-control,
+    .hex-control input[type="color"],
+    .hex-control input[type="text"] {
+      box-sizing: border-box;
+      min-width: 0;
+    }
+
+    .hex-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+    }
+
+    @media (min-width: 440px) {
+      .hex-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    /* Explicit theme-variable contrast on modal header, close button & footer version */
+    .modal-header,
+    .modal-header .modal-title,
+    .modal-header .icon-btn {
+      color: var(--text);
+    }
+
+    .modal-header .icon-btn {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .footer-version-tag {
+      color: var(--text-dim);
+      font-weight: 500;
+      opacity: 1;
+    }
+
+    :root[data-theme="fluid"] .modal-header .modal-title,
+    :root[data-theme="fluid"] .modal-header .icon-btn,
+    :root[data-theme="fluid"] .settings-section-title,
+    :root[data-theme="fluid"] .hex-field label,
+    :root[data-theme="fluid"] .theme-base-btn {
+      color: #241914;
+    }
+
+    :root[data-theme="fluid"] .modal-header .icon-btn {
+      background: rgba(255, 255, 255, 0.56);
+      border: 1px solid rgba(36, 25, 20, 0.16);
+    }
+
+    :root[data-theme="fluid"] .modal-header .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.82);
+    }
+
+    :root[data-theme="fluid"] .theme-base-btn {
+      background: rgba(255, 255, 255, 0.56);
+      border-color: rgba(36, 25, 20, 0.18);
+    }
+
+    :root[data-theme="fluid"] .theme-base-btn.active {
+      background: rgba(233, 150, 107, 0.88);
+      border-color: rgba(255, 255, 255, 0.92);
+      color: #ffffff;
+    }
+
+    :root[data-theme="fluid"] .footer-version-tag,
+    :root[data-theme="fluid"] .settings-tab-panel .helper-text {
+      color: #4f3d33;
+    }
   </style>
 </head>
 <body>
@@ -5606,7 +5741,7 @@
                 <button type="button" class="btn btn-sm" id="resetThemeBtn">Restaurar tema padrão</button>
               </div>
 
-              <div class="theme-base-toggle" role="group" aria-label="Tema base" style="flex-wrap:wrap;">
+              <div class="theme-base-toggle" role="group" aria-label="Tema base">
                 <button type="button" class="theme-base-btn active" id="themeDarkBtn" data-theme-base="dark">🌙 Escuro</button>
                 <button type="button" class="theme-base-btn" id="themeLightBtn" data-theme-base="light">☀️ Claro</button>
                 <button type="button" class="theme-base-btn" id="themeFluidBtn" data-theme-base="fluid">✨ One UI Fluid AI</button>
