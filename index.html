@@ -4673,6 +4673,187 @@
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.08);
     }
+    /* === Tema Opcional: One UI Fluid AI (Samsung Fluid AI Glassmorphism) === */
+    :root[data-theme="fluid"] body,
+    :root[data-theme="fluid"] .app-shell,
+    :root[data-theme="fluid"] .main-pane,
+    :root[data-theme="fluid"] .chat-area,
+    :root[data-theme="fluid"] .office-view,
+    :root[data-theme="fluid"] .ideas-view {
+      background:
+        radial-gradient(circle at 18% 10%, #E9966B 0%, rgba(233, 150, 107, 0.25) 38%, transparent 64%),
+        radial-gradient(circle at 82% 88%, #CFCBC6 0%, #DFC3B2 52%, #E9966B 100%) fixed !important;
+      color: #241914;
+    }
+
+    :root[data-theme="fluid"] .topbar {
+      background: rgba(255, 255, 255, 0.45) !important;
+      backdrop-filter: blur(26px) saturate(160%);
+      -webkit-backdrop-filter: blur(26px) saturate(160%);
+      border-bottom: 1.5px solid rgba(255, 255, 255, 0.75);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.05);
+    }
+
+    /* Glassmorphism on Sidebar, Cards, Agent Bubbles, Ideias, Escritório & Configurações */
+    :root[data-theme="fluid"] .sidebar {
+      background: rgba(255, 255, 255, 0.62) !important;
+      backdrop-filter: blur(30px) saturate(160%);
+      -webkit-backdrop-filter: blur(30px) saturate(160%);
+      border-right: 1.5px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.08), inset 0 2px 12px rgba(255, 255, 255, 0.85);
+    }
+
+    :root[data-theme="fluid"] .modal,
+    :root[data-theme="fluid"] .modal.modal-settings,
+    :root[data-theme="fluid"] .idea-form-card,
+    :root[data-theme="fluid"] .idea-card,
+    :root[data-theme="fluid"] .office-card,
+    :root[data-theme="fluid"] .settings-section,
+    :root[data-theme="fluid"] .update-hero-card,
+    :root[data-theme="fluid"] .changelog-card,
+    :root[data-theme="fluid"] .purchase-card,
+    :root[data-theme="fluid"] .app-card,
+    :root[data-theme="fluid"] .login-card,
+    :root[data-theme="fluid"] .office-3d-wrap {
+      background: rgba(255, 255, 255, 0.62) !important;
+      backdrop-filter: blur(30px) saturate(160%);
+      -webkit-backdrop-filter: blur(30px) saturate(160%);
+      border: 1.5px solid rgba(255, 255, 255, 0.9) !important;
+      border-radius: 32px !important;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.08), inset 0 2px 12px rgba(255, 255, 255, 0.85) !important;
+    }
+
+    :root[data-theme="fluid"] .modal-footer-fixed {
+      background: rgba(255, 255, 255, 0.52);
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      border-top: 1px solid rgba(255, 255, 255, 0.8);
+    }
+
+    /* Main Agent Response Card with Floating Glass Sphere Avatar at Top Center */
+    :root[data-theme="fluid"] .msg-row.assistant {
+      position: relative;
+      padding-top: 30px;
+      margin-top: 10px;
+    }
+
+    :root[data-theme="fluid"] .msg-row.assistant .msg-header {
+      justify-content: center;
+      margin-bottom: 4px;
+      position: relative;
+      z-index: 2;
+    }
+
+    :root[data-theme="fluid"] .msg-row.assistant .msg-agent-avatar {
+      position: absolute !important;
+      top: -26px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 44px !important;
+      height: 44px !important;
+      border-radius: 50% !important;
+      background: rgba(255, 255, 255, 0.72) !important;
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      border: 2px solid rgba(255, 255, 255, 0.95) !important;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12), inset 0 2px 10px rgba(255, 255, 255, 0.92) !important;
+      z-index: 4;
+    }
+
+    :root[data-theme="fluid"] .msg-row.assistant .msg-bubble {
+      background: rgba(255, 255, 255, 0.62) !important;
+      backdrop-filter: blur(30px) saturate(160%);
+      -webkit-backdrop-filter: blur(30px) saturate(160%);
+      border: 1.5px solid rgba(255, 255, 255, 0.9) !important;
+      border-radius: 32px !important;
+      padding: 20px 20px 16px !important;
+      color: #241914 !important;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.08), inset 0 2px 12px rgba(255, 255, 255, 0.85) !important;
+    }
+
+    /* User Bubble: Warm Translucent Peach / Amber with High Contrast */
+    :root[data-theme="fluid"] .msg-row.user .msg-bubble {
+      background: linear-gradient(135deg, rgba(226, 128, 78, 0.88) 0%, rgba(201, 102, 54, 0.84) 100%) !important;
+      backdrop-filter: blur(20px) saturate(150%);
+      -webkit-backdrop-filter: blur(20px) saturate(150%);
+      border: 1.5px solid rgba(255, 255, 255, 0.65) !important;
+      border-radius: 26px !important;
+      color: #ffffff !important;
+      box-shadow: 0 14px 28px rgba(173, 86, 45, 0.22), inset 0 1px 8px rgba(255, 255, 255, 0.45) !important;
+    }
+
+    /* Floating Pill Message Composer Bar */
+    :root[data-theme="fluid"] .composer-wrap {
+      background: transparent !important;
+      border-top: none !important;
+      padding: 10px 14px calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    :root[data-theme="fluid"] .composer {
+      background: rgba(255, 255, 255, 0.62) !important;
+      backdrop-filter: blur(30px) saturate(160%);
+      -webkit-backdrop-filter: blur(30px) saturate(160%);
+      border: 1.5px solid rgba(255, 255, 255, 0.9) !important;
+      border-radius: 9999px !important;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.09), inset 0 2px 12px rgba(255, 255, 255, 0.85) !important;
+      padding: 6px 8px 6px 12px !important;
+    }
+
+    /* Floating Pill Navigation (Chats / Escritório / Ideias / Compras / Apps / Configurações) */
+    :root[data-theme="fluid"] .sidebar-footer-btn,
+    :root[data-theme="fluid"] .sidebar-agent-item,
+    :root[data-theme="fluid"] .settings-tabs,
+    :root[data-theme="fluid"] .office-view-toggle,
+    :root[data-theme="fluid"] .office-filter-chip,
+    :root[data-theme="fluid"] .office-3d-zoom {
+      border-radius: 9999px !important;
+      background: rgba(255, 255, 255, 0.56) !important;
+      backdrop-filter: blur(24px) saturate(155%);
+      -webkit-backdrop-filter: blur(24px) saturate(155%);
+      border: 1.5px solid rgba(255, 255, 255, 0.86) !important;
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.06), inset 0 1px 8px rgba(255, 255, 255, 0.8);
+      color: #2c201a !important;
+    }
+
+    :root[data-theme="fluid"] .sidebar-footer-btn.active-view,
+    :root[data-theme="fluid"] .sidebar-agent-item.active,
+    :root[data-theme="fluid"] .office-filter-chip.active,
+    :root[data-theme="fluid"] .office-toggle-btn.active,
+    :root[data-theme="fluid"] .settings-tab-btn.active {
+      background: rgba(233, 150, 107, 0.88) !important;
+      color: #ffffff !important;
+      border-color: rgba(255, 255, 255, 0.92) !important;
+    }
+
+    :root[data-theme="fluid"] .settings-tab-btn,
+    :root[data-theme="fluid"] .office-toggle-btn {
+      border-radius: 9999px !important;
+      color: #4a3a31;
+    }
+
+    :root[data-theme="fluid"] .iso-label,
+    :root[data-theme="fluid"] .office-3d-label,
+    :root[data-theme="fluid"] .office-room-plate {
+      background: rgba(255, 255, 255, 0.82);
+      color: #241914;
+      border-color: rgba(255, 255, 255, 0.95);
+    }
+
+    :root[data-theme="fluid"] .idea-form-card input[type="text"],
+    :root[data-theme="fluid"] .idea-form-card textarea,
+    :root[data-theme="fluid"] .idea-form-card select,
+    :root[data-theme="fluid"] .ideas-toolbar input[type="search"],
+    :root[data-theme="fluid"] .ideas-toolbar select,
+    :root[data-theme="fluid"] .modal input[type="text"],
+    :root[data-theme="fluid"] .modal input[type="password"],
+    :root[data-theme="fluid"] .modal input[type="url"],
+    :root[data-theme="fluid"] .modal select,
+    :root[data-theme="fluid"] .modal textarea {
+      background: rgba(255, 255, 255, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      color: #241914;
+      border-radius: 16px;
+    }
   </style>
 </head>
 <body>
@@ -5052,9 +5233,10 @@
                 <button type="button" class="btn btn-sm" id="resetThemeBtn">Restaurar tema padrão</button>
               </div>
 
-              <div class="theme-base-toggle" role="group" aria-label="Tema base">
+              <div class="theme-base-toggle" role="group" aria-label="Tema base" style="flex-wrap:wrap;">
                 <button type="button" class="theme-base-btn active" id="themeDarkBtn" data-theme-base="dark">🌙 Escuro</button>
                 <button type="button" class="theme-base-btn" id="themeLightBtn" data-theme-base="light">☀️ Claro</button>
+                <button type="button" class="theme-base-btn" id="themeFluidBtn" data-theme-base="fluid">✨ One UI Fluid AI</button>
               </div>
 
               <div class="hex-grid">
@@ -5710,6 +5892,13 @@
           bg: '#f4f5f9',
           surface: '#ffffff',
           text: '#141621'
+        },
+        fluid: {
+          base: 'fluid',
+          accent: '#E9966B',
+          bg: '#DFC3B2',
+          surface: '#ffffff',
+          text: '#241914'
         }
       };
       const HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
@@ -6183,6 +6372,7 @@
         resetThemeBtn: document.getElementById('resetThemeBtn'),
         themeDarkBtn: document.getElementById('themeDarkBtn'),
         themeLightBtn: document.getElementById('themeLightBtn'),
+        themeFluidBtn: document.getElementById('themeFluidBtn'),
         accentColorPicker: document.getElementById('accentColorPicker'),
         accentHexInput: document.getElementById('accentHexInput'),
         bgColorPicker: document.getElementById('bgColorPicker'),
@@ -6298,7 +6488,7 @@
         try {
           const savedTheme = JSON.parse(localStorage.getItem(STORAGE_KEYS.theme) || 'null');
           if (savedTheme && typeof savedTheme === 'object') {
-            const base = savedTheme.base === 'light' ? 'light' : 'dark';
+            const base = savedTheme.base === 'light' ? 'light' : (savedTheme.base === 'fluid' ? 'fluid' : 'dark');
             const fallback = THEME_PRESETS[base];
             theme = {
               base,
@@ -7178,8 +7368,9 @@
 
       function applyTheme(t) {
         const root = document.documentElement;
-        const isLight = t.base === 'light';
-        root.dataset.theme = isLight ? 'light' : 'dark';
+        const isFluid = t.base === 'fluid';
+        const isLight = t.base === 'light' || isFluid;
+        root.dataset.theme = isFluid ? 'fluid' : (isLight ? 'light' : 'dark');
 
         root.style.setProperty('--bg', t.bg);
         root.style.setProperty('--surface', t.surface);
@@ -7194,10 +7385,10 @@
         root.style.setProperty('--accent', t.accent);
         root.style.setProperty('--accent-hover', mixHex(t.accent, isLight ? '#000000' : '#ffffff', 0.12));
         root.style.setProperty('--accent-grad-end', mixHex(t.accent, '#000000', 0.16));
-        root.style.setProperty('--accent-soft', hexToRgba(t.accent, isLight ? 0.12 : 0.16));
+        root.style.setProperty('--accent-soft', hexToRgba(t.accent, isLight ? 0.14 : 0.16));
         root.style.setProperty('--accent-badge-text', isLight ? mixHex(t.accent, '#000000', 0.25) : mixHex(t.accent, '#ffffff', 0.45));
-        root.style.setProperty('--topbar-bg', hexToRgba(t.bg, 0.92));
-        root.style.setProperty('--composer-bg', hexToRgba(t.bg, 0.94));
+        root.style.setProperty('--topbar-bg', isFluid ? 'rgba(255, 255, 255, 0.45)' : hexToRgba(t.bg, 0.92));
+        root.style.setProperty('--composer-bg', isFluid ? 'rgba(255, 255, 255, 0.62)' : hexToRgba(t.bg, 0.94));
         root.style.setProperty('--overlay-bg', hexToRgba(t.bg, 0.90));
         root.style.setProperty('--code-bg', isLight ? mixHex(t.bg, '#000000', 0.05) : '#0b0c12');
         root.style.setProperty('--code-text', isLight ? '#1e2030' : '#e5e7eb');
@@ -7207,7 +7398,7 @@
         root.style.setProperty('--toast-bg', isLight ? '#1f2333' : mixHex(t.surface, '#ffffff', 0.08));
 
         if (el.metaThemeColor) {
-          el.metaThemeColor.setAttribute('content', t.bg);
+          el.metaThemeColor.setAttribute('content', isFluid ? '#E9966B' : t.bg);
         }
       }
 
@@ -7215,6 +7406,7 @@
         if (!el.themeDarkBtn) return;
         el.themeDarkBtn.classList.toggle('active', t.base === 'dark');
         el.themeLightBtn.classList.toggle('active', t.base === 'light');
+        if (el.themeFluidBtn) el.themeFluidBtn.classList.toggle('active', t.base === 'fluid');
 
         const pairs = [
           ['accent', el.accentColorPicker, el.accentHexInput],
@@ -10618,9 +10810,10 @@
       });
 
       // Theme customization listeners (real-time + localStorage)
-      [el.themeDarkBtn, el.themeLightBtn].forEach((btn) => {
+      [el.themeDarkBtn, el.themeLightBtn, el.themeFluidBtn].filter(Boolean).forEach((btn) => {
         btn.addEventListener('click', () => {
-          const base = btn.getAttribute('data-theme-base') === 'light' ? 'light' : 'dark';
+          const raw = btn.getAttribute('data-theme-base');
+          const base = raw === 'light' ? 'light' : (raw === 'fluid' ? 'fluid' : 'dark');
           theme = { ...THEME_PRESETS[base] };
           applyTheme(theme);
           syncThemeControls(theme);
