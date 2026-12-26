@@ -3753,6 +3753,360 @@
       background: #f59e0b;
       animation: officePulse 1.1s ease-in-out infinite;
     }
+    /* === Aba Ideias === */
+    .ideas-view {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 20px 22px 36px;
+      gap: 16px;
+      background: var(--bg);
+    }
+
+    .ideas-view.open {
+      display: flex;
+    }
+
+    .ideas-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .ideas-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .ideas-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0;
+      letter-spacing: -0.01em;
+    }
+
+    .ideas-count-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid rgba(124, 92, 255, 0.25);
+      white-space: nowrap;
+    }
+
+    .idea-form-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .idea-form-card.editing {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .idea-form-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .idea-form-card input[type="text"],
+    .idea-form-card textarea,
+    .idea-form-card select,
+    .ideas-toolbar input[type="search"],
+    .ideas-toolbar select {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .idea-form-card input[type="text"]:focus,
+    .idea-form-card textarea:focus,
+    .idea-form-card select:focus,
+    .ideas-toolbar input[type="search"]:focus,
+    .ideas-toolbar select:focus {
+      border-color: var(--accent);
+    }
+
+    .idea-form-card textarea {
+      min-height: 76px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    .idea-form-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .idea-form-hint {
+      font-size: 11.5px;
+      color: var(--text-dim);
+    }
+
+    .ideas-toolbar {
+      display: grid;
+      grid-template-columns: minmax(180px, 1.5fr) repeat(3, minmax(120px, 1fr));
+      gap: 8px;
+    }
+
+    .ideas-groups-container {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .ideas-group {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .ideas-group-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 5px;
+    }
+
+    .ideas-group-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+    }
+
+    .ideas-group-count {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .ideas-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 10px;
+    }
+
+    .idea-card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .idea-card:hover {
+      border-color: var(--accent);
+    }
+
+    .idea-card.pinned {
+      border-color: rgba(124, 92, 255, 0.55);
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+
+    .idea-card.done {
+      opacity: 0.72;
+    }
+
+    .idea-card.done .idea-card-title,
+    .idea-card.done .idea-card-text {
+      text-decoration: line-through;
+    }
+
+    .idea-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .idea-card-badges {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .idea-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+
+    .idea-badge.priority-alta {
+      color: #f87171;
+      border-color: rgba(248, 113, 113, 0.4);
+      background: rgba(248, 113, 113, 0.1);
+    }
+
+    .idea-badge.priority-media {
+      color: #fbbf24;
+      border-color: rgba(251, 191, 36, 0.35);
+      background: rgba(251, 191, 36, 0.1);
+    }
+
+    .idea-badge.priority-baixa {
+      color: #34d399;
+      border-color: rgba(52, 211, 153, 0.35);
+      background: rgba(52, 211, 153, 0.1);
+    }
+
+    .idea-badge.status-concluida {
+      color: var(--success);
+      border-color: rgba(52, 211, 153, 0.4);
+    }
+
+    .idea-badge.status-andamento {
+      color: var(--accent);
+      border-color: rgba(124, 92, 255, 0.4);
+      background: var(--accent-soft);
+    }
+
+    .idea-time {
+      font-size: 11px;
+      color: var(--text-dim);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .idea-card-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0;
+      line-height: 1.3;
+    }
+
+    .idea-card-text {
+      font-size: 13.5px;
+      color: var(--text);
+      margin: 0;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .idea-card-meta {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .idea-card-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      margin-top: auto;
+    }
+
+    .idea-action-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-dim);
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      font-family: inherit;
+    }
+
+    .idea-action-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .idea-action-btn.active-pin {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .idea-action-btn.dih-send {
+      border-color: rgba(124, 92, 255, 0.35);
+      color: var(--accent);
+    }
+
+    .idea-action-btn.danger:hover {
+      border-color: #f87171;
+      color: #f87171;
+    }
+
+    .ideas-empty {
+      padding: 28px 18px;
+      border-radius: var(--radius-md);
+      border: 1px dashed var(--border);
+      background: var(--surface);
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 13.5px;
+    }
+
+    @media (max-width: 780px) {
+      .ideas-toolbar {
+        grid-template-columns: 1fr 1fr;
+      }
+      .ideas-toolbar input[type="search"] {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .ideas-view {
+        padding: 14px 14px 28px;
+      }
+      .idea-form-grid {
+        grid-template-columns: 1fr;
+      }
+      .ideas-list {
+        grid-template-columns: 1fr;
+      }
+      .ideas-title {
+        font-size: 18px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -3810,6 +4164,13 @@
             <span>Escritório</span>
           </span>
           <span class="chip-count" id="sidebarOfficeCount" style="display:none;">0</span>
+        </button>
+        <button class="sidebar-footer-btn" id="ideasBtn" type="button" title="Ideias e Rascunhos" aria-label="Ideias">
+          <span class="left-group">
+            <span aria-hidden="true">💡</span>
+            <span>Ideias</span>
+          </span>
+          <span class="chip-count" id="sidebarIdeasCount" style="display:none;">0</span>
         </button>
         <button class="sidebar-footer-btn" id="purchasesBtn" type="button" title="Compras e Entregas" aria-label="Compras e Entregas">
           <span class="left-group">
@@ -3892,6 +4253,80 @@
         <div class="office-filters" id="officeSectorFilters" role="tablist" aria-label="Filtrar por setor"></div>
 
         <div class="office-sectors-container" id="officeSectorsContainer"></div>
+      </section>
+
+      <!-- Aba Ideias View -->
+      <section class="ideas-view" id="ideasView" aria-label="Minhas ideias">
+        <div class="ideas-header">
+          <div class="ideas-title-group">
+            <h1 class="ideas-title">💡 Ideias</h1>
+            <span class="ideas-count-badge" id="ideasActiveBadge">0 ativas</span>
+          </div>
+          <span class="idea-form-hint" id="ideasSyncHint">Salvo localmente</span>
+        </div>
+
+        <form class="idea-form-card" id="ideaForm">
+          <input type="hidden" id="editingIdeaId" value="" />
+          <input type="text" id="ideaTitleInput" placeholder="Título da ideia (opcional)" maxlength="140" />
+          <textarea id="ideaTextInput" placeholder="Anote sua ideia aqui... (ex.: melhoria no app, automação no Make, setup do PC)" required></textarea>
+          <div class="idea-form-grid">
+            <select id="ideaCategorySelect" aria-label="Categoria">
+              <option value="App Dih Agents">App Dih Agents</option>
+              <option value="Automação / IA">Automação / IA</option>
+              <option value="Finanças">Finanças</option>
+              <option value="Setup / PC">Setup / PC</option>
+              <option value="Pessoal">Pessoal</option>
+              <option value="Outro">Outro</option>
+            </select>
+            <select id="ideaPrioritySelect" aria-label="Prioridade">
+              <option value="Alta">Prioridade: Alta</option>
+              <option value="Média" selected>Prioridade: Média</option>
+              <option value="Baixa">Prioridade: Baixa</option>
+            </select>
+            <select id="ideaStatusSelect" aria-label="Status">
+              <option value="Nova" selected>Status: Nova</option>
+              <option value="Em andamento">Status: Em andamento</option>
+              <option value="Concluída">Status: Concluída</option>
+              <option value="Arquivada">Status: Arquivada</option>
+            </select>
+          </div>
+          <div class="idea-form-actions">
+            <span class="idea-form-hint" id="ideaFormModeHint">Data e hora serão salvas automaticamente.</span>
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="btn btn-sm" id="cancelIdeaEditBtn" style="display:none; padding:8px 12px;">Cancelar</button>
+              <button type="submit" class="btn btn-primary btn-sm" id="saveIdeaBtn" style="padding:8px 14px;">+ Salvar ideia</button>
+            </div>
+          </div>
+        </form>
+
+        <div class="ideas-toolbar">
+          <input type="search" id="ideasSearchInput" placeholder="🔎 Buscar ideia..." aria-label="Buscar ideias" />
+          <select id="ideasCategoryFilter" aria-label="Filtrar por categoria">
+            <option value="Todas">Categoria: Todas</option>
+            <option value="App Dih Agents">App Dih Agents</option>
+            <option value="Automação / IA">Automação / IA</option>
+            <option value="Finanças">Finanças</option>
+            <option value="Setup / PC">Setup / PC</option>
+            <option value="Pessoal">Pessoal</option>
+            <option value="Outro">Outro</option>
+          </select>
+          <select id="ideasStatusFilter" aria-label="Filtrar por status">
+            <option value="Ativas" selected>Status: Ativas</option>
+            <option value="Todas">Status: Todas</option>
+            <option value="Nova">Nova</option>
+            <option value="Em andamento">Em andamento</option>
+            <option value="Concluída">Concluída</option>
+            <option value="Arquivada">Arquivada</option>
+          </select>
+          <select id="ideasSortSelect" aria-label="Ordenar ideias">
+            <option value="newest" selected>Mais recentes primeiro</option>
+            <option value="oldest">Mais antigas primeiro</option>
+            <option value="priority">Por prioridade (Alta → Baixa)</option>
+            <option value="category">Por categoria</option>
+          </select>
+        </div>
+
+        <div class="ideas-groups-container" id="ideasGroupsContainer"></div>
       </section>
 
       <!-- Input Composer -->
@@ -4566,7 +5001,8 @@
         globalMemory: 'dih_agents_global_memory_v1',
         agentMemory: 'dih_agents_agent_memory_v1',
         purchases: 'dih_agents_purchases_v1',
-        voice: 'dih_agents_voice_v1'
+        voice: 'dih_agents_voice_v1',
+        ideas: 'dih_agents_ideas_v1'
       };
 
       const FIREBASE_CONFIG = {
@@ -4848,6 +5284,9 @@
       let unsubDepartments = null;
       let unsubGlobalMemory = null;
       let unsubPurchases = null;
+      let unsubIdeas = null;
+      let ideas = [];
+      let ideasViewOpen = false;
       let unsubRootPurchases = null;
       let rootCollectionPurchases = [];
       let subCollectionPurchases = [];
@@ -4913,6 +5352,26 @@
         officeNewOrderBtn: document.getElementById('officeNewOrderBtn'),
         officeSectorFilters: document.getElementById('officeSectorFilters'),
         officeSectorsContainer: document.getElementById('officeSectorsContainer'),
+        ideasBtn: document.getElementById('ideasBtn'),
+        sidebarIdeasCount: document.getElementById('sidebarIdeasCount'),
+        ideasView: document.getElementById('ideasView'),
+        ideasActiveBadge: document.getElementById('ideasActiveBadge'),
+        ideasSyncHint: document.getElementById('ideasSyncHint'),
+        ideaForm: document.getElementById('ideaForm'),
+        editingIdeaId: document.getElementById('editingIdeaId'),
+        ideaTitleInput: document.getElementById('ideaTitleInput'),
+        ideaTextInput: document.getElementById('ideaTextInput'),
+        ideaCategorySelect: document.getElementById('ideaCategorySelect'),
+        ideaPrioritySelect: document.getElementById('ideaPrioritySelect'),
+        ideaStatusSelect: document.getElementById('ideaStatusSelect'),
+        ideaFormModeHint: document.getElementById('ideaFormModeHint'),
+        cancelIdeaEditBtn: document.getElementById('cancelIdeaEditBtn'),
+        saveIdeaBtn: document.getElementById('saveIdeaBtn'),
+        ideasSearchInput: document.getElementById('ideasSearchInput'),
+        ideasCategoryFilter: document.getElementById('ideasCategoryFilter'),
+        ideasStatusFilter: document.getElementById('ideasStatusFilter'),
+        ideasSortSelect: document.getElementById('ideasSortSelect'),
+        ideasGroupsContainer: document.getElementById('ideasGroupsContainer'),
         composerWrap: document.querySelector('.composer-wrap'),
         purchasesBtn: document.getElementById('purchasesBtn'),
         sidebarPurchasesCount: document.getElementById('sidebarPurchasesCount'),
@@ -5183,6 +5642,10 @@
           purchases = Array.isArray(savedPurchases) ? savedPurchases : [];
         } catch { purchases = []; }
         try {
+          const savedIdeas = JSON.parse(localStorage.getItem(STORAGE_KEYS.ideas) || '[]');
+          ideas = Array.isArray(savedIdeas) ? savedIdeas : [];
+        } catch { ideas = []; }
+        try {
           const savedVoice = JSON.parse(localStorage.getItem(STORAGE_KEYS.voice) || 'null');
           if (savedVoice && typeof savedVoice === 'object') {
             const eng = ['auto', 'gemini', 'local', 'browser'].includes(savedVoice.engine) ? savedVoice.engine : 'auto';
@@ -5298,6 +5761,10 @@
         if (unsubPurchases) {
           unsubPurchases();
           unsubPurchases = null;
+        }
+        if (unsubIdeas) {
+          unsubIdeas();
+          unsubIdeas = null;
         }
         clearTimeout(metaPushTimer);
         setSyncStatus('offline');
@@ -5902,6 +6369,32 @@
             initialSubPurchasesLoaded = true;
           },
           (err) => console.warn('Erro no listener Firestore (purchases):', err)
+        );
+
+        unsubIdeas = rootDoc.collection('ideas').onSnapshot(
+          (snap) => {
+            const list = [];
+            snap.forEach((doc) => {
+              const d = doc.data() || {};
+              if (!d.text && !d.title) return;
+              list.push({
+                id: doc.id,
+                title: String(d.title || '').trim(),
+                text: String(d.text || '').trim(),
+                category: String(d.category || 'Outro').trim(),
+                priority: ['Alta', 'Média', 'Baixa'].includes(d.priority) ? d.priority : 'Média',
+                status: ['Nova', 'Em andamento', 'Concluída', 'Arquivada'].includes(d.status) ? d.status : 'Nova',
+                pinned: Boolean(d.pinned),
+                createdAt: Number(d.createdAt) || Date.now(),
+                updatedAt: Number(d.updatedAt) || Number(d.createdAt) || Date.now()
+              });
+            });
+            ideas = list;
+            if (typeof saveIdeasLocal === 'function') saveIdeasLocal();
+            if (typeof updateIdeasCount === 'function') updateIdeasCount();
+            if (ideasViewOpen && typeof renderIdeasView === 'function') renderIdeasView();
+          },
+          (err) => console.warn('Erro no listener Firestore (ideas):', err)
         );
       }
 
@@ -7023,6 +7516,7 @@
         }
         if (isMobileViewport()) closeSidebar();
         closeOfficeView();
+        if (typeof closeIdeasView === 'function') closeIdeasView();
         renderHeader();
         renderAgentsBar();
         renderChat();
@@ -12376,6 +12870,7 @@
       }
 
       function openOfficeView() {
+        if (typeof closeIdeasView === 'function') closeIdeasView();
         officeViewOpen = true;
         if (el.officeView) el.officeView.classList.add('open');
         if (el.chatArea) el.chatArea.style.display = 'none';
@@ -12410,6 +12905,424 @@
         });
       }
 
+      // === Aba Ideias (localStorage + Firestore dih_sync/{syncId}/ideas) ===
+      const IDEA_PRIORITY_WEIGHT = { Alta: 0, Média: 1, Baixa: 2 };
+
+      function saveIdeasLocal() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.ideas, JSON.stringify(ideas));
+        } catch {}
+      }
+
+      function updateIdeasCount() {
+        const activeCount = ideas.filter((i) => i.status !== 'Concluída' && i.status !== 'Arquivada').length;
+        if (el.sidebarIdeasCount) {
+          el.sidebarIdeasCount.textContent = String(activeCount);
+          el.sidebarIdeasCount.style.display = activeCount > 0 ? 'inline-flex' : 'none';
+        }
+        if (el.ideasActiveBadge) {
+          el.ideasActiveBadge.textContent = activeCount === 1 ? '1 ativa' : `${activeCount} ativas`;
+        }
+        if (el.ideasSyncHint) {
+          el.ideasSyncHint.textContent = syncId ? `Sincronizado via dih_sync (${syncId})` : 'Salvo localmente neste dispositivo';
+        }
+      }
+
+      function formatIdeaDateGroup(ts) {
+        const d = new Date(Number(ts) || Date.now());
+        if (Number.isNaN(d.getTime())) return 'Sem data';
+        const now = new Date();
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const startOfIdea = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+        const diffDays = Math.round((startOfToday - startOfIdea) / 86400000);
+        if (diffDays === 0) return 'Hoje';
+        if (diffDays === 1) return 'Ontem';
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const yyyy = d.getFullYear();
+        return `${dd}/${mm}/${yyyy}`;
+      }
+
+      function formatIdeaTime(ts) {
+        const d = new Date(Number(ts));
+        if (Number.isNaN(d.getTime())) return '';
+        return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      }
+
+      function resetIdeaForm() {
+        if (!el.ideaForm) return;
+        el.editingIdeaId.value = '';
+        el.ideaForm.classList.remove('editing');
+        el.ideaTitleInput.value = '';
+        el.ideaTextInput.value = '';
+        el.ideaCategorySelect.value = 'App Dih Agents';
+        el.ideaPrioritySelect.value = 'Média';
+        el.ideaStatusSelect.value = 'Nova';
+        if (el.saveIdeaBtn) el.saveIdeaBtn.textContent = '+ Salvar ideia';
+        if (el.cancelIdeaEditBtn) el.cancelIdeaEditBtn.style.display = 'none';
+        if (el.ideaFormModeHint) el.ideaFormModeHint.textContent = 'Data e hora serão salvas automaticamente.';
+      }
+
+      function startEditIdea(idea) {
+        if (!el.ideaForm || !idea) return;
+        el.editingIdeaId.value = idea.id;
+        el.ideaForm.classList.add('editing');
+        el.ideaTitleInput.value = idea.title || '';
+        el.ideaTextInput.value = idea.text || '';
+        el.ideaCategorySelect.value = idea.category || 'Outro';
+        el.ideaPrioritySelect.value = idea.priority || 'Média';
+        el.ideaStatusSelect.value = idea.status || 'Nova';
+        if (el.saveIdeaBtn) el.saveIdeaBtn.textContent = 'Salvar alterações';
+        if (el.cancelIdeaEditBtn) el.cancelIdeaEditBtn.style.display = 'inline-flex';
+        if (el.ideaFormModeHint) el.ideaFormModeHint.textContent = 'Editando ideia existente (data de criação preservada).';
+        el.ideaForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        el.ideaTextInput.focus();
+      }
+
+      async function persistIdeaFirestore(record) {
+        if (!syncId || !initFirebase() || !navigator.onLine) return;
+        try {
+          await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('ideas').doc(record.id).set(record, { merge: true });
+        } catch (err) {
+          console.warn('Erro ao sincronizar ideia no Firestore:', err);
+        }
+      }
+
+      async function deleteIdeaFirestore(id) {
+        if (!syncId || !initFirebase() || !navigator.onLine) return;
+        try {
+          await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('ideas').doc(id).delete();
+        } catch (err) {
+          console.warn('Erro ao excluir ideia no Firestore:', err);
+        }
+      }
+
+      async function upsertIdea(data) {
+        const now = Date.now();
+        const existingIdx = data.id ? ideas.findIndex((i) => i.id === data.id) : -1;
+        let record;
+        if (existingIdx >= 0) {
+          const prev = ideas[existingIdx];
+          record = {
+            ...prev,
+            title: String(data.title ?? prev.title).trim(),
+            text: String(data.text ?? prev.text).trim(),
+            category: String(data.category || prev.category || 'Outro').trim(),
+            priority: ['Alta', 'Média', 'Baixa'].includes(data.priority) ? data.priority : prev.priority,
+            status: ['Nova', 'Em andamento', 'Concluída', 'Arquivada'].includes(data.status) ? data.status : prev.status,
+            pinned: data.pinned !== undefined ? Boolean(data.pinned) : Boolean(prev.pinned),
+            createdAt: Number(prev.createdAt) || now,
+            updatedAt: now
+          };
+          ideas[existingIdx] = record;
+        } else {
+          const id = `idea-${now}-${Math.random().toString(36).slice(2, 7)}`;
+          record = {
+            id,
+            title: String(data.title || '').trim(),
+            text: String(data.text || '').trim(),
+            category: String(data.category || 'Outro').trim(),
+            priority: ['Alta', 'Média', 'Baixa'].includes(data.priority) ? data.priority : 'Média',
+            status: ['Nova', 'Em andamento', 'Concluída', 'Arquivada'].includes(data.status) ? data.status : 'Nova',
+            pinned: Boolean(data.pinned),
+            createdAt: now,
+            updatedAt: now
+          };
+          ideas.unshift(record);
+        }
+        saveIdeasLocal();
+        updateIdeasCount();
+        renderIdeasView();
+        await persistIdeaFirestore(record);
+        return record;
+      }
+
+      async function removeIdea(id) {
+        if (!confirm('Excluir esta ideia?')) return;
+        ideas = ideas.filter((i) => i.id !== id);
+        if (el.editingIdeaId?.value === id) resetIdeaForm();
+        saveIdeasLocal();
+        updateIdeasCount();
+        renderIdeasView();
+        showToast('Ideia excluída');
+        await deleteIdeaFirestore(id);
+      }
+
+      function sendIdeaToDih(idea) {
+        if (!idea) return;
+        const header = idea.title ? `**${idea.title}**` : 'Nova ideia';
+        const prompt =
+          `Quero planejar e transformar esta ideia em um plano prático (ou prompt pronto para execução):\n\n` +
+          `${header}\n` +
+          `Categoria: ${idea.category} | Prioridade: ${idea.priority} | Status: ${idea.status}\n\n` +
+          `${idea.text}`;
+        selectAgent('dih');
+        if (el.messageInput) {
+          el.messageInput.value = prompt;
+          autoResize();
+          updateSendButton();
+          el.messageInput.focus();
+        }
+        showToast('Ideia enviada para o campo de mensagem do Dih');
+      }
+
+      function createIdeaCard(idea) {
+        const card = document.createElement('article');
+        const isDone = idea.status === 'Concluída';
+        card.className = 'idea-card' + (idea.pinned ? ' pinned' : '') + (isDone ? ' done' : '');
+
+        const top = document.createElement('div');
+        top.className = 'idea-card-top';
+
+        const badges = document.createElement('div');
+        badges.className = 'idea-card-badges';
+
+        if (idea.pinned) {
+          const pinB = document.createElement('span');
+          pinB.className = 'idea-badge';
+          pinB.textContent = '📌 Fixada';
+          badges.appendChild(pinB);
+        }
+
+        const catB = document.createElement('span');
+        catB.className = 'idea-badge';
+        catB.textContent = idea.category || 'Outro';
+        badges.appendChild(catB);
+
+        const priKey = (idea.priority || 'Média').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const priB = document.createElement('span');
+        priB.className = `idea-badge priority-${priKey}`;
+        priB.textContent = idea.priority || 'Média';
+        badges.appendChild(priB);
+
+        const stB = document.createElement('span');
+        const stCls = idea.status === 'Concluída' ? ' status-concluida' : (idea.status === 'Em andamento' ? ' status-andamento' : '');
+        stB.className = `idea-badge${stCls}`;
+        stB.textContent = idea.status || 'Nova';
+        badges.appendChild(stB);
+
+        const timeEl = document.createElement('span');
+        timeEl.className = 'idea-time';
+        timeEl.textContent = formatIdeaTime(idea.createdAt);
+
+        top.append(badges, timeEl);
+        card.appendChild(top);
+
+        if (idea.title) {
+          const titleEl = document.createElement('h3');
+          titleEl.className = 'idea-card-title';
+          titleEl.textContent = idea.title;
+          card.appendChild(titleEl);
+        }
+
+        const textEl = document.createElement('p');
+        textEl.className = 'idea-card-text';
+        textEl.textContent = idea.text;
+        card.appendChild(textEl);
+
+        if (idea.updatedAt && idea.updatedAt > idea.createdAt + 1000) {
+          const editedMeta = document.createElement('div');
+          editedMeta.className = 'idea-card-meta';
+          editedMeta.textContent = `Editada em ${formatIdeaDateGroup(idea.updatedAt)} às ${formatIdeaTime(idea.updatedAt)}`;
+          card.appendChild(editedMeta);
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'idea-card-actions';
+
+        const pinBtn = document.createElement('button');
+        pinBtn.type = 'button';
+        pinBtn.className = 'idea-action-btn' + (idea.pinned ? ' active-pin' : '');
+        pinBtn.textContent = idea.pinned ? '📌 Desafixar' : '📌 Fixar';
+        pinBtn.addEventListener('click', () => upsertIdea({ id: idea.id, pinned: !idea.pinned }));
+
+        const doneBtn = document.createElement('button');
+        doneBtn.type = 'button';
+        doneBtn.className = 'idea-action-btn';
+        doneBtn.textContent = isDone ? '↩️ Reabrir' : '✅ Concluir';
+        doneBtn.addEventListener('click', () => upsertIdea({ id: idea.id, status: isDone ? 'Nova' : 'Concluída' }));
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'idea-action-btn';
+        editBtn.textContent = '✏️ Editar';
+        editBtn.addEventListener('click', () => startEditIdea(idea));
+
+        const dihBtn = document.createElement('button');
+        dihBtn.type = 'button';
+        dihBtn.className = 'idea-action-btn dih-send';
+        dihBtn.textContent = '🚀 Enviar para o Dih';
+        dihBtn.addEventListener('click', () => sendIdeaToDih(idea));
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'idea-action-btn danger';
+        delBtn.textContent = '🗑️ Excluir';
+        delBtn.addEventListener('click', () => removeIdea(idea.id));
+
+        actions.append(pinBtn, doneBtn, editBtn, dihBtn, delBtn);
+        card.appendChild(actions);
+        return card;
+      }
+
+      function renderIdeasView() {
+        if (!el.ideasGroupsContainer) return;
+        updateIdeasCount();
+
+        const query = String(el.ideasSearchInput?.value || '').trim().toLowerCase();
+        const catFilter = el.ideasCategoryFilter?.value || 'Todas';
+        const statusFilter = el.ideasStatusFilter?.value || 'Ativas';
+        const sortMode = el.ideasSortSelect?.value || 'newest';
+
+        const filtered = ideas.filter((i) => {
+          if (catFilter !== 'Todas' && i.category !== catFilter) return false;
+          if (statusFilter === 'Ativas') {
+            if (i.status === 'Concluída' || i.status === 'Arquivada') return false;
+          } else if (statusFilter !== 'Todas' && i.status !== statusFilter) {
+            return false;
+          }
+          if (query) {
+            const hay = `${i.title || ''} ${i.text || ''} ${i.category || ''}`.toLowerCase();
+            if (!hay.includes(query)) return false;
+          }
+          return true;
+        });
+
+        el.ideasGroupsContainer.innerHTML = '';
+
+        if (filtered.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'ideas-empty';
+          empty.textContent = ideas.length === 0
+            ? 'Nenhuma ideia registrada ainda. Use o formulário acima para anotar sua primeira ideia!'
+            : 'Nenhuma ideia encontrada com os filtros atuais.';
+          el.ideasGroupsContainer.appendChild(empty);
+          return;
+        }
+
+        const sortByDate = (a, b, asc = false) =>
+          asc ? ((a.createdAt || 0) - (b.createdAt || 0)) : ((b.createdAt || 0) - (a.createdAt || 0));
+
+        const pinnedItems = filtered.filter((i) => i.pinned).sort((a, b) => sortByDate(a, b, sortMode === 'oldest'));
+        const regularItems = filtered.filter((i) => !i.pinned);
+
+        const appendGroup = (label, items) => {
+          if (!items.length) return;
+          const group = document.createElement('div');
+          group.className = 'ideas-group';
+          const hdr = document.createElement('div');
+          hdr.className = 'ideas-group-header';
+          const title = document.createElement('span');
+          title.className = 'ideas-group-title';
+          title.textContent = label;
+          const cnt = document.createElement('span');
+          cnt.className = 'ideas-group-count';
+          cnt.textContent = items.length === 1 ? '1 ideia' : `${items.length} ideias`;
+          hdr.append(title, cnt);
+
+          const grid = document.createElement('div');
+          grid.className = 'ideas-list';
+          items.forEach((idea) => grid.appendChild(createIdeaCard(idea)));
+
+          group.append(hdr, grid);
+          el.ideasGroupsContainer.appendChild(group);
+        };
+
+        appendGroup('📌 Fixadas', pinnedItems);
+
+        if (sortMode === 'priority') {
+          const sorted = [...regularItems].sort((a, b) => {
+            const diff = (IDEA_PRIORITY_WEIGHT[a.priority] ?? 1) - (IDEA_PRIORITY_WEIGHT[b.priority] ?? 1);
+            return diff !== 0 ? diff : sortByDate(a, b, false);
+          });
+          const priGroups = new Map();
+          sorted.forEach((i) => {
+            const k = `Prioridade ${i.priority || 'Média'}`;
+            if (!priGroups.has(k)) priGroups.set(k, []);
+            priGroups.get(k).push(i);
+          });
+          priGroups.forEach((items, label) => appendGroup(label, items));
+        } else if (sortMode === 'category') {
+          const sorted = [...regularItems].sort((a, b) => {
+            const c = String(a.category || 'Outro').localeCompare(String(b.category || 'Outro'), 'pt-BR');
+            return c !== 0 ? c : sortByDate(a, b, false);
+          });
+          const catGroups = new Map();
+          sorted.forEach((i) => {
+            const k = i.category || 'Outro';
+            if (!catGroups.has(k)) catGroups.set(k, []);
+            catGroups.get(k).push(i);
+          });
+          catGroups.forEach((items, label) => appendGroup(label, items));
+        } else {
+          const sorted = [...regularItems].sort((a, b) => sortByDate(a, b, sortMode === 'oldest'));
+          const dateGroups = new Map();
+          sorted.forEach((i) => {
+            const k = formatIdeaDateGroup(i.createdAt);
+            if (!dateGroups.has(k)) dateGroups.set(k, []);
+            dateGroups.get(k).push(i);
+          });
+          dateGroups.forEach((items, label) => appendGroup(label, items));
+        }
+      }
+
+      function openIdeasView() {
+        if (typeof closeOfficeView === 'function') closeOfficeView();
+        ideasViewOpen = true;
+        if (el.ideasView) el.ideasView.classList.add('open');
+        if (el.chatArea) el.chatArea.style.display = 'none';
+        if (el.composerWrap) el.composerWrap.style.display = 'none';
+        if (el.ideasBtn) el.ideasBtn.classList.add('active-view');
+        if (isMobileViewport()) closeSidebar();
+        renderIdeasView();
+      }
+
+      function closeIdeasView() {
+        if (!ideasViewOpen) return;
+        ideasViewOpen = false;
+        if (el.ideasView) el.ideasView.classList.remove('open');
+        if (el.chatArea) el.chatArea.style.display = '';
+        if (el.composerWrap) el.composerWrap.style.display = '';
+        if (el.ideasBtn) el.ideasBtn.classList.remove('active-view');
+      }
+
+      if (el.ideasBtn) {
+        el.ideasBtn.addEventListener('click', () => {
+          if (ideasViewOpen) closeIdeasView();
+          else openIdeasView();
+        });
+      }
+
+      if (el.ideaForm) {
+        el.ideaForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const text = el.ideaTextInput.value.trim();
+          if (!text) return;
+          const isEditing = Boolean(el.editingIdeaId.value.trim());
+          await upsertIdea({
+            id: el.editingIdeaId.value.trim() || undefined,
+            title: el.ideaTitleInput.value.trim(),
+            text,
+            category: el.ideaCategorySelect.value,
+            priority: el.ideaPrioritySelect.value,
+            status: el.ideaStatusSelect.value
+          });
+          resetIdeaForm();
+          showToast(isEditing ? 'Ideia atualizada!' : 'Ideia salva!');
+        });
+      }
+
+      if (el.cancelIdeaEditBtn) {
+        el.cancelIdeaEditBtn.addEventListener('click', resetIdeaForm);
+      }
+
+      [el.ideasSearchInput, el.ideasCategoryFilter, el.ideasStatusFilter, el.ideasSortSelect].forEach((ctrl) => {
+        if (!ctrl) return;
+        ctrl.addEventListener(ctrl.tagName === 'INPUT' ? 'input' : 'change', () => {
+          renderIdeasView();
+        });
+      });
+
       // Initialize app
       loadState();
       updateApiIndicators();
@@ -12417,6 +13330,7 @@
       updateDriveUI();
       renderPurchases();
       updateOfficeCount();
+      updateIdeasCount();
       startRootPurchasesListener();
       if (isLoggedIn) {
         completeLogin();
