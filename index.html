@@ -4114,6 +4114,287 @@
       background: var(--accent-soft);
     }
 
+    .ideas-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .idea-card {
+      cursor: pointer;
+    }
+
+    .idea-tags-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .idea-tag-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+      background: var(--accent-soft);
+      color: var(--accent);
+      cursor: pointer;
+      font-family: inherit;
+      transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .idea-tag-chip:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .idea-tag-chip.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .ideas-active-tag-bar {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-dim);
+      padding: 2px 2px 6px;
+    }
+
+    .ideas-active-tag-bar.show {
+      display: flex;
+    }
+
+    .idea-md {
+      font-size: 13.5px;
+      color: var(--text);
+      line-height: 1.55;
+      word-break: break-word;
+    }
+
+    .idea-md h1, .idea-md h2, .idea-md h3 {
+      margin: 8px 0 4px;
+      line-height: 1.3;
+      color: var(--text);
+      font-weight: 700;
+    }
+    .idea-md h1 { font-size: 17px; }
+    .idea-md h2 { font-size: 15px; }
+    .idea-md h3 { font-size: 14px; }
+    .idea-md p { margin: 4px 0; }
+    .idea-md ul, .idea-md ol {
+      margin: 4px 0;
+      padding-left: 20px;
+    }
+    .idea-md li { margin: 2px 0; }
+    .idea-md code {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+    }
+    .idea-md pre {
+      background: var(--bg-surface, var(--surface-2));
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      overflow-x: auto;
+      margin: 8px 0;
+    }
+    .idea-md pre code {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .idea-md a {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+    .idea-card-text.idea-md {
+      white-space: normal;
+      max-height: 170px;
+      overflow: hidden;
+      position: relative;
+    }
+    .idea-card-text.idea-md.clamped::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 36px;
+      background: linear-gradient(to bottom, transparent, var(--surface));
+      pointer-events: none;
+    }
+
+    .idea-wikilink {
+      display: inline;
+      padding: 0 5px;
+      border-radius: 6px;
+      border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: inherit;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .idea-wikilink:hover {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .idea-modal {
+      width: min(95vw, 760px);
+      max-height: calc(100dvh - 32px);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 18px 20px;
+    }
+
+    .idea-modal-body {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 220px;
+      padding-right: 2px;
+    }
+
+    .idea-mode-tabs {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 3px;
+      align-self: flex-start;
+    }
+
+    .idea-mode-tab {
+      border: 0;
+      background: transparent;
+      color: var(--text-dim);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .idea-mode-tab.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .idea-modal-textarea {
+      width: 100%;
+      min-height: 260px;
+      resize: vertical;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.55;
+      box-sizing: border-box;
+    }
+
+    .idea-modal-preview {
+      min-height: 260px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      overflow-y: auto;
+    }
+
+    .idea-modal-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--text-dim);
+    }
+
+    .idea-modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .idea-agent-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 55vh;
+      overflow-y: auto;
+    }
+
+    .idea-agent-option {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .idea-agent-option:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .idea-agent-option-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .idea-agent-option-name {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .idea-agent-option-role {
+      font-size: 11.5px;
+      color: var(--text-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     .idea-action-btn.dih-send {
       border-color: rgba(124, 92, 255, 0.35);
       color: var(--accent);
@@ -6991,13 +7272,17 @@
             <h1 class="ideas-title">💡 Ideias</h1>
             <span class="ideas-count-badge" id="ideasActiveBadge">0 ativas</span>
           </div>
-          <span class="idea-form-hint" id="ideasSyncHint">Salvo localmente</span>
+          <div class="ideas-header-actions">
+            <span class="idea-form-hint" id="ideasSyncHint">Salvo localmente</span>
+            <button type="button" class="btn btn-sm" id="exportAllIdeasMdBtn" title="Baixar todas as ideias em Markdown">📥 Exportar todas (.md)</button>
+          </div>
         </div>
 
         <form class="idea-form-card" id="ideaForm">
           <input type="hidden" id="editingIdeaId" value="" />
           <input type="text" id="ideaTitleInput" placeholder="Título da ideia (opcional)" maxlength="140" />
-          <textarea id="ideaTextInput" placeholder="Anote sua ideia aqui... (ex.: melhoria no app, automação no Make, YouTube ou compras)" required></textarea>
+          <textarea id="ideaTextInput" placeholder="Anote sua ideia em Markdown... (# título, **negrito**, - lista, ```código```, [[Outra Ideia]])" required></textarea>
+          <input type="text" id="ideaTagsInput" placeholder="Tags opcionais separadas por vírgula ou espaço (ex: #pwa, #youtube)" maxlength="240" autocomplete="off" />
           <div class="idea-form-grid">
             <select id="ideaCategorySelect" aria-label="Categoria">
               <option value="App Dih Agents">App Dih Agents</option>
@@ -7021,7 +7306,7 @@
             </select>
           </div>
           <div class="idea-form-actions">
-            <span class="idea-form-hint" id="ideaFormModeHint">Data e hora serão salvas automaticamente.</span>
+            <span class="idea-form-hint" id="ideaFormModeHint">Suporta Markdown e [[Nome da Ideia]]. Data e hora salvas automaticamente.</span>
             <div style="display:flex; gap:8px;">
               <button type="button" class="btn btn-sm" id="cancelIdeaEditBtn" style="display:none; padding:8px 12px;">Cancelar</button>
               <button type="submit" class="btn btn-primary btn-sm" id="saveIdeaBtn" style="padding:8px 14px;">+ Salvar ideia</button>
@@ -7030,7 +7315,7 @@
         </form>
 
         <div class="ideas-toolbar">
-          <input type="search" id="ideasSearchInput" placeholder="🔎 Buscar ideia..." aria-label="Buscar ideias" />
+          <input type="search" id="ideasSearchInput" placeholder="🔎 Buscar ideia, tag ou [[link]]..." aria-label="Buscar ideias" />
           <select id="ideasCategoryFilter" aria-label="Filtrar por categoria">
             <option value="Todas">Categoria: Todas</option>
             <option value="App Dih Agents">App Dih Agents</option>
@@ -7055,6 +7340,10 @@
             <option value="priority">Por prioridade (Alta → Baixa)</option>
             <option value="category">Por categoria</option>
           </select>
+        </div>
+        <div class="ideas-active-tag-bar" id="ideasActiveTagBar">
+          <span>Filtrando por tag:</span>
+          <button type="button" class="idea-tag-chip active" id="ideasActiveTagChip" title="Limpar filtro de tag">#tag ×</button>
         </div>
 
         <div class="ideas-groups-container" id="ideasGroupsContainer"></div>
@@ -8125,6 +8414,82 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       <div class="modal-actions">
         <button type="button" class="btn" data-close="forwardModal">Cancelar</button>
         <button type="button" class="btn btn-primary" id="confirmForwardBtn">Encaminhar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Expanded Idea Editor / Viewer Modal -->
+  <div class="modal-backdrop" id="ideaEditorModal" role="dialog" aria-modal="true" aria-labelledby="ideaEditorModalTitle">
+    <div class="modal idea-modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="ideaEditorModalTitle">💡 Ideia</h2>
+        <button class="icon-btn" type="button" data-close="ideaEditorModal" aria-label="Fechar">✕</button>
+      </div>
+      <div class="idea-modal-body">
+        <input type="hidden" id="ideaModalId" value="" />
+        <input type="text" id="ideaModalTitleInput" placeholder="Título da ideia" maxlength="140" />
+        <div class="idea-form-grid">
+          <select id="ideaModalCategorySelect" aria-label="Categoria">
+            <option value="App Dih Agents">App Dih Agents</option>
+            <option value="Automação / IA">Automação / IA</option>
+            <option value="Compras / Logística">Compras / Logística</option>
+            <option value="YouTube / Conteúdo">YouTube / Conteúdo</option>
+            <option value="RH / Equipe">RH / Equipe</option>
+            <option value="Pessoal">Pessoal</option>
+            <option value="Outro">Outro</option>
+          </select>
+          <select id="ideaModalPrioritySelect" aria-label="Prioridade">
+            <option value="Alta">Prioridade: Alta</option>
+            <option value="Média">Prioridade: Média</option>
+            <option value="Baixa">Prioridade: Baixa</option>
+          </select>
+          <select id="ideaModalStatusSelect" aria-label="Status">
+            <option value="Nova">Status: Nova</option>
+            <option value="Em andamento">Status: Em andamento</option>
+            <option value="Concluída">Status: Concluída</option>
+            <option value="Arquivada">Status: Arquivada</option>
+          </select>
+        </div>
+        <input type="text" id="ideaModalTagsInput" placeholder="Tags separadas por vírgula ou espaço (ex: #pwa, #youtube)" maxlength="240" autocomplete="off" />
+
+        <div class="idea-modal-meta-row">
+          <div class="idea-mode-tabs" role="tablist" aria-label="Modo de visualização da ideia">
+            <button type="button" class="idea-mode-tab active" id="ideaModalTabEdit" role="tab" aria-selected="true">✏️ Editar</button>
+            <button type="button" class="idea-mode-tab" id="ideaModalTabPreview" role="tab" aria-selected="false">👁️ Visualizar</button>
+          </div>
+          <span id="ideaModalCounter">0 caracteres • 0 palavras</span>
+        </div>
+
+        <textarea id="ideaModalTextInput" class="idea-modal-textarea" placeholder="Escreva em Markdown... (# título, **negrito**, *itálico*, - lista, ```código```, [link](https://...), [[Nome da Ideia]])"></textarea>
+        <div id="ideaModalPreview" class="idea-modal-preview idea-md" style="display:none;"></div>
+      </div>
+      <div class="idea-modal-footer">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" id="ideaModalExportBtn">📥 Exportar .md</button>
+          <button type="button" class="btn btn-sm" id="ideaModalSendAgentBtn">🚀 Enviar para Agente</button>
+          <button type="button" class="btn btn-sm btn-danger" id="ideaModalDeleteBtn">🗑️ Excluir</button>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" data-close="ideaEditorModal">Cancelar</button>
+          <button type="button" class="btn btn-sm btn-primary" id="ideaModalSaveBtn">Salvar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Send Idea to Agent Picker Modal -->
+  <div class="modal-backdrop" id="ideaSendAgentModal" role="dialog" aria-modal="true" aria-labelledby="ideaSendAgentModalTitle">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <h2 class="modal-title" id="ideaSendAgentModalTitle">🚀 Enviar ideia para agente</h2>
+        <button class="icon-btn" type="button" data-close="ideaSendAgentModal" aria-label="Fechar">✕</button>
+      </div>
+      <div class="field" style="margin-bottom:10px;">
+        <label>Escolha o agente que vai receber esta ideia no chat:</label>
+        <div class="idea-agent-list" id="ideaSendAgentList"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" data-close="ideaSendAgentModal">Cancelar</button>
       </div>
     </div>
   </div>
@@ -9386,17 +9751,40 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         editingIdeaId: document.getElementById('editingIdeaId'),
         ideaTitleInput: document.getElementById('ideaTitleInput'),
         ideaTextInput: document.getElementById('ideaTextInput'),
+        ideaTagsInput: document.getElementById('ideaTagsInput'),
         ideaCategorySelect: document.getElementById('ideaCategorySelect'),
         ideaPrioritySelect: document.getElementById('ideaPrioritySelect'),
         ideaStatusSelect: document.getElementById('ideaStatusSelect'),
         ideaFormModeHint: document.getElementById('ideaFormModeHint'),
         cancelIdeaEditBtn: document.getElementById('cancelIdeaEditBtn'),
         saveIdeaBtn: document.getElementById('saveIdeaBtn'),
+        exportAllIdeasMdBtn: document.getElementById('exportAllIdeasMdBtn'),
         ideasSearchInput: document.getElementById('ideasSearchInput'),
         ideasCategoryFilter: document.getElementById('ideasCategoryFilter'),
         ideasStatusFilter: document.getElementById('ideasStatusFilter'),
         ideasSortSelect: document.getElementById('ideasSortSelect'),
+        ideasActiveTagBar: document.getElementById('ideasActiveTagBar'),
+        ideasActiveTagChip: document.getElementById('ideasActiveTagChip'),
         ideasGroupsContainer: document.getElementById('ideasGroupsContainer'),
+        ideaEditorModal: document.getElementById('ideaEditorModal'),
+        ideaEditorModalTitle: document.getElementById('ideaEditorModalTitle'),
+        ideaModalId: document.getElementById('ideaModalId'),
+        ideaModalTitleInput: document.getElementById('ideaModalTitleInput'),
+        ideaModalCategorySelect: document.getElementById('ideaModalCategorySelect'),
+        ideaModalPrioritySelect: document.getElementById('ideaModalPrioritySelect'),
+        ideaModalStatusSelect: document.getElementById('ideaModalStatusSelect'),
+        ideaModalTagsInput: document.getElementById('ideaModalTagsInput'),
+        ideaModalTabEdit: document.getElementById('ideaModalTabEdit'),
+        ideaModalTabPreview: document.getElementById('ideaModalTabPreview'),
+        ideaModalCounter: document.getElementById('ideaModalCounter'),
+        ideaModalTextInput: document.getElementById('ideaModalTextInput'),
+        ideaModalPreview: document.getElementById('ideaModalPreview'),
+        ideaModalExportBtn: document.getElementById('ideaModalExportBtn'),
+        ideaModalSendAgentBtn: document.getElementById('ideaModalSendAgentBtn'),
+        ideaModalDeleteBtn: document.getElementById('ideaModalDeleteBtn'),
+        ideaModalSaveBtn: document.getElementById('ideaModalSaveBtn'),
+        ideaSendAgentModal: document.getElementById('ideaSendAgentModal'),
+        ideaSendAgentList: document.getElementById('ideaSendAgentList'),
         composerWrap: document.querySelector('.composer-wrap'),
         purchasesBtn: document.getElementById('purchasesBtn'),
         sidebarPurchasesCount: document.getElementById('sidebarPurchasesCount'),
@@ -10448,6 +10836,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                 category: String(d.category || 'Outro').trim(),
                 priority: ['Alta', 'Média', 'Baixa'].includes(d.priority) ? d.priority : 'Média',
                 status: ['Nova', 'Em andamento', 'Concluída', 'Arquivada'].includes(d.status) ? d.status : 'Nova',
+                tags: Array.isArray(d.tags) ? d.tags.map((t) => String(t || '').trim().replace(/^#+/, '').toLowerCase()).filter(Boolean) : [],
                 pinned: Boolean(d.pinned),
                 createdAt: Number(d.createdAt) || Date.now(),
                 updatedAt: Number(d.updatedAt) || Number(d.createdAt) || Date.now()
@@ -19807,8 +20196,260 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         });
       }
 
-      // === Aba Ideias (localStorage + Firestore dih_sync/{syncId}/ideas) ===
+      // === Aba Ideias 2.0 (Markdown, Tags, [[Wiki-links]], Modal Amplo, Enviar para Agente, Export .md + Firestore dih_sync) ===
       const IDEA_PRIORITY_WEIGHT = { Alta: 0, Média: 1, Baixa: 2 };
+      let ideasTagFilter = '';
+      let pendingIdeaForAgent = null;
+      let ideaModalMode = 'edit';
+
+      function parseIdeaTags(raw) {
+        if (Array.isArray(raw)) {
+          return Array.from(new Set(raw.map((t) => String(t || '').trim().replace(/^#+/, '').toLowerCase()).filter(Boolean)));
+        }
+        return Array.from(new Set(
+          String(raw || '')
+            .split(/[\s,;]+/)
+            .map((t) => t.trim().replace(/^#+/, '').toLowerCase())
+            .filter(Boolean)
+        ));
+      }
+
+      function formatIdeaTagsInput(tags) {
+        const list = parseIdeaTags(tags);
+        return list.map((t) => `#${t}`).join(' ');
+      }
+
+      function renderIdeaMarkdown(rawText) {
+        const src = String(rawText || '');
+        if (!src.trim()) return '<p style="color:var(--text-dim);"><em>Sem conteúdo.</em></p>';
+
+        const codeBlocks = [];
+        let work = escapeHtml(src).replace(/```([\w+-]*)\r?\n?([\s\S]*?)```/g, (_, _lang, code) => {
+          const idx = codeBlocks.length;
+          codeBlocks.push(`<pre><code>${code.replace(/\n$/, '')}</code></pre>`);
+          return `\u0000CODEBLOCK${idx}\u0000`;
+        });
+
+        const inlineMd = (line) => {
+          // Inline code
+          const codes = [];
+          let s = line.replace(/`([^`\n]+)`/g, (_, c) => {
+            const i = codes.length;
+            codes.push(`<code>${c}</code>`);
+            return `\u0000ICODE${i}\u0000`;
+          });
+          // [[Wiki-links]]
+          s = s.replace(/\[\[([^\]\n]+)\]\]/g, (_, label) => {
+            const clean = label.trim();
+            return `<button type="button" class="idea-wikilink" data-idea-link="${clean}">[[${clean}]]</button>`;
+          });
+          // Markdown links [label](https://...)
+          s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+          // Bold & Italic
+          s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+          s = s.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
+          s = s.replace(/(^|[^\*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+          s = s.replace(/(^|[^_])_([^_\n]+)_/g, '$1<em>$2</em>');
+          // Restore inline code
+          s = s.replace(/\u0000ICODE(\d+)\u0000/g, (_, i) => codes[Number(i)] || '');
+          return s;
+        };
+
+        const lines = work.split(/\r?\n/);
+        const out = [];
+        let listType = null;
+        const closeList = () => {
+          if (listType) {
+            out.push(`</${listType}>`);
+            listType = null;
+          }
+        };
+
+        lines.forEach((line) => {
+          const cbMatch = line.match(/^\u0000CODEBLOCK(\d+)\u0000$/);
+          if (cbMatch) {
+            closeList();
+            out.push(codeBlocks[Number(cbMatch[1])] || '');
+            return;
+          }
+          const hMatch = line.match(/^(#{1,3})\s+(.*)$/);
+          if (hMatch) {
+            closeList();
+            const lvl = hMatch[1].length;
+            out.push(`<h${lvl}>${inlineMd(hMatch[2])}</h${lvl}>`);
+            return;
+          }
+          const ulMatch = line.match(/^[-*]\s+(.*)$/);
+          if (ulMatch) {
+            if (listType !== 'ul') { closeList(); out.push('<ul>'); listType = 'ul'; }
+            out.push(`<li>${inlineMd(ulMatch[1])}</li>`);
+            return;
+          }
+          const olMatch = line.match(/^\d+\.\s+(.*)$/);
+          if (olMatch) {
+            if (listType !== 'ol') { closeList(); out.push('<ol>'); listType = 'ol'; }
+            out.push(`<li>${inlineMd(olMatch[1])}</li>`);
+            return;
+          }
+          if (!line.trim()) {
+            closeList();
+            return;
+          }
+          closeList();
+          out.push(`<p>${inlineMd(line)}</p>`);
+        });
+        closeList();
+
+        return out.join('').replace(/\u0000CODEBLOCK(\d+)\u0000/g, (_, i) => codeBlocks[Number(i)] || '');
+      }
+
+      function bindIdeaWikiLinks(container) {
+        if (!container) return;
+        container.querySelectorAll('.idea-wikilink[data-idea-link]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const rawTarget = String(btn.getAttribute('data-idea-link') || '').trim();
+            if (!rawTarget) return;
+            openIdeaByWikiLink(rawTarget);
+          });
+        });
+      }
+
+      function openIdeaByWikiLink(targetName) {
+        const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+        const q = norm(targetName);
+        if (!q) return;
+        const exact = ideas.find((i) => norm(i.title) === q);
+        const partial = exact || ideas.find((i) => norm(i.title).includes(q) || norm(i.text).includes(q));
+        if (partial) {
+          openIdeaModal(partial, 'preview');
+        } else {
+          if (el.ideaEditorModal) el.ideaEditorModal.classList.remove('open');
+          if (el.ideasSearchInput) {
+            el.ideasSearchInput.value = targetName;
+            renderIdeasView();
+          }
+          showToast(`Nenhuma ideia encontrada para "[[${targetName}]]". Filtrando pela busca.`);
+        }
+      }
+
+      function buildIdeaMarkdownExport(idea) {
+        const safeStr = (v) => String(v || '').replace(/"/g, '\\"');
+        const tags = parseIdeaTags(idea.tags);
+        const createdIso = new Date(Number(idea.createdAt) || Date.now()).toISOString();
+        const updatedIso = new Date(Number(idea.updatedAt) || Number(idea.createdAt) || Date.now()).toISOString();
+        return [
+          '---',
+          `title: "${safeStr(idea.title || 'Sem título')}"`,
+          `category: "${safeStr(idea.category || 'Outro')}"`,
+          `priority: "${safeStr(idea.priority || 'Média')}"`,
+          `status: "${safeStr(idea.status || 'Nova')}"`,
+          `tags: [${tags.join(', ')}]`,
+          `created: "${createdIso}"`,
+          `updated: "${updatedIso}"`,
+          '---',
+          '',
+          String(idea.text || '').trim(),
+          ''
+        ].join('\n');
+      }
+
+      function downloadMarkdownFile(filename, content) {
+        const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function exportSingleIdeaMd(idea) {
+        if (!idea) return;
+        const slug = String(idea.title || idea.id || 'ideia')
+          .toLowerCase()
+          .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+          .slice(0, 60) || 'ideia';
+        downloadMarkdownFile(`${slug}.md`, buildIdeaMarkdownExport(idea));
+        showToast(`Exportado: ${slug}.md`);
+      }
+
+      function exportAllIdeasMd() {
+        if (!ideas.length) {
+          showToast('Nenhuma ideia para exportar.');
+          return;
+        }
+        const today = new Date().toISOString().slice(0, 10);
+        const combined = ideas
+          .slice()
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+          .map((idea) => buildIdeaMarkdownExport(idea))
+          .join('\n\n---\n\n');
+        downloadMarkdownFile(`dih-agents-ideias-${today}.md`, combined);
+        showToast(`${ideas.length} ideias exportadas em .md!`);
+      }
+
+      function updateIdeaModalCounter() {
+        if (!el.ideaModalCounter || !el.ideaModalTextInput) return;
+        const val = String(el.ideaModalTextInput.value || '');
+        const chars = val.length;
+        const words = val.trim() ? val.trim().split(/\s+/).length : 0;
+        el.ideaModalCounter.textContent = `${chars} ${chars === 1 ? 'caractere' : 'caracteres'} • ${words} ${words === 1 ? 'palavra' : 'palavras'}`;
+      }
+
+      function setIdeaModalMode(mode) {
+        ideaModalMode = mode === 'preview' ? 'preview' : 'edit';
+        const isPrev = ideaModalMode === 'preview';
+        if (el.ideaModalTabEdit) {
+          el.ideaModalTabEdit.classList.toggle('active', !isPrev);
+          el.ideaModalTabEdit.setAttribute('aria-selected', String(!isPrev));
+        }
+        if (el.ideaModalTabPreview) {
+          el.ideaModalTabPreview.classList.toggle('active', isPrev);
+          el.ideaModalTabPreview.setAttribute('aria-selected', String(isPrev));
+        }
+        if (el.ideaModalTextInput) el.ideaModalTextInput.style.display = isPrev ? 'none' : '';
+        if (el.ideaModalPreview) {
+          el.ideaModalPreview.style.display = isPrev ? '' : 'none';
+          if (isPrev) {
+            el.ideaModalPreview.innerHTML = renderIdeaMarkdown(el.ideaModalTextInput?.value || '');
+            bindIdeaWikiLinks(el.ideaModalPreview);
+          }
+        }
+        updateIdeaModalCounter();
+      }
+
+      function openIdeaModal(idea, mode = 'preview') {
+        if (!el.ideaEditorModal || !idea) return;
+        if (el.ideaModalId) el.ideaModalId.value = idea.id || '';
+        if (el.ideaEditorModalTitle) el.ideaEditorModalTitle.textContent = idea.title ? `💡 ${idea.title}` : '💡 Detalhes da Ideia';
+        if (el.ideaModalTitleInput) el.ideaModalTitleInput.value = idea.title || '';
+        if (el.ideaModalCategorySelect) el.ideaModalCategorySelect.value = idea.category || 'Outro';
+        if (el.ideaModalPrioritySelect) el.ideaModalPrioritySelect.value = idea.priority || 'Média';
+        if (el.ideaModalStatusSelect) el.ideaModalStatusSelect.value = idea.status || 'Nova';
+        if (el.ideaModalTagsInput) el.ideaModalTagsInput.value = formatIdeaTagsInput(idea.tags);
+        if (el.ideaModalTextInput) el.ideaModalTextInput.value = idea.text || '';
+        setIdeaModalMode(mode);
+        openModal('ideaEditorModal');
+        if (mode === 'edit' && el.ideaModalTextInput) {
+          setTimeout(() => el.ideaModalTextInput.focus(), 60);
+        }
+      }
+
+      function getIdeaDraftFromModal() {
+        return {
+          id: el.ideaModalId?.value?.trim() || undefined,
+          title: el.ideaModalTitleInput?.value?.trim() || '',
+          text: el.ideaModalTextInput?.value?.trim() || '',
+          category: el.ideaModalCategorySelect?.value || 'Outro',
+          priority: el.ideaModalPrioritySelect?.value || 'Média',
+          status: el.ideaModalStatusSelect?.value || 'Nova',
+          tags: parseIdeaTags(el.ideaModalTagsInput?.value || '')
+        };
+      }
 
       function saveIdeasLocal() {
         try {
@@ -19827,6 +20468,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         }
         if (el.ideasSyncHint) {
           el.ideasSyncHint.textContent = syncId ? `Sincronizado via dih_sync (${syncId})` : 'Salvo localmente neste dispositivo';
+        }
+        if (el.ideasActiveTagBar && el.ideasActiveTagChip) {
+          el.ideasActiveTagBar.classList.toggle('show', Boolean(ideasTagFilter));
+          el.ideasActiveTagChip.textContent = ideasTagFilter ? `#${ideasTagFilter} ×` : '';
         }
       }
 
@@ -19857,28 +20502,18 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         el.ideaForm.classList.remove('editing');
         el.ideaTitleInput.value = '';
         el.ideaTextInput.value = '';
+        if (el.ideaTagsInput) el.ideaTagsInput.value = '';
         el.ideaCategorySelect.value = 'App Dih Agents';
         el.ideaPrioritySelect.value = 'Média';
         el.ideaStatusSelect.value = 'Nova';
         if (el.saveIdeaBtn) el.saveIdeaBtn.textContent = '+ Salvar ideia';
         if (el.cancelIdeaEditBtn) el.cancelIdeaEditBtn.style.display = 'none';
-        if (el.ideaFormModeHint) el.ideaFormModeHint.textContent = 'Data e hora serão salvas automaticamente.';
+        if (el.ideaFormModeHint) el.ideaFormModeHint.textContent = 'Suporta Markdown e [[Nome da Ideia]]. Data e hora salvas automaticamente.';
       }
 
       function startEditIdea(idea) {
-        if (!el.ideaForm || !idea) return;
-        el.editingIdeaId.value = idea.id;
-        el.ideaForm.classList.add('editing');
-        el.ideaTitleInput.value = idea.title || '';
-        el.ideaTextInput.value = idea.text || '';
-        el.ideaCategorySelect.value = idea.category || 'Outro';
-        el.ideaPrioritySelect.value = idea.priority || 'Média';
-        el.ideaStatusSelect.value = idea.status || 'Nova';
-        if (el.saveIdeaBtn) el.saveIdeaBtn.textContent = 'Salvar alterações';
-        if (el.cancelIdeaEditBtn) el.cancelIdeaEditBtn.style.display = 'inline-flex';
-        if (el.ideaFormModeHint) el.ideaFormModeHint.textContent = 'Editando ideia existente (data de criação preservada).';
-        el.ideaForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        el.ideaTextInput.focus();
+        if (!idea) return;
+        openIdeaModal(idea, 'edit');
       }
 
       async function persistIdeaFirestore(record) {
@@ -19912,6 +20547,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             category: String(data.category || prev.category || 'Outro').trim(),
             priority: ['Alta', 'Média', 'Baixa'].includes(data.priority) ? data.priority : prev.priority,
             status: ['Nova', 'Em andamento', 'Concluída', 'Arquivada'].includes(data.status) ? data.status : prev.status,
+            tags: data.tags !== undefined ? parseIdeaTags(data.tags) : parseIdeaTags(prev.tags),
             pinned: data.pinned !== undefined ? Boolean(data.pinned) : Boolean(prev.pinned),
             createdAt: Number(prev.createdAt) || now,
             updatedAt: now
@@ -19926,6 +20562,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             category: String(data.category || 'Outro').trim(),
             priority: ['Alta', 'Média', 'Baixa'].includes(data.priority) ? data.priority : 'Média',
             status: ['Nova', 'Em andamento', 'Concluída', 'Arquivada'].includes(data.status) ? data.status : 'Nova',
+            tags: parseIdeaTags(data.tags),
             pinned: Boolean(data.pinned),
             createdAt: now,
             updatedAt: now
@@ -19943,6 +20580,9 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         if (!confirm('Excluir esta ideia?')) return;
         ideas = ideas.filter((i) => i.id !== id);
         if (el.editingIdeaId?.value === id) resetIdeaForm();
+        if (el.ideaModalId?.value === id && el.ideaEditorModal) {
+          el.ideaEditorModal.classList.remove('open');
+        }
         saveIdeasLocal();
         updateIdeasCount();
         renderIdeasView();
@@ -19950,28 +20590,79 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         await deleteIdeaFirestore(id);
       }
 
-      function sendIdeaToDih(idea) {
-        if (!idea) return;
+      function sendIdeaToAgent(idea, agentId) {
+        if (!idea || !agentId) return;
+        const targetAgent = getAgent(agentId) || getAgent('dih');
+        const targetName = getAgentDisplayTitle(targetAgent);
+        const tagsList = parseIdeaTags(idea.tags);
         const header = idea.title ? `**${idea.title}**` : 'Nova ideia';
+        const tagsLine = tagsList.length ? ` | Tags: ${tagsList.map((t) => `#${t}`).join(' ')}` : '';
         const prompt =
-          `Quero planejar e transformar esta ideia em um plano prático (ou prompt pronto para execução):\n\n` +
+          `Quero planejar e trabalhar nesta ideia:\n\n` +
           `${header}\n` +
-          `Categoria: ${idea.category} | Prioridade: ${idea.priority} | Status: ${idea.status}\n\n` +
+          `Categoria: ${idea.category || 'Outro'} | Prioridade: ${idea.priority || 'Média'} | Status: ${idea.status || 'Nova'}${tagsLine}\n\n` +
           `${idea.text}`;
-        selectAgent('dih');
+        if (el.ideaSendAgentModal) el.ideaSendAgentModal.classList.remove('open');
+        if (el.ideaEditorModal) el.ideaEditorModal.classList.remove('open');
+        closeIdeasView();
+        selectAgent(targetAgent.id);
         if (el.messageInput) {
           el.messageInput.value = prompt;
           autoResize();
           updateSendButton();
           el.messageInput.focus();
         }
-        showToast('Ideia enviada para o campo de mensagem do Dih');
+        showToast(`Ideia enviada para o chat de ${targetName}!`);
+      }
+
+      function openSendIdeaToAgentModal(idea) {
+        if (!idea || !el.ideaSendAgentModal || !el.ideaSendAgentList) return;
+        pendingIdeaForAgent = idea;
+        el.ideaSendAgentList.innerHTML = '';
+        const list = (typeof getActiveVisibleAgents === 'function')
+          ? getActiveVisibleAgents()
+          : agents.filter((a) => a.status !== 'paused');
+
+        list.forEach((ag) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'idea-agent-option';
+
+          const av = document.createElement('div');
+          av.className = 'msg-agent-avatar';
+          av.style.cssText = 'width:32px; height:32px; flex-shrink:0;';
+          renderAvatarInto(av, ag, ag.color || theme.accent);
+
+          const meta = document.createElement('div');
+          meta.className = 'idea-agent-option-meta';
+          const nameEl = document.createElement('span');
+          nameEl.className = 'idea-agent-option-name';
+          nameEl.textContent = getAgentDisplayTitle(ag);
+          const roleEl = document.createElement('span');
+          roleEl.className = 'idea-agent-option-role';
+          roleEl.textContent = [ag.role, ag.department ? `(${ag.department})` : ''].filter(Boolean).join(' ') || 'Agente ativo';
+          meta.append(nameEl, roleEl);
+
+          btn.append(av, meta);
+          btn.addEventListener('click', () => sendIdeaToAgent(pendingIdeaForAgent, ag.id));
+          el.ideaSendAgentList.appendChild(btn);
+        });
+
+        openModal('ideaSendAgentModal');
+      }
+
+      function sendIdeaToDih(idea) {
+        sendIdeaToAgent(idea, 'dih');
       }
 
       function createIdeaCard(idea) {
         const card = document.createElement('article');
         const isDone = idea.status === 'Concluída';
         card.className = 'idea-card' + (idea.pinned ? ' pinned' : '') + (isDone ? ' done' : '');
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('button, a')) return;
+          openIdeaModal(idea, 'preview');
+        });
 
         const top = document.createElement('div');
         top.className = 'idea-card-top';
@@ -20017,10 +20708,32 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           card.appendChild(titleEl);
         }
 
-        const textEl = document.createElement('p');
-        textEl.className = 'idea-card-text';
-        textEl.textContent = idea.text;
+        const textEl = document.createElement('div');
+        const isLong = String(idea.text || '').length > 260 || String(idea.text || '').split('\n').length > 6;
+        textEl.className = 'idea-card-text idea-md' + (isLong ? ' clamped' : '');
+        textEl.innerHTML = renderIdeaMarkdown(idea.text);
+        bindIdeaWikiLinks(textEl);
         card.appendChild(textEl);
+
+        const tags = parseIdeaTags(idea.tags);
+        if (tags.length > 0) {
+          const tagsRow = document.createElement('div');
+          tagsRow.className = 'idea-tags-row';
+          tags.forEach((tag) => {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'idea-tag-chip' + (ideasTagFilter === tag ? ' active' : '');
+            chip.textContent = `#${tag}`;
+            chip.title = `Filtrar por #${tag}`;
+            chip.addEventListener('click', (e) => {
+              e.stopPropagation();
+              ideasTagFilter = ideasTagFilter === tag ? '' : tag;
+              renderIdeasView();
+            });
+            tagsRow.appendChild(chip);
+          });
+          card.appendChild(tagsRow);
+        }
 
         if (idea.updatedAt && idea.updatedAt > idea.createdAt + 1000) {
           const editedMeta = document.createElement('div');
@@ -20036,33 +20749,48 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         pinBtn.type = 'button';
         pinBtn.className = 'idea-action-btn' + (idea.pinned ? ' active-pin' : '');
         pinBtn.textContent = idea.pinned ? '📌 Desafixar' : '📌 Fixar';
-        pinBtn.addEventListener('click', () => upsertIdea({ id: idea.id, pinned: !idea.pinned }));
+        pinBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          upsertIdea({ id: idea.id, pinned: !idea.pinned });
+        });
 
         const doneBtn = document.createElement('button');
         doneBtn.type = 'button';
         doneBtn.className = 'idea-action-btn';
         doneBtn.textContent = isDone ? '↩️ Reabrir' : '✅ Concluir';
-        doneBtn.addEventListener('click', () => upsertIdea({ id: idea.id, status: isDone ? 'Nova' : 'Concluída' }));
+        doneBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          upsertIdea({ id: idea.id, status: isDone ? 'Nova' : 'Concluída' });
+        });
 
         const editBtn = document.createElement('button');
         editBtn.type = 'button';
         editBtn.className = 'idea-action-btn';
         editBtn.textContent = '✏️ Editar';
-        editBtn.addEventListener('click', () => startEditIdea(idea));
+        editBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openIdeaModal(idea, 'edit');
+        });
 
-        const dihBtn = document.createElement('button');
-        dihBtn.type = 'button';
-        dihBtn.className = 'idea-action-btn dih-send';
-        dihBtn.textContent = '🚀 Enviar para o Dih';
-        dihBtn.addEventListener('click', () => sendIdeaToDih(idea));
+        const sendAgentBtn = document.createElement('button');
+        sendAgentBtn.type = 'button';
+        sendAgentBtn.className = 'idea-action-btn dih-send';
+        sendAgentBtn.textContent = '🚀 Enviar para Agente';
+        sendAgentBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openSendIdeaToAgentModal(idea);
+        });
 
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'idea-action-btn danger';
         delBtn.textContent = '🗑️ Excluir';
-        delBtn.addEventListener('click', () => removeIdea(idea.id));
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          removeIdea(idea.id);
+        });
 
-        actions.append(pinBtn, doneBtn, editBtn, dihBtn, delBtn);
+        actions.append(pinBtn, doneBtn, editBtn, sendAgentBtn, delBtn);
         card.appendChild(actions);
         return card;
       }
@@ -20077,6 +20805,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         const sortMode = el.ideasSortSelect?.value || 'newest';
 
         const filtered = ideas.filter((i) => {
+          const iTags = parseIdeaTags(i.tags);
+          if (ideasTagFilter && !iTags.includes(ideasTagFilter)) return false;
           if (catFilter !== 'Todas' && i.category !== catFilter) return false;
           if (statusFilter === 'Ativas') {
             if (i.status === 'Concluída' || i.status === 'Arquivada') return false;
@@ -20084,7 +20814,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             return false;
           }
           if (query) {
-            const hay = `${i.title || ''} ${i.text || ''} ${i.category || ''}`.toLowerCase();
+            const hay = `${i.title || ''} ${i.text || ''} ${i.category || ''} ${iTags.map((t) => '#' + t).join(' ')}`.toLowerCase();
             if (!hay.includes(query)) return false;
           }
           return true;
@@ -20205,6 +20935,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             id: el.editingIdeaId.value.trim() || undefined,
             title: el.ideaTitleInput.value.trim(),
             text,
+            tags: parseIdeaTags(el.ideaTagsInput?.value || ''),
             category: el.ideaCategorySelect.value,
             priority: el.ideaPrioritySelect.value,
             status: el.ideaStatusSelect.value
@@ -20216,6 +20947,62 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
       if (el.cancelIdeaEditBtn) {
         el.cancelIdeaEditBtn.addEventListener('click', resetIdeaForm);
+      }
+
+      if (el.exportAllIdeasMdBtn) {
+        el.exportAllIdeasMdBtn.addEventListener('click', exportAllIdeasMd);
+      }
+
+      if (el.ideasActiveTagChip) {
+        el.ideasActiveTagChip.addEventListener('click', () => {
+          ideasTagFilter = '';
+          renderIdeasView();
+        });
+      }
+
+      if (el.ideaModalTabEdit) {
+        el.ideaModalTabEdit.addEventListener('click', () => setIdeaModalMode('edit'));
+      }
+      if (el.ideaModalTabPreview) {
+        el.ideaModalTabPreview.addEventListener('click', () => setIdeaModalMode('preview'));
+      }
+      if (el.ideaModalTextInput) {
+        el.ideaModalTextInput.addEventListener('input', updateIdeaModalCounter);
+      }
+      if (el.ideaModalSaveBtn) {
+        el.ideaModalSaveBtn.addEventListener('click', async () => {
+          const draft = getIdeaDraftFromModal();
+          if (!draft.text) {
+            showToast('O texto da ideia não pode ficar vazio.');
+            return;
+          }
+          await upsertIdea(draft);
+          if (el.ideaEditorModal) el.ideaEditorModal.classList.remove('open');
+          showToast('Ideia atualizada!');
+        });
+      }
+      if (el.ideaModalExportBtn) {
+        el.ideaModalExportBtn.addEventListener('click', () => {
+          const draft = getIdeaDraftFromModal();
+          const orig = draft.id ? ideas.find((i) => i.id === draft.id) : null;
+          exportSingleIdeaMd({ ...(orig || {}), ...draft });
+        });
+      }
+      if (el.ideaModalSendAgentBtn) {
+        el.ideaModalSendAgentBtn.addEventListener('click', () => {
+          const draft = getIdeaDraftFromModal();
+          if (!draft.text) {
+            showToast('Escreva o conteúdo da ideia antes de enviar.');
+            return;
+          }
+          openSendIdeaToAgentModal(draft);
+        });
+      }
+      if (el.ideaModalDeleteBtn) {
+        el.ideaModalDeleteBtn.addEventListener('click', () => {
+          const id = el.ideaModalId?.value?.trim();
+          if (id) removeIdea(id);
+        });
       }
 
       [el.ideasSearchInput, el.ideasCategoryFilter, el.ideasStatusFilter, el.ideasSortSelect].forEach((ctrl) => {
