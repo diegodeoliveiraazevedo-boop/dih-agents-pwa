@@ -803,6 +803,49 @@
       flex-wrap: wrap;
     }
 
+    .update-apply-btn {
+      padding: 9px 13px;
+      border-color: var(--border-strong);
+      color: var(--text-muted);
+      opacity: 0.52;
+      cursor: not-allowed;
+      transition: all 0.2s ease;
+    }
+
+    .update-apply-btn:not(:disabled),
+    .update-apply-btn.is-ready {
+      opacity: 1;
+      cursor: pointer;
+      border-color: var(--success);
+      background: rgba(34, 197, 94, 0.16);
+      color: var(--success);
+      font-weight: 700;
+      box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.28);
+    }
+
+    .update-apply-btn.is-ready:hover {
+      background: rgba(34, 197, 94, 0.24);
+    }
+
+    .update-nav-dot {
+      display: none;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.28);
+      flex-shrink: 0;
+    }
+
+    .update-nav-dot.visible {
+      display: inline-block;
+    }
+
+    .settings-tab-btn .update-nav-dot {
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
     .changelog-timeline {
       display: flex;
       flex-direction: column;
@@ -7348,7 +7391,10 @@
             <span aria-hidden="true">⚙️</span>
             <span>Configurações</span>
           </span>
-          <span class="key-dot" id="keyDot" style="position:static; box-shadow:none;"></span>
+          <span style="display:inline-flex; align-items:center; gap:6px;">
+            <span class="update-nav-dot" id="sidebarUpdateDot" title="Nova versão disponível" aria-label="Nova versão disponível"></span>
+            <span class="key-dot" id="keyDot" style="position:static; box-shadow:none;"></span>
+          </span>
         </button>
         <button class="sidebar-footer-btn subtle-logout" id="logoutBtn" type="button" title="Sair / Bloquear">
           <span class="left-group">
@@ -7607,7 +7653,7 @@
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="theme">Aparência</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="voice">Voz</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="sync">Sincronização &amp; Drive</button>
-        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="updates">Atualizações</button>
+        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="updates">Atualizações<span class="update-nav-dot" id="tabUpdateDot" title="Nova versão disponível" aria-label="Nova versão disponível"></span></button>
       </div>
 
       <form id="settingsForm" class="settings-form-shell">
@@ -8304,7 +8350,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               </div>
               <div class="update-actions-row">
                 <button type="button" class="btn btn-primary btn-sm" id="checkUpdatesBtn" style="padding:9px 13px;">🔄 Verificar atualizações</button>
-                <button type="button" class="btn btn-sm" id="applyUpdateBtn" style="display:none; padding:9px 13px; border-color:var(--success); color:var(--success);">⬆️ Atualizar agora</button>
+                <button type="button" class="btn btn-sm update-apply-btn" id="applyUpdateBtn" disabled>⬆️ Atualizar agora</button>
               </div>
             </div>
 
@@ -10085,6 +10131,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         updateStatusText: document.getElementById('updateStatusText'),
         checkUpdatesBtn: document.getElementById('checkUpdatesBtn'),
         applyUpdateBtn: document.getElementById('applyUpdateBtn'),
+        sidebarUpdateDot: document.getElementById('sidebarUpdateDot'),
+        tabUpdateDot: document.getElementById('tabUpdateDot'),
         changelogTimeline: document.getElementById('changelogTimeline'),
         footerVersionLabel: document.getElementById('footerVersionLabel'),
         sidebarUpdatedAt: document.getElementById('sidebarUpdatedAt'),
@@ -15895,10 +15943,58 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         fetchLatestCommitTimestamp();
       }
 
+      let userRequestedUpdate = false;
+      let silentUpdateInterval = null;
+      const trackedInstallingWorkers = new WeakSet();
+
+      function updateIndicatorDots(hasUpdate) {
+        if (el.sidebarUpdateDot) el.sidebarUpdateDot.classList.toggle('visible', Boolean(hasUpdate));
+        if (el.tabUpdateDot) el.tabUpdateDot.classList.toggle('visible', Boolean(hasUpdate));
+      }
+
       function markUpdateAvailable(worker = null, newVersion = null) {
-        if (worker) waitingWorker = worker;
-        setUpdateStatus('syncing', newVersion ? `Nova versão ${newVersion} disponível!` : 'Nova versão disponível!');
-        if (el.applyUpdateBtn) el.applyUpdateBtn.style.display = 'inline-flex';
+        const candidate = worker || (swRegistration && swRegistration.waiting) || waitingWorker;
+        if (candidate) waitingWorker = candidate;
+        const hasWaiting = Boolean(waitingWorker);
+        setUpdateStatus('syncing', newVersion ? `Nova versão disponível (${newVersion})` : 'Nova versão disponível');
+        if (el.applyUpdateBtn) {
+          el.applyUpdateBtn.disabled = !hasWaiting;
+          el.applyUpdateBtn.classList.toggle('is-ready', hasWaiting);
+        }
+        updateIndicatorDots(true);
+      }
+
+      function clearUpdateAvailable() {
+        waitingWorker = null;
+        setUpdateStatus('synced', 'App atualizado');
+        if (el.applyUpdateBtn) {
+          el.applyUpdateBtn.disabled = true;
+          el.applyUpdateBtn.classList.remove('is-ready');
+          el.applyUpdateBtn.textContent = '⬆️ Atualizar agora';
+        }
+        updateIndicatorDots(false);
+      }
+
+      function watchInstallingWorker(worker) {
+        if (!worker || trackedInstallingWorkers.has(worker)) return;
+        trackedInstallingWorkers.add(worker);
+        worker.addEventListener('statechange', () => {
+          if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+            markUpdateAvailable(worker);
+          }
+        });
+      }
+
+      async function checkForUpdatesSilently() {
+        if (!navigator.onLine || !swRegistration) return;
+        try {
+          await swRegistration.update();
+          if (swRegistration.waiting && navigator.serviceWorker.controller) {
+            markUpdateAvailable(swRegistration.waiting);
+          } else if (swRegistration.installing) {
+            watchInstallingWorker(swRegistration.installing);
+          }
+        } catch {}
       }
 
       async function checkForAppUpdates() {
@@ -15910,7 +16006,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         const prevBtn = el.checkUpdatesBtn.textContent;
         el.checkUpdatesBtn.disabled = true;
         el.checkUpdatesBtn.textContent = '⏳ Verificando...';
-        setUpdateStatus('syncing', 'Verificando atualizações...');
+        setUpdateStatus('syncing', 'Verificando...');
 
         try {
           let foundUpdate = false;
@@ -15918,16 +16014,11 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
           if (swRegistration) {
             await swRegistration.update();
-            if (swRegistration.waiting) {
+            if (swRegistration.waiting && navigator.serviceWorker.controller) {
               foundUpdate = true;
               markUpdateAvailable(swRegistration.waiting);
             } else if (swRegistration.installing) {
-              const installing = swRegistration.installing;
-              installing.addEventListener('statechange', () => {
-                if (installing.state === 'installed' && navigator.serviceWorker.controller) {
-                  markUpdateAvailable(installing);
-                }
-              });
+              watchInstallingWorker(swRegistration.installing);
             }
           }
 
@@ -15938,16 +16029,16 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             renderChangelogTimeline(remoteData.changelog || []);
             if (remoteVersion && remoteVersion !== currentAppVersion) {
               foundUpdate = true;
-              markUpdateAvailable(waitingWorker, remoteVersion);
+              markUpdateAvailable(swRegistration?.waiting || waitingWorker, remoteVersion);
             }
           } catch {}
 
-          if (foundUpdate) {
-            showToast('Nova versão encontrada! Clique em "Atualizar agora".');
+          if (foundUpdate || waitingWorker) {
+            markUpdateAvailable(swRegistration?.waiting || waitingWorker, remoteVersion);
+            showToast('Nova versão disponível! Clique em "Atualizar agora".');
           } else {
-            setUpdateStatus('synced', 'App atualizado');
-            if (el.applyUpdateBtn) el.applyUpdateBtn.style.display = 'none';
-            showToast(`Você já está na versão mais recente (${currentAppVersion}).`);
+            clearUpdateAvailable();
+            showToast(`App atualizado (${currentAppVersion}).`);
           }
         } catch (err) {
           setUpdateStatus('error', 'Falha ao verificar');
@@ -15963,19 +16054,24 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       }
       if (el.applyUpdateBtn) {
         el.applyUpdateBtn.addEventListener('click', () => {
-          if (waitingWorker) {
-            waitingWorker.postMessage({ type: 'SKIP_WAITING' });
-          } else {
-            window.location.reload();
+          const targetWorker = waitingWorker || (swRegistration && swRegistration.waiting);
+          if (!targetWorker) {
+            showToast('Nenhuma atualização pronta para instalar.');
+            return;
           }
+          userRequestedUpdate = true;
+          el.applyUpdateBtn.disabled = true;
+          el.applyUpdateBtn.classList.remove('is-ready');
+          el.applyUpdateBtn.textContent = '⏳ Atualizando...';
+          targetWorker.postMessage({ type: 'SKIP_WAITING' });
         });
       }
 
-      // Register Service Worker
+      // Register Service Worker (manual update only - no automatic reload)
       if ('serviceWorker' in navigator) {
         let refreshing = false;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
-          if (refreshing) return;
+          if (!userRequestedUpdate || refreshing) return;
           refreshing = true;
           window.location.reload();
         });
@@ -15986,18 +16082,26 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             if (reg.waiting && navigator.serviceWorker.controller) {
               markUpdateAvailable(reg.waiting);
             }
+            if (reg.installing) {
+              watchInstallingWorker(reg.installing);
+            }
             reg.addEventListener('updatefound', () => {
-              const newWorker = reg.installing;
-              if (!newWorker) return;
-              newWorker.addEventListener('statechange', () => {
-                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                  markUpdateAvailable(newWorker);
-                }
-              });
+              if (reg.installing) watchInstallingWorker(reg.installing);
             });
+
+            // Silent background checks: on load, every 5 min, and when returning to tab
+            checkForUpdatesSilently();
+            if (silentUpdateInterval) clearInterval(silentUpdateInterval);
+            silentUpdateInterval = setInterval(checkForUpdatesSilently, 5 * 60 * 1000);
           }).catch((err) => {
             console.warn('Falha ao registrar Service Worker:', err);
           });
+        });
+
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) {
+            checkForUpdatesSilently();
+          }
         });
       }
 
