@@ -5405,6 +5405,336 @@
     :root[data-theme="fluid"] .settings-tab-panel .helper-text {
       color: #4f3d33;
     }
+
+    /* 10. Settings Tab — Uso (Antigravity-inspired One UI Quota & Consumption Panel) */
+    .settings-tabs {
+      overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .settings-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .usage-header {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 14px;
+    }
+
+    .usage-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .usage-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+
+    .usage-reload-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .usage-reload-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text);
+      border-color: var(--accent);
+    }
+
+    .usage-reload-btn.spinning svg {
+      animation: usageSpin 0.55s ease;
+    }
+
+    @keyframes usageSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .usage-subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin: 0;
+      line-height: 1.4;
+    }
+
+    .usage-group {
+      margin-bottom: 16px;
+    }
+
+    .usage-group-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+      margin: 0 0 8px 4px;
+    }
+
+    .usage-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    :root[data-theme="fluid"] .usage-card {
+      background: rgba(255, 255, 255, 0.58);
+      backdrop-filter: blur(24px) saturate(155%);
+      -webkit-backdrop-filter: blur(24px) saturate(155%);
+      border: 1.5px solid rgba(255, 255, 255, 0.88);
+      border-radius: 22px;
+    }
+
+    .usage-plan-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .usage-plan-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1 1 180px;
+    }
+
+    .usage-plan-name {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+
+    .usage-plan-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .usage-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .usage-toggle-text {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .usage-toggle-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .usage-toggle-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.38;
+    }
+
+    /* One UI Pill Switch */
+    .usage-switch {
+      position: relative;
+      display: inline-block;
+      width: 46px;
+      height: 26px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .usage-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      position: absolute;
+    }
+
+    .usage-slider {
+      position: absolute;
+      inset: 0;
+      background: var(--subtle-fill);
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .usage-slider::before {
+      content: "";
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      left: 2px;
+      top: 50%;
+      transform: translateY(-50%);
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+      transition: transform 0.2s ease;
+    }
+
+    .usage-switch input:checked + .usage-slider {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .usage-switch input:checked + .usage-slider::before {
+      transform: translate(20px, -50%);
+    }
+
+    .usage-switch input:focus-visible + .usage-slider {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .usage-quota-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .usage-quota-row + .usage-quota-row {
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .usage-quota-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .usage-quota-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .usage-quota-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .usage-quota-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .usage-pct-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      min-width: 38px;
+      text-align: right;
+    }
+
+    .usage-ring-svg {
+      width: 42px;
+      height: 42px;
+      transform: rotate(-90deg);
+      flex-shrink: 0;
+    }
+
+    .usage-ring-track {
+      fill: none;
+      stroke: var(--subtle-fill);
+      stroke-width: 4.5;
+    }
+
+    :root[data-theme="fluid"] .usage-ring-track {
+      stroke: rgba(36, 25, 20, 0.14);
+    }
+
+    .usage-ring-fill {
+      fill: none;
+      stroke-width: 4.5;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.35s ease, stroke 0.25s ease;
+    }
+
+    .usage-limits-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+
+    .usage-limit-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .usage-limit-field label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .usage-limit-field input[type="number"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated, var(--surface));
+      color: var(--text);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .usage-footer-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .usage-sync-note {
+      font-size: 11.5px;
+      color: var(--text-dim);
+    }
   </style>
 </head>
 <body>
@@ -5724,6 +6054,7 @@
 
       <div class="settings-tabs" role="tablist" aria-label="Seções de configurações">
         <button type="button" class="settings-tab-btn active" role="tab" aria-selected="true" data-settings-tab="api">API &amp; Modelo</button>
+        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="usage">Uso</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="theme">Aparência / Tema</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="sync">Sincronização &amp; Drive</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="voice">Voz / TTS</button>
@@ -5773,6 +6104,135 @@
             <div class="field" id="customModelField" style="display:none;">
               <label for="customModelInput">Nome do modelo personalizado</label>
               <input type="text" id="customModelInput" placeholder="Ex: gemini-helium" />
+            </div>
+          </div>
+
+          <!-- Tab: Uso (Cotas & Consumo) -->
+          <div class="settings-tab-panel" id="settingsTab-usage" role="tabpanel">
+            <div class="usage-header">
+              <div class="usage-title-row">
+                <h3 class="usage-title">Uso</h3>
+                <button type="button" class="usage-reload-btn" id="usageReloadBtn" title="Atualizar consumo e cotas" aria-label="Atualizar uso">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                    <polyline points="21 3 21 9 15 9" />
+                  </svg>
+                </button>
+              </div>
+              <p class="usage-subtitle">Gerencie seu provedor, a cota de modelos e o consumo.</p>
+            </div>
+
+            <div class="usage-group">
+              <div class="usage-group-label">Plano / Provedor</div>
+              <div class="usage-card">
+                <div class="usage-plan-row">
+                  <div class="usage-plan-info">
+                    <div class="usage-plan-name" id="usagePlanName">Gemini API</div>
+                    <div class="usage-plan-desc" id="usagePlanSub">Carregando configuração ativa...</div>
+                  </div>
+                  <button type="button" class="btn btn-primary btn-sm" id="usageConfigKeysBtn">Configurar Chaves</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="usage-group">
+              <div class="usage-group-label">Fallback e Economia</div>
+              <div class="usage-card">
+                <div class="usage-toggle-row">
+                  <div class="usage-toggle-text">
+                    <span class="usage-toggle-title">Ativar fallback automático para LM Studio</span>
+                    <span class="usage-toggle-desc">Ao atingir o limite ou erro de cota na nuvem, o Dih Agents redireciona automaticamente para o modelo local.</span>
+                  </div>
+                  <label class="usage-switch" aria-label="Ativar fallback automático para LM Studio">
+                    <input type="checkbox" id="usageAutoFallbackToggle" checked />
+                    <span class="usage-slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="usage-group">
+              <div class="usage-group-label">Modelos Gemini</div>
+              <div class="usage-card">
+                <div class="usage-quota-row">
+                  <div class="usage-quota-meta">
+                    <div class="usage-quota-title">Limite semanal restante</div>
+                    <div class="usage-quota-sub" id="usageGeminiWeekSub">Calculando janela de 7 dias...</div>
+                  </div>
+                  <div class="usage-quota-right">
+                    <span class="usage-pct-label" id="usageGeminiWeekPct">100%</span>
+                    <svg class="usage-ring-svg" viewBox="0 0 44 44" aria-hidden="true">
+                      <circle class="usage-ring-track" cx="22" cy="22" r="18"></circle>
+                      <circle class="usage-ring-fill" id="usageGeminiWeekRing" cx="22" cy="22" r="18"></circle>
+                    </svg>
+                  </div>
+                </div>
+                <div class="usage-quota-row">
+                  <div class="usage-quota-meta">
+                    <div class="usage-quota-title">Limite de 5 horas restante</div>
+                    <div class="usage-quota-sub" id="usageGemini5hSub">Calculando janela de 5 horas...</div>
+                  </div>
+                  <div class="usage-quota-right">
+                    <span class="usage-pct-label" id="usageGemini5hPct">100%</span>
+                    <svg class="usage-ring-svg" viewBox="0 0 44 44" aria-hidden="true">
+                      <circle class="usage-ring-track" cx="22" cy="22" r="18"></circle>
+                      <circle class="usage-ring-fill" id="usageGemini5hRing" cx="22" cy="22" r="18"></circle>
+                    </svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="usage-group">
+              <div class="usage-group-label">LM Studio / Outros</div>
+              <div class="usage-card">
+                <div class="usage-quota-row">
+                  <div class="usage-quota-meta">
+                    <div class="usage-quota-title">Limite semanal restante</div>
+                    <div class="usage-quota-sub" id="usageOtherWeekSub">Calculando janela de 7 dias...</div>
+                  </div>
+                  <div class="usage-quota-right">
+                    <span class="usage-pct-label" id="usageOtherWeekPct">100%</span>
+                    <svg class="usage-ring-svg" viewBox="0 0 44 44" aria-hidden="true">
+                      <circle class="usage-ring-track" cx="22" cy="22" r="18"></circle>
+                      <circle class="usage-ring-fill" id="usageOtherWeekRing" cx="22" cy="22" r="18"></circle>
+                    </svg>
+                  </div>
+                </div>
+                <div class="usage-quota-row">
+                  <div class="usage-quota-meta">
+                    <div class="usage-quota-title">Limite de 5 horas restante</div>
+                    <div class="usage-quota-sub" id="usageOther5hSub">Calculando janela de 5 horas...</div>
+                  </div>
+                  <div class="usage-quota-right">
+                    <span class="usage-pct-label" id="usageOther5hPct">100%</span>
+                    <svg class="usage-ring-svg" viewBox="0 0 44 44" aria-hidden="true">
+                      <circle class="usage-ring-track" cx="22" cy="22" r="18"></circle>
+                      <circle class="usage-ring-fill" id="usageOther5hRing" cx="22" cy="22" r="18"></circle>
+                    </svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="usage-group">
+              <div class="usage-group-label">Limites configuráveis</div>
+              <div class="usage-card">
+                <div class="usage-limits-row">
+                  <div class="usage-limit-field">
+                    <label for="usageWeeklyLimitInput">Limite semanal (req / 7 dias)</label>
+                    <input type="number" id="usageWeeklyLimitInput" min="10" max="100000" step="10" value="500" />
+                  </div>
+                  <div class="usage-limit-field">
+                    <label for="usageFiveHourLimitInput">Limite 5 horas (req / 5h)</label>
+                    <input type="number" id="usageFiveHourLimitInput" min="5" max="10000" step="5" value="60" />
+                  </div>
+                </div>
+                <div class="usage-footer-actions">
+                  <span class="usage-sync-note" id="usageSyncNote">Salvo localmente • sincroniza com Firestore</span>
+                  <button type="button" class="btn btn-sm" id="usageResetBtn">Zerar contador</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -6329,7 +6789,8 @@
         voice: 'dih_agents_voice_v1',
         ideas: 'dih_agents_ideas_v1',
         officeViewMode: 'dih_agents_office_view_v1',
-        metrics: 'dih_agents_metrics_v1'
+        metrics: 'dih_agents_metrics_v1',
+        usage: 'dih_agents_usage_v1'
       };
 
       const FIREBASE_CONFIG = {
@@ -6623,6 +7084,207 @@
       let unsubPurchases = null;
       let unsubIdeas = null;
       let unsubMetrics = null;
+      let unsubUsage = null;
+      const USAGE_FIVE_HOUR_MS = 5 * 60 * 60 * 1000;
+      const USAGE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+      const USAGE_RING_RADIUS = 18;
+      const USAGE_RING_CIRCUMFERENCE = 2 * Math.PI * USAGE_RING_RADIUS;
+      let usageState = {
+        autoFallbackLocal: true,
+        limits: { weekly: 500, fiveHour: 60 },
+        events: { gemini: [], lm_studio: [], outros: [] },
+        updatedAt: 0
+      };
+
+      function pruneUsageEvents(arr, now = Date.now()) {
+        if (!Array.isArray(arr)) return [];
+        const cutoff = now - USAGE_WEEK_MS;
+        const unique = new Set();
+        arr.forEach((ts) => {
+          const n = Number(ts);
+          if (Number.isFinite(n) && n >= cutoff && n <= now + 60000) {
+            unique.add(Math.floor(n));
+          }
+        });
+        return Array.from(unique).sort((a, b) => a - b);
+      }
+
+      function mergeUsageEventLists(a, b) {
+        return pruneUsageEvents([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]);
+      }
+
+      function loadUsageState() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.usage) || 'null');
+          if (raw && typeof raw === 'object') {
+            usageState = {
+              autoFallbackLocal: raw.autoFallbackLocal !== false,
+              limits: {
+                weekly: Math.max(10, Math.min(100000, Number(raw.limits?.weekly) || 500)),
+                fiveHour: Math.max(5, Math.min(10000, Number(raw.limits?.fiveHour) || 60))
+              },
+              events: {
+                gemini: pruneUsageEvents(raw.events?.gemini),
+                lm_studio: pruneUsageEvents(raw.events?.lm_studio),
+                outros: pruneUsageEvents(raw.events?.outros)
+              },
+              updatedAt: Number(raw.updatedAt) || 0
+            };
+          }
+        } catch {
+          // Keep defaults
+        }
+      }
+
+      function saveUsageStateLocal() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.usage, JSON.stringify(usageState));
+        } catch {}
+      }
+
+      async function persistUsageState() {
+        usageState.updatedAt = Date.now();
+        saveUsageStateLocal();
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('usage').doc('stats').set(usageState, { merge: true });
+          } catch (err) {
+            console.warn('Erro ao sincronizar uso no Firestore:', err);
+          }
+        }
+      }
+
+      function recordProviderUsage(bucket) {
+        const key = (bucket === 'gemini' || bucket === 'lm_studio') ? bucket : 'outros';
+        const now = Date.now();
+        usageState.events[key] = pruneUsageEvents([...(usageState.events[key] || []), now], now);
+        persistUsageState();
+        if (el.settingsModal && el.settingsModal.classList.contains('open') && el.settingsTabPanels?.usage?.classList.contains('active')) {
+          renderUsageTab();
+        }
+      }
+
+      function formatDurationShort(ms) {
+        const totalMin = Math.max(1, Math.ceil(ms / 60000));
+        const days = Math.floor(totalMin / (60 * 24));
+        const hours = Math.floor((totalMin % (60 * 24)) / 60);
+        const mins = totalMin % 60;
+        if (days > 0) return `${days}d ${hours}h`;
+        if (hours > 0) return `${hours}h ${mins}min`;
+        return `${mins}min`;
+      }
+
+      function computeUsageWindow(timestamps, windowMs, limit) {
+        const now = Date.now();
+        const cutoff = now - windowMs;
+        const active = (Array.isArray(timestamps) ? timestamps : []).filter((ts) => ts >= cutoff).sort((a, b) => a - b);
+        const used = active.length;
+        const safeLimit = Math.max(1, Number(limit) || 1);
+        const remaining = Math.max(0, safeLimit - used);
+        const pct = Math.max(0, Math.min(100, Math.round((remaining / safeLimit) * 100)));
+        const resetEta = active.length > 0 ? formatDurationShort((active[0] + windowMs) - now) : '';
+        return { used, limit: safeLimit, remaining, pct, resetEta };
+      }
+
+      function updateUsageRing(ringEl, pctEl, subEl, stats) {
+        if (pctEl) pctEl.textContent = `${stats.pct}%`;
+        if (ringEl) {
+          ringEl.style.strokeDasharray = String(USAGE_RING_CIRCUMFERENCE);
+          const offset = USAGE_RING_CIRCUMFERENCE * (1 - stats.pct / 100);
+          ringEl.style.strokeDashoffset = String(offset);
+          if (stats.pct > 50) {
+            ringEl.style.stroke = 'var(--success, #34d399)';
+          } else if (stats.pct >= 20) {
+            ringEl.style.stroke = 'var(--warning, #f59e0b)';
+          } else {
+            ringEl.style.stroke = 'var(--danger, #f05a6e)';
+          }
+        }
+        if (subEl) {
+          if (stats.used === 0) {
+            subEl.textContent = `0/${stats.limit} usadas • cota cheia`;
+          } else {
+            subEl.textContent = `${stats.used}/${stats.limit} usadas • reseta em ${stats.resetEta}`;
+          }
+        }
+      }
+
+      function renderUsageTab() {
+        const now = Date.now();
+        usageState.events.gemini = pruneUsageEvents(usageState.events.gemini, now);
+        usageState.events.lm_studio = pruneUsageEvents(usageState.events.lm_studio, now);
+        usageState.events.outros = pruneUsageEvents(usageState.events.outros, now);
+
+        const planNameEl = document.getElementById('usagePlanName');
+        const planSubEl = document.getElementById('usagePlanSub');
+        const localBase = cleanBaseUrl(providersConfig?.custom?.baseUrl || '');
+        const hasLocal = Boolean(localBase);
+        const providerLabel = PROVIDER_META[activeProvider]?.label || activeProvider;
+
+        if (planNameEl) {
+          if (activeProvider === 'gemini' && usageState.autoFallbackLocal && hasLocal) {
+            planNameEl.textContent = 'Gemini API + Fallback LM Studio';
+          } else if (activeProvider === 'custom') {
+            planNameEl.textContent = 'LM Studio / IA Local';
+          } else {
+            planNameEl.textContent = providerLabel;
+          }
+        }
+        if (planSubEl) {
+          const activeModel = String(model || DEFAULT_MODEL).trim();
+          planSubEl.textContent = activeProvider === 'gemini'
+            ? `Modelo ativo: ${activeModel}${usageState.autoFallbackLocal && hasLocal ? ' • fallback local pronto' : ''}`
+            : `Modelo ativo: ${activeModel}`;
+        }
+
+        const toggleEl = document.getElementById('usageAutoFallbackToggle');
+        if (toggleEl) toggleEl.checked = usageState.autoFallbackLocal !== false;
+
+        const weeklyInput = document.getElementById('usageWeeklyLimitInput');
+        const fiveHourInput = document.getElementById('usageFiveHourLimitInput');
+        if (weeklyInput && document.activeElement !== weeklyInput) weeklyInput.value = String(usageState.limits.weekly);
+        if (fiveHourInput && document.activeElement !== fiveHourInput) fiveHourInput.value = String(usageState.limits.fiveHour);
+
+        const geminiWeek = computeUsageWindow(usageState.events.gemini, USAGE_WEEK_MS, usageState.limits.weekly);
+        const gemini5h = computeUsageWindow(usageState.events.gemini, USAGE_FIVE_HOUR_MS, usageState.limits.fiveHour);
+        const otherAll = mergeUsageEventLists(usageState.events.lm_studio, usageState.events.outros);
+        const otherWeek = computeUsageWindow(otherAll, USAGE_WEEK_MS, usageState.limits.weekly);
+        const other5h = computeUsageWindow(otherAll, USAGE_FIVE_HOUR_MS, usageState.limits.fiveHour);
+
+        updateUsageRing(
+          document.getElementById('usageGeminiWeekRing'),
+          document.getElementById('usageGeminiWeekPct'),
+          document.getElementById('usageGeminiWeekSub'),
+          geminiWeek
+        );
+        updateUsageRing(
+          document.getElementById('usageGemini5hRing'),
+          document.getElementById('usageGemini5hPct'),
+          document.getElementById('usageGemini5hSub'),
+          gemini5h
+        );
+        updateUsageRing(
+          document.getElementById('usageOtherWeekRing'),
+          document.getElementById('usageOtherWeekPct'),
+          document.getElementById('usageOtherWeekSub'),
+          otherWeek
+        );
+        updateUsageRing(
+          document.getElementById('usageOther5hRing'),
+          document.getElementById('usageOther5hPct'),
+          document.getElementById('usageOther5hSub'),
+          other5h
+        );
+
+        const syncNote = document.getElementById('usageSyncNote');
+        if (syncNote) {
+          syncNote.textContent = (syncId && navigator.onLine)
+            ? `Sincronizado com Firestore (${syncId})`
+            : 'Salvo localmente (offline)';
+        }
+      }
+
+      loadUsageState();
       let agentMetrics = {};
       function getCurrentMonthKey() {
         const d = new Date();
@@ -6878,6 +7540,7 @@
         settingsTabBtns: Array.from(document.querySelectorAll('[data-settings-tab]')),
         settingsTabPanels: {
           api: document.getElementById('settingsTab-api'),
+          usage: document.getElementById('settingsTab-usage'),
           theme: document.getElementById('settingsTab-theme'),
           sync: document.getElementById('settingsTab-sync'),
           voice: document.getElementById('settingsTab-voice'),
@@ -7217,6 +7880,10 @@
         if (unsubMetrics) {
           unsubMetrics();
           unsubMetrics = null;
+        }
+        if (unsubUsage) {
+          unsubUsage();
+          unsubUsage = null;
         }
         clearTimeout(metaPushTimer);
         setSyncStatus('offline');
@@ -7875,6 +8542,34 @@
             if (officeViewOpen && typeof renderOfficeView === 'function') renderOfficeView();
           },
           (err) => console.warn('Erro no listener Firestore (metrics):', err)
+        );
+
+        unsubUsage = rootDoc.collection('usage').doc('stats').onSnapshot(
+          (doc) => {
+            if (!doc.exists) return;
+            const d = doc.data() || {};
+            const remoteUpdated = Number(d.updatedAt) || 0;
+            usageState.events = {
+              gemini: mergeUsageEventLists(usageState.events.gemini, d.events?.gemini),
+              lm_studio: mergeUsageEventLists(usageState.events.lm_studio, d.events?.lm_studio),
+              outros: mergeUsageEventLists(usageState.events.outros, d.events?.outros)
+            };
+            if (remoteUpdated >= (Number(usageState.updatedAt) || 0)) {
+              if (typeof d.autoFallbackLocal === 'boolean') usageState.autoFallbackLocal = d.autoFallbackLocal;
+              if (d.limits && typeof d.limits === 'object') {
+                usageState.limits = {
+                  weekly: Math.max(10, Math.min(100000, Number(d.limits.weekly) || usageState.limits.weekly)),
+                  fiveHour: Math.max(5, Math.min(10000, Number(d.limits.fiveHour) || usageState.limits.fiveHour))
+                };
+              }
+              usageState.updatedAt = remoteUpdated;
+            }
+            saveUsageStateLocal();
+            if (el.settingsModal && el.settingsModal.classList.contains('open') && el.settingsTabPanels?.usage?.classList.contains('active')) {
+              renderUsageTab();
+            }
+          },
+          (err) => console.warn('Erro no listener Firestore (usage):', err)
         );
       }
 
@@ -9751,7 +10446,7 @@
             const localBase = cleanBaseUrl((localCfg && localCfg.baseUrl) || '');
             const hasYouTubeFileData = workingContents.some((c) => (c.parts || []).some((p) => p.fileData));
 
-            if (allFailedFallbackable && localBase && !jsonMode) {
+            if (allFailedFallbackable && usageState.autoFallbackLocal !== false && localBase && !jsonMode) {
               if (hasYouTubeFileData) {
                 throw new Error(
                   `Todos os modelos do Gemini falharam (${lastErrorMsg || '429/503/404'}). O fallback para o LM Studio local não foi acionado porque a mensagem contém vídeo do YouTube (não suportado diretamente pelo modelo local).`
@@ -9788,6 +10483,7 @@
             throw new Error(lastErrorMsg || 'Todos os modelos Gemini da lista de fallback falharam.');
           }
 
+          recordProviderUsage('gemini');
           if (usedModel && usedModel !== primaryModel && typeof onFallback === 'function') {
             onFallback({ type: 'gemini', model: usedModel, primaryModel });
           }
@@ -9956,6 +10652,7 @@
             const msg = data?.error?.message || data?.message || `Erro HTTP ${res.status} na API (${effectiveLabel}).`;
             throw new Error(msg);
           }
+          recordProviderUsage(endpointOverride || activeProvider === 'custom' ? 'lm_studio' : 'outros');
           if (onUsage && data?.usage?.total_tokens) {
             onUsage(Number(data.usage.total_tokens) || 0);
           }
@@ -12302,6 +12999,66 @@
         });
         Object.entries(el.settingsTabPanels).forEach(([k, panel]) => {
           if (panel) panel.classList.toggle('active', k === key);
+        });
+        if (key === 'usage') {
+          renderUsageTab();
+        }
+      }
+
+      // Uso tab interactive controls
+      const usageReloadBtn = document.getElementById('usageReloadBtn');
+      if (usageReloadBtn) {
+        usageReloadBtn.addEventListener('click', () => {
+          usageReloadBtn.classList.remove('spinning');
+          void usageReloadBtn.offsetWidth;
+          usageReloadBtn.classList.add('spinning');
+          renderUsageTab();
+          showToast('Consumo atualizado.');
+        });
+      }
+      const usageConfigKeysBtn = document.getElementById('usageConfigKeysBtn');
+      if (usageConfigKeysBtn) {
+        usageConfigKeysBtn.addEventListener('click', () => switchSettingsTab('api'));
+      }
+      const usageAutoFallbackToggle = document.getElementById('usageAutoFallbackToggle');
+      if (usageAutoFallbackToggle) {
+        usageAutoFallbackToggle.addEventListener('change', () => {
+          usageState.autoFallbackLocal = Boolean(usageAutoFallbackToggle.checked);
+          persistUsageState();
+          renderUsageTab();
+          showToast(usageState.autoFallbackLocal
+            ? 'Fallback automático para LM Studio ativado.'
+            : 'Fallback automático para LM Studio desativado.');
+        });
+      }
+      const usageWeeklyLimitInput = document.getElementById('usageWeeklyLimitInput');
+      if (usageWeeklyLimitInput) {
+        usageWeeklyLimitInput.addEventListener('change', () => {
+          const val = Math.max(10, Math.min(100000, Number(usageWeeklyLimitInput.value) || 500));
+          usageState.limits.weekly = val;
+          usageWeeklyLimitInput.value = String(val);
+          persistUsageState();
+          renderUsageTab();
+        });
+      }
+      const usageFiveHourLimitInput = document.getElementById('usageFiveHourLimitInput');
+      if (usageFiveHourLimitInput) {
+        usageFiveHourLimitInput.addEventListener('change', () => {
+          const val = Math.max(5, Math.min(10000, Number(usageFiveHourLimitInput.value) || 60));
+          usageState.limits.fiveHour = val;
+          usageFiveHourLimitInput.value = String(val);
+          persistUsageState();
+          renderUsageTab();
+        });
+      }
+      const usageResetBtn = document.getElementById('usageResetBtn');
+      if (usageResetBtn) {
+        usageResetBtn.addEventListener('click', () => {
+          if (!confirm('Zerar os contadores de uso de todos os provedores?')) return;
+          usageState.events = { gemini: [], lm_studio: [], outros: [] };
+          persistUsageState();
+          renderUsageTab();
+          showToast('Contadores de uso zerados.');
         });
       }
 
