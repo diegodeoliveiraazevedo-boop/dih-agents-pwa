@@ -1373,6 +1373,54 @@
       display: block;
     }
 
+    /* Reactive avatar animations (One UI Fluid AI style) */
+    @keyframes avatarThinkingRing {
+      0% {
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--avatar-state-color, var(--accent, #7c5cff)) 70%, transparent),
+                    0 0 0 2px color-mix(in srgb, var(--avatar-state-color, var(--accent, #7c5cff)) 45%, transparent);
+      }
+      50% {
+        box-shadow: 0 0 0 6px color-mix(in srgb, var(--avatar-state-color, var(--accent, #7c5cff)) 18%, transparent),
+                    0 0 14px 1px color-mix(in srgb, var(--avatar-state-color, var(--accent, #7c5cff)) 55%, transparent);
+      }
+      100% {
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--avatar-state-color, var(--accent, #7c5cff)) 70%, transparent),
+                    0 0 0 2px color-mix(in srgb, var(--avatar-state-color, var(--accent, #7c5cff)) 45%, transparent);
+      }
+    }
+
+    @keyframes avatarSpeakingPulse {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--avatar-state-color, var(--accent, #7c5cff)) 55%, transparent),
+                    0 0 10px color-mix(in srgb, var(--avatar-state-color, var(--accent, #7c5cff)) 32%, transparent);
+      }
+      50% {
+        transform: scale(1.09);
+        box-shadow: 0 0 0 5px color-mix(in srgb, var(--avatar-state-color, var(--accent, #7c5cff)) 28%, transparent),
+                    0 0 18px 2px color-mix(in srgb, var(--avatar-state-color, var(--accent, #7c5cff)) 60%, transparent);
+      }
+    }
+
+    .agent-avatar.is-thinking,
+    .sidebar-agent-avatar.is-thinking {
+      animation: avatarThinkingRing 1.5s ease-in-out infinite;
+      border-width: 2px;
+      border-color: var(--avatar-state-color, var(--accent, #7c5cff)) !important;
+    }
+
+    .agent-avatar.is-speaking,
+    .sidebar-agent-avatar.is-speaking {
+      animation: avatarSpeakingPulse 0.95s ease-in-out infinite;
+      border-width: 2px;
+      border-color: var(--avatar-state-color, var(--accent, #7c5cff)) !important;
+    }
+
+    .agent-avatar,
+    .sidebar-agent-avatar {
+      transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+
     .avatar-editor {
       display: flex;
       align-items: center;
@@ -8395,6 +8443,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       let isMicListening = false;
       let voiceModeActive = false;
       let speakingMessageId = null;
+      let speakingAgentId = null;
       let leafletMap = null;
       let leafletLayerGroup = null;
       let editingMessageIndex = null;
@@ -10235,7 +10284,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                     role: typeof a.role === 'string' ? a.role : '',
                     color: isValidHex(a.color) ? a.color.toLowerCase() : '#7c5cff',
                     systemPrompt: typeof a.systemPrompt === 'string' ? a.systemPrompt : '',
-                    ...(typeof a.avatarUrl === 'string' && a.avatarUrl.trim() ? { avatarUrl: a.avatarUrl.trim() } : {}),
+                    avatarUrl: isValidAvatarUrl(a.avatarUrl) ? a.avatarUrl.trim() : getDefaultAvatarUrl(a),
+                    ...(typeof a.gender === 'string' && a.gender.trim() ? { gender: a.gender.trim() } : {}),
                     ...(a.isRouter ? { isRouter: true } : {})
                   }));
                 if (!agents.some((a) => a.id === 'dih')) {
@@ -10847,17 +10897,52 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         return (agent.fullName && agent.fullName.trim()) || agent.name || 'Agente';
       }
 
+      function isValidAvatarUrl(url) {
+        if (typeof url !== 'string') return false;
+        const trimmed = url.trim();
+        if (!trimmed) return false;
+        return /^(https?:\/\/|data:image\/)/i.test(trimmed);
+      }
+
+      function getDefaultAvatarUrl(agent) {
+        const seed = (agent && (agent.name || agent.fullName || agent.id)) || 'Dih';
+        return `https://api.dicebear.com/9.x/personas/svg?seed=${encodeURIComponent(String(seed).trim() || 'Dih')}&backgroundColor=1e1b4b,312e81,0f172a`;
+      }
+
       function generateDiceBearAvatar(seed) {
         const cleanSeed = String(seed || 'Dih Agents').trim() || 'Dih Agents';
-        return `https://api.dicebear.com/9.x/notionists/svg?seed=${encodeURIComponent(cleanSeed)}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf`;
+        return `https://api.dicebear.com/9.x/personas/svg?seed=${encodeURIComponent(cleanSeed)}&backgroundColor=1e1b4b,312e81,0f172a`;
       }
 
       function getAgentAvatarUrl(agent) {
-        if (agent && typeof agent.avatarUrl === 'string' && agent.avatarUrl.trim()) {
+        if (agent && isValidAvatarUrl(agent.avatarUrl)) {
           return agent.avatarUrl.trim();
         }
-        const seed = (agent && (agent.fullName || agent.name || agent.id)) || 'Dih';
-        return generateDiceBearAvatar(seed);
+        return getDefaultAvatarUrl(agent);
+      }
+
+      function updateAvatarStateClasses() {
+        const activeIdForState = activeAgentId === HOME_CHAT_ID ? 'dih' : activeAgentId;
+        if (el.headerAvatar) {
+          const activeAgent = getAgent(activeIdForState);
+          const color = (activeAgent && activeAgent.color) || theme.accent || '#7c5cff';
+          el.headerAvatar.style.setProperty('--avatar-state-color', color);
+          const isThinking = isAgentPending(activeIdForState) || (activeAgentId === HOME_CHAT_ID && pendingRequests.has(HOME_CHAT_ID));
+          const isSpeaking = Boolean(speakingMessageId) && (!speakingAgentId || speakingAgentId === activeIdForState);
+          el.headerAvatar.classList.toggle('is-speaking', isSpeaking);
+          el.headerAvatar.classList.toggle('is-thinking', !isSpeaking && isThinking);
+        }
+        document.querySelectorAll('.sidebar-agent-avatar[data-avatar-agent-id]').forEach((node) => {
+          const aid = node.getAttribute('data-avatar-agent-id');
+          if (!aid) return;
+          const ag = getAgent(aid);
+          const color = (ag && ag.color) || theme.accent || '#7c5cff';
+          node.style.setProperty('--avatar-state-color', color);
+          const isThinking = isAgentPending(aid);
+          const isSpeaking = Boolean(speakingMessageId) && speakingAgentId === aid;
+          node.classList.toggle('is-speaking', isSpeaking);
+          node.classList.toggle('is-thinking', !isSpeaking && isThinking);
+        });
       }
 
       function renderAvatarInto(container, agent, borderColor = null) {
@@ -11225,6 +11310,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           el.headerBadge.style.display = 'none';
           el.editAgentBtn.style.display = 'none';
           el.messageInput.placeholder = 'Comece uma nova conversa...';
+          updateAvatarStateClasses();
           return;
         }
         const agent = getAgent(activeAgentId);
@@ -11237,6 +11323,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         el.headerBadge.textContent = agent.status === 'paused' ? 'Pausado' : (agent.id === 'dih' ? 'Diretor' : (agent.parentAgentId ? 'Subagente' : 'Agente'));
         el.editAgentBtn.style.display = 'inline-flex';
         el.messageInput.placeholder = `Mensagem para ${displayName}...`;
+        updateAvatarStateClasses();
       }
 
       function renderAgentsBar() {
@@ -11257,6 +11344,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
           const dot = document.createElement('div');
           dot.className = 'sidebar-agent-avatar';
+          dot.setAttribute('data-avatar-agent-id', agent.id);
           renderAvatarInto(dot, agent, agent.color || '#7c5cff');
 
           const meta = document.createElement('div');
@@ -13571,7 +13659,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             parentAgentId: parentRef ? parentRef.id : String(args.parentAgentId || '').trim(),
             role: String(args.role || args.cargo || deptName || 'Especialista criado pelo Dih').trim(),
             color,
-            avatarUrl: (typeof args.avatarUrl === 'string' && args.avatarUrl.trim()) ? args.avatarUrl.trim() : generateDiceBearAvatar(fullName || agentName),
+            avatarUrl: isValidAvatarUrl(args.avatarUrl) ? args.avatarUrl.trim() : getDefaultAvatarUrl({ id, name: agentName, fullName: fullName || agentName }),
             status: args.status === 'paused' ? 'paused' : 'active',
             systemPrompt: sysPrompt,
             tools: rawTools.map((t) => String(t)),
@@ -14005,6 +14093,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           abortedByUser: false
         };
         pendingRequests.set(requestKey, pendingEntry);
+        updateAvatarStateClasses();
 
         el.messageInput.value = '';
         autoResize();
@@ -16669,6 +16758,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         document.querySelectorAll('[data-speak-id]').forEach((btn) => {
           btn.textContent = btn.dataset.speakId === speakingMessageId ? '⏹ Parar' : '🔊 Ouvir';
         });
+        updateAvatarStateClasses();
       }
 
       let currentTtsAudio = null;
@@ -16697,6 +16787,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           window.speechSynthesis.cancel();
         }
         speakingMessageId = null;
+        speakingAgentId = null;
         updateSpeakButtons();
       }
 
@@ -16889,6 +16980,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
       async function speakText(rawText, msgKey = null, onEnd = null, targetAgent = null, overrideConfig = null, onStatus = null) {
         stopSpeaking();
+        speakingAgentId = targetAgent?.id || (activeAgentId === HOME_CHAT_ID ? 'dih' : activeAgentId);
         const cleaned = cleanTextForSpeech(rawText);
         if (!cleaned) {
           if (onEnd) onEnd();
