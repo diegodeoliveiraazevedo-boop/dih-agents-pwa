@@ -4618,6 +4618,35 @@
     .office-3d-loading.show {
       display: flex;
     }
+    .office-room-plate {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform: translate(-50%, -100%);
+      padding: 3px 10px;
+      border-radius: 7px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      background: rgba(15, 16, 22, 0.9);
+      color: var(--room-color, var(--accent));
+      border: 1.5px solid var(--room-color, var(--accent));
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    [data-theme="light"] .office-room-plate {
+      background: rgba(255, 255, 255, 0.94);
+    }
+
+    .office-card.empty-room {
+      border-style: dashed;
+      opacity: 0.88;
+      background: var(--surface-2);
+    }
   </style>
 </head>
 <body>
@@ -6867,11 +6896,14 @@
             snap.forEach((doc) => {
               const d = doc.data() || {};
               if (d.name) {
+                const rawType = String(d.type || 'equipe').trim().toLowerCase();
+                const validType = ['sala_exclusiva', 'sala_reuniao', 'equipe'].includes(rawType) ? rawType : 'equipe';
                 list.push({
                   id: doc.id,
                   name: d.name,
                   description: d.description || '',
-                  colorHex: isValidHex(d.colorHex) ? d.colorHex.toLowerCase() : '#7c5cff',
+                  colorHex: isValidHex(d.colorHex) ? d.colorHex.toLowerCase() : (theme.accent || '#7c5cff'),
+                  type: validType,
                   updatedAt: d.updatedAt || 0
                 });
               }
@@ -6879,6 +6911,7 @@
             departments = list;
             try { localStorage.setItem(STORAGE_KEYS.departments, JSON.stringify(departments)); } catch {}
             renderAgentsBar();
+            if (officeViewOpen && typeof renderOfficeView === 'function') renderOfficeView();
           },
           (err) => console.warn('Erro no listener Firestore (departments):', err)
         );
@@ -9019,27 +9052,43 @@
       const DIH_TOOLS_DECLARATIONS = [
         {
           name: 'create_department',
-          description: 'Cria um novo departamento organizacional no Firestore para agrupar agentes na barra lateral MEUS AGENTES.',
+          description: 'Cria um novo departamento ou sala 3D no Firestore (coleção departments) para organizar agentes na barra lateral e no Escritório 2D/3D.',
           parameters: {
             type: 'OBJECT',
             properties: {
-              name: { type: 'STRING', description: 'Nome do departamento (ex: Finanças, Operações, RH, Tech).' },
-              description: { type: 'STRING', description: 'Descrição curta da função do departamento.' },
-              colorHex: { type: 'STRING', description: 'Cor hexadecimal #RRGGBB (ex: #10b981).' }
+              name: { type: 'STRING', description: 'Nome do departamento ou sala (ex: RH, Marketing, Sala de Entrevistas, Tech).' },
+              description: { type: 'STRING', description: 'Descrição curta da função do departamento ou sala.' },
+              colorHex: { type: 'STRING', description: 'Cor hexadecimal #RRGGBB (ex: #C5A059, #10b981).' },
+              type: { type: 'STRING', description: 'Tipo da sala no Escritório 3D: "sala_exclusiva", "sala_reuniao" (mesa de reunião com cadeiras) ou "equipe" (padrão).' }
+            },
+            required: ['name']
+          }
+        },
+        {
+          name: 'create_room',
+          description: 'Cria uma nova sala física no Escritório 3D e departamento no Firestore (atalho para create_department). Use quando o usuário pedir para criar uma sala (ex: sala de entrevistas, sala para o RH, sala de reuniões).',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              name: { type: 'STRING', description: 'Nome da sala (ex: Sala de Entrevistas, Sala do RH, Marketing).' },
+              description: { type: 'STRING', description: 'Descrição curta da finalidade da sala.' },
+              colorHex: { type: 'STRING', description: 'Cor hexadecimal #RRGGBB para divisórias, placa e piso da sala.' },
+              type: { type: 'STRING', description: 'Tipo da sala: "sala_exclusiva", "sala_reuniao" ou "equipe".' }
             },
             required: ['name']
           }
         },
         {
           name: 'update_department',
-          description: 'Renomeia ou atualiza um departamento existente no Firestore e atualiza os agentes vinculados a ele.',
+          description: 'Renomeia ou atualiza um departamento/sala existente no Firestore e atualiza os agentes vinculados a ele.',
           parameters: {
             type: 'OBJECT',
             properties: {
-              currentName: { type: 'STRING', description: 'Nome atual ou ID do departamento.' },
-              newName: { type: 'STRING', description: 'Novo nome do departamento.' },
+              currentName: { type: 'STRING', description: 'Nome atual ou ID do departamento/sala.' },
+              newName: { type: 'STRING', description: 'Novo nome do departamento/sala.' },
               description: { type: 'STRING', description: 'Nova descrição opcional.' },
-              colorHex: { type: 'STRING', description: 'Nova cor hexadecimal #RRGGBB opcional.' }
+              colorHex: { type: 'STRING', description: 'Nova cor hexadecimal #RRGGBB opcional.' },
+              type: { type: 'STRING', description: 'Novo tipo opcional: "sala_exclusiva", "sala_reuniao" ou "equipe".' }
             },
             required: ['currentName']
           }
@@ -9309,14 +9358,14 @@
           }
         }
 
-        // 3. Updated list of active departments & agents
+        // 3. Updated list of active departments/rooms & agents
         const activeAgents = getSidebarAgents();
         if (activeAgents.length > 0 || departments.length > 0) {
-          const deptList = departments.map((d) => `${d.name}${d.description ? ' (' + d.description + ')' : ''}`).join(', ');
+          const deptList = departments.map((d) => `${d.name} [tipo: ${d.type || 'equipe'}]${d.description ? ' (' + d.description + ')' : ''}`).join(', ');
           const agentList = activeAgents
             .map((a) => `- id="${a.id}" | ${a.name}${a.department ? ' [' + a.department + ']' : ''}: ${a.role || 'especialista'}`)
             .join('\n');
-          blocks.push(`\n[Equipe Atual]:${deptList ? '\nDepartamentos: ' + deptList : ''}\nAgentes ativos:\n${agentList || '(nenhum)'}`);
+          blocks.push(`\n[Equipe Atual / Salas do Escritório 3D]:${deptList ? '\nSalas/Departamentos: ' + deptList : ''}\nAgentes ativos:\n${agentList || '(nenhum)'}`);
         }
 
         // 4. Active integrations (NO secret tokens!)
@@ -9357,8 +9406,10 @@
         if (includeDihToolsGuide) {
           blocks.push(
             '\n[Ferramentas de Gestão e Aprendizado (Function Calling)]:' +
-            '\nVocê TEM permissão total e ferramentas reais: create_agent, update_agent, delete_agent, create_department, update_department, delete_department, save_memory, save_agent_learning, delegate_parallel e trigger_webhook.' +
-            '\nVocê PODE criar, editar, renomear, pausar e apagar agentes, subagentes e departamentos (apenas o Dih não pode ser excluído).' +
+            '\nVocê TEM permissão total e ferramentas reais: create_agent, update_agent, delete_agent, create_department, create_room, update_department, delete_department, save_memory, save_agent_learning, delegate_parallel e trigger_webhook.' +
+            '\nVocê PODE criar, editar, renomear, pausar e apagar agentes, subagentes, departamentos e salas do Escritório 3D (apenas o Dih não pode ser excluído).' +
+            '\nQuando o usuário pedir para criar uma nova sala ou equipe (ex.: "cria uma sala para o RH", "cria uma sala de entrevistas", "expande o escritório para Marketing"), use create_room ou create_department definindo name, colorHex e type ("sala_exclusiva", "sala_reuniao" para mesa de reunião com cadeiras, ou "equipe").' +
+            '\nSe o usuário pedir para mover um agente para uma sala/departamento, use update_agent atualizando o campo department daquele agente.' +
             '\nAo criar um agente ou subagente, SEMPRE defina fullName (nome próprio realista), age (idade), personality (tom/jeito de falar), role (cargo), department e systemPrompt.' +
             '\nSempre que receber feedback, correção ou descobrir um padrão útil/preferência do Diego, registre com save_agent_learning ou save_memory.' +
             '\nUse delegate_parallel para acionar 2+ agentes em paralelo e trigger_webhook para automações externas.'
@@ -9396,15 +9447,24 @@
       async function executeDihTool(name, rawArgs = {}) {
         const args = rawArgs && typeof rawArgs === 'object' ? rawArgs : {};
 
-        if (name === 'create_department') {
+        if (name === 'create_department' || name === 'create_room') {
           const deptName = String(args.name || '').trim();
-          if (!deptName) return { ok: false, error: 'Nome do departamento obrigatório.' };
+          if (!deptName) return { ok: false, error: 'Nome do departamento/sala obrigatório.' };
           const id = normalizeSyncId(deptName) || `dept-${Date.now()}`;
+          const rawType = String(args.type || '').trim().toLowerCase();
+          let roomType = ['sala_exclusiva', 'sala_reuniao', 'equipe'].includes(rawType) ? rawType : '';
+          if (!roomType) {
+            const lowerName = deptName.toLowerCase();
+            if (/(reuni|entrevista|meeting|call|conferenc)/.test(lowerName)) roomType = 'sala_reuniao';
+            else if (name === 'create_room' || /^sala\b/.test(lowerName)) roomType = 'sala_exclusiva';
+            else roomType = 'equipe';
+          }
           const record = {
             id,
             name: deptName,
             description: String(args.description || '').trim(),
-            colorHex: isValidHex(args.colorHex) ? args.colorHex.toLowerCase() : theme.accent,
+            colorHex: isValidHex(args.colorHex) ? args.colorHex.toLowerCase() : (theme.accent || '#C5A059'),
+            type: roomType,
             updatedAt: Date.now(),
             clientId: CLIENT_ID
           };
@@ -9417,8 +9477,10 @@
             await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('departments').doc(id).set(record, { merge: true });
           }
           renderAgentsBar();
-          showToast(`Departamento "${deptName}" criado!`);
-          return { ok: true, department: { id, name: deptName, colorHex: record.colorHex } };
+          if (officeViewOpen && typeof renderOfficeView === 'function') renderOfficeView();
+          const labelType = roomType === 'sala_reuniao' ? 'Sala de reunião' : (roomType === 'sala_exclusiva' ? 'Sala exclusiva' : 'Departamento/Equipe');
+          showToast(`${labelType} "${deptName}" criada!`);
+          return { ok: true, department: { id, name: deptName, colorHex: record.colorHex, type: roomType } };
         }
 
         const resolveAgentByIdOrName = (ref) => {
@@ -9434,11 +9496,14 @@
         if (name === 'update_department') {
           const key = String(args.currentName || args.departmentId || args.id || '').trim().toLowerCase();
           const dept = departments.find((d) => d.id.toLowerCase() === key || d.name.toLowerCase() === key);
-          if (!dept) return { ok: false, error: `Departamento "${args.currentName || key}" não encontrado.` };
+          if (!dept) return { ok: false, error: `Departamento/sala "${args.currentName || key}" não encontrado.` };
           const oldName = dept.name;
           if (args.newName && String(args.newName).trim()) dept.name = String(args.newName).trim();
           if (typeof args.description === 'string') dept.description = args.description.trim();
           if (isValidHex(args.colorHex)) dept.colorHex = args.colorHex.toLowerCase();
+          if (args.type && ['sala_exclusiva', 'sala_reuniao', 'equipe'].includes(String(args.type).trim().toLowerCase())) {
+            dept.type = String(args.type).trim().toLowerCase();
+          }
           dept.updatedAt = Date.now();
           dept.clientId = CLIENT_ID;
           saveDepartmentsLocal();
@@ -13409,6 +13474,7 @@
           s.worldGroup = null;
         }
         s.stations = [];
+        s.roomPlates = [];
         s.hoveredStation = null;
         if (el.office3dLabels) el.office3dLabels.innerHTML = '';
       }
@@ -13822,6 +13888,186 @@
         return stationRef;
       }
 
+      function getOfficeRoomMeta(sectorName) {
+        const lower = String(sectorName || '').trim().toLowerCase();
+        const dept = departments.find((d) => d.name.toLowerCase() === lower || d.id.toLowerCase() === lower);
+        if (dept) {
+          return {
+            id: dept.id,
+            name: dept.name,
+            colorHex: isValidHex(dept.colorHex) ? dept.colorHex : (theme.accent || '#C5A059'),
+            type: ['sala_exclusiva', 'sala_reuniao', 'equipe'].includes(dept.type) ? dept.type : 'equipe',
+            description: dept.description || '',
+            isFromFirestore: true
+          };
+        }
+        return {
+          id: normalizeSyncId(sectorName) || sectorName,
+          name: sectorName,
+          colorHex: theme.accent || '#C5A059',
+          type: /(reuni|entrevista|meeting)/.test(lower) ? 'sala_reuniao' : 'equipe',
+          description: '',
+          isFromFirestore: false
+        };
+      }
+
+      function addRoomPlate(elContainer, nameText, colorHex, icon, worldPos, THREE) {
+        const plate = document.createElement('div');
+        plate.className = 'office-room-plate';
+        plate.style.setProperty('--room-color', colorHex);
+        plate.textContent = `${icon} ${nameText}`;
+        if (elContainer) elContainer.appendChild(plate);
+        return {
+          el: plate,
+          worldPos: new THREE.Vector3(worldPos.x, worldPos.y, worldPos.z)
+        };
+      }
+
+      function buildConferenceTable3d(THREE, colorHex, onClickTarget) {
+        const accentHex = isValidHex(colorHex) ? colorHex : (theme.accent || '#C5A059');
+        const accentColor = new THREE.Color(accentHex);
+        const group = new THREE.Group();
+
+        const tableTopMat = new THREE.MeshStandardMaterial({
+          color: theme.base === 'light' ? 0xd9dfec : 0x262936,
+          roughness: 0.35,
+          metalness: 0.18
+        });
+        const legMat = new THREE.MeshStandardMaterial({ color: 0x151720, roughness: 0.55, metalness: 0.4 });
+        const hubMat = new THREE.MeshStandardMaterial({
+          color: accentColor,
+          emissive: accentColor,
+          emissiveIntensity: 0.85,
+          roughness: 0.25
+        });
+
+        // Oval/rectangular conference table
+        const top = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.11, 1.55), tableTopMat);
+        top.position.y = 0.78;
+        top.castShadow = true;
+        top.receiveShadow = true;
+        group.add(top);
+
+        // Table legs / pedestals
+        [-1.1, 1.1].forEach((lx) => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.74, 12), legMat);
+          leg.position.set(lx, 0.37, 0);
+          leg.castShadow = true;
+          group.add(leg);
+        });
+
+        // Central glowing conference hub
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.08, 16), hubMat);
+        hub.position.y = 0.86;
+        group.add(hub);
+
+        // 6 chairs arranged around the conference table
+        const chairMat = new THREE.MeshStandardMaterial({ color: 0x1f222e, roughness: 0.72 });
+        const chairPositions = [
+          [-0.95, -1.15, 0],
+          [0, -1.15, 0],
+          [0.95, -1.15, 0],
+          [-0.95, 1.15, Math.PI],
+          [0, 1.15, Math.PI],
+          [0.95, 1.15, Math.PI]
+        ];
+        chairPositions.forEach(([cx, cz, ry]) => {
+          const c = new THREE.Group();
+          c.position.set(cx, 0, cz);
+          c.rotation.y = ry;
+          const seat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 0.44), chairMat);
+          seat.position.y = 0.44;
+          seat.castShadow = true;
+          c.add(seat);
+          const back = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.48, 0.07), chairMat);
+          back.position.set(0, 0.7, -0.19);
+          back.castShadow = true;
+          c.add(back);
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.42, 8), legMat);
+          stem.position.y = 0.21;
+          c.add(stem);
+          group.add(c);
+        });
+
+        const hitTargets = [top, hub];
+        return { group, hitTargets, agentId: onClickTarget };
+      }
+
+      function buildEmptyExecutiveDesk3d(THREE, colorHex, label) {
+        const accentHex = isValidHex(colorHex) ? colorHex : (theme.accent || '#C5A059');
+        const accentColor = new THREE.Color(accentHex);
+        const group = new THREE.Group();
+
+        const deskTopMat = new THREE.MeshStandardMaterial({
+          color: theme.base === 'light' ? 0xd9dfec : 0x292d3d,
+          roughness: 0.55,
+          metalness: 0.1
+        });
+        const legMat = new THREE.MeshStandardMaterial({ color: 0x161822, roughness: 0.6, metalness: 0.35 });
+        const frameMat = new THREE.MeshStandardMaterial({ color: 0x11131b, roughness: 0.4, metalness: 0.4 });
+        const screenMat = new THREE.MeshStandardMaterial({
+          color: accentColor,
+          emissive: accentColor,
+          emissiveIntensity: 0.18,
+          transparent: true,
+          opacity: 0.7
+        });
+
+        const top = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 0.9), deskTopMat);
+        top.position.set(0, 0.78, -0.2);
+        top.castShadow = true;
+        top.receiveShadow = true;
+        group.add(top);
+
+        const legGeo = new THREE.BoxGeometry(0.08, 0.76, 0.08);
+        [[-0.8, -0.52], [0.8, -0.52], [-0.8, 0.12], [0.8, 0.12]].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(legGeo, legMat);
+          leg.position.set(lx, 0.38, lz);
+          leg.castShadow = true;
+          group.add(leg);
+        });
+
+        const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.42, 0.05), frameMat);
+        bezel.position.set(0, 1.14, -0.45);
+        group.add(bezel);
+        const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.34), screenMat);
+        screen.position.set(0, 1.14, -0.42);
+        group.add(screen);
+
+        // Empty chair slightly tucked in
+        const chairMat = new THREE.MeshStandardMaterial({ color: 0x202330, roughness: 0.72 });
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.07, 0.48), chairMat);
+        seat.position.set(0, 0.45, 0.42);
+        group.add(seat);
+        const back = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.52, 0.07), chairMat);
+        back.position.set(0, 0.74, 0.64);
+        group.add(back);
+
+        // Floating subtle label
+        const labelEl = document.createElement('button');
+        labelEl.type = 'button';
+        labelEl.className = 'office-3d-label paused';
+        labelEl.style.setProperty('--station-color', accentHex);
+        const dot = document.createElement('span');
+        dot.className = 'office-3d-label-dot';
+        const txt = document.createElement('span');
+        txt.textContent = label || 'Vaga disponível';
+        labelEl.append(dot, txt);
+        labelEl.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectAgent('dih');
+        });
+        if (el.office3dLabels) el.office3dLabels.appendChild(labelEl);
+
+        return {
+          group,
+          hitTargets: [top, seat, back],
+          labelEl,
+          screenMat,
+          accentColor
+        };
+      }
+
       function buildOffice3dWorld(allAgents, visibleSectors, groups) {
         const s = office3dState;
         const THREE = s.THREE;
@@ -13831,24 +14077,60 @@
 
         const worldGroup = new THREE.Group();
         s.worldGroup = worldGroup;
+        s.roomPlates = [];
 
-        // Collect real active team agents (excluding Dih, who has the featured desk)
-        const teamAgents = [];
-        visibleSectors.forEach((sec) => {
-          (groups.get(sec) || []).forEach((a) => {
-            if (a.id !== 'dih') teamAgents.push(a);
-          });
+        // Build list of rooms (excluding Direção if it only contains Dih, who sits in the Executive Suite)
+        const roomConfigs = [];
+        visibleSectors.forEach((secName) => {
+          const meta = getOfficeRoomMeta(secName);
+          const secAgents = (groups.get(secName) || []).filter((a) => a.id !== 'dih');
+          if (secName === 'Direção' && secAgents.length === 0 && !meta.isFromFirestore) return;
+          roomConfigs.push({ meta, agents: secAgents });
         });
 
-        const cols = Math.min(4, Math.max(2, Math.ceil(Math.sqrt(Math.max(1, teamAgents.length)))));
-        const teamRows = Math.ceil(teamAgents.length / cols);
-        const spacingX = 3.6;
-        const spacingZ = 3.3;
+        // Compute dynamic room dimensions
+        const roomBoxes = roomConfigs.map(({ meta, agents: rAgents }) => {
+          if (meta.type === 'sala_reuniao') {
+            return { meta, agents: rAgents, w: 5.4, d: 4.4, cols: 1, rows: 1 };
+          }
+          const count = Math.max(1, rAgents.length);
+          const cols = Math.min(3, Math.max(1, count));
+          const rows = Math.ceil(count / cols);
+          const w = Math.max(4.4, cols * 3.1 + 1.2);
+          const d = Math.max(4.0, rows * 3.1 + 1.2);
+          return { meta, agents: rAgents, w, d, cols, rows };
+        });
 
-        const floorW = Math.max(11.5, cols * spacingX + 3.6);
-        const floorD = Math.max(8.5, 4.4 + teamRows * spacingZ + 2.4);
+        // Arrange rooms neatly in rows
+        const maxRowWidth = Math.max(11.5, Math.min(18.5, roomBoxes.reduce((sum, r) => Math.max(sum, r.w), 0) * 2.2));
+        const roomRows = [];
+        let curRow = [];
+        let curW = 0;
+        const gapX = 1.4;
+        const gapZ = 1.5;
 
-        // Floor diorama slab
+        roomBoxes.forEach((rb) => {
+          const nextW = curRow.length === 0 ? rb.w : curW + gapX + rb.w;
+          if (curRow.length > 0 && nextW > maxRowWidth) {
+            roomRows.push({ items: curRow, width: curW, depth: Math.max(...curRow.map((x) => x.d)) });
+            curRow = [rb];
+            curW = rb.w;
+          } else {
+            curRow.push(rb);
+            curW = nextW;
+          }
+        });
+        if (curRow.length > 0) {
+          roomRows.push({ items: curRow, width: curW, depth: Math.max(...curRow.map((x) => x.d)) });
+        }
+
+        const totalRoomsW = roomRows.reduce((m, r) => Math.max(m, r.width), 0);
+        const totalRoomsD = roomRows.reduce((sum, r, i) => sum + r.depth + (i > 0 ? gapZ : 0), 0);
+
+        const floorW = Math.max(11.8, totalRoomsW + 3.0);
+        const floorD = Math.max(8.8, 4.5 + totalRoomsD + (roomRows.length > 0 ? 1.8 : 0));
+
+        // Base diorama floor slab
         const floorTex = createFloorGridTexture(THREE);
         floorTex.repeat.set(Math.max(2, Math.round(floorW / 4)), Math.max(2, Math.round(floorD / 4)));
         const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.85, metalness: 0.08 });
@@ -13857,20 +14139,19 @@
         floor.receiveShadow = true;
         worldGroup.add(floor);
 
-        // Low back architectural diorama walls
+        // Low outer architectural walls
         const wallColor = theme.base === 'light' ? 0xd2d8e6 : 0x202331;
         const wallMat = new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.82 });
         const trimMat = new THREE.MeshStandardMaterial({
-          color: new THREE.Color(theme.accent || '#7c5cff'),
-          emissive: new THREE.Color(theme.accent || '#7c5cff'),
-          emissiveIntensity: 0.35,
+          color: new THREE.Color(theme.accent || '#C5A059'),
+          emissive: new THREE.Color(theme.accent || '#C5A059'),
+          emissiveIntensity: 0.3,
           roughness: 0.35
         });
 
         const backWall = new THREE.Mesh(new THREE.BoxGeometry(floorW, 1.5, 0.22), wallMat);
         backWall.position.set(0, 0.75, -floorD / 2 + 0.11);
-        backWall.receiveShadow = true;
-        backWall.castShadow = true;
+        backWall.receiveShadow = true; backWall.castShadow = true;
         worldGroup.add(backWall);
 
         const backTrim = new THREE.Mesh(new THREE.BoxGeometry(floorW, 0.08, 0.25), trimMat);
@@ -13879,26 +14160,29 @@
 
         const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.5, floorD), wallMat);
         sideWall.position.set(-floorW / 2 + 0.11, 0.75, 0);
-        sideWall.receiveShadow = true;
-        sideWall.castShadow = true;
+        sideWall.receiveShadow = true; sideWall.castShadow = true;
         worldGroup.add(sideWall);
 
         const sideTrim = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.08, floorD), trimMat);
         sideTrim.position.set(-floorW / 2 + 0.11, 1.52, 0);
         worldGroup.add(sideTrim);
 
-        // Decorative potted plants in corners
+        // Decorative plants in outer corners
         addPottedPlant3d(THREE, worldGroup, -floorW / 2 + 0.9, -floorD / 2 + 0.9);
         addPottedPlant3d(THREE, worldGroup, floorW / 2 - 0.9, -floorD / 2 + 0.9);
         addPottedPlant3d(THREE, worldGroup, -floorW / 2 + 0.9, floorD / 2 - 0.9);
 
-        // Featured Executive Zone: Você & Dih (Diretor)
+        // Featured Executive Suite: Você & Dih (Diretor)
         const execZ = -floorD / 2 + 2.55;
+        s.roomPlates.push(
+          addRoomPlate(el.office3dLabels, 'Direção • Mesa Executiva', theme.accent || '#C5A059', '👑', { x: 0, y: 2.35, z: execZ - 1.55 }, THREE)
+        );
+
         const youStation = buildStation3d(THREE, {
           x: -2.2,
           z: execZ,
           label: 'Você',
-          colorHex: theme.accent || '#7c5cff',
+          colorHex: theme.accent || '#C5A059',
           agentId: 'dih',
           featured: true,
           working: false,
@@ -13913,7 +14197,7 @@
             x: 2.2,
             z: execZ,
             label: 'Dih (Diretor)',
-            colorHex: dihAgent.color || theme.accent || '#7c5cff',
+            colorHex: dihAgent.color || theme.accent || '#C5A059',
             agentId: 'dih',
             featured: true,
             working: isAgentWorking(dihAgent),
@@ -13923,35 +14207,151 @@
           s.stations.push(dihStation);
         }
 
-        // Dynamic Team Bays arranged in a clean grid
-        const startZ = execZ + 3.45;
-        teamAgents.forEach((agent, idx) => {
-          const r = Math.floor(idx / cols);
-          const c = idx % cols;
-          const itemsInRow = Math.min(cols, teamAgents.length - r * cols);
-          const rowWidth = (itemsInRow - 1) * spacingX;
-          const sx = -rowWidth / 2 + c * spacingX;
-          const sz = startZ + r * spacingZ;
-          const working = isAgentWorking(agent);
-          const paused = !working && agent.status === 'paused';
+        // Dynamic Rooms / Bays from Firestore departments collection
+        let cursorZ = execZ + 2.65;
+        roomRows.forEach((rowObj) => {
+          const rowCenterZ = cursorZ + rowObj.depth / 2;
+          let cursorX = -rowObj.width / 2;
 
-          const st = buildStation3d(THREE, {
-            x: sx,
-            z: sz,
-            label: agent.fullName || agent.name || agent.id,
-            colorHex: agent.color || theme.accent || '#7c5cff',
-            agentId: agent.id,
-            featured: false,
-            working,
-            paused
+          rowObj.items.forEach((rb) => {
+            const roomCenterX = cursorX + rb.w / 2;
+            const roomColorHex = rb.meta.colorHex || theme.accent || '#C5A059';
+            const roomColor = new THREE.Color(roomColorHex);
+
+            // Differentiated room floor pad
+            const roomFloorMat = new THREE.MeshStandardMaterial({
+              color: roomColor,
+              transparent: true,
+              opacity: rb.meta.type === 'sala_reuniao' ? 0.16 : 0.1,
+              roughness: 0.9
+            });
+            const roomFloor = new THREE.Mesh(new THREE.BoxGeometry(rb.w, 0.05, rb.d), roomFloorMat);
+            roomFloor.position.set(roomCenterX, 0.025, rowCenterZ);
+            roomFloor.receiveShadow = true;
+            worldGroup.add(roomFloor);
+
+            // Low room partition walls tinted with colorHex
+            const partMat = new THREE.MeshStandardMaterial({
+              color: theme.base === 'light' ? 0xcfd6e6 : 0x222533,
+              roughness: 0.78
+            });
+            const partTrimMat = new THREE.MeshStandardMaterial({
+              color: roomColor,
+              emissive: roomColor,
+              emissiveIntensity: 0.42,
+              roughness: 0.35
+            });
+
+            // Back divider
+            const pBack = new THREE.Mesh(new THREE.BoxGeometry(rb.w, 0.85, 0.1), partMat);
+            pBack.position.set(roomCenterX, 0.425, rowCenterZ - rb.d / 2 + 0.05);
+            pBack.castShadow = true; pBack.receiveShadow = true;
+            worldGroup.add(pBack);
+
+            const pBackTrim = new THREE.Mesh(new THREE.BoxGeometry(rb.w, 0.06, 0.12), partTrimMat);
+            pBackTrim.position.set(roomCenterX, 0.87, rowCenterZ - rb.d / 2 + 0.05);
+            worldGroup.add(pBackTrim);
+
+            // Left divider
+            const pLeft = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.65, rb.d), partMat);
+            pLeft.position.set(roomCenterX - rb.w / 2 + 0.05, 0.325, rowCenterZ);
+            pLeft.castShadow = true; pLeft.receiveShadow = true;
+            worldGroup.add(pLeft);
+
+            // Room Nameplate Sign
+            const icon = rb.meta.type === 'sala_reuniao' ? '🤝' : (rb.meta.type === 'sala_exclusiva' ? '🏢' : '👥');
+            const plateText = rb.meta.type === 'sala_reuniao'
+              ? rb.meta.name
+              : `${rb.meta.name} (${rb.agents.length})`;
+            s.roomPlates.push(
+              addRoomPlate(el.office3dLabels, plateText, roomColorHex, icon, {
+                x: roomCenterX,
+                y: 1.55,
+                z: rowCenterZ - rb.d / 2 + 0.08
+              }, THREE)
+            );
+
+            // Room Contents
+            if (rb.meta.type === 'sala_reuniao') {
+              const conf = buildConferenceTable3d(THREE, roomColorHex, 'dih');
+              conf.group.position.set(roomCenterX, 0.05, rowCenterZ + 0.15);
+              worldGroup.add(conf.group);
+              const fakeStation = {
+                group: conf.group,
+                hitTargets: conf.hitTargets,
+                agentId: 'dih',
+                labelEl: null,
+                screenMat: null,
+                ringMat: null,
+                ringMesh: null,
+                accentColor: roomColor,
+                working: false,
+                paused: false,
+                hovered: false,
+                labelAnchor: new THREE.Vector3(0, 1.5, 0)
+              };
+              conf.hitTargets.forEach((m) => { m.userData.stationRef = fakeStation; });
+              s.stations.push(fakeStation);
+            } else if (rb.agents.length === 0) {
+              const emptyDesk = buildEmptyExecutiveDesk3d(THREE, roomColorHex, `${rb.meta.name} • Vaga disponível`);
+              emptyDesk.group.position.set(roomCenterX, 0.05, rowCenterZ + 0.2);
+              worldGroup.add(emptyDesk.group);
+              const fakeStation = {
+                group: emptyDesk.group,
+                hitTargets: emptyDesk.hitTargets,
+                agentId: 'dih',
+                labelEl: emptyDesk.labelEl,
+                screenMat: emptyDesk.screenMat,
+                ringMat: null,
+                ringMesh: null,
+                accentColor: emptyDesk.accentColor,
+                working: false,
+                paused: true,
+                hovered: false,
+                labelAnchor: new THREE.Vector3(0, 1.7, 0.1)
+              };
+              emptyDesk.hitTargets.forEach((m) => { m.userData.stationRef = fakeStation; });
+              s.stations.push(fakeStation);
+            } else {
+              const cellX = 3.0;
+              const cellZ = 3.0;
+              rb.agents.forEach((agent, idx) => {
+                const ar = Math.floor(idx / rb.cols);
+                const ac = idx % rb.cols;
+                const inRow = Math.min(rb.cols, rb.agents.length - ar * rb.cols);
+                const innerW = (inRow - 1) * cellX;
+                const innerRows = Math.ceil(rb.agents.length / rb.cols);
+                const innerD = (innerRows - 1) * cellZ;
+                const sx = roomCenterX - innerW / 2 + ac * cellX;
+                const sz = rowCenterZ + 0.22 - innerD / 2 + ar * cellZ;
+                const working = isAgentWorking(agent);
+                const paused = !working && agent.status === 'paused';
+
+                const st = buildStation3d(THREE, {
+                  x: sx,
+                  z: sz,
+                  label: agent.fullName || agent.name || agent.id,
+                  colorHex: agent.color || roomColorHex,
+                  agentId: agent.id,
+                  featured: false,
+                  working,
+                  paused
+                });
+                st.group.position.y = 0.05;
+                worldGroup.add(st.group);
+                s.stations.push(st);
+              });
+            }
+
+            cursorX += rb.w + gapX;
           });
-          worldGroup.add(st.group);
-          s.stations.push(st);
+
+          cursorZ += rowObj.depth + gapZ;
         });
 
-        // Adjust default camera framing to fit the room cleanly
+        // Adjust camera framing to fit all rooms cleanly
         const fitScale = Math.max(floorW, floorD) / 11.5;
-        s.defaultCamPos = { x: 11.5 * fitScale, y: 10.2 * fitScale, z: 12.6 * fitScale };
+        s.defaultCamPos = { x: 11.8 * fitScale, y: 10.6 * fitScale, z: 13.0 * fitScale };
         s.defaultTarget = { x: 0, y: 0.7, z: 0.2 };
 
         s.scene.add(worldGroup);
@@ -13972,36 +14372,54 @@
         const h = el.office3dWrap?.clientHeight || 1;
         const tmpVec = new s.THREE.Vector3();
 
+        // Project room nameplates
+        (s.roomPlates || []).forEach((rp) => {
+          tmpVec.copy(rp.worldPos);
+          tmpVec.project(s.camera);
+          if (tmpVec.z >= -1 && tmpVec.z <= 1) {
+            rp.el.style.display = 'inline-block';
+            rp.el.style.left = `${((tmpVec.x * 0.5 + 0.5) * w).toFixed(1)}px`;
+            rp.el.style.top = `${((-tmpVec.y * 0.5 + 0.5) * h).toFixed(1)}px`;
+          } else {
+            rp.el.style.display = 'none';
+          }
+        });
+
         s.stations.forEach((st) => {
           // Hover gentle lift
-          const targetY = st.hovered ? 0.14 : 0;
+          const baseY = st.labelEl ? 0.05 : 0.05;
+          const targetY = st.hovered ? baseY + 0.14 : baseY;
           st.group.position.y += (targetY - st.group.position.y) * 0.18;
 
           // Reactive monitor & floating status ring pulse when working
-          if (st.working) {
-            const pulse = 0.5 + 0.5 * Math.sin(now * 5.0);
-            st.screenMat.emissiveIntensity = 1.0 + pulse * 1.1;
-            st.ringMat.opacity = 0.45 + pulse * 0.5;
-            st.ringMesh.scale.setScalar(0.95 + pulse * 0.2);
-          } else {
-            st.screenMat.emissiveIntensity = st.hovered ? 0.85 : 0.42;
-            st.ringMat.opacity = st.hovered ? 0.55 : 0.18;
-            st.ringMesh.scale.setScalar(1.0);
+          if (st.screenMat && st.ringMat && st.ringMesh) {
+            if (st.working) {
+              const pulse = 0.5 + 0.5 * Math.sin(now * 5.0);
+              st.screenMat.emissiveIntensity = 1.0 + pulse * 1.1;
+              st.ringMat.opacity = 0.45 + pulse * 0.5;
+              st.ringMesh.scale.setScalar(0.95 + pulse * 0.2);
+            } else {
+              st.screenMat.emissiveIntensity = st.hovered ? 0.85 : 0.42;
+              st.ringMat.opacity = st.hovered ? 0.55 : 0.18;
+              st.ringMesh.scale.setScalar(1.0);
+            }
           }
 
           // Project 3D label anchor to 2D screen coordinates
-          tmpVec.copy(st.labelAnchor);
-          st.group.localToWorld(tmpVec);
-          tmpVec.project(s.camera);
-          const visible = tmpVec.z >= -1 && tmpVec.z <= 1;
-          if (visible) {
-            const sx = (tmpVec.x * 0.5 + 0.5) * w;
-            const sy = (-tmpVec.y * 0.5 + 0.5) * h;
-            st.labelEl.style.display = 'inline-flex';
-            st.labelEl.style.left = `${sx.toFixed(1)}px`;
-            st.labelEl.style.top = `${sy.toFixed(1)}px`;
-          } else {
-            st.labelEl.style.display = 'none';
+          if (st.labelEl) {
+            tmpVec.copy(st.labelAnchor);
+            st.group.localToWorld(tmpVec);
+            tmpVec.project(s.camera);
+            const visible = tmpVec.z >= -1 && tmpVec.z <= 1;
+            if (visible) {
+              const sx = (tmpVec.x * 0.5 + 0.5) * w;
+              const sy = (-tmpVec.y * 0.5 + 0.5) * h;
+              st.labelEl.style.display = 'inline-flex';
+              st.labelEl.style.left = `${sx.toFixed(1)}px`;
+              st.labelEl.style.top = `${sy.toFixed(1)}px`;
+            } else {
+              st.labelEl.style.display = 'none';
+            }
           }
         });
 
@@ -14015,7 +14433,9 @@
         setOffice3dLoading(false);
         if (!initOffice3dCore()) return;
 
-        const key = `${theme.base}|${officeSectorFilter}|` + allAgents.map((a) => `${a.id}:${a.name}:${a.fullName}:${a.color}:${a.status}:${isAgentWorking(a)}`).join(',');
+        const deptsKey = departments.map((d) => `${d.id}:${d.name}:${d.colorHex}:${d.type}`).join(',');
+        const agentsKey = allAgents.map((a) => `${a.id}:${a.name}:${a.fullName}:${a.department}:${a.color}:${a.status}:${isAgentWorking(a)}`).join(',');
+        const key = `${theme.base}|${officeSectorFilter}|${deptsKey}|${agentsKey}`;
         const shouldResetCam = !office3dState.lastBuildKey;
         if (key !== office3dState.lastBuildKey || !office3dState.worldGroup) {
           buildOffice3dWorld(allAgents, visibleSectors, groups);
@@ -14083,6 +14503,12 @@
 
         const list = getOfficeAgentsList();
         const groups = new Map();
+        // Seed all rooms/departments from Firestore so empty rooms & meeting rooms appear dynamically
+        (Array.isArray(departments) ? departments : []).forEach((d) => {
+          if (d && d.name && !groups.has(d.name)) {
+            groups.set(d.name, []);
+          }
+        });
         list.forEach((a) => {
           const sector = getAgentOfficeSector(a);
           if (!groups.has(sector)) groups.set(sector, []);
@@ -14147,6 +14573,7 @@
         }
 
         visibleSectors.forEach((sectorName) => {
+          const roomMeta = getOfficeRoomMeta(sectorName);
           const sectorAgents = groups.get(sectorName) || [];
           const section = document.createElement('div');
           section.className = 'office-sector-group';
@@ -14155,14 +14582,56 @@
           hdr.className = 'office-sector-header';
           const title = document.createElement('span');
           title.className = 'office-sector-title';
-          title.textContent = sectorName;
+          const rIcon = roomMeta.type === 'sala_reuniao' ? '🤝 ' : (roomMeta.type === 'sala_exclusiva' ? '🏢 ' : '');
+          title.textContent = `${rIcon}${sectorName}`;
           const cnt = document.createElement('span');
           cnt.className = 'office-sector-count';
-          cnt.textContent = sectorAgents.length === 1 ? '1 estação' : `${sectorAgents.length} estações`;
+          cnt.textContent = roomMeta.type === 'sala_reuniao'
+            ? 'Sala de Reunião'
+            : (sectorAgents.length === 1 ? '1 estação' : `${sectorAgents.length} estações`);
           hdr.append(title, cnt);
 
           const grid = document.createElement('div');
           grid.className = 'office-grid';
+
+          if (sectorAgents.length === 0) {
+            const emptyCard = document.createElement('button');
+            emptyCard.type = 'button';
+            emptyCard.className = 'office-card empty-room';
+            emptyCard.style.setProperty('--station-color', roomMeta.colorHex || theme.accent);
+
+            const top = document.createElement('div');
+            top.className = 'office-card-top';
+            const av = document.createElement('div');
+            av.className = 'office-card-avatar';
+            av.textContent = roomMeta.type === 'sala_reuniao' ? '🤝' : '🪑';
+            const meta = document.createElement('div');
+            meta.className = 'office-card-meta';
+            const nameEl = document.createElement('div');
+            nameEl.className = 'office-card-name';
+            nameEl.textContent = roomMeta.type === 'sala_reuniao' ? 'Mesa de reunião pronta' : 'Sala pronta para agentes';
+            const roleEl = document.createElement('div');
+            roleEl.className = 'office-card-role';
+            roleEl.textContent = roomMeta.description || (roomMeta.type === 'sala_reuniao'
+              ? 'Clique para iniciar reunião ou entrevista com o Dih'
+              : 'Peça ao Dih para criar ou mover um agente para cá');
+            meta.append(nameEl, roleEl);
+            top.append(av, meta);
+
+            const footer = document.createElement('div');
+            footer.className = 'office-card-footer';
+            const stEl = document.createElement('span');
+            stEl.className = 'office-status paused';
+            stEl.innerHTML = '<span class="status-dot"></span><span>Disponível</span>';
+            const cta = document.createElement('span');
+            cta.className = 'office-card-cta';
+            cta.textContent = 'Abrir Dih →';
+            footer.append(stEl, cta);
+
+            emptyCard.append(top, footer);
+            emptyCard.addEventListener('click', () => selectAgent('dih'));
+            grid.appendChild(emptyCard);
+          }
 
           sectorAgents.forEach((agent) => {
             const card = document.createElement('button');
