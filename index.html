@@ -7299,9 +7299,37 @@
         return callOpenAICompatible(params);
       }
 
+      function isSimpleDihMessage(text) {
+        const clean = String(text || '')
+          .trim()
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[?!.,;:]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (!clean) return false;
+        // Short greetings, thanks, acknowledgements
+        if (/^(oi|ola|eae|e ai|fala|salve|hey|hi|hello|bom dia|boa tarde|boa noite|tudo bem|td bem|blz|beleza|ok|okay|certo|obrigado|obrigada|valeu|vlw|tchau|ate mais|ate logo|teste|testando)( dih| pessoal| galera| ai)?$/.test(clean)) {
+          return true;
+        }
+        // Date and time questions
+        if (/(que horas|hora agora|hora atual|horario agora|horas sao|me diz a hora|qual e a hora|que dia e hoje|qual o dia|qual a data|data de hoje|dia de hoje|hoje e que dia|que ano estamos|qual o ano|que mes estamos|qual o mes)/.test(clean)) {
+          return true;
+        }
+        // Basic math expressions (e.g. "2+2", "quanto e 15 * 4", "10% de 200")
+        if (/^(quanto e |quanto da |calcula |calcule |resolve )?[\d\s+\-*/().,%]+(\s+de\s+[\d.,]+)?$/.test(clean) && /\d/.test(clean) && /[+\-*/%]/.test(clean)) {
+          return true;
+        }
+        return false;
+      }
+
       async function routeWithDih(userText, recentHistory, attachmentsMeta = []) {
         const specialists = getSidebarAgents();
         if (specialists.length === 0) return getAgent('dih');
+        if ((!attachmentsMeta || attachmentsMeta.length === 0) && isSimpleDihMessage(userText)) {
+          return getAgent('dih');
+        }
 
         const catalog = specialists
           .map((a) => `- "${a.id}": ${a.name} (${a.role})`)
@@ -7660,6 +7688,10 @@
       async function buildEnrichedSystemPrompt(targetAgent, { includeDihToolsGuide = true } = {}) {
         const base = (targetAgent && targetAgent.systemPrompt) || DEFAULT_AGENTS[0].systemPrompt;
         const blocks = [base];
+
+        // Current device date & time (prevents models from inventing stale dates)
+        const currentDateTime = new Date().toLocaleString('pt-BR', { dateStyle: 'full', timeStyle: 'short' });
+        blocks.push(`\n[Data e Hora Atual do Dispositivo]: ${currentDateTime}\nUse sempre esta data e hora reais como referência atual (nunca invente datas antigas).`);
 
         // 0. Agent identity (fullName, age, personality, role, department)
         if (targetAgent && targetAgent.id !== HOME_CHAT_ID) {
@@ -10432,8 +10464,9 @@
         renderChat();
 
         const hasSpecialists = getSidebarAgents().length > 0;
-        const isDihRouter = (isHomeChat || currentAgent.id === 'dih') && hasSpecialists;
-        showTyping(isDihRouter ? 'Dih escolhendo o melhor especialista...' : `${currentAgent.name} pensando...`);
+        const isSimpleMsg = !(msg.attachments && msg.attachments.length) && isSimpleDihMessage(newText);
+        const isDihRouter = (isHomeChat || currentAgent.id === 'dih') && hasSpecialists && !isSimpleMsg;
+        showTyping(isDihRouter ? 'Dih escolhendo o melhor especialista...' : `${(isHomeChat || isSimpleMsg) ? 'Dih' : currentAgent.name} pensando...`);
 
         try {
           let responder = currentAgent;
