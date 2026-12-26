@@ -16745,7 +16745,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           return;
         }
 
-        // 1. Google Gemini TTS (gemini-2.5-flash-preview-tts)
+        // 1. Google Gemini TTS (GA: gemini-3.8-flash-lite-tts / gemini-3.8-flash-tts + fallback)
         if (effectiveEngine === 'gemini') {
           const liveGeminiKey = (overrideConfig && settingsOpen && el.providerSelect?.value === 'gemini' && el.apiKeyInput?.value)
             ? el.apiKeyInput.value
@@ -16766,56 +16766,76 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               ? getGeminiVoiceForAgent(targetAgent, cfg)
               : ((cfg && cfg.geminiVoice) ? cfg.geminiVoice : 'Kore');
 
+            const ttsModels = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts', 'gemini-3.1-flash-tts-preview'];
             if (onStatus) onStatus(`Carregando áudio via Gemini TTS (${voiceName})...`, 'neutral');
 
             try {
-              const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(geminiKey)}`;
-              const res = await fetch(endpoint, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  contents: [{ parts: [{ text: cleaned }] }],
-                  generationConfig: {
-                    responseModalities: ['AUDIO'],
-                    speechConfig: {
-                      voiceConfig: {
-                        prebuiltVoiceConfig: { voiceName }
-                      }
+              const ttsPayload = {
+                contents: [{ parts: [{ text: cleaned }] }],
+                generationConfig: {
+                  responseModalities: ['AUDIO'],
+                  speechConfig: {
+                    voiceConfig: {
+                      prebuiltVoiceConfig: { voiceName }
                     }
                   }
-                }),
-                signal: abortController.signal
-              });
-
-              if (abortController.signal.aborted) return;
-
-              if (res.ok) {
-                const data = await res.json().catch(() => ({}));
-                const parts = data?.candidates?.[0]?.content?.parts || [];
-                const audioPart = parts.find((p) => p?.inlineData?.data);
-                if (audioPart && audioPart.inlineData.data) {
-                  const wavBlob = pcmBase64ToWavBlob(
-                    audioPart.inlineData.data,
-                    audioPart.inlineData.mimeType || 'audio/L16;rate=24000'
-                  );
-                  if (abortController.signal.aborted) return;
-                  currentTtsAbort = null;
-                  if (onStatus) onStatus(`Tocando via Gemini TTS (${voiceName})`, 'ok');
-                  await playAudioBlob(
-                    wavBlob,
-                    msgKey,
-                    () => fallbackToBrowser('erro ao reproduzir áudio WAV do Gemini'),
-                    onEnd,
-                    cfg?.volume
-                  );
-                  return;
                 }
-                fallbackReason = 'resposta sem áudio inlineData no Gemini TTS';
-                console.warn('[Dih Agents] Resposta TTS do Gemini sem áudio inlineData. Usando fallback pt-BR.');
-              } else {
-                fallbackReason = `HTTP ${res.status} em Gemini TTS`;
-                console.warn(`[Dih Agents] TTS Gemini indisponível (HTTP ${res.status}). Usando fallback pt-BR.`);
+              };
+
+              let lastTtsError = '';
+              for (let i = 0; i < ttsModels.length; i++) {
+                const ttsModel = ttsModels[i];
+                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(ttsModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+                const res = await fetch(endpoint, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(ttsPayload),
+                  signal: abortController.signal
+                });
+
+                if (abortController.signal.aborted) return;
+
+                if (res.ok) {
+                  const data = await res.json().catch(() => ({}));
+                  const parts = data?.candidates?.[0]?.content?.parts || [];
+                  const audioPart = parts.find((p) => p?.inlineData?.data);
+                  if (audioPart && audioPart.inlineData.data) {
+                    const mimeType = String(audioPart.inlineData.mimeType || 'audio/L16;rate=24000');
+                    let wavBlob;
+                    if (/audio\/(wav|x-wav|mpeg|mp3|ogg|mp4)/i.test(mimeType)) {
+                      // Gemini 3.8 TTS returns complete WAV with RIFF header — avoid double-wrapping
+                      const binary = atob(audioPart.inlineData.data);
+                      const bytes = new Uint8Array(binary.length);
+                      for (let b = 0; b < binary.length; b++) bytes[b] = binary.charCodeAt(b);
+                      wavBlob = new Blob([bytes], { type: mimeType.split(';')[0] || 'audio/wav' });
+                    } else {
+                      wavBlob = pcmBase64ToWavBlob(audioPart.inlineData.data, mimeType);
+                    }
+                    if (abortController.signal.aborted) return;
+                    currentTtsAbort = null;
+                    if (onStatus) onStatus(`Tocando via Gemini TTS — ${ttsModel} (${voiceName})`, 'ok');
+                    await playAudioBlob(
+                      wavBlob,
+                      msgKey,
+                      () => fallbackToBrowser('erro ao reproduzir áudio do Gemini'),
+                      onEnd,
+                      cfg?.volume
+                    );
+                    return;
+                  }
+                  lastTtsError = `resposta sem áudio inlineData em ${ttsModel}`;
+                  console.warn(`[Dih Agents] ${lastTtsError}`);
+                } else {
+                  const errBody = await res.json().catch(() => ({}));
+                  const errDetail = errBody?.error?.message ? ` (${errBody.error.message})` : '';
+                  lastTtsError = `HTTP ${res.status} em ${ttsModel}${errDetail}`;
+                  console.warn(`[Dih Agents] TTS Gemini falhou: ${lastTtsError}`);
+                  if (i + 1 < ttsModels.length) {
+                    continue;
+                  }
+                }
               }
+              fallbackReason = lastTtsError || 'nenhum modelo Gemini TTS respondeu com áudio';
             } catch (err) {
               if (abortController.signal.aborted) return;
               fallbackReason = `erro de rede no Gemini TTS (${err?.message || 'falha'})`;
