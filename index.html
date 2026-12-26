@@ -3839,10 +3839,13 @@
               <span class="helper-text" style="display:block; margin-top:8px;">Escolha uma voz específica do Gemini para cada agente ou mantenha "Usar voz padrão".</span>
             </div>
 
-            <div class="settings-section" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary btn-sm" id="testVoiceBtn" style="padding:9px 14px;">▶ Testar voz</button>
-              <button type="button" class="btn btn-sm" id="stopTestVoiceBtn" style="padding:9px 12px;">⏹ Parar</button>
-              <span class="helper-text">Lê uma frase de exemplo usando a configuração selecionada acima.</span>
+            <div class="settings-section">
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" id="testVoiceBtn" style="padding:9px 14px;">▶ Testar voz</button>
+                <button type="button" class="btn btn-sm" id="stopTestVoiceBtn" style="padding:9px 12px;">⏹ Parar</button>
+                <span class="helper-text">Usa os valores atuais da tela, mesmo antes de salvar.</span>
+              </div>
+              <div id="voiceTestStatus" class="helper-text" role="status" aria-live="polite" style="display:none; margin-top:10px; padding:8px 10px; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--surface-2); font-size:12.5px; line-height:1.4;"></div>
             </div>
           </div>
 
@@ -4597,6 +4600,7 @@
         voiceAgentOverridesList: document.getElementById('voiceAgentOverridesList'),
         testVoiceBtn: document.getElementById('testVoiceBtn'),
         stopTestVoiceBtn: document.getElementById('stopTestVoiceBtn'),
+        voiceTestStatus: document.getElementById('voiceTestStatus'),
         currentVersionDisplay: document.getElementById('currentVersionDisplay'),
         buildDateDisplay: document.getElementById('buildDateDisplay'),
         updateStatusPill: document.getElementById('updateStatusPill'),
@@ -10270,6 +10274,27 @@
         });
       }
 
+      function setVoiceTestStatus(message, tone = 'neutral') {
+        if (!el.voiceTestStatus) return;
+        if (!message) {
+          el.voiceTestStatus.style.display = 'none';
+          el.voiceTestStatus.textContent = '';
+          return;
+        }
+        el.voiceTestStatus.style.display = 'block';
+        el.voiceTestStatus.textContent = message;
+        if (tone === 'ok') {
+          el.voiceTestStatus.style.color = 'var(--success)';
+          el.voiceTestStatus.style.borderColor = 'var(--success)';
+        } else if (tone === 'warn') {
+          el.voiceTestStatus.style.color = '#f59e0b';
+          el.voiceTestStatus.style.borderColor = 'rgba(245, 158, 11, 0.45)';
+        } else {
+          el.voiceTestStatus.style.color = 'var(--text-dim)';
+          el.voiceTestStatus.style.borderColor = 'var(--border)';
+        }
+      }
+
       function syncVoiceControls() {
         if (el.voiceEngineSelect) el.voiceEngineSelect.value = voiceConfig.engine || 'auto';
         if (el.voiceGeminiSelect) el.voiceGeminiSelect.value = GEMINI_VOICE_OPTIONS.includes(voiceConfig.geminiVoice) ? voiceConfig.geminiVoice : 'Kore';
@@ -10282,6 +10307,7 @@
         }
         populateBrowserVoices(voiceConfig.browserVoiceName || '');
         renderVoiceAgentOverrides();
+        setVoiceTestStatus('');
       }
 
       function readVoiceConfigFromForm() {
@@ -10320,12 +10346,23 @@
       if (el.testVoiceBtn) {
         el.testVoiceBtn.addEventListener('click', () => {
           const previewCfg = readVoiceConfigFromForm();
-          speakText('Olá, Diego! Esta é a minha voz atual no Dih Agents.', '__voice_test__', null, getAgent('dih'), previewCfg);
+          // Pass null targetAgent so the Gemini dropdown voice is always tested directly
+          speakText(
+            'Olá, Diego! Esta é a minha voz atual no Dih Agents.',
+            '__voice_test__',
+            null,
+            null,
+            previewCfg,
+            (statusMsg, tone) => setVoiceTestStatus(statusMsg, tone)
+          );
         });
       }
 
       if (el.stopTestVoiceBtn) {
-        el.stopTestVoiceBtn.addEventListener('click', () => stopSpeaking());
+        el.stopTestVoiceBtn.addEventListener('click', () => {
+          stopSpeaking();
+          setVoiceTestStatus('Reprodução interrompida.', 'neutral');
+        });
       }
 
       if (window.speechSynthesis && 'onvoiceschanged' in window.speechSynthesis) {
@@ -10339,8 +10376,10 @@
       function selectPtBrVoice(cfg = voiceConfig) {
         const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
         if (!voices.length) return null;
-        if (cfg && cfg.browserVoiceName) {
-          const exact = voices.find((v) => v.name === cfg.browserVoiceName);
+        const desired = cfg && cfg.browserVoiceName ? String(cfg.browserVoiceName).trim() : '';
+        if (desired) {
+          const exact = voices.find((v) => v.name === desired)
+            || voices.find((v) => String(v.name || '').trim().toLowerCase() === desired.toLowerCase());
           if (exact) return exact;
         }
         const ptBr = voices.filter((v) => /pt[-_]BR/i.test(v.lang));
@@ -10383,9 +10422,10 @@
         updateSpeakButtons();
       }
 
-      function speakWithBrowserSynthesis(cleaned, msgKey = null, onEnd = null, cfg = voiceConfig) {
+      function speakWithBrowserSynthesis(cleaned, msgKey = null, onEnd = null, cfg = voiceConfig, onStatus = null, fallbackReason = '') {
         if (!window.speechSynthesis) {
           showToast('Leitura em voz alta não suportada neste navegador.');
+          if (onStatus) onStatus('Navegador não suporta speechSynthesis.', 'warn');
           speakingMessageId = null;
           updateSpeakButtons();
           if (onEnd) onEnd();
@@ -10401,6 +10441,15 @@
         }
         utter.rate = 1.03;
 
+        const voiceLabel = voice ? `${voice.name} (${voice.lang})` : 'voz padrão do sistema';
+        if (onStatus) {
+          if (fallbackReason) {
+            onStatus(`Fallback Navegador — ${voiceLabel} (motivo: ${fallbackReason})`, 'warn');
+          } else {
+            onStatus(`Tocando via Navegador (${voiceLabel})`, 'ok');
+          }
+        }
+
         speakingMessageId = msgKey;
         updateSpeakButtons();
 
@@ -10409,7 +10458,8 @@
           updateSpeakButtons();
           if (onEnd) onEnd();
         };
-        utter.onerror = () => {
+        utter.onerror = (ev) => {
+          if (onStatus) onStatus(`Erro ao reproduzir no navegador (${ev?.error || 'desconhecido'}).`, 'warn');
           speakingMessageId = null;
           updateSpeakButtons();
           if (onEnd) onEnd();
@@ -10510,7 +10560,7 @@
         await audio.play();
       }
 
-      async function speakText(rawText, msgKey = null, onEnd = null, targetAgent = null, overrideConfig = null) {
+      async function speakText(rawText, msgKey = null, onEnd = null, targetAgent = null, overrideConfig = null, onStatus = null) {
         stopSpeaking();
         const cleaned = cleanTextForSpeech(rawText);
         if (!cleaned) {
@@ -10519,89 +10569,134 @@
         }
 
         const cfg = overrideConfig || voiceConfig;
-        const fallbackToBrowser = () => speakWithBrowserSynthesis(cleaned, msgKey, onEnd, cfg);
+        let fallbackReason = '';
+        const fallbackToBrowser = (reason = fallbackReason) =>
+          speakWithBrowserSynthesis(cleaned, msgKey, onEnd, cfg, onStatus, reason);
+
+        const settingsOpen = document.getElementById('settingsModal')?.classList.contains('open');
+        const effectiveActiveProvider = (overrideConfig && settingsOpen && el.providerSelect?.value)
+          ? el.providerSelect.value
+          : activeProvider;
+
         const engine = cfg?.engine || 'auto';
         const effectiveEngine = engine === 'auto'
-          ? (activeProvider === 'gemini' ? 'gemini' : (activeProvider === 'custom' ? 'local' : 'browser'))
+          ? (effectiveActiveProvider === 'gemini' ? 'gemini' : (effectiveActiveProvider === 'custom' ? 'local' : 'browser'))
           : engine;
 
         if (effectiveEngine === 'browser') {
-          fallbackToBrowser();
+          fallbackToBrowser('');
           return;
         }
 
         // 1. Google Gemini TTS (gemini-2.5-flash-preview-tts)
-        const geminiKey = (activeProvider === 'gemini' ? apiKey : (providersConfig.gemini?.apiKey || '')).trim();
-        if (effectiveEngine === 'gemini' && geminiKey) {
-          const abortController = new AbortController();
-          currentTtsAbort = abortController;
-          speakingMessageId = msgKey;
-          updateSpeakButtons();
+        if (effectiveEngine === 'gemini') {
+          const liveGeminiKey = (overrideConfig && settingsOpen && el.providerSelect?.value === 'gemini' && el.apiKeyInput?.value)
+            ? el.apiKeyInput.value
+            : '';
+          const geminiKey = (liveGeminiKey || (activeProvider === 'gemini' ? apiKey : (providersConfig.gemini?.apiKey || ''))).trim();
 
-          try {
-            const voiceName = getGeminiVoiceForAgent(targetAgent || getAgent(currentAgentId), cfg);
-            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(geminiKey)}`;
-            const res = await fetch(endpoint, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                contents: [{ parts: [{ text: cleaned }] }],
-                generationConfig: {
-                  responseModalities: ['AUDIO'],
-                  speechConfig: {
-                    voiceConfig: {
-                      prebuiltVoiceConfig: { voiceName }
+          if (!geminiKey) {
+            fallbackReason = 'chave da API Gemini não configurada';
+            console.warn('[Dih Agents] TTS Gemini: chave da API não configurada. Usando fallback pt-BR.');
+          } else {
+            const abortController = new AbortController();
+            currentTtsAbort = abortController;
+            speakingMessageId = msgKey;
+            updateSpeakButtons();
+
+            // When targetAgent is null (e.g. "Testar voz"), always use the Gemini dropdown voice directly
+            const voiceName = targetAgent
+              ? getGeminiVoiceForAgent(targetAgent, cfg)
+              : ((cfg && cfg.geminiVoice) ? cfg.geminiVoice : 'Kore');
+
+            if (onStatus) onStatus(`Carregando áudio via Gemini TTS (${voiceName})...`, 'neutral');
+
+            try {
+              const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(geminiKey)}`;
+              const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [{ parts: [{ text: cleaned }] }],
+                  generationConfig: {
+                    responseModalities: ['AUDIO'],
+                    speechConfig: {
+                      voiceConfig: {
+                        prebuiltVoiceConfig: { voiceName }
+                      }
                     }
                   }
+                }),
+                signal: abortController.signal
+              });
+
+              if (abortController.signal.aborted) return;
+
+              if (res.ok) {
+                const data = await res.json().catch(() => ({}));
+                const parts = data?.candidates?.[0]?.content?.parts || [];
+                const audioPart = parts.find((p) => p?.inlineData?.data);
+                if (audioPart && audioPart.inlineData.data) {
+                  const wavBlob = pcmBase64ToWavBlob(
+                    audioPart.inlineData.data,
+                    audioPart.inlineData.mimeType || 'audio/L16;rate=24000'
+                  );
+                  if (abortController.signal.aborted) return;
+                  currentTtsAbort = null;
+                  if (onStatus) onStatus(`Tocando via Gemini TTS (${voiceName})`, 'ok');
+                  await playAudioBlob(
+                    wavBlob,
+                    msgKey,
+                    () => fallbackToBrowser('erro ao reproduzir áudio WAV do Gemini'),
+                    onEnd
+                  );
+                  return;
                 }
-              }),
-              signal: abortController.signal
-            });
-
-            if (abortController.signal.aborted) return;
-
-            if (res.ok) {
-              const data = await res.json().catch(() => ({}));
-              const parts = data?.candidates?.[0]?.content?.parts || [];
-              const audioPart = parts.find((p) => p?.inlineData?.data);
-              if (audioPart && audioPart.inlineData.data) {
-                const wavBlob = pcmBase64ToWavBlob(
-                  audioPart.inlineData.data,
-                  audioPart.inlineData.mimeType || 'audio/L16;rate=24000'
-                );
-                if (abortController.signal.aborted) return;
-                currentTtsAbort = null;
-                await playAudioBlob(wavBlob, msgKey, fallbackToBrowser, onEnd);
-                return;
+                fallbackReason = 'resposta sem áudio inlineData no Gemini TTS';
+                console.warn('[Dih Agents] Resposta TTS do Gemini sem áudio inlineData. Usando fallback pt-BR.');
+              } else {
+                fallbackReason = `HTTP ${res.status} em Gemini TTS`;
+                console.warn(`[Dih Agents] TTS Gemini indisponível (HTTP ${res.status}). Usando fallback pt-BR.`);
               }
-              console.warn('[Dih Agents] Resposta TTS do Gemini sem áudio inlineData. Usando fallback pt-BR.');
-            } else {
-              console.warn(`[Dih Agents] TTS Gemini indisponível (HTTP ${res.status}). Usando fallback pt-BR.`);
+            } catch (err) {
+              if (abortController.signal.aborted) return;
+              fallbackReason = `erro de rede no Gemini TTS (${err?.message || 'falha'})`;
+              console.warn('[Dih Agents] Falha no TTS Gemini, usando fallback pt-BR:', err?.message || err);
+            } finally {
+              if (currentTtsAbort === abortController) currentTtsAbort = null;
             }
-          } catch (err) {
-            if (abortController.signal.aborted) return;
-            console.warn('[Dih Agents] Falha no TTS Gemini, usando fallback pt-BR:', err?.message || err);
-          } finally {
-            if (currentTtsAbort === abortController) currentTtsAbort = null;
           }
         }
 
         // 2. Local provider (LM Studio / OpenAI-compatible local): try /audio/speech (Phonon)
         if (effectiveEngine === 'local') {
-          const localCfgBase = activeProvider === 'custom'
+          const liveLocalBase = (overrideConfig && settingsOpen && el.providerSelect?.value === 'custom' && el.baseUrlInput?.value)
+            ? el.baseUrlInput.value
+            : '';
+          const localCfgBase = liveLocalBase || (activeProvider === 'custom'
             ? (baseUrl || providersConfig.custom?.baseUrl || PROVIDER_META.custom.baseUrl)
-            : (providersConfig.custom?.baseUrl || PROVIDER_META.custom.baseUrl);
+            : (providersConfig.custom?.baseUrl || PROVIDER_META.custom.baseUrl));
           const apiBase = cleanBaseUrl(localCfgBase || '');
-          const localKey = (activeProvider === 'custom' ? apiKey : (providersConfig.custom?.apiKey || '')).trim();
+          const liveLocalKey = (overrideConfig && settingsOpen && el.providerSelect?.value === 'custom' && el.apiKeyInput?.value)
+            ? el.apiKeyInput.value
+            : '';
+          const localKey = (liveLocalKey || (activeProvider === 'custom' ? apiKey : (providersConfig.custom?.apiKey || ''))).trim();
           const localVoice = String(cfg?.localVoice || 'Harper').trim() || 'Harper';
           const localSpeedRaw = Number(cfg?.localSpeed);
           const localSpeed = Number.isFinite(localSpeedRaw) ? Math.min(2.0, Math.max(0.5, localSpeedRaw)) : 1.0;
 
-          if (apiBase) {
+          if (!apiBase) {
+            fallbackReason = 'URL base do LM Studio / Local não configurada';
+          } else {
             const abortController = new AbortController();
             currentTtsAbort = abortController;
             speakingMessageId = msgKey;
             updateSpeakButtons();
+
+            const speechPath = (() => {
+              try { return new URL(`${apiBase}/audio/speech`).pathname; } catch { return '/v1/audio/speech'; }
+            })();
+            if (onStatus) onStatus(`Carregando áudio via LM Studio Phonon (${localVoice})...`, 'neutral');
 
             try {
               const headers = { 'Content-Type': 'application/json' };
@@ -10628,14 +10723,23 @@
                 if (abortController.signal.aborted) return;
                 if (blob && blob.size > 0) {
                   currentTtsAbort = null;
-                  await playAudioBlob(blob, msgKey, fallbackToBrowser, onEnd);
+                  if (onStatus) onStatus(`Tocando via LM Studio Phonon (${localVoice})`, 'ok');
+                  await playAudioBlob(
+                    blob,
+                    msgKey,
+                    () => fallbackToBrowser(`erro ao reproduzir áudio de ${speechPath}`),
+                    onEnd
+                  );
                   return;
                 }
+                fallbackReason = `resposta vazia em ${speechPath}`;
               } else {
+                fallbackReason = `${res.status} em ${speechPath}`;
                 console.warn(`[Dih Agents] TTS local indisponível (${res.status}). Usando fallback pt-BR.`);
               }
             } catch (err) {
               if (abortController.signal.aborted) return;
+              fallbackReason = `servidor local offline ou CORS em ${speechPath}`;
               console.warn('[Dih Agents] Falha no TTS local, usando fallback pt-BR:', err?.message || err);
             } finally {
               if (currentTtsAbort === abortController) currentTtsAbort = null;
@@ -10644,7 +10748,7 @@
         }
 
         // 3. Fallback: native browser speechSynthesis in pt-BR
-        fallbackToBrowser();
+        fallbackToBrowser(fallbackReason);
       }
 
       function setVoiceUIState(mode, statusText, captionText = null) {
