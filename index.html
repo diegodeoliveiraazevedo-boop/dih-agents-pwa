@@ -3730,6 +3730,25 @@
         font-size: 18px;
       }
     }
+    .sidebar-pending-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #f59e0b;
+      margin-left: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .sidebar-pending-pill .pending-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #f59e0b;
+      animation: officePulse 1.1s ease-in-out infinite;
+    }
   </style>
 </head>
 <body>
@@ -4778,9 +4797,39 @@
       let editingMessageIndex = null;
       let forwardingMessage = null;
       let forwardTargetId = HOME_CHAT_ID;
-      let isSending = false;
-      let activeAbortController = null;
-      let wasAbortedByUser = false;
+      // Per-agent concurrent request tracking: Map<agentId, { controller, label, abortedByUser }>
+      const pendingRequests = new Map();
+      function isAgentPending(agentId) {
+        if (!agentId) return false;
+        if (pendingRequests.has(agentId)) return true;
+        if (agentId === 'dih' && pendingRequests.has(HOME_CHAT_ID)) return true;
+        return false;
+      }
+      function getPendingForActiveAgent() {
+        return pendingRequests.get(activeAgentId) || null;
+      }
+      function isCurrentAgentPending() {
+        return Boolean(getPendingForActiveAgent());
+      }
+      function setPendingLabel(reqKey, label) {
+        const entry = pendingRequests.get(reqKey);
+        if (entry) entry.label = label;
+        if (activeAgentId === reqKey) {
+          if (document.getElementById('typingIndicator')) {
+            updateTypingLabel(label);
+          } else {
+            showTyping(label);
+          }
+        }
+      }
+      function syncTypingForActiveAgent() {
+        const entry = getPendingForActiveAgent();
+        if (entry) {
+          showTyping(entry.label || 'Pensando...');
+        } else {
+          removeTyping();
+        }
+      }
       const SEND_ICON_SVG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>';
       const STOP_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>';
       let selectedColor = COLOR_PRESETS[0];
@@ -6428,6 +6477,16 @@
             pBadge.textContent = 'Pausado';
             name.appendChild(pBadge);
           }
+          if (isAgentPending(agent.id)) {
+            const pend = document.createElement('span');
+            pend.className = 'sidebar-pending-pill';
+            const pdot = document.createElement('span');
+            pdot.className = 'pending-dot';
+            const ptxt = document.createElement('span');
+            ptxt.textContent = 'pensando...';
+            pend.append(pdot, ptxt);
+            name.appendChild(pend);
+          }
           const role = document.createElement('span');
           role.className = 'sidebar-agent-role';
           role.textContent = agent.role || agent.department || 'Agente personalizado';
@@ -6942,7 +7001,6 @@
       }
 
       function selectAgent(id) {
-        if (isSending) return;
         editingMessageIndex = null;
 
         // Preserve current conversation before switching or starting a new one
@@ -6964,6 +7022,7 @@
         renderHeader();
         renderAgentsBar();
         renderChat();
+        syncTypingForActiveAgent();
         updateSendButton();
         el.messageInput.focus();
       }
@@ -6974,8 +7033,9 @@
       }
 
       function updateSendButton() {
+        const currentPending = isCurrentAgentPending();
         const hasContent = Boolean(el.messageInput.value.trim()) || pendingAttachments.length > 0;
-        if (isSending) {
+        if (currentPending) {
           el.sendBtn.disabled = false;
           el.sendBtn.classList.add('stop-mode');
           el.sendBtn.innerHTML = STOP_ICON_SVG;
@@ -6988,19 +7048,22 @@
           el.sendBtn.setAttribute('aria-label', 'Enviar mensagem');
           el.sendBtn.disabled = !hasContent;
         }
-        el.attachBtn.disabled = isSending;
+        el.attachBtn.disabled = currentPending;
         el.messageInput.disabled = false;
       }
 
       function stopActiveGeneration() {
-        wasAbortedByUser = true;
-        if (activeAbortController) {
-          try { activeAbortController.abort(); } catch {}
-          activeAbortController = null;
+        const entry = pendingRequests.get(activeAgentId);
+        if (entry) {
+          entry.abortedByUser = true;
+          if (entry.controller) {
+            try { entry.controller.abort(); } catch {}
+          }
+          pendingRequests.delete(activeAgentId);
         }
         stopSpeaking();
         removeTyping();
-        isSending = false;
+        renderAgentsBar();
         updateSendButton();
         el.messageInput.focus();
         showToast('Geração interrompida');
@@ -8795,7 +8858,8 @@
       async function sendMessage() {
         const text = el.messageInput.value.trim();
         const attachmentsToSend = [...pendingAttachments];
-        if ((!text && attachmentsToSend.length === 0) || isSending) return;
+        const requestKey = activeAgentId;
+        if ((!text && attachmentsToSend.length === 0) || pendingRequests.has(requestKey)) return;
 
         if (!isProviderConfigured()) {
           showToast('Configure seu provedor de IA e chave de API primeiro.');
@@ -8803,16 +8867,21 @@
           return;
         }
 
-        const isHomeChat = activeAgentId === HOME_CHAT_ID;
-        const currentAgent = isHomeChat ? getAgent('dih') : getAgent(activeAgentId);
-        const history = getHistory(activeAgentId);
+        const isHomeChat = requestKey === HOME_CHAT_ID;
+        const currentAgent = isHomeChat ? getAgent('dih') : getAgent(requestKey);
+        const targetAgentId = isHomeChat ? 'dih' : currentAgent.id;
+        const history = getHistory(requestKey);
 
         stopSpeaking();
         const controller = new AbortController();
-        activeAbortController = controller;
-        wasAbortedByUser = false;
+        const isDirector = isHomeChat || isHRorDirectorAgent(currentAgent);
+        const pendingEntry = {
+          controller,
+          label: isDirector ? 'Dih pensando...' : `${currentAgent.name} pensando...`,
+          abortedByUser: false
+        };
+        pendingRequests.set(requestKey, pendingEntry);
 
-        isSending = true;
         el.messageInput.value = '';
         autoResize();
         clearPendingAttachments();
@@ -8825,7 +8894,7 @@
             for (let i = 0; i < attachmentsToSend.length; i++) {
               const att = attachmentsToSend[i];
               if (!att.rawFile) continue;
-              showTyping(`Enviando "${att.name}" ao Google Drive (${i + 1}/${attachmentsToSend.length})...`);
+              setPendingLabel(requestKey, `Enviando "${att.name}" ao Google Drive (${i + 1}/${attachmentsToSend.length})...`);
               try {
                 const uploaded = await uploadFileToDrive(att.rawFile, att.mimeType);
                 att.driveFileId = uploaded.driveFileId;
@@ -8836,7 +8905,7 @@
                 showToast(`Falha ao salvar "${att.name}" no Drive: ${err.message || 'erro'}`);
               }
             }
-            removeTyping();
+            if (activeAgentId === requestKey) removeTyping();
           } else if (!driveTokenWarned) {
             driveTokenWarned = true;
             showToast(driveAccessToken
@@ -8869,12 +8938,20 @@
           userMsg.attachments = attachmentsMeta;
         }
         history.push(userMsg);
-        if (!isHomeChat) saveHistories(currentAgent.id);
+        if (!isHomeChat) saveHistories(targetAgentId);
         renderAgentsBar();
-        renderChat();
+        if (activeAgentId === requestKey) renderChat();
 
-        const isDirector = isHomeChat || isHRorDirectorAgent(currentAgent);
-        showTyping(isDirector ? 'Dih pensando...' : `${currentAgent.name} pensando...`);
+        setPendingLabel(requestKey, isDirector ? 'Dih pensando...' : `${currentAgent.name} pensando...`);
+
+        const appendReplyToTargetHistory = (msgObj) => {
+          if (isHomeChat && activeAgentId !== HOME_CHAT_ID) {
+            if (!Array.isArray(histories[targetAgentId])) histories[targetAgentId] = [];
+            histories[targetAgentId].push(msgObj);
+          } else {
+            history.push(msgObj);
+          }
+        };
 
         try {
           const responder = currentAgent;
@@ -8886,7 +8963,7 @@
           let groundingSources = [];
           const useWeb = webSearchEnabled && activeProvider === 'gemini';
           if (useWeb) {
-            updateTypingLabel('🌐 Pesquisando na internet...');
+            setPendingLabel(requestKey, '🌐 Pesquisando na internet...');
           }
 
           const enrichedPrompt = await buildEnrichedSystemPrompt(responder, { includeDihToolsGuide: isDirector });
@@ -8916,9 +8993,13 @@
           if (groundingSources.length > 0) {
             assistantMsg.sources = groundingSources;
           }
-          history.push(assistantMsg);
+          appendReplyToTargetHistory(assistantMsg);
 
-          if (voiceModeActive) {
+          if (activeAgentId !== requestKey) {
+            showToast(`Resposta de ${responder.name} recebida`);
+          }
+
+          if (voiceModeActive && activeAgentId === requestKey) {
             setVoiceUIState('speaking', 'Falando resposta...', assistantMsg.text.slice(0, 180));
             speakText(assistantMsg.text, String(assistantMsg.ts), () => {
               if (voiceModeActive) {
@@ -8927,16 +9008,16 @@
             }, responder);
           }
         } catch (err) {
-          const isAbort = wasAbortedByUser || err?.name === 'AbortError' || controller.signal.aborted;
+          const isAbort = pendingEntry.abortedByUser || err?.name === 'AbortError' || controller.signal.aborted;
           if (isAbort) {
-            history.push({
+            appendReplyToTargetHistory({
               role: 'assistant',
               text: '*(Resposta interrompida)*',
               ts: Date.now(),
               agentName: currentAgent.name
             });
           } else {
-            history.push({
+            appendReplyToTargetHistory({
               role: 'assistant',
               text: `Erro: ${err.message}`,
               ts: Date.now(),
@@ -8945,21 +9026,21 @@
             });
           }
         } finally {
-          if (activeAbortController === controller) {
-            activeAbortController = null;
+          if (pendingRequests.get(requestKey) === pendingEntry) {
+            pendingRequests.delete(requestKey);
           }
-          wasAbortedByUser = false;
-          removeTyping();
-          if (isHomeChat) {
+          if (isHomeChat && activeAgentId === HOME_CHAT_ID) {
             archiveFreshChatIfNeeded();
           } else {
-            saveHistories(currentAgent.id);
+            saveHistories(targetAgentId);
           }
-          isSending = false;
           renderAgentsBar();
-          renderChat();
-          updateSendButton();
-          el.messageInput.focus();
+          if (activeAgentId === requestKey) {
+            renderChat();
+            syncTypingForActiveAgent();
+            updateSendButton();
+            el.messageInput.focus();
+          }
         }
       }
 
@@ -9077,7 +9158,7 @@
       // Event Listeners
       el.composerForm.addEventListener('submit', (e) => {
         e.preventDefault();
-        if (isSending) {
+        if (isCurrentAgentPending()) {
           stopActiveGeneration();
         } else {
           sendMessage();
@@ -9085,7 +9166,7 @@
       });
 
       el.attachBtn.addEventListener('click', () => {
-        if (!isSending) el.fileInput.click();
+        if (!isCurrentAgentPending()) el.fileInput.click();
       });
 
       el.fileInput.addEventListener('change', (e) => {
@@ -11388,8 +11469,8 @@
 
       // === Message Management Actions (Edit/Resend, Delete, Forward) ===
       function deleteMessageAtIndex(idx) {
-        if (isSending) {
-          showToast('Aguarde a resposta atual terminar.');
+        if (isCurrentAgentPending()) {
+          showToast('Aguarde a resposta atual deste agente terminar.');
           return;
         }
         const history = getHistory(activeAgentId);
@@ -11408,8 +11489,9 @@
       }
 
       async function saveAndResendMessage(idx, newText) {
-        if (isSending) {
-          showToast('Aguarde a resposta atual terminar.');
+        const requestKey = activeAgentId;
+        if (pendingRequests.has(requestKey)) {
+          showToast('Aguarde a resposta atual deste agente terminar.');
           return;
         }
         if (!isProviderConfigured()) {
@@ -11418,9 +11500,10 @@
           return;
         }
 
-        const isHomeChat = activeAgentId === HOME_CHAT_ID;
-        const currentAgent = isHomeChat ? getAgent('dih') : getAgent(activeAgentId);
-        const history = getHistory(activeAgentId);
+        const isHomeChat = requestKey === HOME_CHAT_ID;
+        const currentAgent = isHomeChat ? getAgent('dih') : getAgent(requestKey);
+        const targetAgentId = isHomeChat ? 'dih' : currentAgent.id;
+        const history = getHistory(requestKey);
         const msg = history[idx];
         if (!msg) return;
 
@@ -11428,22 +11511,39 @@
         msg.text = newText;
         msg.edited = true;
         history.splice(idx + 1);
-        if (!isHomeChat) saveHistories(currentAgent.id);
+        if (!isHomeChat) saveHistories(targetAgentId);
 
         stopSpeaking();
         const controller = new AbortController();
-        activeAbortController = controller;
-        wasAbortedByUser = false;
-
-        isSending = true;
-        updateSendButton();
-        renderAgentsBar();
-        renderChat();
-
         const hasSpecialists = getSidebarAgents().length > 0;
         const isSimpleMsg = !(msg.attachments && msg.attachments.length) && isSimpleDihMessage(newText);
         const isDihRouter = (isHomeChat || currentAgent.id === 'dih') && hasSpecialists && !isSimpleMsg;
-        showTyping(isDihRouter ? 'Dih escolhendo o melhor especialista...' : `${(isHomeChat || isSimpleMsg) ? 'Dih' : currentAgent.name} pensando...`);
+        const initialLabel = isDihRouter
+          ? 'Dih escolhendo o melhor especialista...'
+          : `${(isHomeChat || isSimpleMsg) ? 'Dih' : currentAgent.name} pensando...`;
+
+        const pendingEntry = {
+          controller,
+          label: initialLabel,
+          abortedByUser: false
+        };
+        pendingRequests.set(requestKey, pendingEntry);
+
+        updateSendButton();
+        renderAgentsBar();
+        if (activeAgentId === requestKey) {
+          renderChat();
+          syncTypingForActiveAgent();
+        }
+
+        const appendReplyToTargetHistory = (msgObj) => {
+          if (isHomeChat && activeAgentId !== HOME_CHAT_ID) {
+            if (!Array.isArray(histories[targetAgentId])) histories[targetAgentId] = [];
+            histories[targetAgentId].push(msgObj);
+          } else {
+            history.push(msgObj);
+          }
+        };
 
         try {
           let responder = currentAgent;
@@ -11457,14 +11557,14 @@
               routedFrom = 'Dih';
               routedToId = responder.id;
               routedToName = responder.name;
-              updateTypingLabel(`Dih → ${responder.name} respondendo...`);
+              setPendingLabel(requestKey, `Dih → ${responder.name} respondendo...`);
             }
           }
 
           const contents = buildContentsFromHistory(history, null);
           let groundingSources = [];
           const useWeb = webSearchEnabled && activeProvider === 'gemini';
-          if (useWeb) updateTypingLabel('🌐 Pesquisando na internet...');
+          if (useWeb) setPendingLabel(requestKey, '🌐 Pesquisando na internet...');
 
           const enrichedResendPrompt = await buildEnrichedSystemPrompt(responder, { includeDihToolsGuide: true });
           const rawReply = await callAI({
@@ -11491,18 +11591,22 @@
             routedToName
           };
           if (groundingSources.length > 0) assistantMsg.sources = groundingSources;
-          history.push(assistantMsg);
+          appendReplyToTargetHistory(assistantMsg);
+
+          if (activeAgentId !== requestKey) {
+            showToast(`Resposta de ${responder.name} recebida`);
+          }
         } catch (err) {
-          const isAbort = wasAbortedByUser || err?.name === 'AbortError' || controller.signal.aborted;
+          const isAbort = pendingEntry.abortedByUser || err?.name === 'AbortError' || controller.signal.aborted;
           if (isAbort) {
-            history.push({
+            appendReplyToTargetHistory({
               role: 'assistant',
               text: '*(Resposta interrompida)*',
               ts: Date.now(),
               agentName: currentAgent.name
             });
           } else {
-            history.push({
+            appendReplyToTargetHistory({
               role: 'assistant',
               text: `Erro: ${err.message}`,
               ts: Date.now(),
@@ -11511,16 +11615,18 @@
             });
           }
         } finally {
-          if (activeAbortController === controller) {
-            activeAbortController = null;
+          if (pendingRequests.get(requestKey) === pendingEntry) {
+            pendingRequests.delete(requestKey);
           }
-          wasAbortedByUser = false;
-          removeTyping();
-          if (!isHomeChat) saveHistories(currentAgent.id);
-          isSending = false;
+          if (!isHomeChat || activeAgentId !== HOME_CHAT_ID) {
+            saveHistories(targetAgentId);
+          }
           renderAgentsBar();
-          renderChat();
-          updateSendButton();
+          if (activeAgentId === requestKey) {
+            renderChat();
+            syncTypingForActiveAgent();
+            updateSendButton();
+          }
         }
       }
 
@@ -12103,11 +12209,7 @@
       function isAgentWorking(agent) {
         if (!agent) return false;
         if (agent.status === 'trabalhando') return true;
-        if (isSending) {
-          if (activeAgentId === agent.id) return true;
-          if (activeAgentId === HOME_CHAT_ID && agent.id === 'dih') return true;
-        }
-        return false;
+        return isAgentPending(agent.id);
       }
 
       function getOfficeAgentsList() {
