@@ -7298,11 +7298,15 @@
 
         const routerPrompt = [
           'Você é o roteador do Dih (Diretor Geral).',
-          'Escolha APENAS UM especialista da lista abaixo que melhor atende à mensagem atual do usuário.',
-          'Responda exclusivamente em JSON válido no formato: {"agentId":"ID_ESCOLHIDO"}',
+          'Escolha o melhor id da lista abaixo para atender à mensagem atual do usuário.',
+          'Se a pergunta for muito simples ou geral (como hora, data, saudação, agradecimento ou conversa básica), escolha "dih" diretamente.',
+          'Responda APENAS com o id exato em uma única palavra, sem explicação, sem JSON, sem pontuação e sem raciocínio.',
           '',
-          'Especialistas disponíveis:',
-          catalog
+          'Opções disponíveis:',
+          `- "dih": Dih (Diretor Geral — perguntas simples/gerais, hora, data, saudações e uso geral)`,
+          catalog,
+          '',
+          '/no_think'
         ].join('\n');
 
         const userPrompt = contextSnippet
@@ -7313,24 +7317,39 @@
           const raw = await callAI({
             systemPrompt: routerPrompt,
             contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-            temperature: 0.1,
-            jsonMode: true
+            temperature: 0,
+            jsonMode: false
           });
 
-          const cleaned = raw.replace(/```json|```/gi, '').trim();
-          let chosenId = '';
-          try {
-            const parsed = JSON.parse(cleaned);
-            chosenId = String(parsed.agentId || parsed.id || '').trim().toLowerCase();
-          } catch {
-            const match = specialists.find((s) => cleaned.toLowerCase().includes(s.id.toLowerCase()));
-            chosenId = match ? match.id : '';
+          const cleaned = String(raw || '')
+            .replace(/<think>[\s\S]*?<\/think>/gi, '')
+            .replace(/```[a-z]*|```/gi, '')
+            .trim()
+            .replace(/^["'`]+|["'`.,:;!?]+$/g, '')
+            .toLowerCase();
+
+          let chosenId = cleaned.split(/\s+/)[0] || '';
+          if (cleaned.startsWith('{')) {
+            try {
+              const parsed = JSON.parse(cleaned);
+              chosenId = String(parsed.agentId || parsed.id || '').trim().toLowerCase();
+            } catch {}
           }
 
-          const found = specialists.find((s) => s.id.toLowerCase() === chosenId);
-          return found || specialists.find((s) => s.id === 'pesquisa') || specialists[0];
+          if (chosenId === 'dih') {
+            return getAgent('dih');
+          }
+
+          let found = specialists.find((s) => s.id.toLowerCase() === chosenId);
+          if (!found) {
+            found = specialists.find((s) => cleaned.includes(s.id.toLowerCase()));
+          }
+          if (!found && /\bdih\b/.test(cleaned)) {
+            return getAgent('dih');
+          }
+          return found || getAgent('dih');
         } catch {
-          return specialists.find((s) => s.id === 'pesquisa') || specialists[0];
+          return getAgent('dih');
         }
       }
 
