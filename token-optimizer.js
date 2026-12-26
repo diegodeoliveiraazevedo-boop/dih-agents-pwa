@@ -3,9 +3,12 @@
  * Compatível com: Gemini API, OpenAI/Groq/OpenRouter e IA Local (Ollama / LM Studio)
  */
 (function (global) {
+  const TRUNCATION_NOTICE = '\n\n[...conteúdo intermediário truncado para economia de tokens...]\n\n';
+
   class TokenOptimizer {
     constructor(options = {}) {
-      this.maxHistory = options.maxHistory ?? 12; // Últimas N mensagens mantidas
+      this.maxHistory = options.maxHistory ?? 12;   // Últimas N mensagens mantidas
+      this.maxChars = options.maxChars ?? 12000;    // Orçamento aproximado de caracteres (~3.000 tokens)
       this.cacheTTL = options.cacheTTL ?? 1000 * 60 * 30; // 30 minutos
       this.cachePrefix = 'opt_cache_v1_';
       this.maxCacheItems = options.maxCacheItems ?? 50;
@@ -21,16 +24,36 @@
     }
 
     /**
-     * Remove ruído sem perder o sentido do prompt
+     * Conta caracteres aproximados de texto (sem inflar com Base64 bruto de mídia)
+     */
+    countTextChars(text) {
+      if (!text) return 0;
+      if (typeof text === 'string') return text.length;
+      return JSON.stringify(text).length;
+    }
+
+    /**
+     * Remove ruído leve sem perder o sentido nem alterar o conteúdo exibido na tela
      */
     minifyText(text) {
       if (typeof text !== 'string') return text;
       return text
         .replace(/\r\n/g, '\n')
         .replace(/[ \t]+/g, ' ')         // Colapsa espaços e tabs múltiplos
-        .replace(/\n{3,}/g, '\n\n')      // Máximo de 2 quebras de linha
+        .replace(/\n{3,}/g, '\n\n')      // Máximo de 2 quebras de linha seguidas
         .replace(/^\s+|\s+$/gm, '')      // Remove espaços no início/fim de cada linha
         .trim();
+    }
+
+    /**
+     * Truncamento inteligente preservando início e fim de textos/documentos grandes
+     */
+    smartTruncate(text, limit = this.maxChars) {
+      if (typeof text !== 'string' || text.length <= limit) return text;
+      const usable = Math.max(200, limit - TRUNCATION_NOTICE.length);
+      const headLen = Math.floor(usable * 0.6);
+      const tailLen = Math.max(80, usable - headLen);
+      return `${text.slice(0, headLen).trimEnd()}${TRUNCATION_NOTICE}${text.slice(text.length - tailLen).trimStart()}`;
     }
 
     /**
@@ -41,124 +64,310 @@
     }
 
     /**
-     * Otimiza conteúdo multimodal (texto ou array [{ type: 'text', text }, { type: 'image_url', ... }])
+     * Rótulo legível para mídia/arquivo antigo substituído por referência textual
      */
-    minifyOpenAIContent(content) {
-      if (typeof content === 'string') return this.minifyText(content);
-      if (Array.isArray(content)) {
-        return content.map((part) => {
-          if (part && part.type === 'text' && typeof part.text === 'string') {
-            return { ...part, text: this.minifyText(part.text) };
-          }
-          return part;
-        });
+    describeMediaPlaceholder(mimeType = '', fileName = '', isFileUri = false) {
+      const mime = String(mimeType || '').toLowerCase();
+      const name = String(fileName || '').trim();
+      const label = name || mimeType || (isFileUri ? 'mídia externa' : 'anexo');
+      if (isFileUri) {
+        if (/youtube\.com|youtu\.be/i.test(label)) return `[Vídeo do YouTube anterior: ${label}]`;
+        return `[Arquivo anterior: ${label}]`;
       }
+      if (mime.startsWith('image/')) return `[Imagem anterior: ${label}]`;
+      if (mime.startsWith('audio/')) return `[Áudio anterior: ${label}]`;
+      if (mime.startsWith('video/')) return `[Vídeo anterior: ${label}]`;
+      return `[Arquivo anterior: ${label}]`;
+    }
+
+    /**
+     * Otimiza conteúdo multimodal OpenAI/LM Studio
+     * ({ type: 'text', text } | { type: 'image_url', image_url })
+     */
+    minifyOpenAIContent(content, { stripMedia = false, truncateLimit = 0, onMediaStripped = null } = {}) {
+      if (typeof content === 'string') {
+        let cleaned = this.minifyText(content);
+        if (truncateLimit > 0 && cleaned.length > truncateLimit) {
+          cleaned = this.smartTruncate(cleaned, truncateLimit);
+        }
+        return cleaned;
+      }
+
+      if (Array.isArray(content)) {
+        const result = [];
+        content.forEach((part) => {
+          if (!part) return;
+          if (part.type === 'text' && typeof part.text === 'string') {
+            let cleaned = this.minifyText(part.text);
+            if (truncateLimit > 0 && cleaned.length > truncateLimit) {
+              cleaned = this.smartTruncate(cleaned, truncateLimit);
+            }
+            result.push({ ...part, text: cleaned });
+            return;
+          }
+          if (stripMedia && (part.type === 'image_url' || part.type === 'input_audio' || part.type === 'file')) {
+            const url = part.image_url?.url || part.file?.filename || '';
+            let mime = '';
+            if (typeof url === 'string' && url.startsWith('data:')) {
+              const m = url.match(/^data:([^;]+);/);
+              mime = m ? m[1] : 'image/*';
+            }
+            const label = part.file?.filename || (url && !url.startsWith('data:') ? url : mime || 'imagem');
+            if (typeof onMediaStripped === 'function') onMediaStripped();
+            result.push({
+              type: 'text',
+              text: this.describeMediaPlaceholder(mime || 'image/*', label, false)
+            });
+            return;
+          }
+          result.push(part);
+        });
+        // Se todas as partes viraram texto após limpeza de mídia antiga, compacta em string
+        if (stripMedia && result.length > 0 && result.every((p) => p && p.type === 'text')) {
+          return result.map((p) => p.text).filter(Boolean).join('\n');
+        }
+        return result;
+      }
+
       return content;
     }
 
     /**
-     * Otimiza o array de mensagens OpenAI/LM Studio ({ role, content })
-     * Preserva sempre mensagens 'system' e aplica janela deslizante nas demais.
+     * Calcula total de caracteres de uma mensagem OpenAI/LM Studio
      */
-    optimizeMessages(messages, systemPrompt = '') {
+    measureOpenAIMessageChars(msg) {
+      if (!msg) return 0;
+      const c = msg.content;
+      if (typeof c === 'string') return c.length;
+      if (Array.isArray(c)) {
+        return c.reduce((acc, p) => {
+          if (p && p.type === 'text' && typeof p.text === 'string') return acc + p.text.length;
+          return acc;
+        }, 0);
+      }
+      return this.countTextChars(c);
+    }
+
+    /**
+     * Otimiza o array de mensagens OpenAI / LM Studio ({ role, content })
+     * - Nunca altera mensagens 'system', 'tool' nem chamadas tool_calls.
+     * - Aplica janela maxHistory (12) + orçamento maxChars (12000).
+     * - Mantém mídia pesada apenas na mensagem atual/última com mídia.
+     * - Faz truncamento inteligente em textos grandes da mensagem atual.
+     */
+    optimizeMessages(messages, systemPrompt = '', provider = 'local/openai') {
       const list = Array.isArray(messages) ? messages : [];
-      const rawTotal =
-        this.estimateTokens(systemPrompt) +
-        list.reduce((acc, m) => acc + this.estimateTokens(m.content), 0);
-
-      const cleanSystem = this.minifyText(systemPrompt || '');
-
       const systemMsgs = [];
       const dialogMsgs = [];
+
       list.forEach((m) => {
-        if (m && m.role === 'system') {
-          systemMsgs.push({ ...m, content: this.minifyOpenAIContent(m.content) });
-        } else if (m) {
+        if (!m) return;
+        if (m.role === 'system') {
+          systemMsgs.push(m); // Nunca alterar systemInstruction
+        } else {
           dialogMsgs.push(m);
         }
       });
 
-      const trimmedDialog = dialogMsgs.slice(-this.maxHistory).map((m) => ({
-        ...m,
-        content: this.minifyOpenAIContent(m.content)
-      }));
+      const charsBefore =
+        dialogMsgs.reduce((acc, m) => acc + this.measureOpenAIMessageChars(m), 0);
 
-      const finalMessages = [...systemMsgs, ...trimmedDialog];
-      const optTotal =
-        this.estimateTokens(cleanSystem) +
-        finalMessages.reduce((acc, m) => acc + this.estimateTokens(m.content), 0);
+      // Identifica a última mensagem que contém mídia pesada
+      let lastMediaIdx = -1;
+      for (let i = dialogMsgs.length - 1; i >= 0; i--) {
+        const c = dialogMsgs[i]?.content;
+        if (Array.isArray(c) && c.some((p) => p && (p.type === 'image_url' || p.type === 'input_audio' || p.type === 'file'))) {
+          lastMediaIdx = i;
+          break;
+        }
+      }
 
-      const saved = Math.max(0, rawTotal - optTotal);
-      const savedPercent = rawTotal > 0 ? Math.round((saved / rawTotal) * 100) : 0;
+      let midiasAntigasRemovidas = 0;
+
+      // Janela deslizante maxHistory preservando mensagens com tool/tool_calls
+      const startIdx = Math.max(0, dialogMsgs.length - this.maxHistory);
+      const windowed = dialogMsgs.slice(startIdx).map((m, localIdx) => {
+        const globalIdx = startIdx + localIdx;
+        const isCurrent = globalIdx === dialogMsgs.length - 1;
+        const isToolMsg = m.role === 'tool' || (Array.isArray(m.tool_calls) && m.tool_calls.length > 0);
+        if (isToolMsg) return m; // Preservação obrigatória de tool_calls / tool
+
+        const shouldStripMedia = lastMediaIdx !== -1 && globalIdx < lastMediaIdx;
+        return {
+          ...m,
+          content: this.minifyOpenAIContent(m.content, {
+            stripMedia: shouldStripMedia,
+            truncateLimit: isCurrent ? this.maxChars : 0,
+            onMediaStripped: () => { midiasAntigasRemovidas++; }
+          })
+        };
+      });
+
+      // Aplica orçamento maxChars removendo mensagens mais antigas (sem tocar em tool/tool_calls nem na atual)
+      const calcDialogChars = (arr) => arr.reduce((acc, m) => acc + this.measureOpenAIMessageChars(m), 0);
+      while (windowed.length > 1 && calcDialogChars(windowed) > this.maxChars) {
+        const removableIdx = windowed.findIndex((m, idx) => {
+          if (idx === windowed.length - 1) return false; // Sempre mantém a mensagem atual
+          const isToolMsg = m.role === 'tool' || (Array.isArray(m.tool_calls) && m.tool_calls.length > 0);
+          return !isToolMsg;
+        });
+        if (removableIdx === -1) break;
+        windowed.splice(removableIdx, 1);
+      }
+
+      const finalMessages = [...systemMsgs, ...windowed];
+      const charsAfter = calcDialogChars(windowed);
+      const tokensBefore = this.estimateTokens(systemPrompt) + Math.ceil(charsBefore / 4);
+      const tokensAfter = this.estimateTokens(systemPrompt) + Math.ceil(charsAfter / 4);
+      const saved = Math.max(0, tokensBefore - tokensAfter);
+      const savedPercent = tokensBefore > 0 ? Math.round((saved / tokensBefore) * 100) : 0;
+
+      const metrics = {
+        provedor: provider,
+        mensagensOriginais: list.length,
+        mensagensEnviadas: finalMessages.length,
+        charsAntes: charsBefore,
+        charsDepois: charsAfter,
+        midiasAntigasRemovidas,
+        maxHistory: this.maxHistory,
+        maxChars: this.maxChars,
+        tokensBefore,
+        tokensAfter,
+        tokensSaved: saved,
+        savedPercent
+      };
 
       return {
-        systemPrompt: cleanSystem,
+        systemPrompt, // Preservação obrigatória do systemInstruction
         messages: finalMessages,
-        metrics: {
-          messagesBefore: list.length,
-          messagesAfter: finalMessages.length,
-          maxHistory: this.maxHistory,
-          tokensBefore: rawTotal,
-          tokensAfter: optTotal,
-          tokensSaved: saved,
-          savedPercent
-        }
+        metrics
       };
     }
 
     /**
-     * Otimiza contents no formato nativo do Google Gemini ({ role, parts })
-     * Preserva partes binárias/multimodais (inlineData, fileData, functionCall, functionResponse).
+     * Calcula total de caracteres de um turno Gemini ({ role, parts })
      */
-    optimizeGeminiContents(contents, systemPrompt = '') {
+    measureGeminiTurnChars(turn) {
+      if (!turn || !Array.isArray(turn.parts)) return 0;
+      return turn.parts.reduce((acc, p) => {
+        if (p && typeof p.text === 'string') return acc + p.text.length;
+        return acc;
+      }, 0);
+    }
+
+    /**
+     * Verifica se um turno Gemini contém functionCall ou functionResponse
+     */
+    isGeminiFunctionTurn(turn) {
+      if (!turn || !Array.isArray(turn.parts)) return false;
+      return turn.parts.some((p) => p && (p.functionCall || p.functionResponse));
+    }
+
+    /**
+     * Otimiza contents no formato nativo do Google Gemini ({ role, parts })
+     * - Nunca altera systemInstruction, functionCall ou functionResponse.
+     * - Aplica janela maxHistory (12) + orçamento maxChars (12000).
+     * - Mantém inlineData/fileData apenas na mensagem atual/última com mídia.
+     * - Substitui mídias antigas por texto curto com nome/tipo do arquivo.
+     * - Faz truncamento inteligente em documentos/textos grandes na mensagem atual.
+     */
+    optimizeGeminiContents(contents, systemPrompt = '', provider = 'gemini') {
       const list = Array.isArray(contents) ? contents : [];
-      const estimateParts = (parts) =>
-        (Array.isArray(parts) ? parts : []).reduce((acc, p) => {
-          if (p && typeof p.text === 'string') return acc + this.estimateTokens(p.text);
-          if (p && (p.functionCall || p.functionResponse)) return acc + this.estimateTokens(p);
-          return acc;
-        }, 0);
+      const charsBefore = list.reduce((acc, c) => acc + this.measureGeminiTurnChars(c), 0);
 
-      const rawTotal =
-        this.estimateTokens(systemPrompt) +
-        list.reduce((acc, c) => acc + estimateParts(c && c.parts), 0);
-
-      const cleanSystem = this.minifyText(systemPrompt || '');
-
-      const sliced = list.slice(-this.maxHistory).map((c) => ({
-        ...c,
-        parts: (Array.isArray(c && c.parts) ? c.parts : []).map((p) => {
-          if (p && typeof p.text === 'string') {
-            return { ...p, text: this.minifyText(p.text) || ' ' };
-          }
-          return p;
-        })
-      }));
-
-      // Garante que o primeiro turno seja 'user' (requisito da API do Gemini)
-      while (sliced.length > 0 && sliced[0].role !== 'user') {
-        sliced.shift();
+      // Identifica a última mensagem que contém mídia pesada (inlineData / fileData)
+      let lastMediaIdx = -1;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const parts = list[i]?.parts;
+        if (Array.isArray(parts) && parts.some((p) => p && (p.inlineData || p.fileData))) {
+          lastMediaIdx = i;
+          break;
+        }
       }
 
-      const optTotal =
-        this.estimateTokens(cleanSystem) +
-        sliced.reduce((acc, c) => acc + estimateParts(c && c.parts), 0);
+      let midiasAntigasRemovidas = 0;
+      const startIdx = Math.max(0, list.length - this.maxHistory);
 
-      const saved = Math.max(0, rawTotal - optTotal);
-      const savedPercent = rawTotal > 0 ? Math.round((saved / rawTotal) * 100) : 0;
+      const windowed = list.slice(startIdx).map((c, localIdx) => {
+        const globalIdx = startIdx + localIdx;
+        const isCurrent = globalIdx === list.length - 1;
+        const hasFn = this.isGeminiFunctionTurn(c);
+        const shouldStripMedia = lastMediaIdx !== -1 && globalIdx < lastMediaIdx;
+
+        const parts = (Array.isArray(c && c.parts) ? c.parts : []).map((p) => {
+          if (!p) return null;
+          // Preservação obrigatória de functionCall e functionResponse
+          if (p.functionCall || p.functionResponse) return p;
+
+          if (typeof p.text === 'string') {
+            let cleaned = hasFn ? p.text : this.minifyText(p.text);
+            if (isCurrent && !hasFn && cleaned.length > this.maxChars) {
+              cleaned = this.smartTruncate(cleaned, this.maxChars);
+            }
+            return { ...p, text: cleaned || ' ' };
+          }
+
+          if (p.inlineData && shouldStripMedia) {
+            midiasAntigasRemovidas++;
+            const mime = p.inlineData.mimeType || 'application/octet-stream';
+            const name = p.inlineData.fileName || p.inlineData.displayName || '';
+            return { text: this.describeMediaPlaceholder(mime, name, false) };
+          }
+
+          if (p.fileData && shouldStripMedia) {
+            midiasAntigasRemovidas++;
+            const uri = p.fileData.fileUri || '';
+            const mime = p.fileData.mimeType || '';
+            return { text: this.describeMediaPlaceholder(mime, uri, true) };
+          }
+
+          return p;
+        }).filter(Boolean);
+
+        return { ...c, parts };
+      });
+
+      // Orçamento maxChars: remove as mensagens mais antigas até caber (sem tocar em functionCall/functionResponse nem na atual)
+      const calcChars = (arr) => arr.reduce((acc, c) => acc + this.measureGeminiTurnChars(c), 0);
+      while (windowed.length > 1 && calcChars(windowed) > this.maxChars) {
+        const removableIdx = windowed.findIndex((c, idx) => {
+          if (idx === windowed.length - 1) return false; // Sempre preserva a mensagem atual
+          return !this.isGeminiFunctionTurn(c);
+        });
+        if (removableIdx === -1) break;
+        windowed.splice(removableIdx, 1);
+      }
+
+      // Garante que o primeiro turno seja 'user' (requisito da API do Gemini)
+      while (windowed.length > 1 && windowed[0].role !== 'user' && !this.isGeminiFunctionTurn(windowed[0])) {
+        windowed.shift();
+      }
+
+      const charsAfter = calcChars(windowed);
+      const tokensBefore = this.estimateTokens(systemPrompt) + Math.ceil(charsBefore / 4);
+      const tokensAfter = this.estimateTokens(systemPrompt) + Math.ceil(charsAfter / 4);
+      const saved = Math.max(0, tokensBefore - tokensAfter);
+      const savedPercent = tokensBefore > 0 ? Math.round((saved / tokensBefore) * 100) : 0;
+
+      const metrics = {
+        provedor: provider,
+        mensagensOriginais: list.length,
+        mensagensEnviadas: windowed.length,
+        charsAntes: charsBefore,
+        charsDepois: charsAfter,
+        midiasAntigasRemovidas,
+        maxHistory: this.maxHistory,
+        maxChars: this.maxChars,
+        tokensBefore,
+        tokensAfter,
+        tokensSaved: saved,
+        savedPercent
+      };
 
       return {
-        systemPrompt: cleanSystem,
-        contents: sliced,
-        metrics: {
-          messagesBefore: list.length,
-          messagesAfter: sliced.length,
-          maxHistory: this.maxHistory,
-          tokensBefore: rawTotal,
-          tokensAfter: optTotal,
-          tokensSaved: saved,
-          savedPercent
-        }
+        systemPrompt, // Preservação obrigatória do systemInstruction
+        contents: windowed,
+        metrics
       };
     }
 

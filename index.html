@@ -6455,8 +6455,9 @@
       };
       const HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
       const MAX_HISTORY_SENT = 12;
+      const MAX_CHARS_SENT = 12000;
       const tokenOptimizer = (typeof window !== 'undefined' && typeof window.TokenOptimizer === 'function')
-        ? new window.TokenOptimizer({ maxHistory: MAX_HISTORY_SENT })
+        ? new window.TokenOptimizer({ maxHistory: MAX_HISTORY_SENT, maxChars: MAX_CHARS_SENT })
         : null;
       const HOME_CHAT_ID = '__home__';
       const DEFAULT_AGENT_IDS = new Set(['dih', 'oliveiras', 'financas', 'setup', 'pesquisa']);
@@ -9668,10 +9669,17 @@
         let workingContents = contents.map((c) => ({ ...c, parts: [...(c.parts || [])] }));
         let effectiveSystemPrompt = systemPrompt;
         if (tokenOptimizer && typeof tokenOptimizer.optimizeGeminiContents === 'function') {
-          const opt = tokenOptimizer.optimizeGeminiContents(workingContents, systemPrompt);
+          const opt = tokenOptimizer.optimizeGeminiContents(workingContents, systemPrompt, 'gemini');
           workingContents = opt.contents;
           effectiveSystemPrompt = opt.systemPrompt;
-          console.log('[TokenOptimizer ativo]', 'Gemini', opt.metrics);
+          console.log('[TokenOptimizer ativo]', {
+            provedor: opt.metrics.provedor,
+            mensagensOriginais: opt.metrics.mensagensOriginais,
+            mensagensEnviadas: opt.metrics.mensagensEnviadas,
+            charsAntes: opt.metrics.charsAntes,
+            charsDepois: opt.metrics.charsDepois,
+            midiasAntigasRemovidas: opt.metrics.midiasAntigasRemovidas
+          });
         }
         const maxLoops = (enableTools && !jsonMode && !useWebSearch) ? 4 : 1;
 
@@ -9904,9 +9912,16 @@
 
         let messages = convertContentsToOpenAIMessages(systemPrompt, contents);
         if (tokenOptimizer && typeof tokenOptimizer.optimizeMessages === 'function') {
-          const opt = tokenOptimizer.optimizeMessages(messages, systemPrompt);
+          const opt = tokenOptimizer.optimizeMessages(messages, systemPrompt, 'local/openai');
           messages = opt.messages;
-          console.log('[TokenOptimizer ativo]', effectiveLabel, opt.metrics);
+          console.log('[TokenOptimizer ativo]', {
+            provedor: opt.metrics.provedor,
+            mensagensOriginais: opt.metrics.mensagensOriginais,
+            mensagensEnviadas: opt.metrics.mensagensEnviadas,
+            charsAntes: opt.metrics.charsAntes,
+            charsDepois: opt.metrics.charsDepois,
+            midiasAntigasRemovidas: opt.metrics.midiasAntigasRemovidas
+          });
         }
         const tools = enableTools ? toOpenAIToolsFormat() : null;
         const maxLoops = enableTools ? 4 : 1;
