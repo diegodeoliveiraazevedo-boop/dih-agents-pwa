@@ -6115,6 +6115,657 @@
         max-width: 100%;
       }
     }
+
+    /* 12. Settings Tab — Contexto / Tokens (Antigravity-inspired One UI Token Budget Monitor) */
+    .ctx-budget-item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ctx-budget-item + .ctx-budget-item {
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .ctx-budget-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .ctx-budget-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .ctx-budget-counter {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .ctx-progress-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--subtle-fill);
+      overflow: hidden;
+    }
+
+    :root[data-theme="fluid"] .ctx-progress-track {
+      background: rgba(36, 25, 20, 0.14);
+    }
+
+    .ctx-progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--success, #34d399);
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+
+    .ctx-breakdown-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 14px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+    }
+
+    @media (max-width: 480px) {
+      .ctx-breakdown-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .ctx-breakdown-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      min-width: 0;
+    }
+
+    .ctx-breakdown-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      color: var(--text-muted);
+    }
+
+    .ctx-breakdown-left span:last-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .ctx-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .ctx-breakdown-val {
+      font-weight: 600;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .ctx-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ctx-item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      min-width: 0;
+    }
+
+    .ctx-item-row:first-child {
+      padding-top: 0;
+    }
+
+    .ctx-item-row:last-child {
+      padding-bottom: 0;
+    }
+
+    .ctx-item-row + .ctx-item-row {
+      border-top: 1px solid var(--border);
+    }
+
+    .ctx-item-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .ctx-item-title-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .ctx-item-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+
+    .ctx-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--subtle-fill);
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+      flex-shrink: 0;
+    }
+
+    .ctx-badge.global {
+      background: rgba(124, 92, 255, 0.16);
+      color: var(--accent);
+    }
+
+    .ctx-badge.agente {
+      background: rgba(56, 189, 248, 0.16);
+      color: #38bdf8;
+    }
+
+    .ctx-badge.integracao {
+      background: rgba(52, 211, 153, 0.16);
+      color: var(--success, #34d399);
+    }
+
+    .ctx-item-desc {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ctx-item-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .ctx-item-tokens {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-dim);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* 13. Settings Tab — Voz (Antigravity-inspired One UI Voice & Dictation Panel) */
+    .voice-card {
+      background: var(--bg-surface);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 4px 16px;
+      display: flex;
+      flex-direction: column;
+      overflow: visible;
+    }
+
+    :root[data-theme="light"] .voice-card {
+      border-color: var(--border-strong);
+    }
+
+    :root[data-theme="fluid"] .voice-card {
+      background: rgba(255, 255, 255, 0.58);
+      backdrop-filter: blur(24px) saturate(155%);
+      -webkit-backdrop-filter: blur(24px) saturate(155%);
+      border: 1.5px solid rgba(255, 255, 255, 0.88);
+      border-radius: 22px;
+    }
+
+    .voice-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 0;
+      min-width: 0;
+      position: relative;
+    }
+
+    .voice-row + .voice-row {
+      border-top: 1px solid var(--border);
+    }
+
+    .voice-row-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      flex: 1 1 160px;
+    }
+
+    .voice-row-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .voice-row-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .voice-row-control {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .voice-current-label {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+      max-width: 150px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .voice-pill-btn {
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated, var(--surface));
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .voice-pill-btn:hover {
+      background: var(--bg-hover);
+      border-color: var(--accent, #2563eb);
+    }
+
+    .voice-mic-select {
+      min-width: 190px;
+      max-width: 240px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated, var(--surface));
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .voice-mic-select:focus {
+      border-color: var(--accent, #2563eb);
+    }
+
+    .voice-volume-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 190px;
+    }
+
+    .voice-volume-slider {
+      flex: 1 1 auto;
+      width: 140px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--subtle-fill);
+      accent-color: var(--accent-color, var(--accent, #2563eb));
+      cursor: pointer;
+    }
+
+    .voice-volume-pct {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      min-width: 38px;
+      text-align: right;
+    }
+
+    .voice-picker-popover {
+      display: none;
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: 290px;
+      max-width: min(88vw, 320px);
+      max-height: 280px;
+      overflow-y: auto;
+      background: #141620;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+      z-index: 65;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .voice-picker-popover.open {
+      display: flex;
+    }
+
+    .voice-picker-group-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: rgba(243, 244, 248, 0.55);
+      padding: 6px 8px 3px;
+    }
+
+    .voice-picker-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      padding: 7px 10px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: #f3f4f8;
+      font-size: 12.5px;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .voice-picker-item:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .voice-picker-item.active {
+      background: rgba(124, 92, 255, 0.24);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .voice-picker-item-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1 1 auto;
+    }
+
+    .voice-picker-item-meta {
+      font-size: 10.5px;
+      color: rgba(243, 244, 248, 0.6);
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 560px) {
+      .voice-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+
+      .voice-row-control {
+        justify-content: space-between;
+        width: 100%;
+      }
+
+      .voice-mic-select,
+      .voice-volume-wrap {
+        width: 100%;
+        max-width: 100%;
+      }
+
+      .voice-picker-popover {
+        left: 0;
+        right: auto;
+        width: 100%;
+        max-width: 100%;
+      }
+    }
+
+    /* 14. Settings Tab — Aparência (Antigravity-inspired One UI Appearance Panel) */
+    :root {
+      --app-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
+      --app-font-size: 15px;
+    }
+
+    html, body {
+      font-family: var(--app-font);
+      font-size: var(--app-font-size);
+    }
+
+    :root[data-contrast="strong"] {
+      --border: rgba(255, 255, 255, 0.22);
+      --border-strong: rgba(255, 255, 255, 0.36);
+    }
+
+    :root[data-theme="light"][data-contrast="strong"],
+    :root[data-theme="fluid"][data-contrast="strong"] {
+      --border: rgba(20, 22, 33, 0.26);
+      --border-strong: rgba(20, 22, 33, 0.42);
+    }
+
+    :root[data-seasonal="on"] .topbar::after {
+      content: "✨";
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 12px;
+      opacity: 0.55;
+      pointer-events: none;
+    }
+
+    .app-seg {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px;
+      border-radius: 12px;
+      background: var(--bg-elevated, var(--surface));
+      border: 1px solid var(--border-strong);
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .app-seg-btn {
+      padding: 6px 12px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .app-seg-btn:hover {
+      color: var(--text);
+    }
+
+    .app-seg-btn.active {
+      background: var(--accent-soft);
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
+    .app-select {
+      min-width: 170px;
+      max-width: 220px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated, var(--surface));
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .app-select:focus {
+      border-color: var(--accent);
+    }
+
+    .app-preset-control {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .app-reset-icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated, var(--surface));
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 15px;
+      flex-shrink: 0;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .app-reset-icon-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text);
+      border-color: var(--accent);
+    }
+
+    .app-hex-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px 4px 5px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated, var(--surface));
+      min-width: 132px;
+    }
+
+    .app-hex-pill input[type="color"] {
+      width: 26px;
+      height: 24px;
+      border: none;
+      border-radius: 7px;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .app-hex-pill input[type="text"] {
+      width: 74px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      font-weight: 600;
+      outline: none;
+      text-transform: uppercase;
+    }
+
+    .app-inline-details {
+      padding: 12px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .app-inline-details > summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      user-select: none;
+    }
+
+    .app-inline-details > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .app-inline-details > summary::after {
+      content: "›";
+      font-size: 16px;
+      transition: transform 0.15s ease;
+    }
+
+    .app-inline-details[open] > summary::after {
+      transform: rotate(90deg);
+    }
+
+    .app-code-preview {
+      margin-top: 10px;
+      border-radius: 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--border-strong);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      overflow-x: auto;
+    }
+
+    @media (max-width: 560px) {
+      .app-seg,
+      .app-select,
+      .app-preset-control {
+        width: 100%;
+        max-width: 100%;
+      }
+
+      .app-seg-btn {
+        flex: 1 1 0;
+      }
+
+      .app-preset-control .app-select {
+        flex: 1 1 auto;
+      }
+    }
   </style>
 </head>
 <body>
@@ -6435,9 +7086,10 @@
       <div class="settings-tabs" role="tablist" aria-label="Seções de configurações">
         <button type="button" class="settings-tab-btn active" role="tab" aria-selected="true" data-settings-tab="api">Modelos</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="usage">Uso</button>
-        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="theme">Aparência / Tema</button>
+        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="context">Contexto / Tokens</button>
+        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="theme">Aparência</button>
+        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="voice">Voz</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="sync">Sincronização &amp; Drive</button>
-        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="voice">Voz / TTS</button>
         <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="updates">Atualizações</button>
       </div>
 
@@ -6676,55 +7328,272 @@
             </div>
           </div>
 
-          <!-- Tab 2: Aparência / Tema -->
-          <div class="settings-tab-panel" id="settingsTab-theme" role="tabpanel">
-            <div class="settings-section">
-              <div class="settings-section-title">
-                <span>Aparência / Tema</span>
-                <button type="button" class="btn btn-sm" id="resetThemeBtn">Restaurar tema padrão</button>
-              </div>
-
-              <div class="theme-base-toggle" role="group" aria-label="Tema base">
-                <button type="button" class="theme-base-btn active" id="themeDarkBtn" data-theme-base="dark">🌙 Escuro</button>
-                <button type="button" class="theme-base-btn" id="themeLightBtn" data-theme-base="light">☀️ Claro</button>
-                <button type="button" class="theme-base-btn" id="themeFluidBtn" data-theme-base="fluid">✨ One UI Fluid AI</button>
-              </div>
-
-              <div class="hex-grid">
-                <div class="hex-field">
-                  <label for="accentHexInput">Destaque / acento</label>
-                  <div class="hex-control">
-                    <input type="color" id="accentColorPicker" value="#7c5cff" aria-label="Seletor de cor de destaque" />
-                    <input type="text" id="accentHexInput" value="#7c5cff" maxlength="7" placeholder="#7c5cff" spellcheck="false" autocomplete="off" />
-                  </div>
-                </div>
-
-                <div class="hex-field">
-                  <label for="bgHexInput">Fundo principal</label>
-                  <div class="hex-control">
-                    <input type="color" id="bgColorPicker" value="#0f1016" aria-label="Seletor de cor de fundo principal" />
-                    <input type="text" id="bgHexInput" value="#0f1016" maxlength="7" placeholder="#0f1016" spellcheck="false" autocomplete="off" />
-                  </div>
-                </div>
-
-                <div class="hex-field">
-                  <label for="surfaceHexInput">Cartões / bolhas / barra</label>
-                  <div class="hex-control">
-                    <input type="color" id="surfaceColorPicker" value="#161822" aria-label="Seletor de cor de superfície" />
-                    <input type="text" id="surfaceHexInput" value="#161822" maxlength="7" placeholder="#161822" spellcheck="false" autocomplete="off" />
-                  </div>
-                </div>
-
-                <div class="hex-field">
-                  <label for="textHexInput">Texto</label>
-                  <div class="hex-control">
-                    <input type="color" id="textColorPicker" value="#f3f4f8" aria-label="Seletor de cor do texto" />
-                    <input type="text" id="textHexInput" value="#f3f4f8" maxlength="7" placeholder="#f3f4f8" spellcheck="false" autocomplete="off" />
-                  </div>
-                </div>
-              </div>
-              <span class="helper-text" style="display:block; margin-top:8px;">As cores aplicam em tempo real e aceitam código HEX de 6 dígitos (<code>#RRGGBB</code>).</span>
+          <!-- Tab: Contexto / Tokens -->
+          <div class="settings-tab-panel" id="settingsTab-context" role="tabpanel">
+            <div class="models-header">
+              <h3 class="models-title">Contexto / Tokens</h3>
+              <p class="models-subtitle">Acompanhe o uso estimado de tokens das instruções, ferramentas e integrações antes de enviar cada mensagem.</p>
             </div>
+
+            <div class="usage-group">
+              <div class="usage-group-label">Orçamento de Prompt Fixo</div>
+              <div class="usage-card">
+                <div class="ctx-budget-item">
+                  <div class="ctx-budget-head">
+                    <span class="ctx-budget-label">Instruções / Regras dos Agentes</span>
+                    <span class="ctx-budget-counter" id="ctxInstructionsCounter">0 / 20.000 tokens (0%)</span>
+                  </div>
+                  <div class="ctx-progress-track">
+                    <div class="ctx-progress-fill" id="ctxInstructionsBar"></div>
+                  </div>
+                </div>
+
+                <div class="ctx-budget-item">
+                  <div class="ctx-budget-head">
+                    <span class="ctx-budget-label">Ferramentas / Integrações / Memória</span>
+                    <span class="ctx-budget-counter" id="ctxToolsCounter">0 / 20.000 tokens (0%)</span>
+                  </div>
+                  <div class="ctx-progress-track">
+                    <div class="ctx-progress-fill" id="ctxToolsBar"></div>
+                  </div>
+                </div>
+
+                <div class="ctx-breakdown-grid" id="ctxBreakdownGrid">
+                  <div class="ctx-breakdown-row">
+                    <span class="ctx-breakdown-left"><span class="ctx-dot" style="background:#7c5cff;"></span><span>Regras / Prompts</span></span>
+                    <span class="ctx-breakdown-val" id="ctxBreakRules">0 tok (0%)</span>
+                  </div>
+                  <div class="ctx-breakdown-row">
+                    <span class="ctx-breakdown-left"><span class="ctx-dot" style="background:#38bdf8;"></span><span>Agentes ativos</span></span>
+                    <span class="ctx-breakdown-val" id="ctxBreakAgents">0 tok (0%)</span>
+                  </div>
+                  <div class="ctx-breakdown-row">
+                    <span class="ctx-breakdown-left"><span class="ctx-dot" style="background:#34d399;"></span><span>Integrações</span></span>
+                    <span class="ctx-breakdown-val" id="ctxBreakInts">0 tok (0%)</span>
+                  </div>
+                  <div class="ctx-breakdown-row">
+                    <span class="ctx-breakdown-left"><span class="ctx-dot" style="background:#f59e0b;"></span><span>Memória Firestore</span></span>
+                    <span class="ctx-breakdown-val" id="ctxBreakMem">0 tok (0%)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="usage-group">
+              <div class="usage-group-label">Habilidades e Integrações Ativas</div>
+              <div class="usage-card">
+                <div class="ctx-list" id="ctxItemsList"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab: Aparência (Antigravity-inspired One UI Appearance Panel) -->
+          <div class="settings-tab-panel" id="settingsTab-theme" role="tabpanel">
+            <div class="models-header">
+              <h3 class="models-title">Aparência</h3>
+              <p class="models-subtitle">Configure o tema visual e as preferências de exibição do agente.</p>
+            </div>
+
+            <!-- Seção: Conversa -->
+            <div class="usage-group">
+              <div class="usage-group-label">Conversa</div>
+              <div class="voice-card">
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <span class="voice-row-title">Etapas da conversa</span>
+                    <span class="voice-row-desc">Escolha quantos detalhes são mostrados durante uma conversa.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <div class="app-seg" role="group" aria-label="Etapas da conversa">
+                      <button type="button" class="app-seg-btn active" id="convStepsStdBtn" data-conv-steps="standard">Padrão</button>
+                      <button type="button" class="app-seg-btn" id="convStepsDetBtn" data-conv-steps="detailed">Detalhado</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Seção: Aparência -->
+            <div class="usage-group">
+              <div class="usage-group-label">Aparência</div>
+              <div class="voice-card">
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <label class="voice-row-title" for="appLangSelect">Idioma</label>
+                    <span class="voice-row-desc">Idioma de exibição da interface do aplicativo</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <select class="app-select" id="appLangSelect">
+                      <option value="system">Padrão do sistema</option>
+                      <option value="pt-BR">Português (Brasil)</option>
+                      <option value="en-US">English (US)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <span class="voice-row-title">Tema</span>
+                    <span class="voice-row-desc">Escolha o modo de cor da interface.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <div class="app-seg" role="group" aria-label="Tema base">
+                      <button type="button" class="app-seg-btn" id="themeSystemBtn" data-theme-mode="system" title="Sistema">🖥️</button>
+                      <button type="button" class="app-seg-btn" id="themeLightBtn" data-theme-base="light" title="Claro">☀️</button>
+                      <button type="button" class="app-seg-btn active" id="themeDarkBtn" data-theme-base="dark" title="Escuro">🌙</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <span class="voice-row-title">Contraste</span>
+                    <span class="voice-row-desc">Intensidade das bordas e textos secundários.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <div class="app-seg" role="group" aria-label="Contraste">
+                      <button type="button" class="app-seg-btn active" id="contrastStdBtn" data-contrast="standard">Padrão</button>
+                      <button type="button" class="app-seg-btn" id="contrastStrongBtn" data-contrast="strong">Forte</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <label class="voice-row-title" for="appFontSelect">Fonte</label>
+                    <span class="voice-row-desc">Tipografia principal do aplicativo.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <select class="app-select" id="appFontSelect">
+                      <option value="system">System UI</option>
+                      <option value="inter">Inter</option>
+                      <option value="google-sans">Google Sans</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <label class="voice-row-title" for="appFontSizeSelect">Tamanho da fonte</label>
+                    <span class="voice-row-desc">Escala de leitura das mensagens e menus.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <select class="app-select" id="appFontSizeSelect" style="min-width:110px;">
+                      <option value="12px">12px</option>
+                      <option value="14px">14px</option>
+                      <option value="16px">16px</option>
+                      <option value="18px">18px</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <span class="voice-row-title">Toques sazonais</span>
+                    <span class="voice-row-desc">Pequenos detalhes de fim de ano até 1º de janeiro</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <label class="usage-switch" aria-label="Ativar toques sazonais">
+                      <input type="checkbox" id="appSeasonalToggle" />
+                      <span class="usage-slider"></span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Seção: Tema escuro -->
+            <div class="usage-group">
+              <div class="usage-group-label" id="themePaletteGroupLabel">Tema escuro</div>
+              <div class="voice-card">
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <label class="voice-row-title" for="themePresetSelect">Predefinição</label>
+                    <span class="voice-row-desc">Esquema de cores base editável em tempo real.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <div class="app-preset-control">
+                      <button type="button" class="app-reset-icon-btn" id="resetThemeBtn" title="Restaurar tema padrão" aria-label="Restaurar tema padrão">↺</button>
+                      <select class="app-select" id="themePresetSelect">
+                        <option value="dark">Escuro Padrão</option>
+                        <option value="oled">Escuro OLED</option>
+                        <option value="fluid">One UI Fluid AI</option>
+                        <option value="light">Claro Padrão</option>
+                        <option value="custom">Personalizado</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <label class="voice-row-title" for="bgHexInput">Plano de fundo</label>
+                    <span class="voice-row-desc">Cor principal do fundo da janela.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <div class="app-hex-pill">
+                      <input type="color" id="bgColorPicker" value="#0f1016" aria-label="Seletor de cor de plano de fundo" />
+                      <input type="text" id="bgHexInput" value="#0f1016" maxlength="7" placeholder="#000000" spellcheck="false" autocomplete="off" />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <label class="voice-row-title" for="textHexInput">Primeiro plano</label>
+                    <span class="voice-row-desc">Cor principal de textos e títulos.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <div class="app-hex-pill">
+                      <input type="color" id="textColorPicker" value="#f3f4f8" aria-label="Seletor de cor de primeiro plano" />
+                      <input type="text" id="textHexInput" value="#f3f4f8" maxlength="7" placeholder="#FFFFFF" spellcheck="false" autocomplete="off" />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <label class="voice-row-title" for="accentHexInput">Destaque</label>
+                    <span class="voice-row-desc">Cor de botões, links e seleções ativas.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <div class="app-hex-pill">
+                      <input type="color" id="accentColorPicker" value="#7c5cff" aria-label="Seletor de cor de destaque" />
+                      <input type="text" id="accentHexInput" value="#7c5cff" maxlength="7" placeholder="#2F71E3" spellcheck="false" autocomplete="off" />
+                    </div>
+                  </div>
+                </div>
+
+                <details class="app-inline-details" id="appCodePreviewDetails">
+                  <summary>Prévia do código</summary>
+                  <pre class="app-code-preview" id="appCodePreviewBox"><code>const agent = { name: "Dih", status: "ativo" };
+await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
+                </details>
+              </div>
+            </div>
+
+            <!-- Rodapé: Configurações avançadas -->
+            <details class="models-advanced" id="appAdvancedDetails">
+              <summary>Configurações avançadas</summary>
+              <div class="models-advanced-body">
+                <div class="voice-row" style="padding:4px 0;">
+                  <div class="voice-row-info">
+                    <label class="voice-row-title" for="surfaceHexInput">Cartões / bolhas / barra</label>
+                    <span class="voice-row-desc">Cor de superfície dos cartões, bolhas e barra lateral.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <div class="app-hex-pill">
+                      <input type="color" id="surfaceColorPicker" value="#161822" aria-label="Seletor de cor de superfície" />
+                      <input type="text" id="surfaceHexInput" value="#161822" maxlength="7" placeholder="#161822" spellcheck="false" autocomplete="off" />
+                    </div>
+                  </div>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding-top:8px; border-top:1px solid var(--border);">
+                  <span class="helper-text">Ativar tema vidro fosco Samsung:</span>
+                  <button type="button" class="theme-base-btn" id="themeFluidBtn" data-theme-base="fluid" style="width:auto; min-height:36px; padding:6px 14px;">✨ One UI Fluid AI</button>
+                </div>
+              </div>
+            </details>
           </div>
 
           <!-- Tab 3: Sincronização & Drive -->
@@ -6780,74 +7649,59 @@
             </div>
           </div>
 
-          <!-- Tab: Voz / TTS -->
+          <!-- Tab: Voz (Antigravity-inspired Modo de voz & Ditado) -->
           <div class="settings-tab-panel" id="settingsTab-voice" role="tabpanel">
-            <div class="settings-section">
-              <div class="settings-section-title">
-                <span>Motor de Voz / TTS</span>
-              </div>
-              <div class="field">
-                <label for="voiceEngineSelect">Motor de voz</label>
-                <select id="voiceEngineSelect">
-                  <option value="auto">Automático (segue o provedor ativo: Gemini TTS ou LM Studio Phonon)</option>
-                  <option value="gemini">Apenas Google Gemini TTS</option>
-                  <option value="local">Apenas LM Studio Local (Phonon)</option>
-                  <option value="browser">Apenas Navegador (speechSynthesis pt-BR)</option>
-                </select>
-                <span class="helper-text">Se a API escolhida falhar (ex.: cota 429 ou servidor local offline), o app usa automaticamente a voz do navegador em pt-BR.</span>
-              </div>
+            <div class="models-header">
+              <h3 class="models-title">Voz</h3>
+              <p class="models-subtitle">Configure o modo de voz e as preferências de ditado por voz.</p>
+            </div>
 
-              <div class="field">
-                <label for="voiceGeminiSelect">Voz padrão do Gemini (prebuiltVoiceConfig.voiceName)</label>
-                <select id="voiceGeminiSelect">
-                  <option value="Kore">Kore</option>
-                  <option value="Puck">Puck</option>
-                  <option value="Charon">Charon</option>
-                  <option value="Fenrir">Fenrir</option>
-                  <option value="Aoede">Aoede</option>
-                  <option value="Zephyr">Zephyr</option>
-                  <option value="Orus">Orus</option>
-                  <option value="Leda">Leda</option>
-                </select>
+            <div class="usage-group">
+              <div class="usage-group-label">Modo de voz</div>
+              <div class="voice-card">
+                <!-- Row 1: Voz -->
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <span class="voice-row-title">Voz</span>
+                    <span class="voice-row-desc">A voz usada no modo de voz.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <span class="voice-current-label" id="voiceCurrentLabel">Não definida</span>
+                    <button type="button" class="voice-pill-btn" id="voiceChangeBtn" aria-haspopup="listbox" aria-expanded="false">Alterar</button>
+                    <div class="voice-picker-popover" id="voicePickerPopover" role="listbox" aria-label="Selecionar voz"></div>
+                  </div>
+                </div>
+
+                <!-- Row 2: Microfone -->
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <label class="voice-row-title" for="voiceMicSelect">Microfone</label>
+                    <span class="voice-row-desc">Dispositivo de entrada para o modo de voz e o ditado.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <select class="voice-mic-select" id="voiceMicSelect" aria-label="Selecionar microfone">
+                      <option value="">Padrão do sistema</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Row 3: Volume -->
+                <div class="voice-row">
+                  <div class="voice-row-info">
+                    <label class="voice-row-title" for="voiceVolumeRange">Volume</label>
+                    <span class="voice-row-desc">Nível de volume da voz do Dih Agents.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <div class="voice-volume-wrap">
+                      <input type="range" class="voice-volume-slider" id="voiceVolumeRange" min="0" max="100" step="1" value="100" aria-label="Volume da voz" />
+                      <span class="voice-volume-pct" id="voiceVolumeVal">100%</span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div class="settings-section">
-              <div class="settings-section-title">
-                <span>LM Studio Local (Phonon)</span>
-              </div>
-              <div class="field">
-                <label for="voiceLocalInput">Nome da voz do LM Studio</label>
-                <input type="text" id="voiceLocalInput" placeholder="Harper" value="Harper" />
-              </div>
-              <div class="field">
-                <label for="voiceLocalSpeedRange">Velocidade da fala: <strong id="voiceLocalSpeedVal">1.0x</strong></label>
-                <input type="range" id="voiceLocalSpeedRange" min="0.5" max="2.0" step="0.1" value="1.0" style="width:100%; accent-color:var(--accent);" />
-                <span class="helper-text">Usa a URL base do provedor Local configurada na aba API &amp; Modelo (ex.: http://localhost:1235/v1/audio/speech).</span>
-              </div>
-            </div>
-
-            <div class="settings-section">
-              <div class="settings-section-title">
-                <span>Voz do Navegador (speechSynthesis)</span>
-              </div>
-              <div class="field">
-                <label for="voiceBrowserSelect">Voz preferida (prioriza pt-BR)</label>
-                <select id="voiceBrowserSelect">
-                  <option value="">Automática (melhor pt-BR disponível)</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="settings-section">
-              <div class="settings-section-title">
-                <span>Voz individual por agente (opcional)</span>
-              </div>
-              <div id="voiceAgentOverridesList" style="display:flex; flex-direction:column; gap:8px;"></div>
-              <span class="helper-text" style="display:block; margin-top:8px;">Escolha uma voz específica do Gemini para cada agente ou mantenha "Usar voz padrão".</span>
-            </div>
-
-            <div class="settings-section">
+            <div style="margin-bottom:14px;">
               <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                 <button type="button" class="btn btn-primary btn-sm" id="testVoiceBtn" style="padding:9px 14px;">▶ Testar voz</button>
                 <button type="button" class="btn btn-sm" id="stopTestVoiceBtn" style="padding:9px 12px;">⏹ Parar</button>
@@ -6855,6 +7709,59 @@
               </div>
               <div id="voiceTestStatus" class="helper-text" role="status" aria-live="polite" style="display:none; margin-top:10px; padding:8px 10px; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--surface-2); font-size:12.5px; line-height:1.4;"></div>
             </div>
+
+            <details class="models-advanced" id="voiceAdvancedDetails">
+              <summary>Avançado: Motor TTS, LM Studio Phonon &amp; Voz por agente</summary>
+              <div class="models-advanced-body">
+                <div class="field" style="margin-bottom:0;">
+                  <label for="voiceEngineSelect">Motor de voz</label>
+                  <select id="voiceEngineSelect">
+                    <option value="auto">Automático (segue o provedor ativo: Gemini TTS ou LM Studio Phonon)</option>
+                    <option value="gemini">Apenas Google Gemini TTS</option>
+                    <option value="local">Apenas LM Studio Local (Phonon)</option>
+                    <option value="browser">Apenas Navegador (speechSynthesis pt-BR)</option>
+                  </select>
+                  <span class="helper-text">Se a API escolhida falhar (ex.: cota 429 ou servidor local offline), o app usa automaticamente a voz do navegador em pt-BR.</span>
+                </div>
+
+                <div class="field" style="margin-bottom:0;">
+                  <label for="voiceGeminiSelect">Voz padrão do Gemini (prebuiltVoiceConfig.voiceName)</label>
+                  <select id="voiceGeminiSelect">
+                    <option value="Kore">Kore</option>
+                    <option value="Puck">Puck</option>
+                    <option value="Charon">Charon</option>
+                    <option value="Fenrir">Fenrir</option>
+                    <option value="Aoede">Aoede</option>
+                    <option value="Zephyr">Zephyr</option>
+                    <option value="Orus">Orus</option>
+                    <option value="Leda">Leda</option>
+                  </select>
+                </div>
+
+                <div class="field" style="margin-bottom:0;">
+                  <label for="voiceLocalInput">Nome da voz do LM Studio (Phonon)</label>
+                  <input type="text" id="voiceLocalInput" placeholder="Harper" value="Harper" />
+                </div>
+
+                <div class="field" style="margin-bottom:0;">
+                  <label for="voiceLocalSpeedRange">Velocidade da fala (LM Studio): <strong id="voiceLocalSpeedVal">1.0x</strong></label>
+                  <input type="range" id="voiceLocalSpeedRange" min="0.5" max="2.0" step="0.1" value="1.0" style="width:100%; accent-color:var(--accent);" />
+                </div>
+
+                <div class="field" style="margin-bottom:0;">
+                  <label for="voiceBrowserSelect">Voz do Navegador (prioriza pt-BR)</label>
+                  <select id="voiceBrowserSelect">
+                    <option value="">Automática (melhor pt-BR disponível)</option>
+                  </select>
+                </div>
+
+                <div class="field" style="margin-bottom:0;">
+                  <label>Voz individual por agente (opcional)</label>
+                  <div id="voiceAgentOverridesList" style="display:flex; flex-direction:column; gap:8px;"></div>
+                  <span class="helper-text" style="display:block; margin-top:6px;">Escolha uma voz específica do Gemini para cada agente ou mantenha "Usar voz padrão".</span>
+                </div>
+              </div>
+            </details>
           </div>
 
           <!-- Tab 5: Atualizações -->
@@ -6862,8 +7769,8 @@
             <div class="update-hero-card">
               <div class="update-hero-top">
                 <div>
-                  <div class="update-hero-version" id="currentVersionDisplay">v1.1.0</div>
-                  <div class="update-hero-date" id="buildDateDisplay">Última atualização: 25/12/2026 às 15:21</div>
+                  <div class="update-hero-version" id="currentVersionDisplay">v1.2.0</div>
+                  <div class="update-hero-date" id="buildDateDisplay">Última atualização: 26/12/2026 às 13:26</div>
                 </div>
                 <span class="sync-status-pill synced" id="updateStatusPill">
                   <span class="sync-dot"></span>
@@ -6891,7 +7798,7 @@
               <button type="submit" class="btn btn-primary">Salvar</button>
             </div>
           </div>
-          <div class="footer-version-tag" id="footerVersionLabel">Dih Agents v1.1.0</div>
+          <div class="footer-version-tag" id="footerVersionLabel">Dih Agents v1.2.0</div>
         </div>
       </form>
     </div>
@@ -7231,7 +8138,9 @@
         officeViewMode: 'dih_agents_office_view_v1',
         metrics: 'dih_agents_metrics_v1',
         usage: 'dih_agents_usage_v1',
-        orchestrator: 'dih_agents_orchestrator_v1'
+        orchestrator: 'dih_agents_orchestrator_v1',
+        context: 'dih_agents_context_v1',
+        appearance: 'dih_agents_appearance_v1'
       };
 
       const FIREBASE_CONFIG = {
@@ -7339,6 +8248,13 @@
           bg: '#0f1016',
           surface: '#161822',
           text: '#f3f4f8'
+        },
+        oled: {
+          base: 'dark',
+          accent: '#2F71E3',
+          bg: '#000000',
+          surface: '#0b0b0d',
+          text: '#FFFFFF'
         },
         light: {
           base: 'light',
@@ -7739,6 +8655,45 @@
         { id: '__lm_studio__', name: 'LM Studio (Local)', icon: '💻', provider: 'custom' }
       ];
       const REASONING_LABELS = { baixo: 'Baixo', medio: 'Médio', alto: 'Alto' };
+      const REASONING_PROFILES = {
+        baixo: {
+          key: 'baixo',
+          label: 'Baixo',
+          effort: 'low',
+          thinkingBudget: 256,
+          maxTokens: 512,
+          temperature: 0.2,
+          instruction: '[Nível de raciocínio: Baixo] Seja direto e objetivo na resposta, sem rodeios nem explicações longas.'
+        },
+        medio: {
+          key: 'medio',
+          label: 'Médio',
+          effort: 'medium',
+          thinkingBudget: 1024,
+          maxTokens: 1536,
+          temperature: 0.6,
+          instruction: ''
+        },
+        alto: {
+          key: 'alto',
+          label: 'Alto',
+          effort: 'high',
+          thinkingBudget: 4096,
+          maxTokens: 4096,
+          temperature: 0.5,
+          instruction: '[Nível de raciocínio: Alto] Faça uma análise detalhada passo a passo antes de entregar a resposta final, revisando consistência, riscos e alternativas.'
+        }
+      };
+
+      function getReasoningProfile(modelRole = '') {
+        const cfg = (modelRole && orchestratorConfig && orchestratorConfig[modelRole])
+          ? orchestratorConfig[modelRole]
+          : null;
+        const rawKey = cfg && cfg.reasoning ? String(cfg.reasoning).toLowerCase() : '';
+        if (!REASONING_PROFILES[rawKey]) return null;
+        return REASONING_PROFILES[rawKey];
+      }
+
       let orchestratorConfig = {
         orchestrator: { modelId: 'gemini-helium', reasoning: 'alto' },
         executor: { modelId: 'gemini-3.5-flash-lite', reasoning: 'baixo' },
@@ -7893,6 +8848,298 @@
       }
 
       loadOrchestratorConfig();
+
+      // Contexto / Tokens budget monitor & toggle state (localStorage + Firestore)
+      let unsubContext = null;
+      const CONTEXT_BUDGET_LIMIT = 20000;
+      const CONTEXT_SKILL_DEFS = [
+        { key: 'memoryGlobal', name: 'Memória Global do Usuário', badge: 'Global', desc: 'Fatos e preferências salvas em global_memory no Firestore.', group: 'memory' },
+        { key: 'teamRoster', name: 'Equipe & Salas do Escritório 3D', badge: 'Global', desc: 'Lista atualizada de agentes e departamentos ativos.', group: 'agents' },
+        { key: 'purchasesContext', name: 'Compras em Tempo Real (dih_sync)', badge: 'Global', desc: 'Lista de pedidos recebidos via integração Make.', group: 'memory' },
+        { key: 'toolsGuide', name: 'Ferramentas de Gestão (Function Calling)', badge: 'Global', desc: 'Declarações de tools para criar/editar agentes, salas e memória.', group: 'tools' },
+        { key: 'purchasesPrints', name: 'Análise de Prints de Compras', badge: 'Global', desc: 'Instrução para extrair loja, item e rastreio de imagens.', group: 'rules' },
+        { key: 'youtubeAnalysis', name: 'Vídeos e Shorts do YouTube (fileData)', badge: 'Global', desc: 'Regra para assistir e analisar links do YouTube no Gemini.', group: 'rules' },
+        { key: 'themeControl', name: 'Controle de Tema (SET_THEME)', badge: 'Global', desc: 'Permite aos agentes alterar cores HEX e tema do app.', group: 'rules' },
+        { key: 'mapsRoutes', name: 'Google Maps & Roteiros', badge: 'Global', desc: 'Organização de itinerários e links diretos de rotas.', group: 'rules' }
+      ];
+      const CONTEXT_INT_DEFS = [
+        { id: 'google', name: 'Google OAuth (Drive, Gmail, Agenda, Docs...)', desc: 'Sinaliza APIs Google conectadas no prompt do sistema.' },
+        { id: 'github', name: 'GitHub', desc: 'Permite mencionar e acionar integração GitHub.' },
+        { id: 'spotify', name: 'Spotify', desc: 'Permite mencionar e acionar integração Spotify.' },
+        { id: 'whatsapp', name: 'WhatsApp (Webhook)', desc: 'Permite disparar payloads para webhook do WhatsApp.' },
+        { id: 'instagram', name: 'Instagram (Meta API / Webhook)', desc: 'Permite mencionar e acionar integração Instagram.' },
+        { id: 'automation', name: 'Webhooks / Automação Externa', desc: 'n8n, Make, Discord ou Zapier configurados.' }
+      ];
+
+      let contextConfig = {
+        skills: {
+          memoryGlobal: true,
+          teamRoster: true,
+          purchasesContext: true,
+          toolsGuide: true,
+          purchasesPrints: true,
+          youtubeAnalysis: true,
+          themeControl: true,
+          mapsRoutes: true
+        },
+        disabledAgents: {},
+        disabledIntegrations: {},
+        updatedAt: 0
+      };
+
+      function estimateCtxTokens(val) {
+        if (!val) return 0;
+        const str = typeof val === 'string' ? val : JSON.stringify(val);
+        return Math.ceil(str.length / 4);
+      }
+
+      function formatNumberBR(n) {
+        return (Number(n) || 0).toLocaleString('pt-BR');
+      }
+
+      function isContextSkillEnabled(skillKey) {
+        return !contextConfig.skills || contextConfig.skills[skillKey] !== false;
+      }
+
+      function isContextAgentEnabled(agentId) {
+        return !(contextConfig.disabledAgents && contextConfig.disabledAgents[agentId]);
+      }
+
+      function isContextIntEnabled(intId) {
+        return !(contextConfig.disabledIntegrations && contextConfig.disabledIntegrations[intId]);
+      }
+
+      function loadContextConfig() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.context) || 'null');
+          if (raw && typeof raw === 'object') {
+            contextConfig.skills = { ...contextConfig.skills, ...(raw.skills || {}) };
+            contextConfig.disabledAgents = raw.disabledAgents && typeof raw.disabledAgents === 'object' ? raw.disabledAgents : {};
+            contextConfig.disabledIntegrations = raw.disabledIntegrations && typeof raw.disabledIntegrations === 'object' ? raw.disabledIntegrations : {};
+            contextConfig.updatedAt = Number(raw.updatedAt) || 0;
+          }
+        } catch {
+          // Keep defaults
+        }
+      }
+
+      function saveContextConfigLocal() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.context, JSON.stringify(contextConfig));
+        } catch {}
+      }
+
+      async function persistContextConfig() {
+        contextConfig.updatedAt = Date.now();
+        saveContextConfigLocal();
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('usage').doc('context').set(contextConfig, { merge: true });
+          } catch (err) {
+            console.warn('Erro ao sincronizar Contexto / Tokens no Firestore:', err);
+          }
+        }
+      }
+
+      function setCtxProgressBar(barEl, counterEl, tokens, limit) {
+        const safeLimit = Math.max(1, limit);
+        const pct = Math.min(100, Math.round((tokens / safeLimit) * 100));
+        if (counterEl) {
+          counterEl.textContent = `${formatNumberBR(tokens)} / ${formatNumberBR(safeLimit)} tokens (${pct}%)`;
+        }
+        if (barEl) {
+          barEl.style.width = `${pct}%`;
+          if (pct > 85) {
+            barEl.style.background = 'var(--danger, #f05a6e)';
+          } else if (pct >= 60) {
+            barEl.style.background = 'var(--warning, #f59e0b)';
+          } else {
+            barEl.style.background = 'var(--success, #34d399)';
+          }
+        }
+      }
+
+      function renderContextTab() {
+        const listEl = document.getElementById('ctxItemsList');
+        const activeAgentList = (typeof getActiveVisibleAgents === 'function' ? getActiveVisibleAgents() : agents) || [];
+
+        // Real token calculations using Math.ceil(texto.length / 4)
+        const baseRuleText = (DEFAULT_AGENTS[0]?.systemPrompt || '') + '\n[Data e Hora Atual] + [REGRA INTEGRIDADE]';
+        const skillTokenMap = {
+          memoryGlobal: estimateCtxTokens(globalMemory.map((m) => `- ${m.key}: ${m.content}`).join('\n') || 'Memória global vazia'),
+          teamRoster: estimateCtxTokens(
+            departments.map((d) => `${d.name} (${d.type || 'equipe'})`).join(', ') +
+            activeAgentList.filter((a) => isContextAgentEnabled(a.id)).map((a) => `- id="${a.id}" | ${a.name}: ${a.role || ''}`).join('\n')
+          ),
+          purchasesContext: estimateCtxTokens(
+            (Array.isArray(purchases) ? purchases : []).map((p) => `- ${p.item} | ${p.store} | ${p.status} | ${p.lastEvent || ''} | ${p.trackingCode || ''} | ${p.eta || ''}`).join('\n') || '0 pedidos em dih_sync'
+          ),
+          toolsGuide: estimateCtxTokens(typeof DIH_TOOLS_DECLARATIONS !== 'undefined' ? DIH_TOOLS_DECLARATIONS : []) + 220,
+          purchasesPrints: 195,
+          youtubeAnalysis: 110,
+          themeControl: estimateCtxTokens(typeof THEME_SYSTEM_INSTRUCTION !== 'undefined' ? THEME_SYSTEM_INSTRUCTION : ''),
+          mapsRoutes: estimateCtxTokens(typeof MAPS_SYSTEM_INSTRUCTION !== 'undefined' ? MAPS_SYSTEM_INSTRUCTION : '')
+        };
+
+        let rulesTokens = estimateCtxTokens(baseRuleText);
+        if (isContextSkillEnabled('purchasesPrints')) rulesTokens += skillTokenMap.purchasesPrints;
+        if (isContextSkillEnabled('youtubeAnalysis')) rulesTokens += skillTokenMap.youtubeAnalysis;
+        if (isContextSkillEnabled('themeControl')) rulesTokens += skillTokenMap.themeControl;
+        if (isContextSkillEnabled('mapsRoutes')) rulesTokens += skillTokenMap.mapsRoutes;
+
+        let agentsTokens = 0;
+        activeAgentList.forEach((a) => {
+          if (isContextAgentEnabled(a.id)) {
+            agentsTokens += estimateCtxTokens(`${a.name} ${a.fullName || ''} ${a.role || ''} ${a.systemPrompt || ''}`);
+          }
+        });
+        const instructionsTotal = rulesTokens + agentsTokens;
+
+        let memoryTokens = 0;
+        if (isContextSkillEnabled('memoryGlobal')) memoryTokens += skillTokenMap.memoryGlobal;
+        if (isContextSkillEnabled('purchasesContext')) memoryTokens += skillTokenMap.purchasesContext;
+
+        let toolsTokens = isContextSkillEnabled('toolsGuide') ? skillTokenMap.toolsGuide : 0;
+        let intsTokens = 0;
+        CONTEXT_INT_DEFS.forEach((it) => {
+          const isConfigured = it.id === 'google' ? (typeof isDriveTokenValid === 'function' && isDriveTokenValid()) : (typeof isThirdPartyConfigured === 'function' && isThirdPartyConfigured(it.id));
+          if (isContextIntEnabled(it.id)) {
+            intsTokens += isConfigured ? 28 : 12;
+          }
+        });
+        const toolsAndMemTotal = toolsTokens + intsTokens + memoryTokens;
+
+        setCtxProgressBar(
+          document.getElementById('ctxInstructionsBar'),
+          document.getElementById('ctxInstructionsCounter'),
+          instructionsTotal,
+          CONTEXT_BUDGET_LIMIT
+        );
+        setCtxProgressBar(
+          document.getElementById('ctxToolsBar'),
+          document.getElementById('ctxToolsCounter'),
+          toolsAndMemTotal,
+          CONTEXT_BUDGET_LIMIT
+        );
+
+        const grandTotal = Math.max(1, instructionsTotal + toolsAndMemTotal);
+        const setBreak = (id, val) => {
+          const elVal = document.getElementById(id);
+          if (!elVal) return;
+          const pct = Math.round((val / grandTotal) * 100);
+          elVal.textContent = `${formatNumberBR(val)} tok (${pct}%)`;
+        };
+        setBreak('ctxBreakRules', rulesTokens);
+        setBreak('ctxBreakAgents', agentsTokens);
+        setBreak('ctxBreakInts', intsTokens + toolsTokens);
+        setBreak('ctxBreakMem', memoryTokens);
+
+        if (!listEl) return;
+        listEl.innerHTML = '';
+
+        const appendRow = ({ name, badge, badgeClass, desc, tokens, checked, onChange }) => {
+          const row = document.createElement('div');
+          row.className = 'ctx-item-row';
+
+          const info = document.createElement('div');
+          info.className = 'ctx-item-info';
+
+          const titleLine = document.createElement('div');
+          titleLine.className = 'ctx-item-title-line';
+          const nm = document.createElement('span');
+          nm.className = 'ctx-item-name';
+          nm.textContent = name;
+          const bd = document.createElement('span');
+          bd.className = `ctx-badge ${badgeClass}`;
+          bd.textContent = badge;
+          titleLine.append(nm, bd);
+
+          const ds = document.createElement('span');
+          ds.className = 'ctx-item-desc';
+          ds.textContent = desc;
+          info.append(titleLine, ds);
+
+          const right = document.createElement('div');
+          right.className = 'ctx-item-right';
+          const tk = document.createElement('span');
+          tk.className = 'ctx-item-tokens';
+          tk.textContent = `~${formatNumberBR(tokens)} tok`;
+
+          const lbl = document.createElement('label');
+          lbl.className = 'usage-switch';
+          lbl.setAttribute('aria-label', `Ativar ou desativar ${name}`);
+          const chk = document.createElement('input');
+          chk.type = 'checkbox';
+          chk.checked = Boolean(checked);
+          chk.addEventListener('change', () => onChange(chk.checked));
+          const slider = document.createElement('span');
+          slider.className = 'usage-slider';
+          lbl.append(chk, slider);
+
+          right.append(tk, lbl);
+          row.append(info, right);
+          listEl.appendChild(row);
+        };
+
+        // 1. Global Skills & Rules
+        CONTEXT_SKILL_DEFS.forEach((sk) => {
+          appendRow({
+            name: sk.name,
+            badge: sk.badge,
+            badgeClass: 'global',
+            desc: sk.desc,
+            tokens: skillTokenMap[sk.key] || 0,
+            checked: isContextSkillEnabled(sk.key),
+            onChange: (on) => {
+              contextConfig.skills[sk.key] = on;
+              persistContextConfig();
+              renderContextTab();
+            }
+          });
+        });
+
+        // 2. Active Agents
+        activeAgentList.forEach((ag) => {
+          const agTokens = estimateCtxTokens(`${ag.name} ${ag.fullName || ''} ${ag.role || ''} ${ag.systemPrompt || ''}`);
+          appendRow({
+            name: ag.fullName ? `${ag.fullName} (${ag.name})` : ag.name,
+            badge: 'Agente',
+            badgeClass: 'agente',
+            desc: ag.role || ag.department || 'Especialista ativo no chat e Escritório.',
+            tokens: agTokens,
+            checked: isContextAgentEnabled(ag.id),
+            onChange: (on) => {
+              if (on) delete contextConfig.disabledAgents[ag.id];
+              else contextConfig.disabledAgents[ag.id] = true;
+              persistContextConfig();
+              renderContextTab();
+            }
+          });
+        });
+
+        // 3. Integrations
+        CONTEXT_INT_DEFS.forEach((it) => {
+          const isConfigured = it.id === 'google'
+            ? (typeof isDriveTokenValid === 'function' && isDriveTokenValid())
+            : (typeof isThirdPartyConfigured === 'function' && isThirdPartyConfigured(it.id));
+          appendRow({
+            name: it.name,
+            badge: 'Integração',
+            badgeClass: 'integracao',
+            desc: isConfigured ? `Conectada • ${it.desc}` : `Não configurada • ${it.desc}`,
+            tokens: isConfigured ? 28 : 12,
+            checked: isContextIntEnabled(it.id),
+            onChange: (on) => {
+              if (on) delete contextConfig.disabledIntegrations[it.id];
+              else contextConfig.disabledIntegrations[it.id] = true;
+              persistContextConfig();
+              renderContextTab();
+            }
+          });
+        });
+      }
+
+      loadContextConfig();
       let agentMetrics = {};
       function getCurrentMonthKey() {
         const d = new Date();
@@ -7991,12 +9238,16 @@
       let subCollectionPurchases = [];
       let purchases = [];
       const GEMINI_VOICE_OPTIONS = ['Kore', 'Puck', 'Charon', 'Fenrir', 'Aoede', 'Zephyr', 'Orus', 'Leda'];
+      let unsubVoice = null;
       const DEFAULT_VOICE_CONFIG = {
         engine: 'auto',
         geminiVoice: 'Kore',
         localVoice: 'Harper',
         localSpeed: 1.0,
         browserVoiceName: '',
+        micDeviceId: '',
+        volume: 1.0,
+        updatedAt: 0,
         agentVoices: {}
       };
       let voiceConfig = { ...DEFAULT_VOICE_CONFIG, agentVoices: {} };
@@ -8149,6 +9400,7 @@
         settingsTabPanels: {
           api: document.getElementById('settingsTab-api'),
           usage: document.getElementById('settingsTab-usage'),
+          context: document.getElementById('settingsTab-context'),
           theme: document.getElementById('settingsTab-theme'),
           sync: document.getElementById('settingsTab-sync'),
           voice: document.getElementById('settingsTab-voice'),
@@ -8496,6 +9748,18 @@
         if (unsubOrchestrator) {
           unsubOrchestrator();
           unsubOrchestrator = null;
+        }
+        if (unsubContext) {
+          unsubContext();
+          unsubContext = null;
+        }
+        if (unsubVoice) {
+          unsubVoice();
+          unsubVoice = null;
+        }
+        if (unsubAppearance) {
+          unsubAppearance();
+          unsubAppearance = null;
         }
         clearTimeout(metaPushTimer);
         setSyncStatus('offline');
@@ -9209,6 +10473,71 @@
           },
           (err) => console.warn('Erro no listener Firestore (orchestrator):', err)
         );
+
+        unsubContext = rootDoc.collection('usage').doc('context').onSnapshot(
+          (doc) => {
+            if (!doc.exists) return;
+            const d = doc.data() || {};
+            const remoteUpdated = Number(d.updatedAt) || 0;
+            if (remoteUpdated >= (Number(contextConfig.updatedAt) || 0)) {
+              if (d.skills && typeof d.skills === 'object') {
+                contextConfig.skills = { ...contextConfig.skills, ...d.skills };
+              }
+              if (d.disabledAgents && typeof d.disabledAgents === 'object') {
+                contextConfig.disabledAgents = d.disabledAgents;
+              }
+              if (d.disabledIntegrations && typeof d.disabledIntegrations === 'object') {
+                contextConfig.disabledIntegrations = d.disabledIntegrations;
+              }
+              contextConfig.updatedAt = remoteUpdated;
+              saveContextConfigLocal();
+              if (el.settingsModal && el.settingsModal.classList.contains('open') && el.settingsTabPanels?.context?.classList.contains('active')) {
+                renderContextTab();
+              }
+            }
+          },
+          (err) => console.warn('Erro no listener Firestore (context):', err)
+        );
+
+        unsubVoice = rootDoc.collection('usage').doc('voice').onSnapshot(
+          (doc) => {
+            if (!doc.exists) return;
+            const d = doc.data() || {};
+            const remoteUpdated = Number(d.updatedAt) || 0;
+            if (remoteUpdated >= (Number(voiceConfig.updatedAt) || 0)) {
+              voiceConfig = {
+                ...DEFAULT_VOICE_CONFIG,
+                ...voiceConfig,
+                ...d,
+                agentVoices: d.agentVoices && typeof d.agentVoices === 'object' ? d.agentVoices : (voiceConfig.agentVoices || {}),
+                updatedAt: remoteUpdated
+              };
+              try { localStorage.setItem(STORAGE_KEYS.voice, JSON.stringify(voiceConfig)); } catch {}
+              if (typeof syncVoiceCardUI === 'function') syncVoiceCardUI();
+            }
+          },
+          (err) => console.warn('Erro no listener Firestore (voice):', err)
+        );
+
+        unsubAppearance = rootDoc.collection('usage').doc('appearance').onSnapshot(
+          (doc) => {
+            if (!doc.exists) return;
+            const d = doc.data() || {};
+            const remoteUpdated = Number(d.updatedAt) || 0;
+            if (remoteUpdated >= (Number(appearancePrefs.updatedAt) || 0)) {
+              appearancePrefs = { ...appearancePrefs, ...d, updatedAt: remoteUpdated };
+              delete appearancePrefs.theme;
+              saveAppearancePrefsLocal();
+              if (d.theme && typeof d.theme === 'object' && d.theme.bg && d.theme.text && d.theme.accent) {
+                theme = { ...theme, ...d.theme };
+                applyTheme(theme);
+                syncThemeControls(theme);
+              }
+              applyAppearancePrefs();
+            }
+          },
+          (err) => console.warn('Erro no listener Firestore (appearance):', err)
+        );
       }
 
       // Theme helpers
@@ -9289,12 +10618,16 @@
         if (el.metaThemeColor) {
           el.metaThemeColor.setAttribute('content', isFluid ? '#E9966B' : t.bg);
         }
+        if (typeof updateAppCodePreview === 'function') {
+          updateAppCodePreview(t);
+        }
       }
 
       function syncThemeControls(t) {
         if (!el.themeDarkBtn) return;
-        el.themeDarkBtn.classList.toggle('active', t.base === 'dark');
-        el.themeLightBtn.classList.toggle('active', t.base === 'light');
+        const isSys = typeof appearancePrefs === 'object' && appearancePrefs && appearancePrefs.themeMode === 'system';
+        el.themeDarkBtn.classList.toggle('active', !isSys && t.base === 'dark');
+        el.themeLightBtn.classList.toggle('active', !isSys && t.base === 'light');
         if (el.themeFluidBtn) el.themeFluidBtn.classList.toggle('active', t.base === 'fluid');
 
         const pairs = [
@@ -9304,10 +10637,137 @@
           ['text', el.textColorPicker, el.textHexInput]
         ];
         pairs.forEach(([key, picker, hexInput]) => {
-          picker.value = t[key];
-          hexInput.value = t[key];
+          if (picker) picker.value = t[key];
+          if (hexInput) hexInput.value = t[key];
         });
       }
+
+      // Extended Appearance Preferences (localStorage + Firestore)
+      let unsubAppearance = null;
+      const FONT_STACK_MAP = {
+        'system': '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+        'inter': '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        'google-sans': '"Google Sans", "Product Sans", Roboto, -apple-system, BlinkMacSystemFont, sans-serif'
+      };
+      let appearancePrefs = {
+        conversationSteps: 'standard',
+        language: 'system',
+        themeMode: 'dark',
+        contrast: 'standard',
+        fontFamily: 'system',
+        fontSize: '15px',
+        seasonal: false,
+        preset: 'dark',
+        updatedAt: 0
+      };
+
+      function loadAppearancePrefs() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.appearance) || 'null');
+          if (raw && typeof raw === 'object') {
+            appearancePrefs = { ...appearancePrefs, ...raw };
+          }
+        } catch {}
+      }
+
+      function saveAppearancePrefsLocal() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.appearance, JSON.stringify(appearancePrefs));
+        } catch {}
+      }
+
+      async function persistAppearancePrefs() {
+        appearancePrefs.updatedAt = Date.now();
+        saveAppearancePrefsLocal();
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('usage').doc('appearance').set(
+              { ...appearancePrefs, theme },
+              { merge: true }
+            );
+          } catch (err) {
+            console.warn('Erro ao sincronizar preferências de aparência no Firestore:', err);
+          }
+        }
+      }
+
+      function updateAppCodePreview(t = theme) {
+        const box = document.getElementById('appCodePreviewBox');
+        if (!box || !t) return;
+        const bg = t.bg || '#0f1016';
+        const fg = t.text || '#f3f4f8';
+        const acc = t.accent || '#7c5cff';
+        box.style.background = bg;
+        box.style.color = fg;
+        box.style.borderColor = acc;
+        box.innerHTML = `<code><span style="color:${acc};font-weight:700;">const</span> agent = { <span style="color:${acc};">name</span>: "Dih", <span style="color:${acc};">status</span>: "ativo" };\n<span style="color:${acc};font-weight:700;">await</span> sendPrompt(agent, { tokensMax: 12000 });</code>`;
+      }
+
+      function applyAppearancePrefs() {
+        const root = document.documentElement;
+        root.dataset.convSteps = appearancePrefs.conversationSteps || 'standard';
+        root.dataset.contrast = appearancePrefs.contrast || 'standard';
+        root.dataset.seasonal = appearancePrefs.seasonal ? 'on' : 'off';
+        const fontStack = FONT_STACK_MAP[appearancePrefs.fontFamily] || FONT_STACK_MAP.system;
+        root.style.setProperty('--app-font', fontStack);
+        const fSize = ['12px', '14px', '15px', '16px', '18px'].includes(appearancePrefs.fontSize) ? appearancePrefs.fontSize : '15px';
+        root.style.setProperty('--app-font-size', fSize);
+        if (appearancePrefs.language && appearancePrefs.language !== 'system') {
+          root.lang = appearancePrefs.language;
+        }
+        updateAppCodePreview(theme);
+        syncAppearanceUI();
+      }
+
+      function syncAppearanceUI() {
+        const stdSteps = document.getElementById('convStepsStdBtn');
+        const detSteps = document.getElementById('convStepsDetBtn');
+        if (stdSteps && detSteps) {
+          stdSteps.classList.toggle('active', appearancePrefs.conversationSteps !== 'detailed');
+          detSteps.classList.toggle('active', appearancePrefs.conversationSteps === 'detailed');
+        }
+        const langSel = document.getElementById('appLangSelect');
+        if (langSel) langSel.value = appearancePrefs.language || 'system';
+
+        const sysBtn = document.getElementById('themeSystemBtn');
+        if (sysBtn) sysBtn.classList.toggle('active', appearancePrefs.themeMode === 'system');
+        if (appearancePrefs.themeMode === 'system') {
+          if (el.themeDarkBtn) el.themeDarkBtn.classList.remove('active');
+          if (el.themeLightBtn) el.themeLightBtn.classList.remove('active');
+        }
+
+        const cStd = document.getElementById('contrastStdBtn');
+        const cStr = document.getElementById('contrastStrongBtn');
+        if (cStd && cStr) {
+          cStd.classList.toggle('active', appearancePrefs.contrast !== 'strong');
+          cStr.classList.toggle('active', appearancePrefs.contrast === 'strong');
+        }
+
+        const fSel = document.getElementById('appFontSelect');
+        if (fSel) fSel.value = appearancePrefs.fontFamily || 'system';
+
+        const fsSel = document.getElementById('appFontSizeSelect');
+        if (fsSel) {
+          const v = appearancePrefs.fontSize || '14px';
+          if ([...fsSel.options].some((o) => o.value === v)) fsSel.value = v;
+        }
+
+        const seaToggle = document.getElementById('appSeasonalToggle');
+        if (seaToggle) seaToggle.checked = Boolean(appearancePrefs.seasonal);
+
+        const pSel = document.getElementById('themePresetSelect');
+        if (pSel && [...pSel.options].some((o) => o.value === (appearancePrefs.preset || theme.base))) {
+          pSel.value = appearancePrefs.preset || theme.base;
+        }
+
+        const grpLabel = document.getElementById('themePaletteGroupLabel');
+        if (grpLabel) {
+          grpLabel.textContent = theme.base === 'light' ? 'Tema claro' : (theme.base === 'fluid' ? 'Tema One UI Fluid AI' : 'Tema escuro');
+        }
+      }
+
+      loadAppearancePrefs();
+      applyAppearancePrefs();
 
       function saveAgents() {
         localStorage.setItem(STORAGE_KEYS.agents, JSON.stringify(agents));
@@ -10998,17 +12458,19 @@
       async function callGemini({ systemPrompt, contents, temperature = 0.7, jsonMode = false, useWebSearch = false, onSources = null, enableTools = false, signal = null, onUsage = null, onFallback = null, modelRole = '' }) {
         const roleCfg = (modelRole && orchestratorConfig && orchestratorConfig[modelRole]) ? orchestratorConfig[modelRole] : null;
         const roleMeta = roleCfg ? getCatalogModel(roleCfg.modelId) : null;
+        const rProfile = getReasoningProfile(modelRole);
         const preferredFromRole = (roleMeta && roleMeta.provider === 'gemini') ? roleMeta.id : '';
         const primaryModel = String(preferredFromRole || model || DEFAULT_MODEL).trim();
-        if (roleCfg) {
-          console.info(`[Orquestrador] papel=${modelRole} | modelo=${roleMeta ? roleMeta.name : primaryModel} (${primaryModel}) | raciocínio=${REASONING_LABELS[roleCfg.reasoning] || roleCfg.reasoning}`);
-        }
+        const effectiveTemp = rProfile && !jsonMode ? rProfile.temperature : temperature;
         const modelChain = buildGeminiModelChain(primaryModel);
         let modelIdx = 0;
         let workingContents = contents.map((c) => ({ ...c, parts: [...(c.parts || [])] }));
         let effectiveSystemPrompt = systemPrompt;
+        if (rProfile && rProfile.instruction && !jsonMode) {
+          effectiveSystemPrompt = `${effectiveSystemPrompt || ''}\n\n${rProfile.instruction}`.trim();
+        }
         if (tokenOptimizer && typeof tokenOptimizer.optimizeGeminiContents === 'function') {
-          const opt = tokenOptimizer.optimizeGeminiContents(workingContents, systemPrompt, 'gemini');
+          const opt = tokenOptimizer.optimizeGeminiContents(workingContents, effectiveSystemPrompt, 'gemini');
           workingContents = opt.contents;
           effectiveSystemPrompt = opt.systemPrompt;
           console.log('[TokenOptimizer ativo]', {
@@ -11020,24 +12482,41 @@
             midiasAntigasRemovidas: opt.metrics.midiasAntigasRemovidas
           });
         }
+        console.info('[Raciocínio aplicado]', {
+          provedor: 'gemini',
+          papel: modelRole || 'padrao',
+          modelo: primaryModel,
+          nivel: rProfile ? rProfile.label : 'Padrão',
+          thinkingBudget: (rProfile && !jsonMode) ? rProfile.thinkingBudget : null,
+          maxOutputTokens: (rProfile && !jsonMode) ? rProfile.maxTokens : null,
+          temperature: effectiveTemp,
+          instrucaoExtra: Boolean(rProfile && rProfile.instruction && !jsonMode)
+        });
         const maxLoops = (enableTools && !jsonMode && !useWebSearch) ? 4 : 1;
 
         for (let step = 0; step < maxLoops; step++) {
+          const generationConfig = {
+            temperature: effectiveTemp
+          };
+          if (rProfile && !jsonMode) {
+            generationConfig.maxOutputTokens = rProfile.maxTokens;
+            generationConfig.thinkingConfig = {
+              thinkingBudget: rProfile.thinkingBudget
+            };
+          }
           const body = {
             system_instruction: {
               parts: [{ text: effectiveSystemPrompt }]
             },
             contents: workingContents,
-            generationConfig: {
-              temperature
-            }
+            generationConfig
           };
 
           if (jsonMode) {
             body.generationConfig.responseMimeType = 'application/json';
           } else if (useWebSearch) {
             body.tools = [{ google_search: {} }];
-          } else if (enableTools) {
+          } else if (enableTools && isContextSkillEnabled('toolsGuide')) {
             body.tools = [{ functionDeclarations: DIH_TOOLS_DECLARATIONS }];
           }
 
@@ -11051,7 +12530,7 @@
             const activeModel = modelChain[modelIdx];
             const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
 
-            const res = await fetch(endpoint, {
+            let res = await fetch(endpoint, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(body),
@@ -11059,6 +12538,18 @@
             });
 
             data = await res.json().catch(() => ({}));
+            // Retry without thinkingConfig if this specific Gemini model rejects it with HTTP 400
+            if (!res.ok && res.status === 400 && body.generationConfig.thinkingConfig && /thinking/i.test(String(data?.error?.message || ''))) {
+              console.warn(`[Dih Agents] Modelo "${activeModel}" não aceitou thinkingConfig. Reenviando sem thinkingConfig (mantendo temperature/maxOutputTokens/instrução).`);
+              delete body.generationConfig.thinkingConfig;
+              res = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+                ...(signal ? { signal } : {})
+              });
+              data = await res.json().catch(() => ({}));
+            }
             if (res.ok) {
               succeeded = true;
               usedModel = activeModel;
@@ -11105,6 +12596,7 @@
                   enableTools,
                   signal,
                   onUsage,
+                  modelRole,
                   endpointOverride: localBase,
                   apiKeyOverride: (localCfg && localCfg.apiKey) || '',
                   modelOverride: (localCfg && localCfg.model) || '',
@@ -11231,7 +12723,7 @@
         return messages;
       }
 
-      async function callOpenAICompatible({ systemPrompt, contents, temperature = 0.7, enableTools = false, signal = null, onUsage = null, endpointOverride = '', apiKeyOverride = null, modelOverride = '', providerLabel = '' }) {
+      async function callOpenAICompatible({ systemPrompt, contents, temperature = 0.7, enableTools = false, signal = null, onUsage = null, endpointOverride = '', apiKeyOverride = null, modelOverride = '', providerLabel = '', modelRole = '' }) {
         const endpointBase = cleanBaseUrl(endpointOverride || baseUrl || PROVIDER_META[activeProvider]?.baseUrl || '');
         if (!endpointBase) {
           throw new Error('URL Base (Endpoint) não configurada.');
@@ -11240,6 +12732,16 @@
         const effectiveKey = apiKeyOverride !== null ? String(apiKeyOverride || '') : String(apiKey || '');
         const effectiveModel = String(modelOverride || model || '').trim();
         const effectiveLabel = providerLabel || activeProvider;
+        const rProfile = getReasoningProfile(modelRole);
+        const isLocalOrCustom = Boolean(endpointOverride) || activeProvider === 'custom' || /localhost|127\.0\.0\.1|192\.168\.|10\.\d+\.\d+\./i.test(endpointBase);
+        const supportsNativeEffort = !isLocalOrCustom && ['openrouter', 'openai', 'groq'].includes(activeProvider);
+        const effectiveTemp = rProfile ? rProfile.temperature : temperature;
+        const effectiveMaxTokens = rProfile ? rProfile.maxTokens : null;
+
+        let effectiveSystemPrompt = systemPrompt || '';
+        if (rProfile && rProfile.instruction) {
+          effectiveSystemPrompt = `${effectiveSystemPrompt}\n\n${rProfile.instruction}`.trim();
+        }
 
         const headers = { 'Content-Type': 'application/json' };
         if (effectiveKey.trim()) {
@@ -11250,9 +12752,9 @@
           headers['X-Title'] = 'Dih Agents';
         }
 
-        let messages = convertContentsToOpenAIMessages(systemPrompt, contents);
+        let messages = convertContentsToOpenAIMessages(effectiveSystemPrompt, contents);
         if (tokenOptimizer && typeof tokenOptimizer.optimizeMessages === 'function') {
-          const opt = tokenOptimizer.optimizeMessages(messages, systemPrompt, 'local/openai');
+          const opt = tokenOptimizer.optimizeMessages(messages, effectiveSystemPrompt, 'local/openai');
           messages = opt.messages;
           console.log('[TokenOptimizer ativo]', {
             provedor: opt.metrics.provedor,
@@ -11263,11 +12765,27 @@
             midiasAntigasRemovidas: opt.metrics.midiasAntigasRemovidas
           });
         }
+        console.info('[Raciocínio aplicado]', {
+          provedor: effectiveLabel,
+          papel: modelRole || 'padrao',
+          modelo: effectiveModel,
+          nivel: rProfile ? rProfile.label : 'Padrão',
+          reasoning_effort: (rProfile && supportsNativeEffort) ? rProfile.effort : null,
+          max_tokens: effectiveMaxTokens,
+          temperature: effectiveTemp,
+          instrucaoExtra: Boolean(rProfile && rProfile.instruction)
+        });
         const tools = enableTools ? toOpenAIToolsFormat() : null;
         const maxLoops = enableTools ? 4 : 1;
 
         for (let step = 0; step < maxLoops; step++) {
-          const payload = { model: effectiveModel, messages, temperature };
+          const payload = { model: effectiveModel, messages, temperature: effectiveTemp };
+          if (effectiveMaxTokens) {
+            payload.max_tokens = effectiveMaxTokens;
+          }
+          if (rProfile && supportsNativeEffort) {
+            payload.reasoning_effort = rProfile.effort;
+          }
           if (tools && step < maxLoops - 1) {
             payload.tools = tools;
           }
@@ -11280,7 +12798,18 @@
           });
 
           let data = await res.json().catch(() => ({}));
-          // Fallback gracefully if a local/free model rejects tool schemas
+          // Fallback gracefully if a provider rejects reasoning_effort or tool schemas
+          if (!res.ok && res.status === 400 && payload.reasoning_effort && /reasoning/i.test(String(data?.error?.message || data?.message || ''))) {
+            console.warn(`[Dih Agents] Endpoint "${effectiveLabel}" rejeitou reasoning_effort. Reenviando com max_tokens/temperature/instrução.`);
+            delete payload.reasoning_effort;
+            res = await fetch(`${endpointBase}/chat/completions`, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify(payload),
+              ...(signal ? { signal } : {})
+            });
+            data = await res.json().catch(() => ({}));
+          }
           if (!res.ok && payload.tools && res.status === 400) {
             delete payload.tools;
             res = await fetch(`${endpointBase}/chat/completions`, {
@@ -11772,7 +13301,7 @@
         }
 
         // 1. Global memory
-        if (globalMemory.length > 0) {
+        if (isContextSkillEnabled('memoryGlobal') && globalMemory.length > 0) {
           const gLines = globalMemory.map((m) => `- ${m.key}: ${m.content}`).join('\n');
           blocks.push(`\n[Memória Global do Usuário]:\n${gLines}`);
         }
@@ -11787,65 +13316,73 @@
         }
 
         // 3. Updated list of active departments/rooms & agents
-        const activeAgents = getSidebarAgents();
-        if (activeAgents.length > 0 || departments.length > 0) {
-          const deptList = departments.map((d) => `${d.name} [tipo: ${d.type || 'equipe'}]${d.description ? ' (' + d.description + ')' : ''}`).join(', ');
-          const agentList = activeAgents
-            .map((a) => `- id="${a.id}" | ${a.name}${a.department ? ' [' + a.department + ']' : ''}: ${a.role || 'especialista'}`)
-            .join('\n');
-          blocks.push(`\n[Equipe Atual / Salas do Escritório 3D]:${deptList ? '\nSalas/Departamentos: ' + deptList : ''}\nAgentes ativos:\n${agentList || '(nenhum)'}`);
+        if (isContextSkillEnabled('teamRoster')) {
+          const activeAgents = getSidebarAgents().filter((a) => isContextAgentEnabled(a.id));
+          if (activeAgents.length > 0 || departments.length > 0) {
+            const deptList = departments.map((d) => `${d.name} [tipo: ${d.type || 'equipe'}]${d.description ? ' (' + d.description + ')' : ''}`).join(', ');
+            const agentList = activeAgents
+              .map((a) => `- id="${a.id}" | ${a.name}${a.department ? ' [' + a.department + ']' : ''}: ${a.role || 'especialista'}`)
+              .join('\n');
+            blocks.push(`\n[Equipe Atual / Salas do Escritório 3D]:${deptList ? '\nSalas/Departamentos: ' + deptList : ''}\nAgentes ativos:\n${agentList || '(nenhum)'}`);
+          }
         }
 
         // 4. Active integrations (NO secret tokens!)
         const activeInts = [];
-        if (isDriveTokenValid()) activeInts.push('Google OAuth conectado (Drive, Gmail, Agenda/Meet, Planilhas, Docs, Apresentações, Contatos, YouTube, Sala de Aula)');
+        if (isContextIntEnabled('google') && isDriveTokenValid()) activeInts.push('Google OAuth conectado (Drive, Gmail, Agenda/Meet, Planilhas, Docs, Apresentações, Contatos, YouTube, Sala de Aula)');
         ['github', 'spotify', 'whatsapp', 'instagram', 'automation'].forEach((id) => {
-          if (isThirdPartyConfigured(id)) activeInts.push(id);
+          if (isContextIntEnabled(id) && isThirdPartyConfigured(id)) activeInts.push(id);
         });
-        blocks.push(`\n[Integrações Ativas]: ${activeInts.length > 0 ? activeInts.join(', ') : 'nenhuma configurada ainda'}`);
+        if (activeInts.length > 0) {
+          blocks.push(`\n[Integrações Ativas]: ${activeInts.join(', ')}`);
+        }
 
         // 4b. Real-time purchases & deliveries from dih_sync (fed automatically by Make)
-        if (Array.isArray(purchases) && purchases.length > 0) {
-          const pLines = purchases.map((p) => {
-            const parts = [
-              `item: ${String(p.item || 'Pedido sem título').trim()}`,
-              `store: ${String(p.store || 'Loja não informada').trim()}`,
-              `status: ${String(p.status || 'sem status').trim()}`
-            ];
-            if (p.lastEvent && String(p.lastEvent).trim()) parts.push(`lastEvent: ${String(p.lastEvent).trim()}`);
-            if (p.trackingCode && String(p.trackingCode).trim()) parts.push(`trackingCode: ${String(p.trackingCode).trim()}`);
-            if (p.eta && String(p.eta).trim()) parts.push(`eta: ${String(p.eta).trim()}`);
-            return `- ${parts.join(' | ')}`;
-          }).join('\n');
-          blocks.push(
-            `\n[Compras e Entregas em Tempo Real — coleção dih_sync (${purchases.length} pedido(s))]:` +
-            '\nOs e-mails de compras já chegam automaticamente via integração da Make na coleção dih_sync do Firestore.' +
-            '\nQuando o usuário perguntar sobre compras, pedidos ou entregas, responda DIRETAMENTE usando a lista abaixo (sem dizer que precisa ler o Gmail ou configurar webhook):' +
-            `\n${pLines}`
-          );
-        } else {
-          blocks.push(
-            '\n[Compras e Entregas em Tempo Real — coleção dih_sync]:' +
-            '\nOs e-mails de compras já são integrados automaticamente via Make na coleção dih_sync do Firestore, mas no momento a lista carregada está vazia (0 pedidos).'
-          );
+        if (isContextSkillEnabled('purchasesContext')) {
+          if (Array.isArray(purchases) && purchases.length > 0) {
+            const pLines = purchases.map((p) => {
+              const parts = [
+                `item: ${String(p.item || 'Pedido sem título').trim()}`,
+                `store: ${String(p.store || 'Loja não informada').trim()}`,
+                `status: ${String(p.status || 'sem status').trim()}`
+              ];
+              if (p.lastEvent && String(p.lastEvent).trim()) parts.push(`lastEvent: ${String(p.lastEvent).trim()}`);
+              if (p.trackingCode && String(p.trackingCode).trim()) parts.push(`trackingCode: ${String(p.trackingCode).trim()}`);
+              if (p.eta && String(p.eta).trim()) parts.push(`eta: ${String(p.eta).trim()}`);
+              return `- ${parts.join(' | ')}`;
+            }).join('\n');
+            blocks.push(
+              `\n[Compras e Entregas em Tempo Real — coleção dih_sync (${purchases.length} pedido(s))]:` +
+              '\nOs e-mails de compras já chegam automaticamente via integração da Make na coleção dih_sync do Firestore.' +
+              '\nQuando o usuário perguntar sobre compras, pedidos ou entregas, responda DIRETAMENTE usando a lista abaixo (sem dizer que precisa ler o Gmail ou configurar webhook):' +
+              `\n${pLines}`
+            );
+          } else {
+            blocks.push(
+              '\n[Compras e Entregas em Tempo Real — coleção dih_sync]:' +
+              '\nOs e-mails de compras já são integrados automaticamente via Make na coleção dih_sync do Firestore, mas no momento a lista carregada está vazia (0 pedidos).'
+            );
+          }
         }
 
         // 5. Dih / RH Function Calling guidance
-        if (includeDihToolsGuide) {
-          blocks.push(
-            '\n[Ferramentas de Gestão e Aprendizado (Function Calling)]:' +
-            '\nVocê TEM permissão total e ferramentas reais: create_agent, update_agent, delete_agent, create_department, create_room, update_department, delete_department, save_memory, save_agent_learning, delegate_parallel e trigger_webhook.' +
-            '\nVocê PODE criar, editar, renomear, pausar e apagar agentes, subagentes, departamentos e salas do Escritório 3D (apenas o Dih não pode ser excluído).' +
-            '\nQuando o usuário pedir para criar uma nova sala ou equipe (ex.: "cria uma sala para o RH", "cria uma sala de entrevistas", "expande o escritório para Marketing"), use create_room ou create_department definindo name, colorHex e type ("sala_exclusiva", "sala_reuniao" para mesa de reunião com cadeiras, ou "equipe").' +
-            '\nSe o usuário pedir para mover um agente para uma sala/departamento, use update_agent atualizando o campo department daquele agente.' +
-            '\nAo criar um agente ou subagente, SEMPRE defina fullName (nome próprio realista), age (idade), personality (tom/jeito de falar), role (cargo), department e systemPrompt.' +
-            '\nSempre que receber feedback, correção ou descobrir um padrão útil/preferência do Diego, registre com save_agent_learning ou save_memory.' +
-            '\nUse delegate_parallel para acionar 2+ agentes em paralelo e trigger_webhook para automações externas.'
-          );
-        } else {
-          blocks.push(
-            '\n[Aprendizado Contínuo]: Se receber correção, feedback ou descobrir uma preferência/padrão útil do Diego, use a tool save_agent_learning para memorizar permanentemente.'
-          );
+        if (isContextSkillEnabled('toolsGuide')) {
+          if (includeDihToolsGuide) {
+            blocks.push(
+              '\n[Ferramentas de Gestão e Aprendizado (Function Calling)]:' +
+              '\nVocê TEM permissão total e ferramentas reais: create_agent, update_agent, delete_agent, create_department, create_room, update_department, delete_department, save_memory, save_agent_learning, delegate_parallel e trigger_webhook.' +
+              '\nVocê PODE criar, editar, renomear, pausar e apagar agentes, subagentes, departamentos e salas do Escritório 3D (apenas o Dih não pode ser excluído).' +
+              '\nQuando o usuário pedir para criar uma nova sala ou equipe (ex.: "cria uma sala para o RH", "cria uma sala de entrevistas", "expande o escritório para Marketing"), use create_room ou create_department definindo name, colorHex e type ("sala_exclusiva", "sala_reuniao" para mesa de reunião com cadeiras, ou "equipe").' +
+              '\nSe o usuário pedir para mover um agente para uma sala/departamento, use update_agent atualizando o campo department daquele agente.' +
+              '\nAo criar um agente ou subagente, SEMPRE defina fullName (nome próprio realista), age (idade), personality (tom/jeito de falar), role (cargo), department e systemPrompt.' +
+              '\nSempre que receber feedback, correção ou descobrir um padrão útil/preferência do Diego, registre com save_agent_learning ou save_memory.' +
+              '\nUse delegate_parallel para acionar 2+ agentes em paralelo e trigger_webhook para automações externas.'
+            );
+          } else {
+            blocks.push(
+              '\n[Aprendizado Contínuo]: Se receber correção, feedback ou descobrir uma preferência/padrão útil do Diego, use a tool save_agent_learning para memorizar permanentemente.'
+            );
+          }
         }
 
         blocks.push(
@@ -11856,25 +13393,33 @@
           'Se a lista realmente estiver vazia (0 pedidos), informe claramente que ainda não há pedidos registrados em dih_sync.'
         );
 
-        blocks.push(
-          '\n[PRINTS DE COMPRAS E RASTREIO]:' +
-          '\nQuando o usuário enviar uma imagem/print de pedido ou compra (ex.: Shopee, Mercado Livre, Amazon, Kabum, AliExpress, Shein), ' +
-          'extraia automaticamente da imagem os dados visíveis: store (loja), item (produto), status (pendente, postado, em_transito, saiu_para_entrega ou entregue), lastEvent (última movimentação visível), ' +
-          'trackingCode (código de rastreio, se houver) e eta (previsão de entrega, se houver). ' +
-          'NÃO invente campos que não estejam visíveis na imagem. ' +
-          'Em seguida, chame IMEDIATAMENTE a tool upsert_purchase para salvar no Firestore (purchases). ' +
-          'Se houver trackingCode, informe o link clicável de rastreio (https://t.17track.net/pt#nums=CODIGO ou Correios se terminar em BR). ' +
-          'Se o print NÃO tiver código público de transportadora (ex.: entrega própria da Amazon ou Mercado Livre), salve o pedido com store, item e eta para acompanhamento manual e avise que irá lembrar quando a data chegar. Sempre avise que a atualização automática em tempo real depende de API de rastreio (17Track configurada em TRACKING_API_KEY) ou do envio de novos prints / webhook.'
-        );
+        if (isContextSkillEnabled('purchasesPrints')) {
+          blocks.push(
+            '\n[PRINTS DE COMPRAS E RASTREIO]:' +
+            '\nQuando o usuário enviar uma imagem/print de pedido ou compra (ex.: Shopee, Mercado Livre, Amazon, Kabum, AliExpress, Shein), ' +
+            'extraia automaticamente da imagem os dados visíveis: store (loja), item (produto), status (pendente, postado, em_transito, saiu_para_entrega ou entregue), lastEvent (última movimentação visível), ' +
+            'trackingCode (código de rastreio, se houver) e eta (previsão de entrega, se houver). ' +
+            'NÃO invente campos que não estejam visíveis na imagem. ' +
+            'Em seguida, chame IMEDIATAMENTE a tool upsert_purchase para salvar no Firestore (purchases). ' +
+            'Se houver trackingCode, informe o link clicável de rastreio (https://t.17track.net/pt#nums=CODIGO ou Correios se terminar em BR). ' +
+            'Se o print NÃO tiver código público de transportadora (ex.: entrega própria da Amazon ou Mercado Livre), salve o pedido com store, item e eta para acompanhamento manual e avise que irá lembrar quando a data chegar. Sempre avise que a atualização automática em tempo real depende de API de rastreio (17Track configurada em TRACKING_API_KEY) ou do envio de novos prints / webhook.'
+          );
+        }
 
-        blocks.push(
-          '\n[VÍDEOS DO YOUTUBE (fileData)]:' +
-          '\nQuando o usuário enviar links do YouTube (youtube.com/watch?v=..., youtube.com/shorts/... ou youtu.be/...) usando o provedor Google Gemini, o app anexa automaticamente cada vídeo nativamente na requisição via fileData (fileUri). ' +
-          'Nesses casos, você PODE e DEVE assistir e analisar diretamente o conteúdo visual e o áudio do vídeo conforme o pedido do usuário — nunca diga que não consegue abrir ou assistir links do YouTube quando o vídeo estiver anexado via fileData.'
-        );
+        if (isContextSkillEnabled('youtubeAnalysis')) {
+          blocks.push(
+            '\n[VÍDEOS DO YOUTUBE (fileData)]:' +
+            '\nQuando o usuário enviar links do YouTube (youtube.com/watch?v=..., youtube.com/shorts/... ou youtu.be/...) usando o provedor Google Gemini, o app anexa automaticamente cada vídeo nativamente na requisição via fileData (fileUri). ' +
+            'Nesses casos, você PODE e DEVE assistir e analisar diretamente o conteúdo visual e o áudio do vídeo conforme o pedido do usuário — nunca diga que não consegue abrir ou assistir links do YouTube quando o vídeo estiver anexado via fileData.'
+          );
+        }
 
-        blocks.push(THEME_SYSTEM_INSTRUCTION);
-        blocks.push(MAPS_SYSTEM_INSTRUCTION);
+        if (isContextSkillEnabled('themeControl')) {
+          blocks.push(THEME_SYSTEM_INSTRUCTION);
+        }
+        if (isContextSkillEnabled('mapsRoutes')) {
+          blocks.push(MAPS_SYSTEM_INSTRUCTION);
+        }
         return blocks.join('\n');
       }
 
@@ -13317,8 +14862,8 @@
       });
 
       // === Version, Changelog & Service Worker Updates ===
-      const APP_FALLBACK_VERSION = 'v1.1.0';
-      const APP_UPDATED_AT = '2026-12-25T18:21:08Z';
+      const APP_FALLBACK_VERSION = 'v1.2.0';
+      const APP_UPDATED_AT = '2026-12-26T16:26:30Z';
       const GITHUB_COMMIT_API = 'https://api.github.com/repos/diegodeoliveiraazevedo-boop/dih-agents-pwa/commits/main';
       const LAST_COMMIT_STORAGE_KEY = 'dih_agents_last_commit_v1';
       let currentAppVersion = APP_FALLBACK_VERSION;
@@ -13647,10 +15192,162 @@
         });
         if (key === 'usage') {
           renderUsageTab();
+        } else if (key === 'context') {
+          renderContextTab();
+        } else if (key === 'voice') {
+          syncVoiceCardUI();
+          enumerateAudioInputDevices();
+        } else if (key === 'theme') {
+          syncAppearanceUI();
+          updateAppCodePreview(theme);
         } else if (key === 'api') {
           renderOrchestratorUI();
         }
       }
+
+      // Wire Antigravity-inspired Aparência controls
+      const convStepsStdBtn = document.getElementById('convStepsStdBtn');
+      const convStepsDetBtn = document.getElementById('convStepsDetBtn');
+      if (convStepsStdBtn) {
+        convStepsStdBtn.addEventListener('click', () => {
+          appearancePrefs.conversationSteps = 'standard';
+          applyAppearancePrefs();
+          persistAppearancePrefs();
+        });
+      }
+      if (convStepsDetBtn) {
+        convStepsDetBtn.addEventListener('click', () => {
+          appearancePrefs.conversationSteps = 'detailed';
+          applyAppearancePrefs();
+          persistAppearancePrefs();
+        });
+      }
+
+      const appLangSelect = document.getElementById('appLangSelect');
+      if (appLangSelect) {
+        appLangSelect.addEventListener('change', () => {
+          appearancePrefs.language = appLangSelect.value || 'system';
+          applyAppearancePrefs();
+          persistAppearancePrefs();
+          showToast('Idioma atualizado.');
+        });
+      }
+
+      const themeSystemBtn = document.getElementById('themeSystemBtn');
+      if (themeSystemBtn) {
+        themeSystemBtn.addEventListener('click', () => {
+          appearancePrefs.themeMode = 'system';
+          const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+          const presetKey = prefersLight ? 'light' : 'dark';
+          theme = { ...THEME_PRESETS[presetKey] };
+          appearancePrefs.preset = presetKey;
+          saveTheme();
+          applyTheme(theme);
+          syncThemeControls(theme);
+          applyAppearancePrefs();
+          persistAppearancePrefs();
+          showToast(`Tema: Sistema (${prefersLight ? 'Claro' : 'Escuro'})`);
+        });
+      }
+      if (el.themeDarkBtn) {
+        el.themeDarkBtn.addEventListener('click', () => {
+          appearancePrefs.themeMode = 'dark';
+          appearancePrefs.preset = 'dark';
+          syncAppearanceUI();
+          persistAppearancePrefs();
+        });
+      }
+      if (el.themeLightBtn) {
+        el.themeLightBtn.addEventListener('click', () => {
+          appearancePrefs.themeMode = 'light';
+          appearancePrefs.preset = 'light';
+          syncAppearanceUI();
+          persistAppearancePrefs();
+        });
+      }
+      if (el.themeFluidBtn) {
+        el.themeFluidBtn.addEventListener('click', () => {
+          appearancePrefs.themeMode = 'fluid';
+          appearancePrefs.preset = 'fluid';
+          syncAppearanceUI();
+          persistAppearancePrefs();
+        });
+      }
+
+      const contrastStdBtn = document.getElementById('contrastStdBtn');
+      const contrastStrongBtn = document.getElementById('contrastStrongBtn');
+      if (contrastStdBtn) {
+        contrastStdBtn.addEventListener('click', () => {
+          appearancePrefs.contrast = 'standard';
+          applyAppearancePrefs();
+          persistAppearancePrefs();
+        });
+      }
+      if (contrastStrongBtn) {
+        contrastStrongBtn.addEventListener('click', () => {
+          appearancePrefs.contrast = 'strong';
+          applyAppearancePrefs();
+          persistAppearancePrefs();
+        });
+      }
+
+      const appFontSelect = document.getElementById('appFontSelect');
+      if (appFontSelect) {
+        appFontSelect.addEventListener('change', () => {
+          appearancePrefs.fontFamily = appFontSelect.value || 'system';
+          applyAppearancePrefs();
+          persistAppearancePrefs();
+        });
+      }
+
+      const appFontSizeSelect = document.getElementById('appFontSizeSelect');
+      if (appFontSizeSelect) {
+        appFontSizeSelect.addEventListener('change', () => {
+          appearancePrefs.fontSize = appFontSizeSelect.value || '14px';
+          applyAppearancePrefs();
+          persistAppearancePrefs();
+        });
+      }
+
+      const appSeasonalToggle = document.getElementById('appSeasonalToggle');
+      if (appSeasonalToggle) {
+        appSeasonalToggle.addEventListener('change', () => {
+          appearancePrefs.seasonal = Boolean(appSeasonalToggle.checked);
+          applyAppearancePrefs();
+          persistAppearancePrefs();
+        });
+      }
+
+      const themePresetSelect = document.getElementById('themePresetSelect');
+      if (themePresetSelect) {
+        themePresetSelect.addEventListener('change', () => {
+          const val = themePresetSelect.value;
+          appearancePrefs.preset = val;
+          if (val !== 'custom' && THEME_PRESETS[val]) {
+            theme = { ...THEME_PRESETS[val] };
+            appearancePrefs.themeMode = val === 'oled' ? 'dark' : val;
+            saveTheme();
+            applyTheme(theme);
+            syncThemeControls(theme);
+            applyAppearancePrefs();
+            persistAppearancePrefs();
+            showToast(`Predefinição aplicada: ${themePresetSelect.options[themePresetSelect.selectedIndex].text}`);
+          } else {
+            persistAppearancePrefs();
+          }
+        });
+      }
+
+      [el.bgColorPicker, el.bgHexInput, el.textColorPicker, el.textHexInput, el.accentColorPicker, el.accentHexInput, el.surfaceColorPicker, el.surfaceHexInput].forEach((inp) => {
+        if (!inp) return;
+        inp.addEventListener('change', () => {
+          appearancePrefs.preset = 'custom';
+          syncAppearanceUI();
+          persistAppearancePrefs();
+        });
+      });
+
+      syncAppearanceUI();
 
       // Modelos tab — floating Orchestrator & Executor dropdowns + API Key auto-save
       const orchModelBtn = document.getElementById('orchModelBtn');
@@ -14300,10 +15997,171 @@
           .trim();
       }
 
-      function saveVoiceConfig() {
+      function saveVoiceConfig(syncRemote = false) {
         try {
+          if (syncRemote) voiceConfig.updatedAt = Date.now();
           localStorage.setItem(STORAGE_KEYS.voice, JSON.stringify(voiceConfig));
         } catch {}
+        if (syncRemote && syncId && initFirebase() && navigator.onLine) {
+          db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('usage').doc('voice').set(voiceConfig, { merge: true }).catch((err) => {
+            console.warn('Erro ao sincronizar preferências de voz no Firestore:', err);
+          });
+        }
+      }
+
+      function getCurrentVoiceLabel() {
+        if (voiceConfig.engine === 'browser') {
+          return voiceConfig.browserVoiceName || 'Automática (pt-BR)';
+        }
+        if (voiceConfig.engine === 'local') {
+          return voiceConfig.localVoice ? `${voiceConfig.localVoice} (Local)` : 'Harper (Local)';
+        }
+        if (voiceConfig.browserVoiceName && voiceConfig.engine !== 'gemini') {
+          return voiceConfig.browserVoiceName;
+        }
+        if (voiceConfig.geminiVoice) {
+          return `${voiceConfig.geminiVoice} (Gemini)`;
+        }
+        return 'Não definida';
+      }
+
+      function syncVoiceCardUI() {
+        const labelEl = document.getElementById('voiceCurrentLabel');
+        if (labelEl) labelEl.textContent = getCurrentVoiceLabel();
+
+        const volRange = document.getElementById('voiceVolumeRange');
+        const volVal = document.getElementById('voiceVolumeVal');
+        const rawVol = voiceConfig && voiceConfig.volume !== undefined ? Number(voiceConfig.volume) : 1.0;
+        const pct = Number.isFinite(rawVol) ? Math.round(Math.max(0, Math.min(1, rawVol)) * 100) : 100;
+        if (volRange) volRange.value = String(pct);
+        if (volVal) volVal.textContent = `${pct}%`;
+
+        const micSel = document.getElementById('voiceMicSelect');
+        if (micSel && voiceConfig.micDeviceId !== undefined) {
+          const targetId = String(voiceConfig.micDeviceId || '');
+          if ([...micSel.options].some((o) => o.value === targetId)) {
+            micSel.value = targetId;
+          }
+        }
+      }
+
+      async function enumerateAudioInputDevices() {
+        const micSel = document.getElementById('voiceMicSelect');
+        if (!micSel) return;
+        const savedId = String(voiceConfig.micDeviceId || '');
+        micSel.innerHTML = '';
+        const defOpt = document.createElement('option');
+        defOpt.value = '';
+        defOpt.textContent = 'Padrão do sistema';
+        micSel.appendChild(defOpt);
+
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') {
+          return;
+        }
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const audioInputs = devices.filter((d) => d && d.kind === 'audioinput');
+          let anonCount = 1;
+          audioInputs.forEach((d) => {
+            if (!d.deviceId || d.deviceId === 'default') return;
+            const opt = document.createElement('option');
+            opt.value = d.deviceId;
+            opt.textContent = d.label || `Microfone ${anonCount++}`;
+            micSel.appendChild(opt);
+          });
+          if (savedId && [...micSel.options].some((o) => o.value === savedId)) {
+            micSel.value = savedId;
+          } else {
+            micSel.value = '';
+          }
+        } catch (err) {
+          console.warn('Erro ao listar microfones:', err);
+        }
+      }
+
+      function closeVoicePickerPopover() {
+        const pop = document.getElementById('voicePickerPopover');
+        const btn = document.getElementById('voiceChangeBtn');
+        if (pop) pop.classList.remove('open');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+      }
+
+      function renderVoicePickerPopover() {
+        const pop = document.getElementById('voicePickerPopover');
+        if (!pop) return;
+        pop.innerHTML = '';
+
+        const gemLabel = document.createElement('div');
+        gemLabel.className = 'voice-picker-group-label';
+        gemLabel.textContent = 'Vozes Gemini Live / TTS';
+        pop.appendChild(gemLabel);
+
+        GEMINI_VOICE_OPTIONS.forEach((name) => {
+          const isActive = (voiceConfig.engine === 'gemini' || voiceConfig.engine === 'auto') && voiceConfig.geminiVoice === name;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `voice-picker-item${isActive ? ' active' : ''}`;
+          const nm = document.createElement('span');
+          nm.className = 'voice-picker-item-name';
+          nm.textContent = name;
+          const meta = document.createElement('span');
+          meta.className = 'voice-picker-item-meta';
+          meta.textContent = isActive ? '✓' : 'Gemini';
+          btn.append(nm, meta);
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            voiceConfig.geminiVoice = name;
+            if (voiceConfig.engine === 'browser') voiceConfig.engine = 'auto';
+            if (el.voiceGeminiSelect) el.voiceGeminiSelect.value = name;
+            if (el.voiceEngineSelect) el.voiceEngineSelect.value = voiceConfig.engine;
+            saveVoiceConfig(true);
+            syncVoiceCardUI();
+            closeVoicePickerPopover();
+            showToast(`Voz selecionada: ${name} (Gemini)`);
+          });
+          pop.appendChild(btn);
+        });
+
+        const brVoices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+        if (brVoices.length > 0) {
+          const brLabel = document.createElement('div');
+          brLabel.className = 'voice-picker-group-label';
+          brLabel.textContent = 'Vozes do Navegador (speechSynthesis)';
+          pop.appendChild(brLabel);
+
+          const sorted = [...brVoices].sort((a, b) => {
+            const aBr = /pt[-_]BR/i.test(a.lang) ? 0 : (/^pt/i.test(a.lang) ? 1 : 2);
+            const bBr = /pt[-_]BR/i.test(b.lang) ? 0 : (/^pt/i.test(b.lang) ? 1 : 2);
+            if (aBr !== bBr) return aBr - bBr;
+            return String(a.name || '').localeCompare(String(b.name || ''));
+          }).slice(0, 20);
+
+          sorted.forEach((v) => {
+            const isActive = voiceConfig.engine === 'browser' && voiceConfig.browserVoiceName === v.name;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `voice-picker-item${isActive ? ' active' : ''}`;
+            const nm = document.createElement('span');
+            nm.className = 'voice-picker-item-name';
+            nm.textContent = v.name;
+            const meta = document.createElement('span');
+            meta.className = 'voice-picker-item-meta';
+            meta.textContent = isActive ? '✓' : (v.lang || '');
+            btn.append(nm, meta);
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              voiceConfig.browserVoiceName = v.name;
+              voiceConfig.engine = 'browser';
+              if (el.voiceBrowserSelect) el.voiceBrowserSelect.value = v.name;
+              if (el.voiceEngineSelect) el.voiceEngineSelect.value = 'browser';
+              saveVoiceConfig(true);
+              syncVoiceCardUI();
+              closeVoicePickerPopover();
+              showToast(`Voz selecionada: ${v.name}`);
+            });
+            pop.appendChild(btn);
+          });
+        }
       }
 
       function populateBrowserVoices(selectedName = '') {
@@ -14457,15 +16315,78 @@
             }
           });
         }
+        const micSel = document.getElementById('voiceMicSelect');
+        const volRange = document.getElementById('voiceVolumeRange');
+        const micId = micSel ? String(micSel.value || '') : (voiceConfig.micDeviceId || '');
+        const volRaw = volRange ? (Number(volRange.value) / 100) : (voiceConfig.volume ?? 1.0);
         return {
           engine: ['auto', 'gemini', 'local', 'browser'].includes(eng) ? eng : 'auto',
           geminiVoice: GEMINI_VOICE_OPTIONS.includes(gemV) ? gemV : 'Kore',
           localVoice: locV || 'Harper',
           localSpeed: Number.isFinite(spdRaw) ? Math.min(2.0, Math.max(0.5, spdRaw)) : 1.0,
           browserVoiceName: typeof brV === 'string' ? brV : '',
+          micDeviceId: micId,
+          volume: Number.isFinite(volRaw) ? Math.max(0, Math.min(1, volRaw)) : 1.0,
+          updatedAt: Date.now(),
           agentVoices: overrides
         };
       }
+
+      // Wire redesigned Voz card controls
+      const voiceChangeBtn = document.getElementById('voiceChangeBtn');
+      const voicePickerPopover = document.getElementById('voicePickerPopover');
+      if (voiceChangeBtn && voicePickerPopover) {
+        voiceChangeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const willOpen = !voicePickerPopover.classList.contains('open');
+          closeVoicePickerPopover();
+          if (willOpen) {
+            renderVoicePickerPopover();
+            voicePickerPopover.classList.add('open');
+            voiceChangeBtn.setAttribute('aria-expanded', 'true');
+          }
+        });
+        document.addEventListener('click', (e) => {
+          if (!e.target.closest('.voice-row-control')) {
+            closeVoicePickerPopover();
+          }
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') closeVoicePickerPopover();
+        });
+      }
+
+      const voiceMicSelect = document.getElementById('voiceMicSelect');
+      if (voiceMicSelect) {
+        voiceMicSelect.addEventListener('change', () => {
+          voiceConfig.micDeviceId = String(voiceMicSelect.value || '');
+          saveVoiceConfig(true);
+          showToast('Microfone atualizado.');
+        });
+      }
+
+      const voiceVolumeRange = document.getElementById('voiceVolumeRange');
+      const voiceVolumeVal = document.getElementById('voiceVolumeVal');
+      if (voiceVolumeRange) {
+        voiceVolumeRange.addEventListener('input', () => {
+          const pct = Math.max(0, Math.min(100, Number(voiceVolumeRange.value) || 0));
+          voiceConfig.volume = pct / 100;
+          if (voiceVolumeVal) voiceVolumeVal.textContent = `${pct}%`;
+          if (currentTtsAudio) currentTtsAudio.volume = voiceConfig.volume;
+        });
+        voiceVolumeRange.addEventListener('change', () => {
+          saveVoiceConfig(true);
+        });
+      }
+
+      if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === 'function') {
+        navigator.mediaDevices.addEventListener('devicechange', () => {
+          enumerateAudioInputDevices();
+        });
+      }
+
+      syncVoiceCardUI();
+      enumerateAudioInputDevices();
 
       if (el.voiceLocalSpeedRange && el.voiceLocalSpeedVal) {
         el.voiceLocalSpeedRange.addEventListener('input', () => {
@@ -14571,6 +16492,8 @@
           if (voice.lang) utter.lang = voice.lang;
         }
         utter.rate = 1.03;
+        const rawVol = cfg && cfg.volume !== undefined ? Number(cfg.volume) : 1.0;
+        utter.volume = Number.isFinite(rawVol) ? Math.max(0, Math.min(1, rawVol)) : 1.0;
 
         const voiceLabel = voice ? `${voice.name} (${voice.lang})` : 'voz padrão do sistema';
         if (onStatus) {
@@ -14665,6 +16588,8 @@
         const objectUrl = URL.createObjectURL(blob);
         currentTtsObjectUrl = objectUrl;
         const audio = new Audio(objectUrl);
+        const rawAudioVol = voiceConfig && voiceConfig.volume !== undefined ? Number(voiceConfig.volume) : 1.0;
+        audio.volume = Number.isFinite(rawAudioVol) ? Math.max(0, Math.min(1, rawAudioVol)) : 1.0;
         currentTtsAudio = audio;
 
         const cleanupAudio = () => {

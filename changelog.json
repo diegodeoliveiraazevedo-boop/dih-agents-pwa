@@ -1,8 +1,22 @@
 {
-  "version": "v1.1.0",
-  "buildDate": "2026-12-25",
-  "updatedAt": "2026-12-25T18:21:08Z",
+  "version": "v1.2.0",
+  "buildDate": "2026-12-26",
+  "updatedAt": "2026-12-26T16:26:30Z",
   "changelog": [
+    {
+      "version": "v1.2.0",
+      "date": "2026-12-26",
+      "title": "Novo Painel de Configurações (Antigravity + One UI) & Raciocínio Real",
+      "changes": [
+        { "type": "novidade", "text": "Nova aba Modelos: roteamento Orquestrador/Executor com menus flutuantes, níveis de raciocínio (Baixo, Médio, Alto), chave do Gemini com auto-save e seção avançada." },
+        { "type": "novidade", "text": "Nova aba Uso: monitoramento em tempo real das janelas móveis de 5h e 7 dias com anéis SVG, limites configuráveis, toggle de fallback automático para LM Studio e sincronização no Firestore." },
+        { "type": "novidade", "text": "Nova aba Contexto / Tokens: orçamento de prompt fixo (barras coloridas + detalhamento por categoria) e toggles reais que controlam o que entra no system prompt." },
+        { "type": "novidade", "text": "Novas telas Aparência e Voz no padrão Antigravity/One UI: etapas da conversa, idioma, tema Sistema/Claro/Escuro, contraste, fonte, tamanho, toques sazonais, prévia de código, seletor de voz, microfone (audioinput) e volume real." },
+        { "type": "melhoria", "text": "Níveis de raciocínio (Baixo, Médio, Alto) agora têm efeito real via thinkingBudget (Gemini), reasoning_effort (OpenRouter/OpenAI/Groq) e max_tokens/temperature/instrução no LM Studio Local." },
+        { "type": "melhoria", "text": "TokenOptimizer universal ativo (limite de 12 mensagens, orçamento de 12.000 chars, limpeza de mídias antigas e truncamento inteligente)." },
+        { "type": "correcao", "text": "Correções de enquadramento, alinhamento, scroll horizontal no rodapé e contraste no tema One UI Fluid AI, além de suporte nativo a vídeos/Shorts do YouTube via fileData." }
+      ]
+    },
     {
       "version": "v1.1.0",
       "date": "2026-12-25",
