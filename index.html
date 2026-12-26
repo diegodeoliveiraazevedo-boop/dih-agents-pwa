@@ -19690,7 +19690,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         if (el.office3dLabels) el.office3dLabels.appendChild(labelEl);
 
         const isYou = label === 'Você';
-        const initialWait = 10 + (phase % 15);
+        const initialWait = 4 + (phase % 4);
         const stationRef = {
           group,
           avatarGroup,
@@ -20385,6 +20385,28 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           connectNavNodes(corridorLines[i].rightId, corridorLines[i + 1].rightId);
         }
 
+        // Guarantee 100% connectivity: ensure every door node links directly to a corridor node
+        const corridorNodes = Array.from(navNodes.values()).filter((n) => n.kind === 'corridor');
+        navNodes.forEach((node) => {
+          if (node.kind === 'door' && corridorNodes.length > 0) {
+            const neighbors = navAdj.get(node.id) || [];
+            const hasCorridorLink = neighbors.some((id) => navNodes.get(id)?.kind === 'corridor');
+            if (!hasCorridorLink) {
+              let best = corridorNodes[0];
+              let bestDist = Infinity;
+              corridorNodes.forEach((c) => {
+                const d = Math.hypot(c.x - node.x, c.z - node.z);
+                if (d < bestDist) {
+                  bestDist = d;
+                  best = c;
+                }
+              });
+              connectNavNodes(node.id, best.id);
+            }
+          }
+        });
+        console.debug(`[Office3D Nav] Grafo pronto: ${navNodes.size} nós, ${corridorLines.length} corredores, ${s.stations.length} estações.`);
+
         // Adjust camera framing to fit all rooms cleanly
         const fitScale = Math.max(floorW, floorD) / 11.5;
         s.defaultCamPos = { x: 11.8 * fitScale, y: 10.6 * fitScale, z: 13.0 * fitScale };
@@ -20458,8 +20480,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         for (let i = 0; i < obstacles.length; i++) {
           const ob = obstacles[i];
           if (!ob) continue;
-          // Allow the avatar to smoothly step out of its own desk chair footprint
-          if (ob.ownerStation && ob.ownerStation === ownerStation && ob.kind === 'chair') continue;
+          // Allow the avatar to smoothly step out of and back into its own workstation (desk + chair)
+          if (ob.ownerStation && ob.ownerStation === ownerStation && (ob.kind === 'chair' || ob.kind === 'desk')) continue;
           if (
             x > ob.minX - radius &&
             x < ob.maxX + radius &&
@@ -20574,7 +20596,21 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                   const dest = pickAutonomousDestination(st, s.stations, s.navTargets);
                   if (dest && dest.nodeId) {
                     const startId = st.deskStandNodeId || findNearestNavNode(s.navGraph, av.position.x, av.position.z)?.id;
-                    const bfsPath = startId ? findNavPathBFS(s.navGraph, startId, dest.nodeId) : [];
+                    let bfsPath = startId ? findNavPathBFS(s.navGraph, startId, dest.nodeId) : [];
+                    let usedFallback = false;
+                    if (bfsPath.length === 0) {
+                      usedFallback = true;
+                      const fallbackPath = [];
+                      if (st.doorNodeId && s.navGraph.nodes.has(st.doorNodeId)) {
+                        const dn = s.navGraph.nodes.get(st.doorNodeId);
+                        fallbackPath.push({ x: dn.x, z: dn.z, nodeId: dn.id, kind: dn.kind });
+                      }
+                      const targetNode = s.navGraph.nodes.get(dest.nodeId);
+                      if (targetNode) {
+                        fallbackPath.push({ x: targetNode.x, z: targetNode.z, nodeId: targetNode.id, kind: targetNode.kind });
+                      }
+                      bfsPath = fallbackPath;
+                    }
                     if (bfsPath.length > 0) {
                       nav.path = bfsPath;
                       nav.state = 'caminhando';
@@ -20582,20 +20618,25 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                       nav.faceX = dest.faceX;
                       nav.faceZ = dest.faceZ;
                       nav.stuckTimer = 0;
+                      nav.departingFirstWp = true;
+                      console.debug(
+                        `[Office3D Nav] ${st.label} -> ${dest.roomName || dest.kind} (${bfsPath.map((p) => p.nodeId).join(' → ')})${usedFallback ? ' [fallback]' : ''}`
+                      );
                     } else {
-                      nav.timer = 10 + Math.random() * 15;
+                      nav.timer = 4 + Math.random() * 4;
                     }
                   } else {
-                    nav.timer = 10 + Math.random() * 15;
+                    nav.timer = 4 + Math.random() * 4;
                   }
                 }
               } else if (nav.state === 'caminhando') {
                 activeStateLabel = 'Caminhando...';
                 const wp = nav.path[0];
                 if (!wp) {
+                  nav.departingFirstWp = false;
                   if (nav.targetKind === 'desk') {
                     nav.state = 'trabalhando_mesa';
-                    nav.timer = 10 + Math.random() * 15;
+                    nav.timer = 4 + Math.random() * 4;
                     nav.stuckTimer = 0;
                   } else {
                     nav.state = 'conversando';
@@ -20606,48 +20647,51 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                   const dx = wp.x - av.position.x;
                   const dz = wp.z - av.position.z;
                   const dist = Math.hypot(dx, dz);
-                  const speed = 1.65;
-                  if (dist < 0.14) {
+                  const speed = 1.75;
+                  if (dist < 0.16) {
                     av.position.x = wp.x;
                     av.position.z = wp.z;
                     nav.path.shift();
                     nav.stuckTimer = 0;
+                    nav.departingFirstWp = false;
                   } else {
                     const step = Math.min(dist, speed * dt);
                     const targetX = av.position.x + (dx / dist) * step;
                     const targetZ = av.position.z + (dz / dist) * step;
-                    const resolved = resolveAvatarCollision(
-                      av.position.x,
-                      av.position.z,
-                      targetX,
-                      targetZ,
-                      s.obstacles,
-                      0.34,
-                      st,
-                      s.bounds
-                    );
-                    const movedDist = Math.hypot(resolved.x - av.position.x, resolved.z - av.position.z);
-                    av.position.x = resolved.x;
-                    av.position.z = resolved.z;
+                    const bypassCollision = Boolean(nav.departingFirstWp || wp.nodeId === 'home');
 
-                    if (movedDist < 0.005) {
-                      nav.stuckTimer = (nav.stuckTimer || 0) + dt;
-                      if (nav.stuckTimer > 1.6) {
-                        // Recover gracefully without trapping the agent
-                        nav.stuckTimer = 0;
-                        nav.path.shift();
-                        if (nav.path.length === 0 && nav.targetKind !== 'desk') {
-                          const startNode = findNearestNavNode(s.navGraph, av.position.x, av.position.z);
-                          if (startNode && st.deskStandNodeId) {
-                            const backPath = findNavPathBFS(s.navGraph, startNode.id, st.deskStandNodeId);
-                            backPath.push({ x: st.homeX, z: st.homeZ, nodeId: 'home', kind: 'desk' });
-                            nav.path = backPath;
-                            nav.targetKind = 'desk';
-                          }
-                        }
-                      }
-                    } else {
+                    if (bypassCollision) {
+                      av.position.x = targetX;
+                      av.position.z = targetZ;
                       nav.stuckTimer = 0;
+                    } else {
+                      const resolved = resolveAvatarCollision(
+                        av.position.x,
+                        av.position.z,
+                        targetX,
+                        targetZ,
+                        s.obstacles,
+                        0.32,
+                        st,
+                        s.bounds
+                      );
+                      const movedDist = Math.hypot(resolved.x - av.position.x, resolved.z - av.position.z);
+                      av.position.x = resolved.x;
+                      av.position.z = resolved.z;
+
+                      if (movedDist < 0.005) {
+                        nav.stuckTimer = (nav.stuckTimer || 0) + dt;
+                        if (nav.stuckTimer > 1.2) {
+                          // Smooth fallback: advance directly to current waypoint instead of freezing
+                          console.debug(`[Office3D Nav] ${st.label} destravado -> avançando para ${wp.nodeId}`);
+                          av.position.x = wp.x;
+                          av.position.z = wp.z;
+                          nav.stuckTimer = 0;
+                          nav.path.shift();
+                        }
+                      } else {
+                        nav.stuckTimer = 0;
+                      }
                     }
 
                     const desiredRot = Math.atan2(dx, dz);
@@ -20665,12 +20709,22 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                 if (nav.timer <= 0) {
                   const startNode = findNearestNavNode(s.navGraph, av.position.x, av.position.z);
                   const goalId = st.deskStandNodeId || startNode?.id;
-                  const backPath = (startNode && goalId) ? findNavPathBFS(s.navGraph, startNode.id, goalId) : [];
+                  let backPath = (startNode && goalId) ? findNavPathBFS(s.navGraph, startNode.id, goalId) : [];
+                  if (backPath.length === 0 && st.doorNodeId && s.navGraph.nodes.has(st.doorNodeId)) {
+                    const dn = s.navGraph.nodes.get(st.doorNodeId);
+                    backPath = [{ x: dn.x, z: dn.z, nodeId: dn.id, kind: dn.kind }];
+                    if (st.deskStandNodeId && s.navGraph.nodes.has(st.deskStandNodeId)) {
+                      const sn = s.navGraph.nodes.get(st.deskStandNodeId);
+                      backPath.push({ x: sn.x, z: sn.z, nodeId: sn.id, kind: sn.kind });
+                    }
+                  }
                   backPath.push({ x: st.homeX, z: st.homeZ, nodeId: 'home', kind: 'desk' });
                   nav.path = backPath;
                   nav.targetKind = 'desk';
                   nav.state = 'caminhando';
                   nav.stuckTimer = 0;
+                  nav.departingFirstWp = true;
+                  console.debug(`[Office3D Nav] ${st.label} retornando à mesa (${backPath.map((p) => p.nodeId).join(' → ')})`);
                 }
               }
             } else if ((liveThinking || liveSpeaking) && nav.state === 'caminhando') {
