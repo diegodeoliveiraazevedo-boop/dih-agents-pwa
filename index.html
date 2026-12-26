@@ -4268,13 +4268,14 @@
         <form class="idea-form-card" id="ideaForm">
           <input type="hidden" id="editingIdeaId" value="" />
           <input type="text" id="ideaTitleInput" placeholder="Título da ideia (opcional)" maxlength="140" />
-          <textarea id="ideaTextInput" placeholder="Anote sua ideia aqui... (ex.: melhoria no app, automação no Make, setup do PC)" required></textarea>
+          <textarea id="ideaTextInput" placeholder="Anote sua ideia aqui... (ex.: melhoria no app, automação no Make, YouTube ou compras)" required></textarea>
           <div class="idea-form-grid">
             <select id="ideaCategorySelect" aria-label="Categoria">
               <option value="App Dih Agents">App Dih Agents</option>
               <option value="Automação / IA">Automação / IA</option>
-              <option value="Finanças">Finanças</option>
-              <option value="Setup / PC">Setup / PC</option>
+              <option value="Compras / Logística">Compras / Logística</option>
+              <option value="YouTube / Conteúdo">YouTube / Conteúdo</option>
+              <option value="RH / Equipe">RH / Equipe</option>
               <option value="Pessoal">Pessoal</option>
               <option value="Outro">Outro</option>
             </select>
@@ -4305,8 +4306,9 @@
             <option value="Todas">Categoria: Todas</option>
             <option value="App Dih Agents">App Dih Agents</option>
             <option value="Automação / IA">Automação / IA</option>
-            <option value="Finanças">Finanças</option>
-            <option value="Setup / PC">Setup / PC</option>
+            <option value="Compras / Logística">Compras / Logística</option>
+            <option value="YouTube / Conteúdo">YouTube / Conteúdo</option>
+            <option value="RH / Equipe">RH / Equipe</option>
             <option value="Pessoal">Pessoal</option>
             <option value="Outro">Outro</option>
           </select>
@@ -6538,6 +6540,13 @@
         return agents.filter((a) => a.id !== 'dih' && (a.isCustom === true || !DEFAULT_AGENT_IDS.has(a.id)));
       }
 
+      // Single source of truth for real/active agents (matches MEUS AGENTES sidebar)
+      function getActiveVisibleAgents() {
+        const dihAgent = getAgent('dih');
+        const customAgents = getSidebarAgents();
+        return dihAgent ? [dihAgent, ...customAgents] : customAgents;
+      }
+
       function isHRorDirectorAgent(agent) {
         if (!agent) return true;
         if (agent.id === 'dih') return true;
@@ -7053,6 +7062,10 @@
         }
         if (typeof updateOfficeCount === 'function') updateOfficeCount();
         if (officeViewOpen && typeof renderOfficeView === 'function') renderOfficeView();
+        if (typeof pruneOrphanAgentVoices === 'function') pruneOrphanAgentVoices();
+        if (document.getElementById('settingsModal')?.classList.contains('open') && typeof renderVoiceAgentOverrides === 'function') {
+          renderVoiceAgentOverrides();
+        }
       }
 
       function isMobileViewport() {
@@ -11141,14 +11154,29 @@
         }
       }
 
+      function pruneOrphanAgentVoices() {
+        if (!voiceConfig || !voiceConfig.agentVoices || typeof voiceConfig.agentVoices !== 'object') return false;
+        const validIds = new Set(getActiveVisibleAgents().map((a) => a.id));
+        let changed = false;
+        Object.keys(voiceConfig.agentVoices).forEach((aid) => {
+          if (!validIds.has(aid)) {
+            delete voiceConfig.agentVoices[aid];
+            changed = true;
+          }
+        });
+        if (changed) saveVoiceConfig();
+        return changed;
+      }
+
       function renderVoiceAgentOverrides() {
         if (!el.voiceAgentOverridesList) return;
+        pruneOrphanAgentVoices();
         el.voiceAgentOverridesList.innerHTML = '';
-        const list = Array.isArray(agents) ? agents : [];
+        const list = getActiveVisibleAgents();
         if (list.length === 0) {
           const empty = document.createElement('div');
           empty.className = 'helper-text';
-          empty.textContent = 'Nenhum agente cadastrado.';
+          empty.textContent = 'Nenhum agente ativo cadastrado.';
           el.voiceAgentOverridesList.appendChild(empty);
           return;
         }
@@ -12711,11 +12739,7 @@
       }
 
       function getOfficeAgentsList() {
-        const list = Array.isArray(agents) ? agents : [];
-        // Ensure Dih is always included first if present
-        const dih = list.find((a) => a.id === 'dih');
-        const others = list.filter((a) => a.id !== 'dih');
-        return dih ? [dih, ...others] : list;
+        return getActiveVisibleAgents();
       }
 
       function updateOfficeCount() {
