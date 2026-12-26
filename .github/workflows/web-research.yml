@@ -1,0 +1,92 @@
+name: Dih Agents - Pesquisa Web (Obscura)
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'URL opcional para pesquisar diretamente (deixe vazio para processar tarefas pendentes do Firestore)'
+        required: false
+        type: string
+      prompt:
+        description: 'Objetivo ou pergunta opcional para orientar o resumo da página'
+        required: false
+        type: string
+
+jobs:
+  web-research:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Instalar dependências do runner
+        run: npm install --no-save firebase-admin
+
+      - name: Baixar Obscura headless (Linux x86_64)
+        id: obscura
+        run: |
+          set +e
+          mkdir -p "$HOME/.local/bin"
+          OBSCURA_BIN="$HOME/.local/bin/obscura"
+          CANDIDATE_URLS=(
+            "https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-linux-no-render.tar.gz"
+            "https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-linux.tar.gz"
+            "https://github.com/h4ckf0r0day/obscura/releases/latest/download/obscura-x86_64-linux-no-render.tar.gz"
+            "https://github.com/h4ckf0r0day/obscura/releases/latest/download/obscura-x86_64-linux.tar.gz"
+          )
+
+          DOWNLOADED=""
+          for URL in "${CANDIDATE_URLS[@]}"; do
+            echo "Tentando baixar: $URL"
+            if curl -fsSL --retry 2 --connect-timeout 10 "$URL" -o /tmp/obscura.tar.gz; then
+              DOWNLOADED="$URL"
+              break
+            fi
+          done
+
+          if [ -z "$DOWNLOADED" ]; then
+            echo "Tentando descobrir asset via API do GitHub Releases..."
+            API_URL=$(curl -fsSL "https://api.github.com/repos/h4ckf0r0day/obscura/releases/latest" \
+              | jq -r '.assets[]?.browser_download_url | select(test("x86_64.*linux.*(no-render)?\\.tar\\.gz$"; "i"))' \
+              | head -n 1)
+            if [ -n "$API_URL" ] && curl -fsSL --retry 2 --connect-timeout 10 "$API_URL" -o /tmp/obscura.tar.gz; then
+              DOWNLOADED="$API_URL"
+            fi
+          fi
+
+          if [ -n "$DOWNLOADED" ] && tar -tzf /tmp/obscura.tar.gz >/dev/null 2>&1; then
+            mkdir -p /tmp/obscura_extract
+            tar -xzf /tmp/obscura.tar.gz -C /tmp/obscura_extract
+            FOUND_BIN=$(find /tmp/obscura_extract -type f -name "obscura" | head -n 1)
+            if [ -n "$FOUND_BIN" ]; then
+              cp "$FOUND_BIN" "$OBSCURA_BIN"
+              chmod +x "$OBSCURA_BIN"
+              echo "OBSCURA_BIN=$OBSCURA_BIN" >> "$GITHUB_ENV"
+              echo "Obscura instalado com sucesso de: $DOWNLOADED"
+              # Keep obscura-worker beside obscura if present
+              FOUND_WORKER=$(find /tmp/obscura_extract -type f -name "obscura-worker" | head -n 1)
+              if [ -n "$FOUND_WORKER" ]; then
+                cp "$FOUND_WORKER" "$HOME/.local/bin/obscura-worker"
+                chmod +x "$HOME/.local/bin/obscura-worker"
+              fi
+            else
+              echo "Aviso: arquivo tar extraído sem binário 'obscura'; o script usará fallback HTTP."
+            fi
+          else
+            echo "Aviso: não foi possível baixar o binário do Obscura; o script usará fallback HTTP."
+          fi
+          rm -rf /tmp/obscura.tar.gz /tmp/obscura_extract
+          exit 0
+
+      - name: Executar pesquisa web
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          RESEARCH_URL: ${{ github.event.inputs.url }}
+          RESEARCH_PROMPT: ${{ github.event.inputs.prompt }}
+        run: node scripts/pesquisa-web.mjs
