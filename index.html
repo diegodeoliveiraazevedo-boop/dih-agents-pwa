@@ -4647,6 +4647,32 @@
       opacity: 0.88;
       background: var(--surface-2);
     }
+    .copy-btn.liked {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .office-card-metrics {
+      font-size: 11px;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border);
+      opacity: 0.92;
+    }
+
+    .office-3d-label-likes {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--accent);
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+    }
   </style>
 </head>
 <body>
@@ -4792,6 +4818,7 @@
               <button type="button" class="office-toggle-btn active" id="officeMode2dBtn" role="tab" aria-selected="true" data-office-mode="2d">2D (Cartões)</button>
               <button type="button" class="office-toggle-btn" id="officeMode3dBtn" role="tab" aria-selected="false" data-office-mode="3d">3D (Escritório)</button>
             </div>
+            <button type="button" class="btn btn-sm" id="officeResetMetricsBtn" title="Zerar métricas mensais dos agentes" style="padding:8px 11px; font-size:12px;">Zerar mês</button>
             <button type="button" class="btn btn-primary office-new-order-btn" id="officeNewOrderBtn">+ Novo pedido</button>
           </div>
         </div>
@@ -5566,7 +5593,8 @@
         purchases: 'dih_agents_purchases_v1',
         voice: 'dih_agents_voice_v1',
         ideas: 'dih_agents_ideas_v1',
-        officeViewMode: 'dih_agents_office_view_v1'
+        officeViewMode: 'dih_agents_office_view_v1',
+        metrics: 'dih_agents_metrics_v1'
       };
 
       const FIREBASE_CONFIG = {
@@ -5849,6 +5877,98 @@
       let unsubGlobalMemory = null;
       let unsubPurchases = null;
       let unsubIdeas = null;
+      let unsubMetrics = null;
+      let agentMetrics = {};
+      function getCurrentMonthKey() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      }
+      function formatTokensCompact(n) {
+        const val = Number(n) || 0;
+        if (val >= 1000000) return `${(val / 1000000).toFixed(1)}M`;
+        if (val >= 1000) return `${(val / 1000).toFixed(1)}k`;
+        return String(val);
+      }
+      function saveAgentMetricsLocal() {
+        try { localStorage.setItem(STORAGE_KEYS.metrics, JSON.stringify(agentMetrics)); } catch {}
+      }
+      function ensureAgentMetric(agentId) {
+        const mk = getCurrentMonthKey();
+        if (!agentMetrics[agentId] || typeof agentMetrics[agentId] !== 'object' || agentMetrics[agentId].monthKey !== mk) {
+          agentMetrics[agentId] = {
+            agentId,
+            messagesCount: 0,
+            estimatedTokens: 0,
+            likesCount: 0,
+            monthKey: mk,
+            updatedAt: Date.now()
+          };
+        }
+        return agentMetrics[agentId];
+      }
+      function getAgentMetric(agentId) {
+        const mk = getCurrentMonthKey();
+        const m = agentMetrics[agentId];
+        if (!m || m.monthKey !== mk) {
+          return { agentId, messagesCount: 0, estimatedTokens: 0, likesCount: 0, monthKey: mk };
+        }
+        return m;
+      }
+      function getAgentMetricsSummaryText(agentId) {
+        const m = getAgentMetric(agentId);
+        return `⚡ ${formatTokensCompact(m.estimatedTokens)} tokens • 💬 ${m.messagesCount || 0} • 👍 ${m.likesCount || 0}`;
+      }
+      async function persistAgentMetric(agentId) {
+        saveAgentMetricsLocal();
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('metrics').doc(agentId).set(agentMetrics[agentId], { merge: true });
+          } catch (err) {
+            console.warn('Erro ao salvar métrica no Firestore:', err);
+          }
+        }
+      }
+      function estimateTokensChars(promptChars, responseChars) {
+        return Math.max(1, Math.ceil(((Number(promptChars) || 0) + (Number(responseChars) || 0)) / 4));
+      }
+      async function recordAgentResponseMetric(agentId, tokensCount) {
+        if (!agentId) return;
+        const m = ensureAgentMetric(agentId);
+        m.messagesCount = (Number(m.messagesCount) || 0) + 1;
+        m.estimatedTokens = (Number(m.estimatedTokens) || 0) + Math.max(0, Math.round(Number(tokensCount) || 0));
+        m.updatedAt = Date.now();
+        await persistAgentMetric(agentId);
+        if (officeViewOpen && typeof renderOfficeView === 'function') renderOfficeView();
+      }
+      async function toggleAgentMessageLike(agentId, delta) {
+        if (!agentId) return;
+        const m = ensureAgentMetric(agentId);
+        m.likesCount = Math.max(0, (Number(m.likesCount) || 0) + delta);
+        m.updatedAt = Date.now();
+        await persistAgentMetric(agentId);
+        if (officeViewOpen && typeof renderOfficeView === 'function') renderOfficeView();
+      }
+      async function resetMonthlyMetrics() {
+        if (!confirm('Zerar os contadores mensais (tokens, mensagens e pontos 👍) de todos os agentes?')) return;
+        const mk = getCurrentMonthKey();
+        const ids = new Set([...Object.keys(agentMetrics), ...getActiveVisibleAgents().map((a) => a.id)]);
+        const next = {};
+        ids.forEach((aid) => {
+          next[aid] = { agentId: aid, messagesCount: 0, estimatedTokens: 0, likesCount: 0, monthKey: mk, updatedAt: Date.now() };
+        });
+        agentMetrics = next;
+        saveAgentMetricsLocal();
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            const col = db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('metrics');
+            await Promise.all(Object.keys(next).map((aid) => col.doc(aid).set(next[aid], { merge: true })));
+          } catch (err) {
+            console.warn('Erro ao zerar métricas no Firestore:', err);
+          }
+        }
+        if (officeViewOpen && typeof renderOfficeView === 'function') renderOfficeView();
+        showToast('Métricas do mês zeradas!');
+      }
       let ideas = [];
       let ideasViewOpen = false;
       let unsubRootPurchases = null;
@@ -5929,6 +6049,7 @@
         officeZoomResetBtn: document.getElementById('officeZoomResetBtn'),
         officeZoomInBtn: document.getElementById('officeZoomInBtn'),
         officeCamResetBtn: document.getElementById('officeCamResetBtn'),
+        officeResetMetricsBtn: document.getElementById('officeResetMetricsBtn'),
         ideasBtn: document.getElementById('ideasBtn'),
         sidebarIdeasCount: document.getElementById('sidebarIdeasCount'),
         ideasView: document.getElementById('ideasView'),
@@ -6223,6 +6344,10 @@
           ideas = Array.isArray(savedIdeas) ? savedIdeas : [];
         } catch { ideas = []; }
         try {
+          const savedMetrics = JSON.parse(localStorage.getItem(STORAGE_KEYS.metrics) || '{}');
+          agentMetrics = savedMetrics && typeof savedMetrics === 'object' ? savedMetrics : {};
+        } catch { agentMetrics = {}; }
+        try {
           const savedVoice = JSON.parse(localStorage.getItem(STORAGE_KEYS.voice) || 'null');
           if (savedVoice && typeof savedVoice === 'object') {
             const eng = ['auto', 'gemini', 'local', 'browser'].includes(savedVoice.engine) ? savedVoice.engine : 'auto';
@@ -6342,6 +6467,10 @@
         if (unsubIdeas) {
           unsubIdeas();
           unsubIdeas = null;
+        }
+        if (unsubMetrics) {
+          unsubMetrics();
+          unsubMetrics = null;
         }
         clearTimeout(metaPushTimer);
         setSyncStatus('offline');
@@ -6976,6 +7105,30 @@
             if (ideasViewOpen && typeof renderIdeasView === 'function') renderIdeasView();
           },
           (err) => console.warn('Erro no listener Firestore (ideas):', err)
+        );
+
+        unsubMetrics = rootDoc.collection('metrics').onSnapshot(
+          (snap) => {
+            const mk = getCurrentMonthKey();
+            const map = {};
+            snap.forEach((doc) => {
+              const d = doc.data() || {};
+              if (d.monthKey === mk) {
+                map[doc.id] = {
+                  agentId: doc.id,
+                  messagesCount: Number(d.messagesCount) || 0,
+                  estimatedTokens: Number(d.estimatedTokens) || 0,
+                  likesCount: Number(d.likesCount) || 0,
+                  monthKey: mk,
+                  updatedAt: Number(d.updatedAt) || 0
+                };
+              }
+            });
+            agentMetrics = map;
+            saveAgentMetricsLocal();
+            if (officeViewOpen && typeof renderOfficeView === 'function') renderOfficeView();
+          },
+          (err) => console.warn('Erro no listener Firestore (metrics):', err)
         );
       }
 
@@ -8011,7 +8164,33 @@
                   speakText(msg.text, msgKey, null, speakerAgent);
                 }
               });
-              footer.append(copyBtn, speakBtn);
+              const likeBtn = document.createElement('button');
+              likeBtn.type = 'button';
+              likeBtn.className = 'copy-btn' + (msg.liked ? ' liked' : '');
+              likeBtn.title = msg.liked ? 'Remover ponto positivo' : 'Avaliar resposta (+1 ponto para o agente)';
+              likeBtn.textContent = msg.liked ? '👍 +1' : '👍';
+              likeBtn.addEventListener('click', () => {
+                const speakerAgent =
+                  (msg.routedToId && agents.find((a) => a.id === msg.routedToId)) ||
+                  agents.find((a) => a.name === msg.agentName || a.fullName === msg.agentName) ||
+                  agent;
+                const willLike = !msg.liked;
+                msg.liked = willLike;
+                if (activeAgentId !== HOME_CHAT_ID) {
+                  saveHistories(activeAgentId);
+                } else {
+                  saveHistories('dih');
+                }
+                toggleAgentMessageLike(speakerAgent?.id || 'dih', willLike ? 1 : -1);
+                likeBtn.classList.toggle('liked', willLike);
+                likeBtn.textContent = willLike ? '👍 +1' : '👍';
+                likeBtn.title = willLike ? 'Remover ponto positivo' : 'Avaliar resposta (+1 ponto para o agente)';
+                if (willLike) {
+                  showToast(`👍 +1 ponto para ${speakerAgent?.name || 'Dih'}`);
+                }
+              });
+
+              footer.append(copyBtn, speakBtn, likeBtn);
             }
 
             if (!msg.error) {
@@ -8663,7 +8842,7 @@
         );
       }
 
-      async function callGemini({ systemPrompt, contents, temperature = 0.7, jsonMode = false, useWebSearch = false, onSources = null, enableTools = false, signal = null }) {
+      async function callGemini({ systemPrompt, contents, temperature = 0.7, jsonMode = false, useWebSearch = false, onSources = null, enableTools = false, signal = null, onUsage = null }) {
         const modelChain = buildGeminiModelChain(model);
         let modelIdx = 0;
         let workingContents = contents.map((c) => ({ ...c, parts: [...(c.parts || [])] }));
@@ -8725,6 +8904,9 @@
 
           if (!succeeded) {
             throw new Error(lastErrorMsg || 'Todos os modelos Gemini da lista de fallback falharam.');
+          }
+          if (onUsage && data?.usageMetadata?.totalTokenCount) {
+            onUsage(Number(data.usageMetadata.totalTokenCount) || 0);
           }
 
           const candidate = data?.candidates?.[0];
@@ -8823,7 +9005,7 @@
         return messages;
       }
 
-      async function callOpenAICompatible({ systemPrompt, contents, temperature = 0.7, enableTools = false, signal = null }) {
+      async function callOpenAICompatible({ systemPrompt, contents, temperature = 0.7, enableTools = false, signal = null, onUsage = null }) {
         const endpointBase = cleanBaseUrl(baseUrl || PROVIDER_META[activeProvider]?.baseUrl || '');
         if (!endpointBase) {
           throw new Error('URL Base (Endpoint) não configurada.');
@@ -8871,6 +9053,9 @@
           if (!res.ok) {
             const msg = data?.error?.message || data?.message || `Erro HTTP ${res.status} na API (${activeProvider}).`;
             throw new Error(msg);
+          }
+          if (onUsage && data?.usage?.total_tokens) {
+            onUsage(Number(data.usage.total_tokens) || 0);
           }
 
           const message = data?.choices?.[0]?.message || {};
@@ -10089,12 +10274,14 @@
           }
 
           const enrichedPrompt = await buildEnrichedSystemPrompt(responder, { includeDihToolsGuide: isDirector });
+          let actualTokens = 0;
           const rawReply = await callAI({
             systemPrompt: enrichedPrompt,
             contents,
             useWebSearch: useWeb,
             enableTools: true,
             onSources: (sources) => { groundingSources = sources; },
+            onUsage: (t) => { actualTokens += Number(t) || 0; },
             signal: controller.signal
           });
 
@@ -10103,9 +10290,14 @@
             showToast(`Tema atualizado (${theme.base === 'light' ? 'Claro' : 'Escuro'} • ${theme.accent})`);
           }
 
+          const finalReplyText = reply || (themeApplied ? 'Tema atualizado!' : rawReply);
+          const promptChars = (enrichedPrompt ? enrichedPrompt.length : 0) + (text ? text.length : 0);
+          const tokensUsed = actualTokens > 0 ? actualTokens : estimateTokensChars(promptChars, finalReplyText.length);
+          recordAgentResponseMetric(responder.id, tokensUsed);
+
           const assistantMsg = {
             role: 'assistant',
-            text: reply || (themeApplied ? 'Tema atualizado!' : rawReply),
+            text: finalReplyText,
             ts: Date.now(),
             agentName: responder.name,
             routedFrom,
@@ -12704,12 +12896,14 @@
           if (useWeb) setPendingLabel(requestKey, '🌐 Pesquisando na internet...');
 
           const enrichedResendPrompt = await buildEnrichedSystemPrompt(responder, { includeDihToolsGuide: true });
+          let actualTokens = 0;
           const rawReply = await callAI({
             systemPrompt: enrichedResendPrompt,
             contents,
             useWebSearch: useWeb,
             enableTools: true,
             onSources: (sources) => { groundingSources = sources; },
+            onUsage: (t) => { actualTokens += Number(t) || 0; },
             signal: controller.signal
           });
 
@@ -12718,9 +12912,14 @@
             showToast(`Tema atualizado (${theme.base === 'light' ? 'Claro' : 'Escuro'} • ${theme.accent})`);
           }
 
+          const finalReplyText = reply || (themeApplied ? 'Tema atualizado!' : rawReply);
+          const promptChars = (enrichedResendPrompt ? enrichedResendPrompt.length : 0) + (newText ? newText.length : 0);
+          const tokensUsed = actualTokens > 0 ? actualTokens : estimateTokensChars(promptChars, finalReplyText.length);
+          recordAgentResponseMetric(responder.id, tokensUsed);
+
           const assistantMsg = {
             role: 'assistant',
-            text: reply || (themeApplied ? 'Tema atualizado!' : rawReply),
+            text: finalReplyText,
             ts: Date.now(),
             agentName: responder.name,
             routedFrom,
@@ -13861,6 +14060,14 @@
         stSpan.className = 'office-3d-label-status';
         stSpan.textContent = working ? 'Trabalhando...' : (paused ? 'Pausado' : 'Disponível');
         labelEl.append(dot, nameSpan, stSpan);
+        if (agentId && label !== 'Você') {
+          const metric = getAgentMetric(agentId);
+          labelEl.title = getAgentMetricsSummaryText(agentId);
+          const likesSpan = document.createElement('span');
+          likesSpan.className = 'office-3d-label-likes';
+          likesSpan.textContent = `👍 ${metric.likesCount || 0}`;
+          labelEl.appendChild(likesSpan);
+        }
         labelEl.addEventListener('click', (e) => {
           e.stopPropagation();
           if (agentId) selectAgent(agentId);
@@ -14434,7 +14641,10 @@
         if (!initOffice3dCore()) return;
 
         const deptsKey = departments.map((d) => `${d.id}:${d.name}:${d.colorHex}:${d.type}`).join(',');
-        const agentsKey = allAgents.map((a) => `${a.id}:${a.name}:${a.fullName}:${a.department}:${a.color}:${a.status}:${isAgentWorking(a)}`).join(',');
+        const agentsKey = allAgents.map((a) => {
+          const m = getAgentMetric(a.id);
+          return `${a.id}:${a.name}:${a.fullName}:${a.department}:${a.color}:${a.status}:${isAgentWorking(a)}:${m.messagesCount}:${m.estimatedTokens}:${m.likesCount}`;
+        }).join(',');
         const key = `${theme.base}|${officeSectorFilter}|${deptsKey}|${agentsKey}`;
         const shouldResetCam = !office3dState.lastBuildKey;
         if (key !== office3dState.lastBuildKey || !office3dState.worldGroup) {
@@ -14679,7 +14889,12 @@
             cta.textContent = 'Abrir chat →';
 
             footer.append(statusEl, cta);
-            card.append(top, footer);
+
+            const metricsRow = document.createElement('div');
+            metricsRow.className = 'office-card-metrics';
+            metricsRow.textContent = getAgentMetricsSummaryText(agent.id);
+
+            card.append(top, footer, metricsRow);
 
             card.addEventListener('click', () => {
               selectAgent(agent.id);
@@ -14722,6 +14937,12 @@
           } else {
             openOfficeView();
           }
+        });
+      }
+
+      if (el.officeResetMetricsBtn) {
+        el.officeResetMetricsBtn.addEventListener('click', () => {
+          resetMonthlyMetrics();
         });
       }
 
