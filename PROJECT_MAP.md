@@ -1,0 +1,40 @@
+# PROJECT_MAP — Dih Agents PWA
+
+> **Nota para assistentes de código:** Consulte este mapa antes de ler arquivos inteiros. O `index.html` é grande (~23k linhas) — use buscas direcionadas (`rg`) e leituras por intervalo de linhas (`StartLine`/`EndLine`) com base nas âncoras abaixo.
+
+## Raiz do repositório
+| Arquivo | Função |
+| --- | --- |
+| `index.html` | App PWA completo (HTML, CSS de temas, Firebase/Firestore, Chat, Configurações, Escritório 2D/3D, Ideias, Compras, Auto-Heal, Obscura). Versão atual: `v1.2.0`. |
+| `sw.js` | Service Worker (cache offline e atualização 100% manual via `SKIP_WAITING`, sem `skipWaiting()` no `install`). |
+| `token-optimizer.js` | Otimizador universal de payload (limite de histórico, orçamento `maxChars`, limpeza de mídias/anexos antigos e truncamento inteligente). |
+| `changelog.json` | Versão semântica e histórico exibido em **Configurações → Atualizações**. |
+| `manifest.json` / `icon.svg` | Metadados e ícone do PWA. |
+
+## Seções principais em `index.html`
+| Área | Âncora / Linhas aproximadas | Símbolos principais |
+| --- | --- | --- |
+| **CSS & Temas (Escuro / Claro / One UI Fluid AI)** | `~1–5800` | `:root[data-theme="fluid"]`, `.office-filters`, `.office-3d-label-avatar`, `.update-apply-btn`, `.obscura-task-card` |
+| **UI Principal & Escritório** | `~7380–7710` | `#settingsBtn`, `#officeView`, `#ideasView`, `#webSearchToggle`, `#obscuraResearchBtn` |
+| **Modais** | `~7746–8885` | `#settingsModal` (`7746`), `#purchasesModal` (`8483`), `#ideaEditorModal`, `#obscuraResearchModal` (`8849`) |
+| **Estado, Firestore & Sync (`dih_sync`)** | `~8740–11050` | `STORAGE_KEYS`, `initFirebase()`, `pushHistoryToCloud()`, `db.collection('dih_sync')` |
+| **Avatares DiceBear & TTS** | `~11580–11700` | `getDefaultAvatarUrl()`, `getAgentAvatarUrl()`, Kokoro-FastAPI / Gemini TTS |
+| **Tools (Function Calling) & Prompt Base** | `~14050–14960` | `DIH_TOOLS`, `executeDihTool()` (`14468`), `[PESQUISA WEB HÍBRIDA]`, `queue_web_research` |
+| **Envio de Mensagens & TokenOptimizer** | `~15017+` | `sendMessage()` (`15017`), `AbortController` por agente |
+| **Atualizações (SW manual)** | `~15940–16100` | `checkForUpdatesSilently()`, `checkForAppUpdates()`, `markUpdateAvailable()`, `dih_reopen_settings_tab` |
+| **Compras (`dih_sync` tempo real)** | `~18850–18920` | `startRootPurchasesListener()` (`18854`) |
+| **Escritório 2D/3D (Three.js + BFS)** | `~19460–21240` | `getAgent3dAppearance()`, `buildStation3d()` (`19648`), `findNavPathBFS()`, `animateOffice3d()` (`20761`), `renderOffice3dScene()` (`21101`), `renderOfficeView()` (`21174`) |
+| **Ideias & Aprovação Hierárquica** | `~21400–22800` | `upsertIdea()`, `resolveIdeaApproval()`, limites diários (`idea_quotas`) |
+| **Auto-Heal (erros & layout)** | `~22920–23085` | `reportAppError()` (`22985`), `checkOfficeFiltersLayout()` |
+| **Pesquisa Web Híbrida (Obscura)** | `~23086–23415` | `enqueueWebResearchTask()`, `startWebResearchListener()` (`23297`), `deliverWebResearchResultToChat()` |
+
+## Workflows (`.github/workflows/`)
+- `run-routines.yml` — Rotinas agendadas (cron `*/30 * * * *`): executa `run-routines.mjs`, `brainstorm-agentes.mjs`, `auditoria-custos.mjs` e `auto-heal.mjs`.
+- `web-research.yml` — Pesquisa web via `workflow_dispatch` (inputs opcionais `url` e `prompt`): baixa o binário `h4ckf0r0day/obscura` (`v0.2.9` Linux `x86_64`, com fallback) e executa `scripts/pesquisa-web.mjs`.
+
+## Scripts (`scripts/`)
+- `run-routines.mjs` — Executa rotinas agendadas no Firestore e envia notificações Web Push.
+- `brainstorm-agentes.mjs` — Gera 1 ideia autônoma/execução respeitando o teto diário (`5/dia`) em `dih_sync/{syncId}/ideas`.
+- `auditoria-custos.mjs` — Estima consumo diário de chamadas/tokens e grava `metrics/cost_audit_YYYY-MM-DD`.
+- `auto-heal.mjs` — Lê `app_errors` com `status == 'pendente'`, diagnostica via `gemini-3.5-flash-lite` e envia proposta para **Ideias**.
+- `pesquisa-web.mjs` — Extrai texto via Obscura headless (fallback HTTP), resume de forma enxuta via `gemini-3.5-flash-lite` e grava em `dih_sync/{syncId}/web_research`.

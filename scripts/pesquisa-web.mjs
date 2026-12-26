@@ -161,22 +161,26 @@ async function fetchPageText(url) {
   }
 }
 
+const MAX_SUMMARY_CHARS = 1800;
+
 async function summarizeWithGemini(geminiApiKey, url, promptObjective, extractedText) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
   const objective = String(promptObjective || '').trim() || 'Resuma os pontos principais, fatos relevantes e conclusões desta página.';
 
   const userPrompt = [
     'Você é o pesquisador web dos agentes do Dih Agents PWA.',
-    'Analise exclusivamente o texto extraído abaixo e gere um resumo estruturado em português do Brasil (Markdown limpo e objetivo).',
-    'Não invente informações que não estejam no texto extraído.',
+    'Analise exclusivamente o texto extraído abaixo e devolva uma saída ENXUTA e estruturada em português do Brasil (Markdown compacto, máx. ~1500 caracteres).',
+    'NÃO copie trechos longos nem texto bruto da página. NÃO invente informações.',
     '',
     `URL: ${url}`,
     `Objetivo / Pergunta: ${objective}`,
     '',
-    'Estrutura desejada:',
-    '- **Resumo executivo** (2 a 4 frases)',
-    '- **Pontos principais** (lista objetiva)',
-    '- **Resposta direta ao objetivo** (se aplicável)',
+    'Formato obrigatório:',
+    '**Título:** <título curto da página>',
+    '**Resumo:** <2 a 3 frases objetivas>',
+    '**Principais pontos:**',
+    '- <até 5 bullets curtos e diretos>',
+    '**Resposta ao objetivo:** <1 a 2 frases, apenas se aplicável>',
     '',
     '--- TEXTO EXTRAÍDO ---',
     extractedText.slice(0, MAX_EXTRACTED_CHARS)
@@ -188,8 +192,8 @@ async function summarizeWithGemini(geminiApiKey, url, promptObjective, extracted
     body: JSON.stringify({
       contents: [{ parts: [{ text: userPrompt }] }],
       generationConfig: {
-        temperature: 0.3,
-        maxOutputTokens: 1200
+        temperature: 0.2,
+        maxOutputTokens: 700
       }
     })
   });
@@ -200,15 +204,17 @@ async function summarizeWithGemini(geminiApiKey, url, promptObjective, extracted
   }
 
   const data = await res.json();
-  const summary = (data?.candidates?.[0]?.content?.parts || [])
+  const rawSummary = (data?.candidates?.[0]?.content?.parts || [])
     .map((p) => p.text || '')
     .join('\n')
     .trim();
 
-  if (!summary) {
+  if (!rawSummary) {
     throw new Error('Gemini retornou um resumo vazio.');
   }
-  return summary;
+  return rawSummary.length > MAX_SUMMARY_CHARS
+    ? `${rawSummary.slice(0, MAX_SUMMARY_CHARS).trim()}...`
+    : rawSummary;
 }
 
 async function processTask(workspaceRef, geminiApiKey, task) {
@@ -238,6 +244,7 @@ async function processTask(workspaceRef, geminiApiKey, task) {
     engine,
     model: GEMINI_MODEL,
     rawChars: text.length,
+    summaryChars: resumo.length,
     resumo,
     completedAt,
     updatedAt: completedAt,
@@ -246,7 +253,7 @@ async function processTask(workspaceRef, geminiApiKey, task) {
   };
 
   await docRef.set(record, { merge: true });
-  console.log(`[Pesquisa Web] Concluído: ${docId} | Engine: ${engine} | Chars: ${text.length}`);
+  console.log(`[Pesquisa Web] Concluído: ${docId} | Engine: ${engine} | Raw: ${text.length} -> Resumo: ${resumo.length} chars`);
   return record;
 }
 

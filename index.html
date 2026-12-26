@@ -14456,6 +14456,11 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           '\n- URL específica (http:// ou https://, exceto vídeos do YouTube anexados via fileData), leitura de documentação completa, repositório do GitHub, página de produto ou scraping de site dinâmico: chame a tool queue_web_research({ url, prompt, agentId }) para gravar uma tarefa pendente em dih_sync/{syncId}/web_research (processada pelo workflow .github/workflows/web-research.yml com o navegador headless Obscura). Avise o usuário claramente que a pesquisa foi enfileirada e que o resumo chegará automaticamente nesta conversa quando o workflow concluir.'
         );
 
+        blocks.push(
+          '\n[ESTILO CONCISO (Economia de Tokens)]:' +
+          '\nResponda de forma direta, sem enrolação ou introduções redundantes. Sempre entregue o menor trecho de código ou explicação que resolva completamente o pedido, mantendo clareza e precisão.'
+        );
+
         if (isContextSkillEnabled('themeControl')) {
           blocks.push(THEME_SYSTEM_INSTRUCTION);
         }
