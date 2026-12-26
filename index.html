@@ -12483,7 +12483,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           });
 
         if (activeProvider === 'gemini') {
-          const ytUrls = extractYouTubeUrls(text);
+          const ytUrls = extractYouTubeUrls(userText);
           ytUrls.forEach((fileUri) => {
             parts.push({
               fileData: {
