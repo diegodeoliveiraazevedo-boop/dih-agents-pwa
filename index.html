@@ -11058,7 +11058,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                 decisaoDih: typeof d.decisaoDih === 'string' ? d.decisaoDih.trim() : '',
                 tags: Array.isArray(d.tags) ? d.tags.map((t) => String(t || '').trim().replace(/^#+/, '').toLowerCase()).filter(Boolean) : [],
                 autor: typeof d.autor === 'string' ? d.autor.trim() : '',
-                criadoPorAgente: Boolean(d.criadoPorAgente),
+                origem: ['manual', 'agente_chat', 'agente_autonomo'].includes(d.origem)
+                  ? d.origem
+                  : (d.criadoPorAgente ? 'agente_autonomo' : 'manual'),
+                criadoPorAgente: Boolean(d.criadoPorAgente || (d.origem && d.origem !== 'manual')),
                 pinned: Boolean(d.pinned),
                 createdAt: Number(d.createdAt) || Date.now(),
                 updatedAt: Number(d.updatedAt) || Number(d.createdAt) || Date.now()
@@ -20685,6 +20688,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             status: 'nova',
             tags: Array.isArray(parsed?.tags) ? parsed.tags : [chosen.id || 'agente'],
             autor: authorName,
+            origem: 'agente_autonomo',
             criadoPorAgente: true
           });
           if (saved && saved.blocked) {
@@ -20916,13 +20920,22 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             renderIdeaModalDiscussion(ideas.find((i) => i.id === ideaId));
           }
 
-          // Passo 2: Dih lê a ideia + comentário e decide impacto e status
+          // Passo 2: Dih lê a ideia + comentário e decide impacto e status pela Matriz da Dih
           const dihAgent = getAgent('dih');
+          const otherTitles = ideas
+            .filter((x) => x && x.id !== ideaId && x.title)
+            .slice(0, 12)
+            .map((x) => `- ${x.title}`)
+            .join('\n');
           const dihPrompt =
             `Você é o Diretor Geral Dih. Avalie a ideia abaixo e o comentário do especialista ${specName}.\n` +
             `Responda SOMENTE com um JSON válido no formato:\n` +
-            `{"impacto":"baixo|medio|alto","justificativa":"resumo curto e objetivo em 1-2 frases"}\n\n` +
-            `Regras: Use "alto" ou "medio" se envolver compras, dinheiro, riscos ou mudanças grandes no app; use "baixo" apenas para melhorias simples e seguras.\n\n` +
+            `{"impacto":"baixo|medio|alto","acao":"aprovar|escalar|rejeitar","justificativa":"resumo curto e objetivo em 1-2 frases"}\n\n` +
+            `Matriz da Dih:\n` +
+            `- "aprovar" (impacto "baixo"): organização interna, tags, links, rascunhos de pauta/roteiro sem publicar.\n` +
+            `- "escalar" (impacto "medio" ou "alto"): mudanças no código/Firestore/sw.js/Make/GitHub Actions, criação ou remoção de agentes, qualquer custo/compra/API paga ou ação externa.\n` +
+            `- "rejeitar": ideia repetida ou claramente fora do foco do Diego.\n\n` +
+            (otherTitles ? `Ideias já existentes (checar duplicidade):\n${otherTitles}\n\n` : '') +
             `Ideia: ${idea.title || 'Sem título'} — ${idea.text}\n` +
             `Categoria: ${idea.category || 'Outro'} | Prioridade: ${idea.priority || 'Média'}\n` +
             `Comentário de ${specName}: ${specComment}`;
@@ -20942,11 +20955,19 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           } catch {}
 
           let decidedImpact = normalizeIdeaImpact(parsedDecision?.impacto || idea.impacto || 'medio');
-          const needsPurchaseOrBigChange = /(compra|comprar|pagar|reais|r\$|assinatura|gasto|deletar|apagar tudo|migra)/i.test(`${idea.title} ${idea.text}`);
-          if (needsPurchaseOrBigChange && decidedImpact === 'baixo') decidedImpact = 'medio';
+          const acaoRaw = String(parsedDecision?.acao || '').trim().toLowerCase();
+          const needsEscalation = /(compra|comprar|pagar|reais|r\$|assinatura|gasto|custo|api\s*paga|firestore|sw\.js|github\s*actions|webhook|\bmake\b|criar\s+agente|remover\s+agente|excluir\s+agente|demitir|deletar|apagar\s+tudo|migra|publicar)/i.test(`${idea.title} ${idea.text}`);
+          if (needsEscalation && decidedImpact === 'baixo') decidedImpact = 'medio';
 
           const justificativa = String(parsedDecision?.justificativa || dihRaw || 'Avaliada pelo Dih.').trim().slice(0, 420);
-          const finalStatus = decidedImpact === 'baixo' ? 'aprovada_dih' : 'aguardando_voce';
+          let finalStatus;
+          if (acaoRaw === 'rejeitar' || acaoRaw === 'rejeitada') {
+            finalStatus = 'rejeitada';
+          } else if (decidedImpact === 'baixo' && acaoRaw !== 'escalar') {
+            finalStatus = 'aprovada_dih';
+          } else {
+            finalStatus = 'aguardando_voce';
+          }
 
           const finalComments = [
             ...commentsAfterSpec,
@@ -20961,7 +20982,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             comentarios: finalComments
           });
 
-          // Passo 3: Se impacto médio/alto, envia resumo consolidado no chat principal da Dih pedindo aprovação
+          // Passo 3: Resultado conforme a Matriz da Dih
           if (finalStatus === 'aguardando_voce') {
             if (!Array.isArray(histories.dih)) histories.dih = [];
             const summaryMsg = {
@@ -20983,6 +21004,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               try { renderChat(); } catch {}
             }
             showToast(`⏳ "${idea.title || 'Ideia'}" aguarda sua aprovação no chat da Dih!`);
+          } else if (finalStatus === 'rejeitada') {
+            showToast(`🚫 Dih rejeitou "${idea.title || 'Ideia'}" (repetida ou fora do foco).`);
           } else {
             showToast(`✅ Dih aprovou "${idea.title || 'Ideia'}" automaticamente (baixo impacto).`);
           }
@@ -21353,11 +21376,14 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       async function upsertIdea(data) {
         const now = Date.now();
         const existingIdx = data.id ? ideas.findIndex((i) => i.id === data.id) : -1;
-        const isAgentCreated = Boolean(
-          data.criadoPorAgente ||
-          (data.autor && !['você', 'voce', 'usuario', 'usuário', 'diego'].includes(String(data.autor).trim().toLowerCase()))
-        );
+        const validOrigens = ['manual', 'agente_chat', 'agente_autonomo'];
+        const hasExplicitNonManualOrigem = validOrigens.includes(data.origem) && data.origem !== 'manual';
         const authorName = String(data.autor || '').trim();
+        const isNonUserAuthor = Boolean(authorName && !['você', 'voce', 'usuario', 'usuário', 'diego'].includes(authorName.toLowerCase()));
+        const isAgentCreated = Boolean(hasExplicitNonManualOrigem || data.criadoPorAgente || (data.origem !== 'manual' && isNonUserAuthor));
+        const resolvedOrigem = validOrigens.includes(data.origem)
+          ? data.origem
+          : (isAgentCreated ? 'agente_autonomo' : 'manual');
 
         let record;
         if (existingIdx >= 0) {
@@ -21374,15 +21400,16 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             decisaoDih: data.decisaoDih !== undefined ? String(data.decisaoDih || '').trim() : String(prev.decisaoDih || '').trim(),
             tags: data.tags !== undefined ? parseIdeaTags(data.tags) : parseIdeaTags(prev.tags),
             autor: authorName || prev.autor || '',
-            criadoPorAgente: data.criadoPorAgente !== undefined ? Boolean(data.criadoPorAgente) : Boolean(prev.criadoPorAgente),
+            origem: data.origem !== undefined ? resolvedOrigem : (validOrigens.includes(prev.origem) ? prev.origem : (prev.criadoPorAgente ? 'agente_autonomo' : 'manual')),
+            criadoPorAgente: data.criadoPorAgente !== undefined ? Boolean(data.criadoPorAgente) : Boolean(prev.criadoPorAgente || (prev.origem && prev.origem !== 'manual')),
             pinned: data.pinned !== undefined ? Boolean(data.pinned) : Boolean(prev.pinned),
             createdAt: Number(prev.createdAt) || now,
             updatedAt: now
           };
           ideas[existingIdx] = record;
         } else {
-          // Enforce daily quota ONLY for automatic agent-created ideas (manual user ideas are always allowed)
-          if (isAgentCreated) {
+          // Enforce daily quota ONLY when origem !== "manual" (manual user ideas are always allowed)
+          if (resolvedOrigem !== 'manual') {
             const check = canAgentCreateIdeaToday(authorName || 'Agente', data.category || '');
             if (!check.allowed) {
               console.info(`Limite diário de ideias atingido para ${authorName || 'Agente'}`);
@@ -21401,8 +21428,9 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             comentarios: Array.isArray(data.comentarios) ? data.comentarios : [],
             decisaoDih: String(data.decisaoDih || '').trim(),
             tags: parseIdeaTags(data.tags),
-            autor: isAgentCreated ? (authorName || 'Agente') : (authorName || 'Você'),
-            criadoPorAgente: isAgentCreated,
+            autor: resolvedOrigem !== 'manual' ? (authorName || 'Agente') : (authorName || 'Você'),
+            origem: resolvedOrigem,
+            criadoPorAgente: resolvedOrigem !== 'manual',
             pinned: Boolean(data.pinned),
             createdAt: now,
             updatedAt: now
@@ -21413,7 +21441,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         updateIdeasCount();
         renderIdeasView();
         await persistIdeaFirestore(record);
-        if (existingIdx < 0 && isAgentCreated) {
+        if (existingIdx < 0 && resolvedOrigem !== 'manual') {
           await recordAgentIdeaCreated(record.autor);
         }
         return record;
@@ -21524,6 +21552,13 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         catB.className = 'idea-badge';
         catB.textContent = idea.category || 'Outro';
         badges.appendChild(catB);
+
+        const authorLabel = idea.autor || (idea.criadoPorAgente || (idea.origem && idea.origem !== 'manual') ? 'Agente' : 'Você');
+        const isUserAuthor = ['você', 'voce', 'usuario', 'usuário', 'diego'].includes(authorLabel.toLowerCase());
+        const authB = document.createElement('span');
+        authB.className = 'idea-badge';
+        authB.textContent = `${isUserAuthor ? '🧑' : '🤖'} ${authorLabel}`;
+        badges.appendChild(authB);
 
         const priKey = (idea.priority || 'Média').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         const priB = document.createElement('span');
