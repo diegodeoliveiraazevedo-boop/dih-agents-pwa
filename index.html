@@ -636,57 +636,61 @@
       }
     }
 
-    /* 3-Tab Settings Modal */
+    /* Settings Modal (5 Tabs) */
     .modal.modal-settings {
       display: flex;
       flex-direction: column;
       max-height: 92dvh;
       overflow: hidden;
       padding: 18px 18px 0 18px;
+      width: min(96vw, 760px);
+      max-width: 760px;
     }
 
     @media (min-width: 600px) {
       .modal.modal-settings {
-        max-width: 520px;
-        padding: 20px 20px 0 20px;
+        width: min(94vw, 760px);
+        max-width: 760px;
+        padding: 20px 22px 0 22px;
       }
     }
 
     .settings-tabs {
       display: flex;
-      gap: 5px;
-      padding: 4px;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 5px;
       border-radius: 12px;
       background: var(--bg-surface);
       border: 1px solid var(--border);
       margin-bottom: 14px;
       flex-shrink: 0;
-      overflow-x: auto;
-      scrollbar-width: none;
     }
 
-    .settings-tabs::-webkit-scrollbar {
-      display: none;
+    @media (min-width: 700px) {
+      .settings-tabs {
+        flex-wrap: nowrap;
+        gap: 6px;
+      }
     }
 
     .settings-tabs .settings-tab-btn {
-      flex: 1 0 auto;
-      padding: 8px 10px;
+      flex: 1 1 auto;
+      padding: 8px 12px;
+      text-align: center;
     }
 
     .settings-tab-btn {
-      padding: 8px 6px;
+      padding: 8px 10px;
       border-radius: 9px;
-      border: none;
+      border: 1px solid transparent;
       background: transparent;
       color: var(--text-muted);
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 650;
       cursor: pointer;
       transition: all 0.15s ease;
       white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
     .settings-tab-btn:hover {
