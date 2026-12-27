@@ -7461,6 +7461,112 @@
         flex: 1 1 auto;
       }
     }
+    /* Card de aprovação explícita para tools sensíveis */
+    .tool-approval-card {
+      width: min(100%, 440px);
+      align-self: flex-start;
+      margin: 6px 0 8px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: var(--bg-surface, #181a24);
+      border: 1px solid color-mix(in srgb, var(--accent, #7c5cff) 40%, var(--border-strong, rgba(255,255,255,0.14)));
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      box-sizing: border-box;
+    }
+    .tool-approval-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .tool-approval-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text, #f4f4f8);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tool-approval-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fbbf24;
+      white-space: nowrap;
+    }
+    .tool-approval-badge.allowed {
+      background: rgba(52, 211, 153, 0.14);
+      border-color: rgba(52, 211, 153, 0.4);
+      color: #34d399;
+    }
+    .tool-approval-badge.denied {
+      background: rgba(248, 113, 113, 0.14);
+      border-color: rgba(248, 113, 113, 0.4);
+      color: #f87171;
+    }
+    .tool-approval-toolname {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      color: var(--accent-badge-text, #c4b5fd);
+      background: var(--surface, rgba(255,255,255,0.04));
+      border: 1px solid var(--border, rgba(255,255,255,0.08));
+      border-radius: 8px;
+      padding: 4px 8px;
+      width: fit-content;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tool-approval-summary {
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--text-muted, #b8bdd0);
+      background: var(--bg, #0f1016);
+      border: 1px solid var(--border, rgba(255,255,255,0.08));
+      border-radius: 10px;
+      padding: 8px 10px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+    .tool-approval-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .tool-approval-btn-deny,
+    .tool-approval-btn-allow {
+      min-height: 38px;
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 650;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: opacity 0.14s ease, filter 0.14s ease;
+    }
+    .tool-approval-btn-deny {
+      background: rgba(248, 113, 113, 0.12);
+      border-color: rgba(248, 113, 113, 0.35);
+      color: #fca5a5;
+    }
+    .tool-approval-btn-allow {
+      background: var(--accent, #7c5cff);
+      color: #fff;
+    }
+    .tool-approval-btn-deny:disabled,
+    .tool-approval-btn-allow:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
   </style>
 </head>
 <body>
@@ -13681,7 +13787,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         );
       }
 
-      async function callGemini({ systemPrompt, contents, temperature = 0.7, jsonMode = false, useWebSearch = false, onSources = null, enableTools = false, signal = null, onUsage = null, onFallback = null, modelRole = '' }) {
+      async function callGemini({ systemPrompt, contents, temperature = 0.7, jsonMode = false, useWebSearch = false, onSources = null, enableTools = false, signal = null, onUsage = null, onFallback = null, modelRole = '', agentId = '' }) {
         const roleCfg = (modelRole && orchestratorConfig && orchestratorConfig[modelRole]) ? orchestratorConfig[modelRole] : null;
         const roleMeta = roleCfg ? getCatalogModel(roleCfg.modelId) : null;
         const rProfile = getReasoningProfile(modelRole);
@@ -13880,11 +13986,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                 updateTypingLabel(`⚙️ Executando ${fc.name}...`);
                 let result;
                 try {
-                  result = await withTimeout(
-                    executeDihTool(fc.name, fc.args || {}),
-                    TOOL_EXEC_TIMEOUT_MS,
-                    `ferramenta ${fc.name}`
-                  );
+                  const execPromise = executeDihTool(fc.name, fc.args || {}, { agentId, signal });
+                  result = TOOLS_REQUIRING_APPROVAL.has(fc.name)
+                    ? await execPromise
+                    : await withTimeout(execPromise, TOOL_EXEC_TIMEOUT_MS, `ferramenta ${fc.name}`);
                 } catch (toolErr) {
                   console.warn(`[Dih Tool] Falha/timeout em "${fc.name}":`, toolErr?.message || toolErr);
                   result = { ok: false, error: toolErr?.message || `Erro ao executar ${fc.name}.` };
@@ -13957,7 +14062,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         return messages;
       }
 
-      async function callOpenAICompatible({ systemPrompt, contents, temperature = 0.7, enableTools = false, signal = null, onUsage = null, endpointOverride = '', apiKeyOverride = null, modelOverride = '', providerLabel = '', modelRole = '' }) {
+      async function callOpenAICompatible({ systemPrompt, contents, temperature = 0.7, enableTools = false, signal = null, onUsage = null, endpointOverride = '', apiKeyOverride = null, modelOverride = '', providerLabel = '', modelRole = '', agentId = '' }) {
         const endpointBase = cleanBaseUrl(endpointOverride || baseUrl || PROVIDER_META[activeProvider]?.baseUrl || '');
         if (!endpointBase) {
           throw new Error('URL Base (Endpoint) não configurada.');
@@ -14074,11 +14179,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                 updateTypingLabel(`⚙️ Executando ${fnName}...`);
                 let result;
                 try {
-                  result = await withTimeout(
-                    executeDihTool(fnName, fnArgs),
-                    TOOL_EXEC_TIMEOUT_MS,
-                    `ferramenta ${fnName}`
-                  );
+                  const execPromise = executeDihTool(fnName, fnArgs, { agentId, signal });
+                  result = TOOLS_REQUIRING_APPROVAL.has(fnName)
+                    ? await execPromise
+                    : await withTimeout(execPromise, TOOL_EXEC_TIMEOUT_MS, `ferramenta ${fnName}`);
                 } catch (toolErr) {
                   console.warn(`[Dih Tool] Falha/timeout em "${fnName}":`, toolErr?.message || toolErr);
                   result = { ok: false, error: toolErr?.message || `Erro ao executar ${fnName}.` };
@@ -14732,8 +14836,147 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         return blocks.join('\n');
       }
 
-      async function executeDihTool(name, rawArgs = {}) {
+      const TOOLS_REQUIRING_APPROVAL = new Set(['trigger_webhook', 'update_agent']);
+
+      function formatToolApprovalSummary(toolName, args = {}) {
+        try {
+          if (toolName === 'trigger_webhook') {
+            const target = String(args.nomeIntegracao || args.integration || args.url || 'integração').trim();
+            const ev = args.event ? `\nEvento: ${String(args.event).trim()}` : '';
+            const payloadStr = args.payload !== undefined ? JSON.stringify(args.payload, null, 2) : '{}';
+            const compactPayload = payloadStr.length > 260 ? payloadStr.slice(0, 260) + '…' : payloadStr;
+            return `Integração: ${target}${ev}\nPayload: ${compactPayload}`;
+          }
+          if (toolName === 'update_agent') {
+            const rawId = String(args.agentId || args.id || args.name || '').trim();
+            const resolved = rawId ? resolveAgentByIdOrName(rawId) : null;
+            const targetLabel = resolved ? `${getAgentDisplayTitle(resolved)} (${resolved.id})` : (rawId || '(não informado)');
+            const ignored = new Set(['agentId', 'id']);
+            const fields = Object.keys(args)
+              .filter((k) => !ignored.has(k) && args[k] !== undefined && args[k] !== '')
+              .map((k) => {
+                const v = typeof args[k] === 'object' ? JSON.stringify(args[k]) : String(args[k]);
+                const shortV = v.length > 90 ? v.slice(0, 90) + '…' : v;
+                return `• ${k}: ${shortV}`;
+              });
+            return `Agente: ${targetLabel}\n${fields.length ? 'Alterações:\n' + fields.join('\n') : 'Sem campos especificados.'}`;
+          }
+          const generic = JSON.stringify(args, null, 2);
+          return generic.length > 280 ? generic.slice(0, 280) + '…' : generic;
+        } catch {
+          return String(toolName);
+        }
+      }
+
+      function requestToolApprovalCard(agentId, toolName, args = {}, signal = null) {
+        return new Promise((resolve) => {
+          if (signal && signal.aborted) {
+            resolve(false);
+            return;
+          }
+          if (!el.chatArea) {
+            resolve(false);
+            return;
+          }
+
+          let settled = false;
+          const card = document.createElement('div');
+          card.className = 'tool-approval-card';
+          card.setAttribute('role', 'region');
+          card.setAttribute('aria-label', `Aprovação necessária para ${toolName}`);
+          card.dataset.agentId = String(agentId || activeAgentId || '');
+          card.dataset.toolName = String(toolName || '');
+
+          const header = document.createElement('div');
+          header.className = 'tool-approval-header';
+
+          const title = document.createElement('div');
+          title.className = 'tool-approval-title';
+          title.textContent = '🛡️ Aprovar ação do agente';
+
+          const badge = document.createElement('span');
+          badge.className = 'tool-approval-badge';
+          badge.textContent = 'Aguardando';
+
+          header.append(title, badge);
+
+          const toolEl = document.createElement('div');
+          toolEl.className = 'tool-approval-toolname';
+          toolEl.textContent = String(toolName || 'tool');
+
+          const summary = document.createElement('div');
+          summary.className = 'tool-approval-summary';
+          summary.textContent = formatToolApprovalSummary(toolName, args);
+
+          const actions = document.createElement('div');
+          actions.className = 'tool-approval-actions';
+
+          const denyBtn = document.createElement('button');
+          denyBtn.type = 'button';
+          denyBtn.className = 'tool-approval-btn-deny';
+          denyBtn.textContent = 'Recusar';
+
+          const allowBtn = document.createElement('button');
+          allowBtn.type = 'button';
+          allowBtn.className = 'tool-approval-btn-allow';
+          allowBtn.textContent = 'Permitir';
+
+          actions.append(denyBtn, allowBtn);
+          card.append(header, toolEl, summary, actions);
+
+          const finalize = (allowed, labelOverride = '') => {
+            if (settled) return;
+            settled = true;
+            denyBtn.disabled = true;
+            allowBtn.disabled = true;
+            badge.classList.remove('allowed', 'denied');
+            if (allowed) {
+              badge.classList.add('allowed');
+              badge.textContent = labelOverride || 'Permitido ✓';
+            } else {
+              badge.classList.add('denied');
+              badge.textContent = labelOverride || 'Recusado ✕';
+            }
+            if (signal) {
+              try { signal.removeEventListener('abort', onAbort); } catch {}
+            }
+            resolve(allowed);
+          };
+
+          const onAbort = () => finalize(false, 'Cancelado ✕');
+          if (signal) {
+            signal.addEventListener('abort', onAbort, { once: true });
+          }
+
+          denyBtn.addEventListener('click', () => finalize(false));
+          allowBtn.addEventListener('click', () => finalize(true));
+
+          // Mantém o card visível dentro do chat (acima do indicador de digitação, se existir)
+          const typingEl = el.chatArea.querySelector('.typing-row, .typing-indicator');
+          if (typingEl && typingEl.parentNode === el.chatArea) {
+            el.chatArea.insertBefore(card, typingEl);
+          } else {
+            el.chatArea.appendChild(card);
+          }
+          scrollToBottom();
+          setPendingLabel(agentId || activeAgentId, `🛡️ Aguardando sua aprovação para ${toolName}...`);
+        });
+      }
+
+      async function executeDihTool(name, rawArgs = {}, ctx = {}) {
         const args = rawArgs && typeof rawArgs === 'object' ? rawArgs : {};
+        const currentAgentId = ctx.agentId || (activeAgentId === HOME_CHAT_ID ? 'dih' : activeAgentId);
+
+        if (TOOLS_REQUIRING_APPROVAL.has(name) && !ctx.skipApproval) {
+          const approved = await requestToolApprovalCard(currentAgentId, name, args, ctx.signal || null);
+          if (!approved) {
+            return {
+              status: 'cancelled_by_user',
+              message: 'O usuário recusou esta ação. Não tente executá-la novamente sem novo pedido.'
+            };
+          }
+          setPendingLabel(currentAgentId, `⚙️ Executando ${name}...`);
+        }
 
         if (name === 'create_department' || name === 'create_room') {
           const deptName = String(args.name || '').trim();
@@ -14762,7 +15005,15 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           saveDepartmentsLocal();
 
           if (syncId && initFirebase() && navigator.onLine) {
-            await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('departments').doc(id).set(record, { merge: true });
+            try {
+              await withTimeout(
+                db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('departments').doc(id).set(record, { merge: true }),
+                FIRESTORE_WRITE_TIMEOUT_MS,
+                `gravação em departments/${id}`
+              );
+            } catch (err) {
+              console.warn('[create_department] Falha/timeout no Firestore:', err?.message || err);
+            }
           }
           renderAgentsBar();
           if (officeViewOpen && typeof renderOfficeView === 'function') renderOfficeView();
@@ -15606,7 +15857,11 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             data: args.payload || {}
           };
           try {
-            const res = await DihApps.triggerWebhook(intId, payload);
+            const res = await withTimeout(
+              DihApps.triggerWebhook(intId, payload),
+              TOOL_EXEC_TIMEOUT_MS,
+              'trigger_webhook'
+            );
             showToast(`Webhook "${intId}" enviado (HTTP ${res.status})`);
             return { ok: res.ok, status: res.status, integrationId: intId, event: eventName };
           } catch (err) {
@@ -15836,7 +16091,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             onSources: (sources) => { groundingSources = sources; },
             onUsage: (t) => { actualTokens += Number(t) || 0; },
             onFallback: (info) => { fallbackInfo = info; },
-            signal: controller.signal
+            signal: controller.signal,
+            agentId: targetAgentId
           });
 
           const { cleanText: reply, applied: themeApplied } = extractAndApplyThemeTag(rawReply);
@@ -24596,7 +24852,7 @@ window.addEventListener('DOMContentLoaded', function() {
               agentId: ag.id,
               status: 'ativo',
               reason: 'Reativado manualmente pelo painel Arquivados / RH'
-            });
+            }, { skipApproval: true });
             renderArchivedAgentsModalList();
             updateArchivedCountBadge();
             if (officeViewOpen && typeof renderOfficeView === 'function') renderOfficeView();

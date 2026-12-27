@@ -19,8 +19,8 @@
 | **Modais** | `~7746–8885` | `#settingsModal` (`7746`), `#purchasesModal` (`8483`), `#ideaEditorModal`, `#obscuraResearchModal` (`8849`) |
 | **Estado, Firestore & Sync (`dih_sync`)** | `~8740–11050` | `STORAGE_KEYS`, `initFirebase()`, `pushHistoryToCloud()`, `db.collection('dih_sync')` |
 | **Avatares DiceBear & TTS** | `~11580–11700` / `~18558–19250` | `getDefaultAvatarUrl()`, `getAgentAvatarUrl()`, `speakText()`, `generateDailyAudioBriefing()` (`#audioBriefingBtn`, `#audioBriefingPlayer`), Kokoro-FastAPI / Gemini TTS |
-| **Tools (Function Calling) & Prompt Base** | `~14050–15820` | `DIH_TOOLS`, `executeDihTool()`, `[PESQUISA WEB HÍBRIDA]`, `queue_web_research`, `consultar_brasil_api`, `gerenciar_estacao_escritorio` |
-| **Envio de Mensagens & TokenOptimizer** | `~15017+` | `sendMessage()` (`15017`), `AbortController` por agente |
+| **Tools (Function Calling) & Prompt Base** | `~14050–15820` | `DIH_TOOLS`, `TOOLS_REQUIRING_APPROVAL`, `requestToolApprovalCard()`, `executeDihTool()`, `[PESQUISA WEB HÍBRIDA]`, `queue_web_research`, `consultar_brasil_api`, `gerenciar_estacao_escritorio` |
+| **Envio de Mensagens & TokenOptimizer** | `~15017+` | `sendMessage()`, `MAX_TOOL_CALL_ROUNDS` (`5`), `API_REQUEST_TIMEOUT_MS` (`45s`), `fetchWithTimeout()`, `withTimeout()`, `AbortController` por agente |
 | **Atualizações (SW manual)** | `~15940–16100` | `checkForUpdatesSilently()`, `checkForAppUpdates()`, `markUpdateAvailable()`, `dih_reopen_settings_tab` |
 | **Compras (`dih_sync` migrado)** | `~25300+` | Módulo fixo **Compras & Entregas** / `purchases` / 17Track removido; migração única automática `migratePurchasesToSpaceOnce()` para o Espaço **Compras & Recompras** do agente `dih`. |
 | **Escritório 2D/3D (Three.js + BFS)** | `~19460–21750` | `getAgent3dAppearance()`, `buildStation3d()`, `findNavPathBFS()`, `animateOffice3d()`, `renderOffice3dScene()`, `renderOfficeView()`, `gerenciar_estacao_escritorio` (`dih_sync/{syncId}/office_layout/stations`) |
@@ -52,7 +52,7 @@
 - Não sugerir uso de Claude Code, terminal manual ou outras IDEs externas.
 
 ### 2. Regras Técnicas Obrigatórias ao alterar código
-- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v65'`).
+- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v66'`).
 - Preservar o funcionamento do **TokenOptimizer** universal (`token-optimizer.js`: limite de **12 mensagens** e orçamento de **12.000 caracteres**, preservando `systemInstruction`, `functionCall`/`functionResponse` e `tool_calls`).
 - Manter a sincronização em tempo real no **Firebase Firestore** (coleção `dih_sync`, subcoleções `agents`, `agents_spaces`, `departments`, `global_memory`, `routines`, `histories`, `push_subscriptions` e `hr_logs`).
 - Não alterar nem quebrar o script `scripts/run-routines.mjs` (GitHub Actions + Gemini + Web Push; bloco `purchases`/17Track migrado para o Espaço **Compras & Recompras** do `dih`).
