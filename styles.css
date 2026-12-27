@@ -694,15 +694,21 @@
       }
     }
 
-    /* Settings Modal (5 Tabs) */
+    /* Settings Modal (Accordion Submenus) */
     .modal.modal-settings {
       display: flex;
       flex-direction: column;
-      max-height: 92dvh;
+      height: min(85vh, 720px);
+      height: min(85dvh, 720px);
+      max-height: calc(100dvh - 32px);
       overflow: hidden;
       padding: 18px 18px 0 18px;
       width: min(96vw, 760px);
       max-width: 760px;
+    }
+
+    .modal.modal-settings > .modal-header {
+      flex-shrink: 0;
     }
 
     @media (min-width: 600px) {
@@ -713,53 +719,68 @@
       }
     }
 
-    .settings-tabs {
+    .settings-acc-list {
       display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      padding: 5px;
-      border-radius: 12px;
-      background: var(--bg-surface);
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .settings-acc-item {
       border: 1px solid var(--border);
-      margin-bottom: 14px;
-      flex-shrink: 0;
+      border-radius: var(--radius-card, 14px);
+      background: var(--bg-surface);
+      overflow: hidden;
+      transition: border-color 0.16s ease, background 0.16s ease;
     }
 
-    @media (min-width: 700px) {
-      .settings-tabs {
-        flex-wrap: nowrap;
-        gap: 6px;
-      }
-    }
-
-    .settings-tabs .settings-tab-btn {
-      flex: 1 1 auto;
-      padding: 8px 12px;
-      text-align: center;
-    }
-
-    .settings-tab-btn {
-      padding: 8px 10px;
-      border-radius: 9px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--text-muted);
-      font-size: 12.5px;
-      font-weight: 650;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      white-space: nowrap;
-    }
-
-    .settings-tab-btn:hover {
-      color: var(--text);
-    }
-
-    .settings-tab-btn.active {
+    .settings-acc-item.open {
+      border-color: var(--border-strong);
       background: var(--surface);
+    }
+
+    .settings-acc-trigger {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 13px 16px;
+      border: none;
+      background: transparent;
       color: var(--text);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
-      border: 1px solid var(--border-strong);
+      font-size: 14px;
+      font-weight: 650;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .settings-acc-trigger:hover {
+      background: var(--bg-hover);
+    }
+
+    .settings-acc-title-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .settings-acc-arrow {
+      font-size: 13px;
+      color: var(--text-muted);
+      transition: transform 0.18s ease, color 0.18s ease;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+
+    .settings-acc-item.open > .settings-acc-trigger .settings-acc-arrow {
+      color: var(--text);
+      transform: rotate(0deg);
+    }
+
+    .settings-acc-item:not(.open) > .settings-acc-trigger .settings-acc-arrow {
+      transform: rotate(-90deg);
     }
 
     .settings-form-shell {
@@ -773,22 +794,70 @@
       flex: 1;
       overflow-y: auto;
       padding-right: 2px;
-      padding-bottom: 14px;
-      min-height: 220px;
+      padding-bottom: 16px;
+      min-height: 0;
     }
 
     .settings-tab-panel {
       display: none;
     }
 
-    .settings-tab-panel.active {
+    .settings-tab-panel.active,
+    .settings-acc-item.open > .settings-tab-panel {
       display: block;
+      padding: 12px 16px 16px 16px;
+      border-top: 1px solid var(--border);
     }
 
     .settings-tab-panel .settings-section:first-child {
       margin-top: 0;
       padding-top: 0;
       border-top: none;
+    }
+
+    /* Changelog Accordion */
+    details.changelog-entry {
+      cursor: default;
+    }
+
+    details.changelog-entry > summary.changelog-entry-summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    details.changelog-entry > summary.changelog-entry-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.changelog-entry .changelog-summary-left {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    details.changelog-entry .changelog-summary-arrow {
+      font-size: 13px;
+      color: var(--text-muted);
+      transition: transform 0.16s ease;
+      flex-shrink: 0;
+      transform: rotate(-90deg);
+    }
+
+    details.changelog-entry[open] .changelog-summary-arrow {
+      transform: rotate(0deg);
+      color: var(--text);
+    }
+
+    details.changelog-entry[open] > .changelog-items {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
     }
 
     .modal-footer-fixed {
@@ -8435,159 +8504,268 @@
 
     :root[data-os-theme="default"] {
       --radius-card: 16px;
+      --radius-modal: 18px;
       --radius-btn: var(--radius-sm);
+      --backdrop-blur: none;
     }
 
     /* Android — Material You / One UI: cantos bem arredondados, botões em pílula, superfícies sólidas */
     :root[data-os-theme="android"] {
       --radius-card: 24px;
+      --radius-modal: 28px;
       --radius-sm: 18px;
       --radius-md: 22px;
       --radius-lg: 28px;
       --radius-btn: 999px;
-      --os-backdrop: none;
+      --font-ui: "Roboto", "Google Sans", system-ui, sans-serif;
+      --app-font: var(--font-ui);
+      --bg: #121216;
+      --surface: #1c1c23;
+      --bg-surface: #23232c;
+      --bg-hover: #2d2d38;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f1f0f7;
+      --text-muted: #b0aec0;
+      --text-dim: #7e7c8f;
+      --topbar-bg: #121216;
+      --composer-bg: #1c1c23;
+      --backdrop-blur: none;
     }
 
-    :root[data-os-theme="android"] .voice-card,
-    :root[data-os-theme="android"] .modal-card,
-    :root[data-os-theme="android"] .app-card,
-    :root[data-os-theme="android"] .office-card,
-    :root[data-os-theme="android"] .idea-card,
-    :root[data-os-theme="android"] .space-card,
-    :root[data-os-theme="android"] .compras-summary-card {
-      border-radius: 24px;
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
-    }
-
-    :root[data-os-theme="android"] .btn,
-    :root[data-os-theme="android"] .app-seg-btn,
-    :root[data-os-theme="android"] .theme-base-btn,
-    :root[data-os-theme="android"] .pill-btn {
-      border-radius: 999px;
+    :root[data-os-theme="android"][data-theme="light"] {
+      --bg: #f6f4fa;
+      --surface: #ece8f3;
+      --bg-surface: #ffffff;
+      --bg-hover: #e3ddf0;
+      --border: rgba(28, 27, 31, 0.1);
+      --border-strong: rgba(28, 27, 31, 0.18);
+      --text: #1c1b1f;
+      --text-muted: #49454f;
+      --text-dim: #6f6a78;
+      --topbar-bg: #f6f4fa;
+      --composer-bg: #ece8f3;
     }
 
     /* Apple (iOS / macOS) — Frosted glass, bordas finas, cantos 14-18px */
     :root[data-os-theme="apple"] {
       --radius-card: 16px;
+      --radius-modal: 18px;
       --radius-sm: 12px;
       --radius-md: 14px;
       --radius-lg: 18px;
       --radius-btn: 14px;
-      --app-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", sans-serif;
+      --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", sans-serif;
+      --app-font: var(--font-ui);
+      --bg: #0c0d10;
+      --surface: rgba(28, 28, 32, 0.78);
+      --bg-surface: rgba(44, 44, 48, 0.72);
+      --bg-hover: rgba(58, 58, 64, 0.78);
       --border: rgba(255, 255, 255, 0.14);
       --border-strong: rgba(255, 255, 255, 0.24);
+      --text: #f5f5f7;
+      --text-muted: #aeaeb2;
+      --text-dim: #8e8e93;
+      --topbar-bg: rgba(18, 18, 22, 0.68);
+      --composer-bg: rgba(28, 28, 32, 0.72);
+      --backdrop-blur: blur(20px) saturate(160%);
     }
 
     :root[data-os-theme="apple"][data-theme="light"] {
+      --bg: #f2f2f7;
+      --surface: rgba(255, 255, 255, 0.76);
+      --bg-surface: rgba(255, 255, 255, 0.88);
+      --bg-hover: rgba(229, 229, 234, 0.86);
       --border: rgba(15, 23, 42, 0.1);
       --border-strong: rgba(15, 23, 42, 0.18);
-    }
-
-    :root[data-os-theme="apple"] .topbar,
-    :root[data-os-theme="apple"] .composer,
-    :root[data-os-theme="apple"] .modal-card,
-    :root[data-os-theme="apple"] .sidebar,
-    :root[data-os-theme="apple"] .voice-card,
-    :root[data-os-theme="apple"] .app-card {
-      backdrop-filter: blur(20px) saturate(160%);
-      -webkit-backdrop-filter: blur(20px) saturate(160%);
-    }
-
-    :root[data-os-theme="apple"] .modal-card,
-    :root[data-os-theme="apple"] .voice-card {
-      border-radius: 18px;
-    }
-
-    :root[data-os-theme="apple"] .app-card,
-    :root[data-os-theme="apple"] .office-card,
-    :root[data-os-theme="apple"] .idea-card,
-    :root[data-os-theme="apple"] .space-card,
-    :root[data-os-theme="apple"] .btn {
-      border-radius: 14px;
+      --text: #1c1c1e;
+      --text-muted: #48484a;
+      --text-dim: #6c6c70;
+      --topbar-bg: rgba(242, 242, 247, 0.72);
+      --composer-bg: rgba(255, 255, 255, 0.78);
     }
 
     /* Windows 11 — Fluent Design: cantos 6-8px, efeito Mica translúcido sutil */
     :root[data-os-theme="windows"] {
       --radius-card: 8px;
+      --radius-modal: 8px;
       --radius-sm: 6px;
       --radius-md: 8px;
       --radius-lg: 8px;
       --radius-btn: 6px;
-      --app-font: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+      --font-ui: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+      --app-font: var(--font-ui);
+      --bg: #202020;
+      --surface: rgba(44, 44, 44, 0.88);
+      --bg-surface: rgba(54, 54, 54, 0.82);
+      --bg-hover: rgba(68, 68, 68, 0.9);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f3f3f3;
+      --text-muted: #c5c5c5;
+      --text-dim: #9a9a9a;
+      --topbar-bg: rgba(32, 32, 32, 0.82);
+      --composer-bg: rgba(40, 40, 40, 0.86);
+      --backdrop-blur: blur(24px) saturate(125%);
     }
 
-    :root[data-os-theme="windows"] .topbar,
-    :root[data-os-theme="windows"] .composer,
-    :root[data-os-theme="windows"] .sidebar,
-    :root[data-os-theme="windows"] .modal-card {
-      backdrop-filter: blur(24px) saturate(125%);
-      -webkit-backdrop-filter: blur(24px) saturate(125%);
-    }
-
-    :root[data-os-theme="windows"] .voice-card,
-    :root[data-os-theme="windows"] .modal-card,
-    :root[data-os-theme="windows"] .app-card,
-    :root[data-os-theme="windows"] .office-card,
-    :root[data-os-theme="windows"] .idea-card,
-    :root[data-os-theme="windows"] .space-card,
-    :root[data-os-theme="windows"] .compras-summary-card {
-      border-radius: 8px;
-    }
-
-    :root[data-os-theme="windows"] .btn,
-    :root[data-os-theme="windows"] .app-seg,
-    :root[data-os-theme="windows"] .app-seg-btn,
-    :root[data-os-theme="windows"] .app-select,
-    :root[data-os-theme="windows"] input,
-    :root[data-os-theme="windows"] select,
-    :root[data-os-theme="windows"] textarea {
-      border-radius: 6px;
+    :root[data-os-theme="windows"][data-theme="light"] {
+      --bg: #f3f3f3;
+      --surface: rgba(255, 255, 255, 0.86);
+      --bg-surface: rgba(249, 249, 249, 0.94);
+      --bg-hover: rgba(235, 235, 235, 0.95);
+      --border: rgba(0, 0, 0, 0.08);
+      --border-strong: rgba(0, 0, 0, 0.15);
+      --text: #1b1b1b;
+      --text-muted: #4b4b4b;
+      --text-dim: #737373;
+      --topbar-bg: rgba(243, 243, 243, 0.85);
+      --composer-bg: rgba(255, 255, 255, 0.9);
     }
 
     /* Linux — Adwaita / GNOME: limpo, plano, bordas 10-12px */
     :root[data-os-theme="linux"] {
       --radius-card: 12px;
+      --radius-modal: 12px;
       --radius-sm: 10px;
       --radius-md: 12px;
       --radius-lg: 12px;
       --radius-btn: 10px;
-      --app-font: "Cantarell", "Ubuntu", system-ui, sans-serif;
+      --font-ui: "Cantarell", "Ubuntu", system-ui, sans-serif;
+      --app-font: var(--font-ui);
+      --bg: #242424;
+      --surface: #303030;
+      --bg-surface: #383838;
+      --bg-hover: #424242;
+      --border: rgba(255, 255, 255, 0.1);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --text: #f6f5f4;
+      --text-muted: #c0bfbc;
+      --text-dim: #9a9996;
+      --topbar-bg: #242424;
+      --composer-bg: #303030;
+      --backdrop-blur: none;
     }
 
-    :root[data-os-theme="linux"] .topbar,
-    :root[data-os-theme="linux"] .composer,
-    :root[data-os-theme="linux"] .modal-card,
-    :root[data-os-theme="linux"] .voice-card,
-    :root[data-os-theme="linux"] .app-card,
-    :root[data-os-theme="linux"] .office-card,
-    :root[data-os-theme="linux"] .idea-card,
-    :root[data-os-theme="linux"] .space-card {
-      border-radius: 12px;
-      box-shadow: none;
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
-    }
-
-    :root[data-os-theme="linux"] .btn,
-    :root[data-os-theme="linux"] .app-seg,
-    :root[data-os-theme="linux"] .app-seg-btn {
-      border-radius: 10px;
-      box-shadow: none;
+    :root[data-os-theme="linux"][data-theme="light"] {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --bg-surface: #f2f2f2;
+      --bg-hover: #e6e6e6;
+      --border: rgba(0, 0, 0, 0.11);
+      --border-strong: rgba(0, 0, 0, 0.18);
+      --text: #2e3436;
+      --text-muted: #555753;
+      --text-dim: #777b77;
+      --topbar-bg: #fafafa;
+      --composer-bg: #ffffff;
     }
 
     /* Web — Fallback minimalista neutro */
     :root[data-os-theme="web"] {
       --radius-card: 12px;
+      --radius-modal: 12px;
       --radius-sm: 8px;
       --radius-md: 12px;
       --radius-lg: 14px;
       --radius-btn: 8px;
+      --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --app-font: var(--font-ui);
+      --bg: #111318;
+      --surface: #191c24;
+      --bg-surface: #20242e;
+      --bg-hover: #292e3a;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f1f3f5;
+      --text-muted: #adb5bd;
+      --text-dim: #868e96;
+      --topbar-bg: #111318;
+      --composer-bg: #191c24;
+      --backdrop-blur: none;
     }
 
-    :root[data-os-theme="web"] .voice-card,
-    :root[data-os-theme="web"] .modal-card,
-    :root[data-os-theme="web"] .app-card {
-      border-radius: 12px;
+    :root[data-os-theme="web"][data-theme="light"] {
+      --bg: #f8f9fa;
+      --surface: #ffffff;
+      --bg-surface: #f1f3f5;
+      --bg-hover: #e9ecef;
+      --border: rgba(0, 0, 0, 0.1);
+      --border-strong: rgba(0, 0, 0, 0.16);
+      --text: #212529;
+      --text-muted: #495057;
+      --text-dim: #6c757d;
+      --topbar-bg: #f8f9fa;
+      --composer-bg: #ffffff;
+    }
+
+    /* Aplicação uniforme de superfície, borda, raio, fonte e blur em qualquer SO adaptativo */
+    :root[data-os-theme]:not([data-os-theme="default"]) body,
+    :root[data-os-theme]:not([data-os-theme="default"]) .app-shell,
+    :root[data-os-theme]:not([data-os-theme="default"]) .main-pane,
+    :root[data-os-theme]:not([data-os-theme="default"]) .chat-area {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-ui, var(--app-font));
+    }
+
+    :root[data-os-theme]:not([data-os-theme="default"]) .topbar {
+      background: var(--topbar-bg);
+      backdrop-filter: var(--backdrop-blur, none);
+      -webkit-backdrop-filter: var(--backdrop-blur, none);
+      border-bottom: 1px solid var(--border);
+    }
+
+    :root[data-os-theme]:not([data-os-theme="default"]) .sidebar {
+      background: var(--surface);
+      backdrop-filter: var(--backdrop-blur, none);
+      -webkit-backdrop-filter: var(--backdrop-blur, none);
+      border-right: 1px solid var(--border);
+    }
+
+    :root[data-os-theme]:not([data-os-theme="default"]) .composer {
+      background: var(--composer-bg);
+      backdrop-filter: var(--backdrop-blur, none);
+      -webkit-backdrop-filter: var(--backdrop-blur, none);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-card);
+    }
+
+    :root[data-os-theme]:not([data-os-theme="default"]) .modal,
+    :root[data-os-theme]:not([data-os-theme="default"]) .modal.modal-settings {
+      background: var(--surface);
+      backdrop-filter: var(--backdrop-blur, none);
+      -webkit-backdrop-filter: var(--backdrop-blur, none);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-modal);
+    }
+
+    :root[data-os-theme]:not([data-os-theme="default"]) .voice-card,
+    :root[data-os-theme]:not([data-os-theme="default"]) .settings-acc-item,
+    :root[data-os-theme]:not([data-os-theme="default"]) .app-card,
+    :root[data-os-theme]:not([data-os-theme="default"]) .office-card,
+    :root[data-os-theme]:not([data-os-theme="default"]) .idea-card,
+    :root[data-os-theme]:not([data-os-theme="default"]) .space-card,
+    :root[data-os-theme]:not([data-os-theme="default"]) .compras-summary-card {
+      border-radius: var(--radius-card);
+      border-color: var(--border);
+      backdrop-filter: var(--backdrop-blur, none);
+      -webkit-backdrop-filter: var(--backdrop-blur, none);
+    }
+
+    :root[data-os-theme]:not([data-os-theme="default"]) .btn,
+    :root[data-os-theme]:not([data-os-theme="default"]) .app-seg,
+    :root[data-os-theme]:not([data-os-theme="default"]) .app-seg-btn,
+    :root[data-os-theme]:not([data-os-theme="default"]) .theme-base-btn,
+    :root[data-os-theme]:not([data-os-theme="default"]) .pill-btn {
+      border-radius: var(--radius-btn);
+    }
+
+    :root[data-os-theme="linux"] .modal,
+    :root[data-os-theme="linux"] .modal.modal-settings,
+    :root[data-os-theme="linux"] .settings-acc-item,
+    :root[data-os-theme="linux"] .voice-card,
+    :root[data-os-theme="linux"] .btn {
+      box-shadow: none;
     }
 

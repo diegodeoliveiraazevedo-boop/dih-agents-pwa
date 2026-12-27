@@ -479,20 +479,16 @@
         <button class="icon-btn" type="button" data-close="settingsModal" aria-label="Fechar">✕</button>
       </div>
 
-      <div class="settings-tabs" role="tablist" aria-label="Seções de configurações">
-        <button type="button" class="settings-tab-btn active" role="tab" aria-selected="true" data-settings-tab="api">Modelos</button>
-        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="usage">Uso</button>
-        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="context">Contexto / Tokens</button>
-        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="theme">Aparência</button>
-        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="voice">Voz</button>
-        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="sync">Sincronização &amp; Drive</button>
-        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="updates">Atualizações<span class="update-nav-dot" id="tabUpdateDot" title="Nova versão disponível" aria-label="Nova versão disponível"></span></button>
-      </div>
-
       <form id="settingsForm" class="settings-form-shell">
         <div class="settings-tabs-body">
-          <!-- Tab 1: Modelos (Orquestrador, Executor & Chaves de API) -->
-          <div class="settings-tab-panel active" id="settingsTab-api" role="tabpanel">
+          <div class="settings-acc-list" role="region" aria-label="Seções de configurações">
+          <!-- Accordion 1: Modelos (Orquestrador, Executor & Chaves de API) -->
+          <div class="settings-acc-item" data-settings-acc="api" style="order:1;">
+            <button type="button" class="settings-acc-trigger settings-tab-btn" data-settings-tab="api" aria-expanded="false" aria-controls="settingsTab-api">
+              <span class="settings-acc-title-wrap">Modelos</span>
+              <span class="settings-acc-arrow" aria-hidden="true">▾</span>
+            </button>
+          <div class="settings-tab-panel" id="settingsTab-api" role="region">
             <div class="models-header">
               <h3 class="models-title">Modelos</h3>
               <p class="models-subtitle">Configure a seleção de modelo, o roteamento do orquestrador e as chaves de API.</p>
@@ -594,9 +590,15 @@
               </div>
             </details>
           </div>
+          </div>
 
-          <!-- Tab: Uso (Cotas & Consumo) -->
-          <div class="settings-tab-panel" id="settingsTab-usage" role="tabpanel">
+          <!-- Accordion: Uso (Cotas & Consumo) -->
+          <div class="settings-acc-item" data-settings-acc="usage" style="order:2;">
+            <button type="button" class="settings-acc-trigger settings-tab-btn" data-settings-tab="usage" aria-expanded="false" aria-controls="settingsTab-usage">
+              <span class="settings-acc-title-wrap">Uso</span>
+              <span class="settings-acc-arrow" aria-hidden="true">▾</span>
+            </button>
+          <div class="settings-tab-panel" id="settingsTab-usage" role="region">
             <div class="usage-header">
               <div class="usage-title-row">
                 <h3 class="usage-title">Uso</h3>
@@ -723,9 +725,15 @@
               </div>
             </div>
           </div>
+          </div>
 
-          <!-- Tab: Contexto / Tokens -->
-          <div class="settings-tab-panel" id="settingsTab-context" role="tabpanel">
+          <!-- Accordion: Contexto / Tokens -->
+          <div class="settings-acc-item" data-settings-acc="context" style="order:3;">
+            <button type="button" class="settings-acc-trigger settings-tab-btn" data-settings-tab="context" aria-expanded="false" aria-controls="settingsTab-context">
+              <span class="settings-acc-title-wrap">Contexto / Tokens</span>
+              <span class="settings-acc-arrow" aria-hidden="true">▾</span>
+            </button>
+          <div class="settings-tab-panel" id="settingsTab-context" role="region">
             <div class="models-header">
               <h3 class="models-title">Contexto / Tokens</h3>
               <p class="models-subtitle">Acompanhe o uso estimado de tokens das instruções, ferramentas e integrações antes de enviar cada mensagem.</p>
@@ -782,9 +790,15 @@
               </div>
             </div>
           </div>
+          </div>
 
-          <!-- Tab: Aparência (Antigravity-inspired One UI Appearance Panel) -->
-          <div class="settings-tab-panel" id="settingsTab-theme" role="tabpanel">
+          <!-- Accordion: Aparência (Antigravity-inspired One UI Appearance Panel) -->
+          <div class="settings-acc-item" data-settings-acc="theme" style="order:4;">
+            <button type="button" class="settings-acc-trigger settings-tab-btn" data-settings-tab="theme" aria-expanded="false" aria-controls="settingsTab-theme">
+              <span class="settings-acc-title-wrap">Aparência</span>
+              <span class="settings-acc-arrow" aria-hidden="true">▾</span>
+            </button>
+          <div class="settings-tab-panel" id="settingsTab-theme" role="region">
             <div class="models-header">
               <h3 class="models-title">Aparência</h3>
               <p class="models-subtitle">Configure o tema visual e as preferências de exibição do agente.</p>
@@ -998,16 +1012,22 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                     </div>
                   </div>
                 </div>
-                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding-top:8px; border-top:1px solid var(--border);">
+                <div id="fluidThemeManualRow" style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding-top:8px; border-top:1px solid var(--border);">
                   <span class="helper-text">Ativar tema vidro fosco Samsung:</span>
                   <button type="button" class="theme-base-btn" id="themeFluidBtn" data-theme-base="fluid" style="width:auto; min-height:36px; padding:6px 14px;">✨ One UI Fluid AI</button>
                 </div>
               </div>
             </details>
           </div>
+          </div>
 
-          <!-- Tab 3: Sincronização & Drive -->
-          <div class="settings-tab-panel" id="settingsTab-sync" role="tabpanel">
+          <!-- Accordion: Sincronização & Drive -->
+          <div class="settings-acc-item" data-settings-acc="sync" style="order:6;">
+            <button type="button" class="settings-acc-trigger settings-tab-btn" data-settings-tab="sync" aria-expanded="false" aria-controls="settingsTab-sync">
+              <span class="settings-acc-title-wrap">Sincronização &amp; Drive</span>
+              <span class="settings-acc-arrow" aria-hidden="true">▾</span>
+            </button>
+          <div class="settings-tab-panel" id="settingsTab-sync" role="region">
             <div class="settings-section">
               <div class="settings-section-title">
                 <span>Sincronização em Tempo Real</span>
@@ -1058,9 +1078,15 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               <span class="helper-text" style="display:block; margin-top:8px;">Transfira agentes, históricos, tema e configurações entre PC, Galaxy S22 e Galaxy S9. Por segurança, a chave da API só é incluída se você marcar a opção acima.</span>
             </div>
           </div>
+          </div>
 
-          <!-- Tab: Voz (Antigravity-inspired Modo de voz & Ditado) -->
-          <div class="settings-tab-panel" id="settingsTab-voice" role="tabpanel">
+          <!-- Accordion: Voz (Antigravity-inspired Modo de voz & Ditado) -->
+          <div class="settings-acc-item" data-settings-acc="voice" style="order:5;">
+            <button type="button" class="settings-acc-trigger settings-tab-btn" data-settings-tab="voice" aria-expanded="false" aria-controls="settingsTab-voice">
+              <span class="settings-acc-title-wrap">Voz</span>
+              <span class="settings-acc-arrow" aria-hidden="true">▾</span>
+            </button>
+          <div class="settings-tab-panel" id="settingsTab-voice" role="region">
             <div class="models-header">
               <h3 class="models-title">Voz</h3>
               <p class="models-subtitle">Configure o modo de voz e as preferências de ditado por voz.</p>
@@ -1181,9 +1207,15 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               </div>
             </details>
           </div>
+          </div>
 
-          <!-- Tab 5: Atualizações -->
-          <div class="settings-tab-panel" id="settingsTab-updates" role="tabpanel">
+          <!-- Accordion: Atualizações -->
+          <div class="settings-acc-item" data-settings-acc="updates" style="order:7;">
+            <button type="button" class="settings-acc-trigger settings-tab-btn" data-settings-tab="updates" aria-expanded="false" aria-controls="settingsTab-updates">
+              <span class="settings-acc-title-wrap">Atualizações<span class="update-nav-dot" id="tabUpdateDot" title="Nova versão disponível" aria-label="Nova versão disponível"></span></span>
+              <span class="settings-acc-arrow" aria-hidden="true">▾</span>
+            </button>
+          <div class="settings-tab-panel" id="settingsTab-updates" role="region">
             <div class="update-hero-card">
               <div class="update-hero-top">
                 <div>
@@ -1205,6 +1237,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               <span>Histórico de atualizações</span>
             </div>
             <div class="changelog-timeline" id="changelogTimeline"></div>
+          </div>
+          </div>
           </div>
         </div>
 
@@ -4285,11 +4319,40 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         scheduleMetaPush();
       }
 
+      const THEME_INLINE_VARS = [
+        '--bg', '--surface', '--bg-elevated', '--bg-surface', '--bg-hover',
+        '--border', '--border-strong', '--text', '--text-muted', '--text-dim',
+        '--accent', '--accent-hover', '--accent-grad-end', '--accent-soft',
+        '--accent-badge-text', '--topbar-bg', '--composer-bg', '--overlay-bg',
+        '--code-bg', '--code-text', '--inline-code-bg', '--inline-code-text',
+        '--subtle-fill', '--toast-bg'
+      ];
+
       function applyTheme(t) {
         const root = document.documentElement;
+        const isAdaptiveOs = typeof appearancePrefs === 'object' && appearancePrefs && appearancePrefs.osThemeMode === 'adaptive';
+        if (isAdaptiveOs) {
+          const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+          const isLightOs = appearancePrefs.themeMode === 'system'
+            ? prefersLight
+            : (t.base === 'light' || appearancePrefs.themeMode === 'light');
+          root.dataset.theme = isLightOs ? 'light' : 'dark';
+          root.dataset.osTheme = detectPlatformTheme();
+          THEME_INLINE_VARS.forEach((v) => root.style.removeProperty(v));
+          if (el.metaThemeColor) {
+            const computedBg = getComputedStyle(root).getPropertyValue('--bg').trim();
+            el.metaThemeColor.setAttribute('content', computedBg || (isLightOs ? '#f3f3f3' : '#202020'));
+          }
+          if (typeof updateAppCodePreview === 'function') {
+            updateAppCodePreview(t);
+          }
+          return;
+        }
+
         const isFluid = t.base === 'fluid';
         const isLight = t.base === 'light' || isFluid;
         root.dataset.theme = isFluid ? 'fluid' : (isLight ? 'light' : 'dark');
+        root.dataset.osTheme = 'default';
 
         root.style.setProperty('--bg', t.bg);
         root.style.setProperty('--surface', t.surface);
@@ -4351,11 +4414,11 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         'google-sans': '"Google Sans", "Product Sans", Roboto, -apple-system, BlinkMacSystemFont, sans-serif'
       };
       const OS_THEME_LABELS = {
-        android: 'Android',
-        apple: 'Apple (iOS / macOS)',
-        windows: 'Windows',
-        linux: 'Linux',
-        web: 'Web'
+        android: 'Android (One UI)',
+        apple: 'iOS (Glass)',
+        windows: 'Windows (Fluent)',
+        linux: 'Linux (Adwaita)',
+        web: 'Web (Neutro)'
       };
 
       function detectPlatformTheme() {
@@ -4453,7 +4516,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         if (appearancePrefs.language && appearancePrefs.language !== 'system') {
           root.lang = appearancePrefs.language;
         }
-        updateAppCodePreview(theme);
+        applyTheme(theme);
         syncAppearanceUI();
       }
 
@@ -4471,6 +4534,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         const osDefBtn = document.getElementById('osThemeDefaultBtn');
         const osAdpBtn = document.getElementById('osThemeAdaptiveBtn');
         const osBadge = document.getElementById('osThemeDetectedBadge');
+        const fluidRow = document.getElementById('fluidThemeManualRow');
         if (osDefBtn && osAdpBtn) {
           osDefBtn.classList.toggle('active', !isAdaptiveOs);
           osAdpBtn.classList.toggle('active', isAdaptiveOs);
@@ -4478,11 +4542,14 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         if (osBadge) {
           if (isAdaptiveOs) {
             const detected = detectPlatformTheme();
-            osBadge.textContent = `Detectado: ${OS_THEME_LABELS[detected] || 'Web'}`;
+            osBadge.textContent = `Adaptativo • ${OS_THEME_LABELS[detected] || 'Web (Neutro)'}`;
             osBadge.hidden = false;
           } else {
             osBadge.hidden = true;
           }
+        }
+        if (fluidRow) {
+          fluidRow.style.display = isAdaptiveOs ? 'none' : 'flex';
         }
 
         const sysBtn = document.getElementById('themeSystemBtn');
@@ -4518,7 +4585,12 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
         const grpLabel = document.getElementById('themePaletteGroupLabel');
         if (grpLabel) {
-          grpLabel.textContent = theme.base === 'light' ? 'Tema claro' : (theme.base === 'fluid' ? 'Tema One UI Fluid AI' : 'Tema escuro');
+          if (isAdaptiveOs) {
+            const detected = detectPlatformTheme();
+            grpLabel.textContent = `Adaptativo • ${OS_THEME_LABELS[detected] || 'Web (Neutro)'}`;
+          } else {
+            grpLabel.textContent = theme.base === 'light' ? 'Tema claro' : (theme.base === 'fluid' ? 'Tema One UI Fluid AI' : 'Tema escuro');
+          }
         }
       }
 
@@ -8927,7 +8999,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         syncSettingsControls();
         syncVoiceControls();
         updateDriveUI();
-        switchSettingsTab('api');
+        switchSettingsTab(null);
         if (isMobileViewport()) closeSidebar();
         openModal('settingsModal');
       }
@@ -9720,8 +9792,14 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         };
 
         entries.forEach((entry) => {
-          const card = document.createElement('article');
+          const card = document.createElement('details');
           card.className = 'changelog-entry';
+
+          const summary = document.createElement('summary');
+          summary.className = 'changelog-entry-summary';
+
+          const left = document.createElement('div');
+          left.className = 'changelog-summary-left';
 
           const header = document.createElement('div');
           header.className = 'changelog-entry-header';
@@ -9736,6 +9814,15 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           const title = document.createElement('h4');
           title.className = 'changelog-entry-title';
           title.textContent = entry.title || '';
+
+          left.append(header, title);
+
+          const arrow = document.createElement('span');
+          arrow.className = 'changelog-summary-arrow';
+          arrow.setAttribute('aria-hidden', 'true');
+          arrow.textContent = '▾';
+
+          summary.append(left, arrow);
 
           const list = document.createElement('ul');
           list.className = 'changelog-items';
@@ -9752,7 +9839,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             list.appendChild(li);
           });
 
-          card.append(header, title, list);
+          card.append(summary, list);
           el.changelogTimeline.appendChild(card);
         });
       }
@@ -10000,31 +10087,40 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         setSyncStatus('offline');
       });
 
-      // 3-Tab Settings navigation
-      function switchSettingsTab(tabKey) {
-        const key = el.settingsTabPanels[tabKey] ? tabKey : 'api';
+      // Accordion Settings navigation
+      function switchSettingsTab(tabKey, { toggle = false } = {}) {
+        const hasKey = tabKey && Boolean(el.settingsTabPanels[tabKey]);
+        let nextKey = hasKey ? tabKey : null;
+        if (toggle && nextKey) {
+          const currentItem = el.settingsTabPanels[nextKey]?.closest('.settings-acc-item');
+          if (currentItem && currentItem.classList.contains('open')) {
+            nextKey = null;
+          }
+        }
         el.settingsTabBtns.forEach((btn) => {
-          const active = btn.getAttribute('data-settings-tab') === key;
+          const active = Boolean(nextKey) && btn.getAttribute('data-settings-tab') === nextKey;
           btn.classList.toggle('active', active);
-          btn.setAttribute('aria-selected', String(active));
+          btn.setAttribute('aria-expanded', String(active));
+          const accItem = btn.closest('.settings-acc-item');
+          if (accItem) accItem.classList.toggle('open', active);
         });
         Object.entries(el.settingsTabPanels).forEach(([k, panel]) => {
-          if (panel) panel.classList.toggle('active', k === key);
+          if (panel) panel.classList.toggle('active', Boolean(nextKey) && k === nextKey);
         });
-        if (key === 'usage') {
+        if (nextKey === 'usage') {
           renderUsageTab();
-        } else if (key === 'context') {
+        } else if (nextKey === 'context') {
           renderContextTab();
-        } else if (key === 'voice') {
+        } else if (nextKey === 'voice') {
           syncVoiceCardUI();
           enumerateAudioInputDevices();
           if (!kokoroVoicesLoadedOnce) {
             fetchKokoroVoices({ silent: true });
           }
-        } else if (key === 'theme') {
+        } else if (nextKey === 'theme') {
           syncAppearanceUI();
           updateAppCodePreview(theme);
-        } else if (key === 'api') {
+        } else if (nextKey === 'api') {
           renderOrchestratorUI();
         }
       }
@@ -10302,7 +10398,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
       el.settingsTabBtns.forEach((btn) => {
         btn.addEventListener('click', () => {
-          switchSettingsTab(btn.getAttribute('data-settings-tab'));
+          switchSettingsTab(btn.getAttribute('data-settings-tab'), { toggle: true });
         });
       });
 
