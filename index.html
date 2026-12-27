@@ -82,13 +82,6 @@
 
       <div class="sidebar-section-label">Meus Agentes</div>
       <div class="sidebar-agents-list" id="sidebarAgentsList" role="navigation" aria-label="Agentes personalizados"></div>
-      <button type="button" class="sidebar-footer-btn" id="hrHistoryBtn" style="margin:2px 8px 6px; padding:6px 10px; font-size:11.5px; opacity:0.78;" title="Ver agentes arquivados e histórico de RH (hr_logs)">
-        <span class="left-group">
-          <span aria-hidden="true">📁</span>
-          <span>Arquivados / RH</span>
-        </span>
-        <span class="chip-count" id="sidebarArchivedCount" style="display:none;">0</span>
-      </button>
 
       <div class="sidebar-footer">
         <button class="sidebar-footer-btn" id="officeBtn" type="button" title="Meu escritório de agentes" aria-label="Escritório">
@@ -97,27 +90,6 @@
             <span>Escritório</span>
           </span>
           <span class="chip-count" id="sidebarOfficeCount" style="display:none;">0</span>
-        </button>
-        <button class="sidebar-footer-btn" id="needsYouSidebarBtn" type="button" title="Precisa de você (aprovações, pesquisas e recompras)" aria-label="Precisa de você">
-          <span class="left-group">
-            <span aria-hidden="true">🔔</span>
-            <span>Precisa de você</span>
-          </span>
-          <span class="chip-count needs-you-sidebar-badge" id="needsYouSidebarBadge" style="display:none;">0</span>
-        </button>
-        <button class="sidebar-footer-btn" id="ideasBtn" type="button" title="Ideias e Rascunhos" aria-label="Ideias">
-          <span class="left-group">
-            <span aria-hidden="true">💡</span>
-            <span>Ideias</span>
-          </span>
-          <span class="chip-count" id="sidebarIdeasCount" style="display:none;">0</span>
-        </button>
-        <button class="sidebar-footer-btn" id="spacesBtn" type="button" title="Espaços (mini apps interativos)" aria-label="Espaços">
-          <span class="left-group">
-            <span aria-hidden="true">🧩</span>
-            <span>Espaços</span>
-          </span>
-          <span class="chip-count" id="sidebarSpacesCount" style="display:none;">0</span>
         </button>
         <button class="sidebar-footer-btn" id="appsBtn" type="button" title="Apps & Integrações" aria-label="Apps e Integrações">
           <span class="left-group">
@@ -519,6 +491,28 @@
                 <iframe id="spaceSplitIframe" class="space-split-iframe" sandbox="allow-scripts" title="Espaço do Agente"></iframe>
               </div>
             </div>
+
+            <section class="space-split-section space-split-ideas" id="spaceSplitIdeasSection" aria-label="Ideias do agente">
+              <div class="space-split-sec-head">
+                <span class="space-split-activity-head" id="spaceSplitIdeasHeading">IDEIAS</span>
+                <div class="space-split-sec-actions">
+                  <span class="space-split-count-pill" id="spaceSplitIdeasCount">0</span>
+                  <button type="button" class="space-split-mini-btn" id="spaceSplitOpenIdeasBtn" title="Abrir painel completo de Ideias">Ver todas</button>
+                </div>
+              </div>
+              <div class="space-split-ideas-list" id="spaceSplitIdeasList"></div>
+            </section>
+
+            <section class="space-split-section space-split-hr" id="spaceSplitHrSection" aria-label="Arquivados e histórico de RH" hidden>
+              <div class="space-split-sec-head">
+                <span class="space-split-activity-head">ARQUIVADOS / RH</span>
+                <div class="space-split-sec-actions">
+                  <span class="space-split-count-pill" id="spaceSplitHrCount">0</span>
+                  <button type="button" class="space-split-mini-btn" id="spaceSplitOpenHrBtn" title="Abrir painel completo de Arquivados e hr_logs">Gerenciar</button>
+                </div>
+              </div>
+              <div class="space-split-hr-list" id="spaceSplitHrList"></div>
+            </section>
 
             <section class="space-split-activity" id="spaceSplitActivitySection" aria-label="Atividades recentes">
               <div class="space-split-activity-head">ATIVIDADES RECENTES</div>
@@ -6212,6 +6206,11 @@
       }
 
       function renderHeader() {
+        const needsYouBtn = document.getElementById('needsYouHeaderBtn');
+        const isDirectorChat = activeAgentId === HOME_CHAT_ID || activeAgentId === 'dih';
+        if (needsYouBtn) {
+          needsYouBtn.style.display = isDirectorChat ? '' : 'none';
+        }
         if (activeAgentId === HOME_CHAT_ID) {
           renderAvatarInto(el.headerAvatar, getAgent('dih'), theme.accent);
           el.headerName.textContent = 'Dih Agents';
@@ -20136,6 +20135,120 @@ window.addEventListener('DOMContentLoaded', function() {
         });
       }
 
+      function isHrAgent(agent) {
+        if (!agent) return false;
+        const hay = `${agent.id || ''} ${agent.name || ''} ${agent.fullName || ''} ${agent.role || ''} ${agent.department || ''}`.toLowerCase();
+        return /\brh\b|recursos humanos|gestor de rh|analista de rh|recrut|talento|beatriz/.test(hay);
+      }
+
+      function renderSpaceSplitIdeas(targetId, agent) {
+        const headingEl = document.getElementById('spaceSplitIdeasHeading');
+        const countEl = document.getElementById('spaceSplitIdeasCount');
+        const listEl = document.getElementById('spaceSplitIdeasList');
+        if (!listEl) return;
+
+        const isDirector = targetId === 'dih';
+        const agName = String(agent?.name || '').trim().toLowerCase();
+        const agFull = String(agent?.fullName || '').trim().toLowerCase();
+        const allIdeas = Array.isArray(ideas) ? ideas : [];
+
+        const matching = allIdeas.filter((idea) => {
+          if (!idea) return false;
+          const status = String(idea.status || '').toLowerCase();
+          if (status === 'arquivada' || status === 'rejeitada') return false;
+          if (isDirector) return true;
+          const autor = String(idea.autor || '').toLowerCase();
+          const cat = String(idea.categoria || '').toLowerCase();
+          const ownerId = String(idea.agentId || '').toLowerCase();
+          return (
+            (targetId && ownerId === targetId.toLowerCase()) ||
+            (agName && (autor.includes(agName) || cat.includes(agName))) ||
+            (agFull && autor.includes(agFull))
+          );
+        });
+
+        if (headingEl) headingEl.textContent = isDirector ? 'IDEIAS (CONSOLIDADO)' : 'IDEIAS DO AGENTE';
+        if (countEl) countEl.textContent = String(matching.length);
+
+        listEl.innerHTML = '';
+        if (matching.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'space-split-activity-empty';
+          empty.textContent = isDirector
+            ? 'Nenhuma ideia ativa no momento.'
+            : `Nenhuma ideia vinculada a ${agent?.name || targetId}.`;
+          listEl.appendChild(empty);
+          return;
+        }
+
+        matching.slice(0, 4).forEach((idea) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'space-split-idea-card';
+
+          const top = document.createElement('div');
+          top.className = 'space-split-activity-top';
+          const lbl = document.createElement('span');
+          lbl.textContent = idea.titulo || String(idea.texto || 'Ideia').slice(0, 42);
+          const statusPill = document.createElement('span');
+          statusPill.className = 'space-split-activity-time';
+          statusPill.textContent = idea.status === 'aguardando_voce' ? 'Aguardando' : (idea.status || 'nova');
+          top.append(lbl, statusPill);
+
+          const body = document.createElement('div');
+          body.className = 'space-split-activity-text';
+          body.textContent = String(idea.texto || idea.conteudo || '').replace(/\s+/g, ' ').trim();
+
+          btn.append(top, body);
+          btn.addEventListener('click', () => {
+            if (typeof openIdeaModal === 'function') openIdeaModal(idea, 'preview');
+            else if (typeof openIdeasView === 'function') openIdeasView();
+          });
+          listEl.appendChild(btn);
+        });
+      }
+
+      function renderSpaceSplitHr(targetId, agent) {
+        const sectionEl = document.getElementById('spaceSplitHrSection');
+        const countEl = document.getElementById('spaceSplitHrCount');
+        const listEl = document.getElementById('spaceSplitHrList');
+        if (!sectionEl || !listEl) return;
+
+        const showHr = isHrAgent(agent);
+        sectionEl.hidden = !showHr;
+        if (!showHr) return;
+
+        const archived = (Array.isArray(agents) ? agents : []).filter((a) => a && a.status === 'arquivado');
+        if (countEl) countEl.textContent = String(archived.length);
+
+        listEl.innerHTML = '';
+        if (archived.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'space-split-activity-empty';
+          empty.textContent = 'Nenhum agente arquivado no momento.';
+          listEl.appendChild(empty);
+          return;
+        }
+
+        archived.slice(0, 3).forEach((a) => {
+          const card = document.createElement('div');
+          card.className = 'space-split-activity-item';
+          const top = document.createElement('div');
+          top.className = 'space-split-activity-top';
+          const lbl = document.createElement('span');
+          lbl.textContent = a.fullName || a.name || a.id;
+          const badge = document.createElement('span');
+          badge.className = 'space-split-activity-time';
+          badge.textContent = 'Arquivado';
+          top.append(lbl, badge);
+          const body = document.createElement('div');
+          body.className = 'space-split-activity-text';
+          body.textContent = a.terminatedReason || a.role || 'Sem motivo registrado';
+          card.append(top, body);
+          listEl.appendChild(card);
+        });
+      }
+
       function renderSpaceSplitPanel(agentIdOverride = '') {
         const ui = getSpaceSplitElements();
         if (!ui.panel) return;
@@ -20172,6 +20285,8 @@ window.addEventListener('DOMContentLoaded', function() {
           }
         }
 
+        renderSpaceSplitIdeas(targetId, ag);
+        renderSpaceSplitHr(targetId, ag);
         renderSpaceSplitActivities(targetId, sp);
       }
 
@@ -20289,6 +20404,13 @@ window.addEventListener('DOMContentLoaded', function() {
             openAgentSpace(targetId);
           });
         }
+        document.getElementById('spaceSplitOpenIdeasBtn')?.addEventListener('click', () => {
+          if (isSplitMobileViewport()) closeSpaceSplitPanel(false);
+          if (typeof openIdeasView === 'function') openIdeasView();
+        });
+        document.getElementById('spaceSplitOpenHrBtn')?.addEventListener('click', () => {
+          if (typeof openHrGovernanceModal === 'function') openHrGovernanceModal();
+        });
 
         window.addEventListener('resize', () => {
           if (spaceSplitOpen && !officeViewOpen && !ideasViewOpen && !spacesViewOpen) {

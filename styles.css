@@ -9730,6 +9730,87 @@
       display: none !important;
     }
 
+    /* === Split-View: Seções Ideias & Arquivados/RH === */
+    .space-split-section {
+      border-top: 1px solid var(--border, #2E2E2E);
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .space-split-section[hidden] {
+      display: none !important;
+    }
+
+    .space-split-sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .space-split-sec-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .space-split-count-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--surface, #1C1C1C);
+      border: 1px solid var(--border, #2E2E2E);
+      color: var(--accent, #C9AE82);
+    }
+
+    .space-split-mini-btn {
+      padding: 3px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border, #2E2E2E);
+      background: var(--surface, #1C1C1C);
+      color: var(--fg-muted, var(--text-muted, #8C8C8C));
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .space-split-mini-btn:hover {
+      color: var(--accent, #C9AE82);
+      border-color: var(--border-accent, #9C8663);
+    }
+
+    .space-split-ideas-list,
+    .space-split-hr-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .space-split-idea-card {
+      width: 100%;
+      text-align: left;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface, #1C1C1C);
+      border: 1px solid var(--border, #2E2E2E);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .space-split-idea-card:hover {
+      border-color: var(--border-accent, #9C8663);
+      background: rgba(201, 174, 130, 0.06);
+    }
+
+
 
 
 

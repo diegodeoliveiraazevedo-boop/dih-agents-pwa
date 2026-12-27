@@ -19,7 +19,7 @@
 | Área | Âncora / Linhas aproximadas | Símbolos principais |
 | --- | --- | --- |
 | **CSS & Temas (Escuro / Claro / One UI Fluid AI)** | `styles.css` | `:root[data-theme="fluid"]`, `.office-filters`, `.office-3d-label-avatar`, `.update-apply-btn`, `.obscura-task-card`, `.rc-*`, `.compras-summary-card`, `.needs-you-*`, `.share-sheet-*`, `.tool-approval-*` |
-| **UI Principal & Escritório** | `~7380–7710` | `#settingsBtn`, `#officeView`, `#ideasView`, `#webSearchToggle`, `#obscuraResearchBtn`, `#needsYouHeaderBtn`, `#needsYouSidebarBtn` |
+| **UI Principal & Escritório** | `~83–150` | Sidebar inferior limpa (**4 itens fixos**: `Escritório`, `Apps & Integrações`, `Configurações`, `Sair / Bloquear`); sino `#needsYouHeaderBtn` exclusivo do Diretor Geral (`Dih`). |
 | **Modais** | `~7746–9100` | `#settingsModal`, `#needsYouModal` (Central de Triagem: Ideias, Pesquisas Obscura/yt-dlp/trends_30d e Recompras), `#ideaEditorModal`, `#obscuraResearchModal` |
 | **Estado, Firestore & Sync (`dih_sync`)** | `~8740–11050` | `STORAGE_KEYS`, `initFirebase()`, `pushHistoryToCloud()`, `db.collection('dih_sync')` |
 | **Avatares DiceBear & TTS** | `~11580–11700` / `~18558–19250` | `getDefaultAvatarUrl()`, `getAgentAvatarUrl()`, `speakText()`, `generateDailyAudioBriefing()` (`#audioBriefingBtn`, `#audioBriefingPlayer`), Kokoro-FastAPI / Gemini TTS |
@@ -31,7 +31,7 @@
 | **Ideias & Aprovação Hierárquica** | `~21400–22800` | `upsertIdea()`, `resolveIdeaApproval()`, limites diários (`idea_quotas`) |
 | **Auto-Heal (erros & layout)** | `~22920–23085` | `reportAppError()` (`22985`), `checkOfficeFiltersLayout()` |
 | **Pesquisa Web Híbrida (Obscura)** | `~23086–25610` | `enqueueWebResearchTask()`, `startWebResearchListener()`, `deliverWebResearchResultToChat()`, `handleIncomingShareTarget()` (`share_target`, `pendingSharePayload`, `#shareTargetSheetModal`) |
-| **Espaços por Agente (Mini Apps & Split-View)** | `~164–522` / `~17930–19105` | `#spaceSplitToggleBtn`, `#spaceSplitPanel`, `#spaceSplitIframe`, `#spaceSplitActivityList`, `initSpaceSplitPanel()`, `toggleSpaceSplitPanel()`, `renderSpaceSplitPanel()`, `syncSpaceSplitTheme()`, `#headerSpaceBtn`, `#createSpaceFromChatBtn`, `#comprasSummaryCard`, `#spacesView`, `#newSpaceModal`, `openAgentSpace()`, `openSpaceModalFromCurrentChat()`, `refreshComprasSummaryCard()`, `generateMiniApp()`, `buildSpaceSrcDoc()`, `buildComprasRecomprasSpaceHtml()`, `migratePurchasesToSpaceOnce()`, `startSpacesListener()` (`dih_sync/{syncId}/agents_spaces/{agentId}`) |
+| **Espaços por Agente (Conversa Cheia ⇄ Split-View)** | `~164–525` / `~20135–20420` | Alternância via `#spaceSplitToggleBtn` (**Conversa Cheia** / **Split-View** `340px–380px` no desktop ou gaveta deslizante `← Conversa` no mobile). Exibe mini-app (`#spaceSplitIframe`), **Ideias** do agente (`renderSpaceSplitIdeas()`, consolidado no `dih`), **Arquivados / RH** (`renderSpaceSplitHr()`, exclusivo no Gestor/Analista de RH) e **`ATIVIDADES RECENTES`**. |
 
 ## Workflows (`.github/workflows/`)
 - `run-routines.yml` — Rotinas agendadas (cron `*/30 * * * *`): executa `run-routines.mjs`, `brainstorm-agentes.mjs`, `auditoria-custos.mjs` e `auto-heal.mjs`.
@@ -56,7 +56,7 @@
 - Não sugerir uso de Claude Code, terminal manual ou outras IDEs externas.
 
 ### 2. Regras Técnicas Obrigatórias ao alterar código
-- Sempre que modificar arquivos estáticos (`index.html`, `styles.css`, `dih-tools.js`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v97'`).
+- Sempre que modificar arquivos estáticos (`index.html`, `styles.css`, `dih-tools.js`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v98'`).
 - Preservar o funcionamento do **TokenOptimizer** universal (`token-optimizer.js`: limite de **12 mensagens** e orçamento de **12.000 caracteres** para provedores em nuvem/pagos; modo livre via `bypass: true` ou margem de **80%** do `context_length` real reportado em `/models` para IA local/OpenAI-compatível, sempre preservando `systemInstruction`, `functionCall`/`functionResponse` e `tool_calls`).
 - Manter a sincronização em tempo real no **Firebase Firestore** (coleção `dih_sync`, subcoleções `agents`, `agents_spaces`, `departments`, `global_memory`, `routines`, `histories`, `push_subscriptions`, `hr_logs`, `settings/permissions`, `devices` e `model_profiles`) e o backup/recuperação automática do `Sync ID` via Google Drive (`Dih Agents - Anexos/sync-id.json`).
 - Seções de `#settingsModal` (`Modelos`, `Permissões` e `Dispositivos`): `Modelos` inclui **Histórico / Perfis salvos na conta** (`dih_sync/{syncId}/model_profiles/{profileId}` com cache offline `dih_model_profiles_cache`, indicador `"Com chave"` / `"Sem chave"` e auto-save ao atualizar modelos); `Permissões` controla em tempo real `shouldRequireToolApproval()` (integrado a `TOOLS_REQUIRING_APPROVAL` em `executeDihTool()`) e **Bloqueio por biometria via WebAuthn** (`dih_biometric_credential_id_v1` local + botão **Entrar com biometria** na tela de login); `Dispositivos` registra cada aparelho em `dih_sync/{syncId}/devices/{deviceId}` com nome amigável, SO, versão do `sw.js` e `lastSeenAt`.
