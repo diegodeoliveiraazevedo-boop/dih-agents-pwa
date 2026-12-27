@@ -14916,6 +14916,37 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           }
         },
         {
+          name: 'list_purchases',
+          description: 'Lista os itens do Espaço de Compras & Recompras (dih_sync/{syncId}/purchases), com filtros opcionais por status e cálculo de dias restantes para recompra.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              status: { type: 'STRING', description: 'Filtro opcional: pendente, em_transito, entregue, recomprar ou todos.' },
+              apenasRecompraProxima: { type: 'BOOLEAN', description: 'Se true, retorna apenas itens com status recomprar ou com duração restante <= 15 dias.' }
+            }
+          }
+        },
+        {
+          name: 'upsert_purchase',
+          description: 'Adiciona um novo item ou atualiza um item existente no Espaço de Compras & Recompras (dih_sync/{syncId}/purchases).',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              id: { type: 'STRING', description: 'ID do documento no Firestore se estiver atualizando um item existente (se omitido, cria um novo ou atualiza se houver correspondência exata por item).' },
+              item: { type: 'STRING', description: 'Nome do produto/pedido.' },
+              store: { type: 'STRING', description: 'Loja ou plataforma.' },
+              price: { type: 'NUMBER', description: 'Valor pago ou estimado.' },
+              status: { type: 'STRING', description: 'Ex.: pendente, em_transito, entregue, recomprar.' },
+              lastPurchaseDate: { type: 'STRING', description: 'Data da última compra no formato ISO YYYY-MM-DD.' },
+              avgDurationDays: { type: 'NUMBER', description: 'Duração média estimada em dias (para alertas de recompra).' },
+              trackingCode: { type: 'STRING', description: 'Código de rastreio (usado pelo 17Track no run-routines.mjs).' },
+              orderUrl: { type: 'STRING', description: 'Link do pedido ou produto.' },
+              notes: { type: 'STRING', description: 'Observações curtas.' }
+            },
+            required: ['item']
+          }
+        },
+        {
           name: 'trigger_webhook',
           description: 'Dispara um payload JSON via POST para um webhook externo (n8n, Discord, Zapier, WhatsApp, Instagram) cadastrado em Apps & Integrações.',
           parameters: {
@@ -15132,7 +15163,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           if (includeDihToolsGuide) {
             blocks.push(
               '\n[Ferramentas de Gestão e Aprendizado (Function Calling)]:' +
-              '\nVocê TEM permissão total e ferramentas reais: create_agent, update_agent, terminate_agent, delete_agent, create_department, create_room, update_department, delete_department, save_memory, save_agent_learning, delegate_parallel e trigger_webhook.' +
+              '\nVocê TEM permissão total e ferramentas reais: create_agent, update_agent, terminate_agent, delete_agent, create_department, create_room, update_department, delete_department, save_memory, save_agent_learning, delegate_parallel, list_purchases, upsert_purchase e trigger_webhook.' +
+              '\nCompras & Recompras: use list_purchases e upsert_purchase para consultar e atualizar o Espaço de Compras & Recompras usando sempre dados reais do Firestore (dih_sync/{syncId}/purchases).' +
               '\nGovernança de RH: para desligar/demitir um agente, prefira terminate_agent (soft delete status="arquivado", preservando histórico e memória e registrando lições aprendidas em hr_logs). Antes de criar um novo agente com create_agent, preencha o Contrato de Cargo mínimo (mission, responsibilities, outOfScope, triggers, hiredReason) e verifique se já não existe agente ativo com função parecida no mesmo departamento.' +
               '\nVocê PODE criar, editar, renomear, pausar, arquivar e apagar agentes, subagentes, departamentos e salas do Escritório 3D (apenas o Dih não pode ser excluído/arquivado).' +
               '\nQuando o usuário pedir para criar uma nova sala ou equipe (ex.: "cria uma sala para o RH", "cria uma sala de entrevistas", "expande o escritório para Marketing"), use create_room ou create_department definindo name, colorHex e type ("sala_exclusiva", "sala_reuniao" para mesa de reunião com cadeiras, ou "equipe").' +
@@ -15196,10 +15228,22 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         return blocks.join('\n');
       }
 
-      const TOOLS_REQUIRING_APPROVAL = new Set(['trigger_webhook', 'update_agent']);
+      const TOOLS_REQUIRING_APPROVAL = new Set(['trigger_webhook', 'update_agent', 'upsert_purchase']);
 
       function formatToolApprovalSummary(toolName, args = {}) {
         try {
+          if (toolName === 'upsert_purchase') {
+            const parts = [`Item: ${String(args.item || '(não informado)').trim()}`];
+            if (args.store) parts.push(`Loja: ${String(args.store).trim()}`);
+            if (args.price !== undefined && args.price !== null && args.price !== '') parts.push(`Valor: R$ ${Number(args.price).toFixed(2)}`);
+            if (args.status) parts.push(`Status: ${String(args.status).trim()}`);
+            if (args.lastPurchaseDate) parts.push(`Última compra: ${String(args.lastPurchaseDate).trim()}`);
+            if (args.avgDurationDays) parts.push(`Duração média: ${args.avgDurationDays} dias`);
+            if (args.trackingCode) parts.push(`Rastreio: ${String(args.trackingCode).trim()}`);
+            if (args.orderUrl) parts.push(`Link: ${String(args.orderUrl).trim()}`);
+            if (args.notes) parts.push(`Notas: ${String(args.notes).trim().slice(0, 120)}`);
+            return parts.join('\n');
+          }
           if (toolName === 'trigger_webhook') {
             const target = String(args.nomeIntegracao || args.integration || args.url || 'integração').trim();
             const ev = args.event ? `\nEvento: ${String(args.event).trim()}` : '';
@@ -16194,6 +16238,183 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             y: Number(ty.toFixed(2)),
             rotacao
           };
+        }
+
+        if (name === 'list_purchases') {
+          try {
+            if (!syncId || !initFirebase()) {
+              return { ok: false, error: 'Firestore não está configurado ou sincronizado neste dispositivo.' };
+            }
+            const snap = await withTimeout(
+              db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('purchases').get(),
+              FIRESTORE_WRITE_TIMEOUT_MS,
+              'leitura em purchases'
+            );
+
+            const today = new Date();
+            today.setHours(12, 0, 0, 0);
+            const filterStatus = String(args.status || '').trim().toLowerCase();
+            const onlySoon = args.apenasRecompraProxima === true;
+
+            const allItems = [];
+            snap.forEach((doc) => {
+              const d = doc.data() || {};
+              const itemName = String(d.item || d.name || d.produto || '').trim();
+              const storeName = String(d.store || d.brand || d.loja || '').trim();
+              const isJunk = (s) => !s || /^[\s{}[\]"':,.;-]+$/.test(s) || s === '{"';
+              if (isJunk(itemName) && isJunk(storeName)) return;
+
+              const rawStatus = String(d.status || 'pendente').trim().toLowerCase();
+              const priceVal = d.price !== undefined && d.price !== null && d.price !== ''
+                ? Number(d.price)
+                : (d.actualPrice !== undefined && d.actualPrice !== null && d.actualPrice !== '' ? Number(d.actualPrice) : 0);
+              const lastPurchaseDate = String(d.lastPurchaseDate || '').trim();
+              const avgDurationDays = d.avgDurationDays !== undefined && d.avgDurationDays !== null && Number(d.avgDurationDays) > 0
+                ? Number(d.avgDurationDays)
+                : null;
+
+              let daysLeft = null;
+              if (lastPurchaseDate && avgDurationDays) {
+                const start = new Date(`${lastPurchaseDate}T12:00:00`);
+                if (!isNaN(start.getTime())) {
+                  const end = new Date(start.getTime() + avgDurationDays * 86400000);
+                  daysLeft = Math.ceil((end.getTime() - today.getTime()) / 86400000);
+                }
+              }
+
+              allItems.push({
+                id: doc.id,
+                item: isJunk(itemName) ? storeName : itemName,
+                store: isJunk(storeName) ? '' : storeName,
+                price: Number.isFinite(priceVal) ? priceVal : 0,
+                status: rawStatus,
+                lastPurchaseDate,
+                avgDurationDays,
+                daysLeft,
+                trackingCode: String(d.trackingCode || '').trim(),
+                orderUrl: String(d.orderUrl || d.trackingUrl || d.url || '').trim(),
+                notes: String(d.notes || d.lastEvent || '').trim()
+              });
+            });
+
+            const filtered = allItems.filter((it) => {
+              if (filterStatus && filterStatus !== 'todos' && it.status !== filterStatus) {
+                return false;
+              }
+              if (onlySoon) {
+                const isRepurchase = it.status === 'recomprar' || it.status.includes('recomprar');
+                const isExpiring = it.daysLeft !== null && it.daysLeft <= 15;
+                if (!isRepurchase && !isExpiring) return false;
+              }
+              return true;
+            });
+
+            const totalGasto = Number(
+              filtered.reduce((sum, it) => sum + (Number(it.price) || 0), 0).toFixed(2)
+            );
+
+            return {
+              ok: true,
+              total: filtered.length,
+              totalGasto,
+              itens: filtered
+            };
+          } catch (err) {
+            return { ok: false, error: err?.message || 'Falha ao consultar compras no Firestore.' };
+          }
+        }
+
+        if (name === 'upsert_purchase') {
+          const itemName = String(args.item || '').trim();
+          if (!itemName) {
+            return { ok: false, error: 'Parâmetro obrigatório ausente: informe "item" (nome do produto/pedido).' };
+          }
+          if (!syncId || !initFirebase()) {
+            return { ok: false, error: 'Firestore não está configurado ou sincronizado neste dispositivo.' };
+          }
+          if (!navigator.onLine) {
+            return { ok: false, error: 'Sem conexão com a internet para salvar no Firestore.' };
+          }
+
+          try {
+            const colRef = db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('purchases');
+            let targetId = String(args.id || '').trim();
+            let action = 'created';
+
+            if (targetId) {
+              const existingSnap = await withTimeout(
+                colRef.doc(targetId).get(),
+                FIRESTORE_WRITE_TIMEOUT_MS,
+                `verificação de purchases/${targetId}`
+              );
+              action = existingSnap.exists ? 'updated' : 'created';
+            } else {
+              const allSnap = await withTimeout(
+                colRef.get(),
+                FIRESTORE_WRITE_TIMEOUT_MS,
+                'busca por item em purchases'
+              );
+              const needle = itemName.toLowerCase();
+              let matchedDocId = '';
+              allSnap.forEach((doc) => {
+                if (matchedDocId) return;
+                const d = doc.data() || {};
+                if (String(d.item || '').trim().toLowerCase() === needle) {
+                  matchedDocId = doc.id;
+                }
+              });
+              if (matchedDocId) {
+                targetId = matchedDocId;
+                action = 'updated';
+              } else {
+                targetId = `pur_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+                action = 'created';
+              }
+            }
+
+            const now = Date.now();
+            const payload = {
+              item: itemName,
+              updatedAt: now,
+              clientId: CLIENT_ID
+            };
+            if (action === 'created') payload.createdAt = now;
+            if (args.store !== undefined) payload.store = String(args.store || '').trim();
+            if (args.price !== undefined && args.price !== null && args.price !== '') {
+              const n = Number(args.price);
+              if (Number.isFinite(n)) payload.price = n;
+            }
+            if (args.status !== undefined && String(args.status).trim()) {
+              payload.status = String(args.status).trim().toLowerCase();
+            } else if (action === 'created') {
+              payload.status = 'pendente';
+            }
+            if (args.lastPurchaseDate !== undefined) payload.lastPurchaseDate = String(args.lastPurchaseDate || '').trim();
+            if (args.avgDurationDays !== undefined && args.avgDurationDays !== null && args.avgDurationDays !== '') {
+              const dNum = Number(args.avgDurationDays);
+              if (Number.isFinite(dNum) && dNum > 0) payload.avgDurationDays = dNum;
+            }
+            if (args.trackingCode !== undefined) payload.trackingCode = String(args.trackingCode || '').trim();
+            if (args.orderUrl !== undefined) payload.orderUrl = String(args.orderUrl || '').trim();
+            if (args.notes !== undefined) payload.notes = String(args.notes || '').trim();
+
+            await withTimeout(
+              colRef.doc(targetId).set(payload, { merge: true }),
+              FIRESTORE_WRITE_TIMEOUT_MS,
+              `gravação em purchases/${targetId}`
+            );
+
+            showToast(action === 'updated' ? `Compra "${itemName}" atualizada!` : `Compra "${itemName}" adicionada!`);
+            return {
+              ok: true,
+              action,
+              id: targetId,
+              item: itemName,
+              status: payload.status || ''
+            };
+          } catch (err) {
+            return { ok: false, error: err?.message || 'Falha ao salvar compra no Firestore.' };
+          }
         }
 
         if (name === 'trigger_webhook') {
