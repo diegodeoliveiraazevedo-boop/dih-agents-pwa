@@ -25484,6 +25484,99 @@ window.addEventListener('DOMContentLoaded', function() {
           );
       }
 
+      function handleIncomingShareTarget() {
+        try {
+          const params = new URLSearchParams(window.location.search || '');
+          const rawTitle = String(params.get('share_title') || '').trim();
+          const rawText = String(params.get('share_text') || '').trim();
+          const rawUrl = String(params.get('share_url') || '').trim();
+
+          if (!rawTitle && !rawText && !rawUrl) return;
+
+          // Limpa imediatamente os parâmetros da URL para não reaparecerem no reload
+          try {
+            window.history.replaceState({}, document.title, window.location.pathname);
+          } catch {}
+
+          // Extrai URL real (Instagram/YouTube/WhatsApp costumam enviar o link em share_text)
+          const urlRegex = /https?:\/\/[^\s"'<>]+/i;
+          let extractedUrl = '';
+          if (urlRegex.test(rawUrl)) {
+            extractedUrl = rawUrl.match(urlRegex)[0].replace(/[),.;]+$/, '');
+          } else if (urlRegex.test(rawText)) {
+            extractedUrl = rawText.match(urlRegex)[0].replace(/[),.;]+$/, '');
+          } else if (urlRegex.test(rawTitle)) {
+            extractedUrl = rawTitle.match(urlRegex)[0].replace(/[),.;]+$/, '');
+          }
+
+          // Monta mensagem limpa evitando duplicações
+          const parts = [];
+          const cleanText = rawText.trim();
+          const cleanTitle = rawTitle.trim();
+          if (cleanTitle && !cleanText.includes(cleanTitle) && cleanTitle !== extractedUrl) {
+            parts.push(cleanTitle);
+          }
+          if (cleanText && cleanText !== extractedUrl) {
+            parts.push(cleanText);
+          }
+          if (extractedUrl && !parts.some((p) => p.includes(extractedUrl))) {
+            parts.push(extractedUrl);
+          }
+          const finalMessage = parts.join('\n').trim() || extractedUrl || cleanText || cleanTitle;
+
+          if (el.messageInput && finalMessage) {
+            el.messageInput.value = finalMessage;
+            autoResize();
+            updateSendButton();
+            try { el.messageInput.focus(); } catch {}
+          }
+
+          if (extractedUrl) {
+            if (el.obscuraUrlInput) el.obscuraUrlInput.value = extractedUrl;
+            const prevBanner = document.getElementById('shareTargetBanner');
+            if (prevBanner) prevBanner.remove();
+
+            const banner = document.createElement('div');
+            banner.id = 'shareTargetBanner';
+            banner.style.cssText = 'position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:1200;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:8px 12px;border-radius:999px;background:var(--surface,#181924);border:1px solid var(--border,rgba(255,255,255,0.14));box-shadow:0 8px 24px rgba(0,0,0,0.35);color:var(--text,#f4f4f8);font-size:12px;';
+
+            const label = document.createElement('span');
+            label.textContent = 'Link recebido no chat';
+            label.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px;';
+
+            const analyzeBtn = document.createElement('button');
+            analyzeBtn.type = 'button';
+            analyzeBtn.className = 'btn';
+            analyzeBtn.textContent = '🔎 Analisar com Obscura';
+            analyzeBtn.style.cssText = 'padding:5px 10px;font-size:11.5px;border-radius:999px;background:var(--accent,#7c5cff);color:#fff;border:none;white-space:nowrap;cursor:pointer;';
+            analyzeBtn.addEventListener('click', () => {
+              banner.remove();
+              startWebResearchListener();
+              if (el.obscuraUrlInput) el.obscuraUrlInput.value = extractedUrl;
+              renderObscuraTasksList();
+              openModal('obscuraResearchModal');
+              if (el.obscuraPromptInput) el.obscuraPromptInput.focus();
+            });
+
+            const closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.textContent = '✕';
+            closeBtn.setAttribute('aria-label', 'Fechar aviso de link compartilhado');
+            closeBtn.style.cssText = 'background:transparent;border:none;color:var(--text,#f4f4f8);opacity:0.7;cursor:pointer;padding:2px 4px;font-size:13px;';
+            closeBtn.addEventListener('click', () => banner.remove());
+
+            banner.appendChild(label);
+            banner.appendChild(analyzeBtn);
+            banner.appendChild(closeBtn);
+            document.body.appendChild(banner);
+          } else if (finalMessage) {
+            showToast('Texto compartilhado inserido no chat.');
+          }
+        } catch (err) {
+          console.warn('[ShareTarget] Erro ao processar compartilhamento:', err);
+        }
+      }
+
       // Initialize app
       loadState();
       loadSpacesLocal();
@@ -25504,6 +25597,7 @@ window.addEventListener('DOMContentLoaded', function() {
       } else {
         showLoginScreen();
       }
+      handleIncomingShareTarget();
       try {
         if (isLoggedIn && sessionStorage.getItem('dih_reopen_settings_tab') === 'atualizacoes') {
           sessionStorage.removeItem('dih_reopen_settings_tab');

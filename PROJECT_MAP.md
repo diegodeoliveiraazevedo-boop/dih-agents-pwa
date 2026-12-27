@@ -9,7 +9,7 @@
 | `sw.js` | Service Worker (cache offline e atualização 100% manual via `SKIP_WAITING`, sem `skipWaiting()` no `install`). |
 | `token-optimizer.js` | Otimizador universal de payload (limite de histórico, orçamento `maxChars`, limpeza de mídias/anexos antigos e truncamento inteligente). |
 | `changelog.json` | Versão semântica e histórico exibido em **Configurações → Atualizações**. |
-| `manifest.json` / `icon.svg` | Metadados e ícone do PWA. |
+| `manifest.json` / `icon.svg` | Metadados, ícone e `share_target` (Web Share Target API) do PWA. |
 
 ## Seções principais em `index.html`
 | Área | Âncora / Linhas aproximadas | Símbolos principais |
@@ -26,7 +26,7 @@
 | **Escritório 2D/3D (Three.js + BFS)** | `~19460–21750` | `getAgent3dAppearance()`, `buildStation3d()`, `findNavPathBFS()`, `animateOffice3d()`, `renderOffice3dScene()`, `renderOfficeView()`, `gerenciar_estacao_escritorio` (`dih_sync/{syncId}/office_layout/stations`) |
 | **Ideias & Aprovação Hierárquica** | `~21400–22800` | `upsertIdea()`, `resolveIdeaApproval()`, limites diários (`idea_quotas`) |
 | **Auto-Heal (erros & layout)** | `~22920–23085` | `reportAppError()` (`22985`), `checkOfficeFiltersLayout()` |
-| **Pesquisa Web Híbrida (Obscura)** | `~23086–23680` | `enqueueWebResearchTask()`, `startWebResearchListener()`, `deliverWebResearchResultToChat()` |
+| **Pesquisa Web Híbrida (Obscura)** | `~23086–25610` | `enqueueWebResearchTask()`, `startWebResearchListener()`, `deliverWebResearchResultToChat()`, `handleIncomingShareTarget()` (`share_target`) |
 | **Espaços por Agente (Mini Apps)** | `~23697–24340` | `#headerSpaceBtn`, `#spacesView`, `#newSpaceModal`, `openAgentSpace()`, `generateMiniApp()`, `buildSpaceSrcDoc()`, `extractSpaceJson()`, `startSpacesListener()` (`dih_sync/{syncId}/agents_spaces/{agentId}`) |
 
 ## Workflows (`.github/workflows/`)
@@ -52,7 +52,7 @@
 - Não sugerir uso de Claude Code, terminal manual ou outras IDEs externas.
 
 ### 2. Regras Técnicas Obrigatórias ao alterar código
-- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v61'`).
+- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v62'`).
 - Preservar o funcionamento do **TokenOptimizer** universal (`token-optimizer.js`: limite de **12 mensagens** e orçamento de **12.000 caracteres**, preservando `systemInstruction`, `functionCall`/`functionResponse` e `tool_calls`).
 - Manter a sincronização em tempo real no **Firebase Firestore** (coleção `dih_sync`, subcoleções `agents`, `departments`, `global_memory`, `routines`, `purchases`, `histories`, `push_subscriptions` e `hr_logs`).
 - Não alterar nem quebrar o script `scripts/run-routines.mjs` (GitHub Actions + Gemini + 17Track API v2.2 + Web Push).
