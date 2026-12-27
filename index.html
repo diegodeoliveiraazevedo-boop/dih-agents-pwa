@@ -25484,19 +25484,57 @@ window.addEventListener('DOMContentLoaded', function() {
           );
       }
 
-      function handleIncomingShareTarget() {
+      async function handleIncomingShareTarget() {
         try {
           const params = new URLSearchParams(window.location.search || '');
-          const rawTitle = String(params.get('share_title') || '').trim();
-          const rawText = String(params.get('share_text') || '').trim();
-          const rawUrl = String(params.get('share_url') || '').trim();
+          const isSharedFlag = params.get('shared') === '1';
+          let rawTitle = String(params.get('share_title') || '').trim();
+          let rawText = String(params.get('share_text') || '').trim();
+          let rawUrl = String(params.get('share_url') || '').trim();
 
-          if (!rawTitle && !rawText && !rawUrl) return;
+          if (!isSharedFlag && !rawTitle && !rawText && !rawUrl) return;
 
           // Limpa imediatamente os parâmetros da URL para não reaparecerem no reload
           try {
             window.history.replaceState({}, document.title, window.location.pathname);
           } catch {}
+
+          // Carrega arquivos compartilhados salvos temporariamente pelo sw.js
+          const sharedFiles = [];
+          if (isSharedFlag && 'caches' in window) {
+            const SHARE_CACHE_NAME = 'dih-share-target-temp';
+            try {
+              const cache = await caches.open(SHARE_CACHE_NAME);
+              const metaRes = await cache.match('./__share_target__/meta.json');
+              if (metaRes) {
+                const meta = await metaRes.json();
+                if (!rawTitle && meta.title) rawTitle = String(meta.title).trim();
+                if (!rawText && meta.text) rawText = String(meta.text).trim();
+                if (!rawUrl && meta.url) rawUrl = String(meta.url).trim();
+                if (Array.isArray(meta.files)) {
+                  for (const fMeta of meta.files) {
+                    const fileRes = await cache.match(fMeta.key);
+                    if (!fileRes) continue;
+                    const blob = await fileRes.blob();
+                    const fileName = fMeta.name || decodeURIComponent(fileRes.headers.get('X-Share-File-Name') || 'arquivo');
+                    const fileType = fMeta.type || blob.type || fileRes.headers.get('Content-Type') || 'application/octet-stream';
+                    sharedFiles.push(new File([blob], fileName, { type: fileType }));
+                  }
+                }
+              }
+            } catch (cacheErr) {
+              console.warn('[ShareTarget] Falha ao ler cache temporário:', cacheErr);
+            } finally {
+              // Remove imediatamente o cache temporário após leitura
+              try {
+                await caches.delete(SHARE_CACHE_NAME);
+              } catch {}
+            }
+          }
+
+          if (sharedFiles.length > 0 && typeof handleFiles === 'function') {
+            await handleFiles(sharedFiles);
+          }
 
           // Extrai URL real (Instagram/YouTube/WhatsApp costumam enviar o link em share_text)
           const urlRegex = /https?:\/\/[^\s"'<>]+/i;
@@ -25541,8 +25579,10 @@ window.addEventListener('DOMContentLoaded', function() {
             banner.style.cssText = 'position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:1200;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:8px 12px;border-radius:999px;background:var(--surface,#181924);border:1px solid var(--border,rgba(255,255,255,0.14));box-shadow:0 8px 24px rgba(0,0,0,0.35);color:var(--text,#f4f4f8);font-size:12px;';
 
             const label = document.createElement('span');
-            label.textContent = 'Link recebido no chat';
-            label.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px;';
+            label.textContent = sharedFiles.length > 0
+              ? `Link + ${sharedFiles.length} arquivo(s) no chat`
+              : 'Link recebido no chat';
+            label.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;';
 
             const analyzeBtn = document.createElement('button');
             analyzeBtn.type = 'button';
@@ -25569,6 +25609,8 @@ window.addEventListener('DOMContentLoaded', function() {
             banner.appendChild(analyzeBtn);
             banner.appendChild(closeBtn);
             document.body.appendChild(banner);
+          } else if (sharedFiles.length > 0) {
+            showToast(`${sharedFiles.length} arquivo(s) compartilhado(s) anexado(s) no chat.`);
           } else if (finalMessage) {
             showToast('Texto compartilhado inserido no chat.');
           }

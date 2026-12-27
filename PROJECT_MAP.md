@@ -6,10 +6,10 @@
 | Arquivo | Função |
 | --- | --- |
 | `index.html` | App PWA completo (HTML, CSS de temas, Firebase/Firestore, Chat, Configurações, Escritório 2D/3D, Ideias, Compras, Auto-Heal, Obscura). Versão atual: `v1.2.0`. |
-| `sw.js` | Service Worker (cache offline e atualização 100% manual via `SKIP_WAITING`, sem `skipWaiting()` no `install`). |
+| `sw.js` | Service Worker (cache offline, atualização manual via `SKIP_WAITING` e interceptação `POST /share-target` com Cache API `dih-share-target-temp`). |
 | `token-optimizer.js` | Otimizador universal de payload (limite de histórico, orçamento `maxChars`, limpeza de mídias/anexos antigos e truncamento inteligente). |
 | `changelog.json` | Versão semântica e histórico exibido em **Configurações → Atualizações**. |
-| `manifest.json` / `icon.svg` | Metadados, ícone e `share_target` (Web Share Target API) do PWA. |
+| `manifest.json` / `icon.svg` | Metadados, ícone e `share_target` (`POST multipart/form-data` para textos, links, imagens, áudios, vídeos e PDFs). |
 
 ## Seções principais em `index.html`
 | Área | Âncora / Linhas aproximadas | Símbolos principais |
@@ -52,7 +52,7 @@
 - Não sugerir uso de Claude Code, terminal manual ou outras IDEs externas.
 
 ### 2. Regras Técnicas Obrigatórias ao alterar código
-- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v62'`).
+- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v63'`).
 - Preservar o funcionamento do **TokenOptimizer** universal (`token-optimizer.js`: limite de **12 mensagens** e orçamento de **12.000 caracteres**, preservando `systemInstruction`, `functionCall`/`functionResponse` e `tool_calls`).
 - Manter a sincronização em tempo real no **Firebase Firestore** (coleção `dih_sync`, subcoleções `agents`, `departments`, `global_memory`, `routines`, `purchases`, `histories`, `push_subscriptions` e `hr_logs`).
 - Não alterar nem quebrar o script `scripts/run-routines.mjs` (GitHub Actions + Gemini + 17Track API v2.2 + Web Push).
