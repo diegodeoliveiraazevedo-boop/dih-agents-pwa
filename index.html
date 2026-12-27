@@ -7715,6 +7715,155 @@
       border: 1px dashed var(--border-strong, rgba(255,255,255,0.14));
       border-radius: 14px;
     }
+    /* Mini-sheet de ações rápidas (Web Share Target) */
+    .share-sheet-backdrop {
+      align-items: center;
+      justify-content: center;
+    }
+    .share-sheet-modal {
+      width: min(94vw, 440px);
+      max-width: 440px;
+      padding: 16px;
+      border-radius: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: var(--bg-surface, #181a24);
+      border: 1px solid var(--border-strong, rgba(255,255,255,0.14));
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    @media (max-width: 600px) {
+      .share-sheet-backdrop {
+        align-items: flex-end;
+        padding: 0;
+      }
+      .share-sheet-modal {
+        width: 100%;
+        max-width: 100%;
+        border-radius: 22px 22px 0 0;
+        padding-bottom: max(18px, env(safe-area-inset-bottom));
+      }
+    }
+    .share-sheet-preview {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--bg, #0f1016);
+      border: 1px solid var(--border, rgba(255,255,255,0.1));
+    }
+    .share-sheet-domain {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-badge-text, #c4b5fd);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .share-sheet-text {
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: var(--text, #f4f4f8);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+    .share-sheet-files {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+    .share-sheet-file-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: var(--surface, rgba(255,255,255,0.06));
+      border: 1px solid var(--border, rgba(255,255,255,0.1));
+      font-size: 11px;
+      color: var(--text-muted, #b8bdd0);
+      max-width: 100%;
+    }
+    .share-sheet-file-chip img {
+      width: 24px;
+      height: 24px;
+      object-fit: cover;
+      border-radius: 5px;
+    }
+    .share-sheet-file-chip span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 160px;
+    }
+    .share-sheet-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .share-sheet-btn {
+      min-height: 52px;
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border-strong, rgba(255,255,255,0.14));
+      background: var(--surface, rgba(255,255,255,0.04));
+      color: var(--text, #f4f4f8);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: filter 0.14s ease, transform 0.08s ease;
+    }
+    .share-sheet-btn:active {
+      transform: scale(0.99);
+    }
+    .share-sheet-btn.primary {
+      background: var(--accent, #7c5cff);
+      border-color: transparent;
+      color: #fff;
+    }
+    .share-sheet-btn.secondary {
+      background: rgba(59, 130, 246, 0.16);
+      border-color: rgba(96, 165, 250, 0.4);
+      color: #dbeafe;
+    }
+    .share-sheet-btn-icon {
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .share-sheet-btn-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+    .share-sheet-btn-copy strong {
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+    .share-sheet-btn-sub {
+      font-size: 11.5px;
+      opacity: 0.8;
+    }
+    .share-sheet-paste-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted, #b8bdd0);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 8px;
+      cursor: pointer;
+      align-self: center;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
   </style>
 </head>
 <body>
@@ -9169,6 +9318,41 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         <button type="button" class="needs-you-filter-btn" data-needs-you-filter="recompras">Recompras (0)</button>
       </div>
       <div class="needs-you-list" id="needsYouList"></div>
+    </div>
+  </div>
+
+  <!-- Mini-sheet de ações rápidas (Web Share Target) -->
+  <div class="modal-backdrop share-sheet-backdrop" id="shareTargetSheetModal" role="dialog" aria-modal="true" aria-labelledby="shareTargetSheetTitle">
+    <div class="modal share-sheet-modal">
+      <div class="modal-header" style="margin-bottom:8px;">
+        <h2 class="modal-title" id="shareTargetSheetTitle" style="font-size:16px;">O que fazer com este conteúdo?</h2>
+        <button class="icon-btn" type="button" id="shareSheetCloseBtn" aria-label="Fechar">✕</button>
+      </div>
+      <div class="share-sheet-preview" id="shareTargetPreview"></div>
+      <div class="share-sheet-actions">
+        <button type="button" class="share-sheet-btn primary" id="shareActionSummarize">
+          <span class="share-sheet-btn-icon" aria-hidden="true">✨</span>
+          <span class="share-sheet-btn-copy">
+            <strong>Resumir agora</strong>
+            <span class="share-sheet-btn-sub">Envia e resume imediatamente no chat atual</span>
+          </span>
+        </button>
+        <button type="button" class="share-sheet-btn secondary" id="shareActionObscura">
+          <span class="share-sheet-btn-icon" aria-hidden="true">🔎</span>
+          <span class="share-sheet-btn-copy">
+            <strong>Mandar p/ Obscura</strong>
+            <span class="share-sheet-btn-sub">Extrair e resumir link em segundo plano</span>
+          </span>
+        </button>
+        <button type="button" class="share-sheet-btn" id="shareActionSaveSpace">
+          <span class="share-sheet-btn-icon" aria-hidden="true">💾</span>
+          <span class="share-sheet-btn-copy">
+            <strong>Salvar no Espaço / Ideias</strong>
+            <span class="share-sheet-btn-sub">Salva como pendente na Central "Precisa de você"</span>
+          </span>
+        </button>
+      </div>
+      <button type="button" class="share-sheet-paste-btn" id="shareActionPasteChat">Apenas colar no chat</button>
     </div>
   </div>
 
@@ -25134,7 +25318,221 @@ window.addEventListener('DOMContentLoaded', function() {
           );
       }
 
+      let pendingSharePayload = null;
+
+      async function clearPendingSharePayload() {
+        if (pendingSharePayload && Array.isArray(pendingSharePayload.thumbUrls)) {
+          pendingSharePayload.thumbUrls.forEach((u) => {
+            try { URL.revokeObjectURL(u); } catch {}
+          });
+        }
+        pendingSharePayload = null;
+        if ('caches' in window) {
+          try { await caches.delete('dih-share-target-temp'); } catch {}
+        }
+      }
+
+      function closeShareTargetSheet({ clear = true } = {}) {
+        const modal = document.getElementById('shareTargetSheetModal');
+        if (modal) modal.classList.remove('open');
+        if (clear) {
+          clearPendingSharePayload();
+        }
+      }
+
+      function renderShareTargetPreview(payload) {
+        const previewEl = document.getElementById('shareTargetPreview');
+        if (!previewEl || !payload) return;
+        previewEl.innerHTML = '';
+
+        if (payload.url) {
+          const domPill = document.createElement('div');
+          domPill.className = 'share-sheet-domain';
+          try {
+            domPill.textContent = `🔗 ${new URL(payload.url).hostname}`;
+          } catch {
+            domPill.textContent = '🔗 Link compartilhado';
+          }
+          previewEl.appendChild(domPill);
+        }
+
+        const previewText = String(payload.title || payload.text || payload.url || '').trim();
+        if (previewText) {
+          const textEl = document.createElement('div');
+          textEl.className = 'share-sheet-text';
+          textEl.textContent = previewText;
+          previewEl.appendChild(textEl);
+        }
+
+        if (Array.isArray(payload.files) && payload.files.length > 0) {
+          const filesRow = document.createElement('div');
+          filesRow.className = 'share-sheet-files';
+          payload.files.forEach((file) => {
+            const chip = document.createElement('div');
+            chip.className = 'share-sheet-file-chip';
+            if (String(file.type || '').startsWith('image/')) {
+              const img = document.createElement('img');
+              const objUrl = URL.createObjectURL(file);
+              payload.thumbUrls.push(objUrl);
+              img.src = objUrl;
+              img.alt = file.name || 'Imagem';
+              chip.appendChild(img);
+            }
+            const nameSpan = document.createElement('span');
+            nameSpan.textContent = file.name || 'arquivo';
+            chip.appendChild(nameSpan);
+            filesRow.appendChild(chip);
+          });
+          previewEl.appendChild(filesRow);
+        }
+      }
+
+      function openShareTargetSheet(payload) {
+        pendingSharePayload = payload;
+        renderShareTargetPreview(payload);
+        const obscuraBtn = document.getElementById('shareActionObscura');
+        if (obscuraBtn) {
+          const sub = obscuraBtn.querySelector('.share-sheet-btn-sub');
+          if (sub) {
+            sub.textContent = payload.url
+              ? 'Extrair e resumir link em segundo plano'
+              : 'Enviar tema para pesquisa / análise';
+          }
+        }
+        const modal = document.getElementById('shareTargetSheetModal');
+        if (modal) modal.classList.add('open');
+      }
+
+      function wireShareTargetSheetEvents() {
+        const modal = document.getElementById('shareTargetSheetModal');
+        if (!modal || modal.dataset.wired === '1') return;
+        modal.dataset.wired = '1';
+
+        const closeBtn = document.getElementById('shareSheetCloseBtn');
+        if (closeBtn) closeBtn.addEventListener('click', () => closeShareTargetSheet({ clear: true }));
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) closeShareTargetSheet({ clear: true });
+        });
+
+        // 1. Resumir agora
+        document.getElementById('shareActionSummarize')?.addEventListener('click', async () => {
+          const payload = pendingSharePayload;
+          if (!payload) return closeShareTargetSheet({ clear: true });
+          closeShareTargetSheet({ clear: false });
+          try {
+            if (payload.files.length > 0 && typeof handleFiles === 'function') {
+              await handleFiles(payload.files);
+            }
+            const prompt = payload.finalMessage
+              ? `Resuma os pontos principais deste conteúdo compartilhado:\n\n${payload.finalMessage}`
+              : 'Resuma os pontos principais do(s) arquivo(s) compartilhado(s).';
+            if (el.messageInput) {
+              el.messageInput.value = prompt;
+              autoResize();
+              updateSendButton();
+            }
+            await clearPendingSharePayload();
+            if (typeof sendMessage === 'function') {
+              sendMessage();
+            }
+          } catch (err) {
+            console.warn('[ShareTarget] Erro ao resumir agora:', err);
+            await clearPendingSharePayload();
+          }
+        });
+
+        // 2. Mandar p/ Obscura
+        document.getElementById('shareActionObscura')?.addEventListener('click', async () => {
+          const payload = pendingSharePayload;
+          if (!payload) return closeShareTargetSheet({ clear: true });
+          closeShareTargetSheet({ clear: false });
+          try {
+            if (payload.url && typeof enqueueWebResearchTask === 'function') {
+              startWebResearchListener();
+              const res = await enqueueWebResearchTask({
+                url: payload.url,
+                prompt: payload.text || payload.title || 'Resuma os pontos principais deste link.',
+                agentId: activeAgentId !== HOME_CHAT_ID ? activeAgentId : 'dih',
+                origin: 'share_target'
+              });
+              if (res && res.ok) {
+                showToast('🔎 Enviado para o Obscura! O resumo chegará no chat.');
+              } else {
+                showToast((res && res.error) || 'Não foi possível enfileirar no Obscura.');
+              }
+            } else {
+              if (el.messageInput) {
+                el.messageInput.value = `Pesquise e analise em detalhes este conteúdo compartilhado:\n\n${payload.finalMessage}`;
+                autoResize();
+                updateSendButton();
+                try { el.messageInput.focus(); } catch {}
+              }
+              showToast('Tema inserido no chat para pesquisa.');
+            }
+          } catch (err) {
+            console.warn('[ShareTarget] Erro ao enviar para Obscura:', err);
+          } finally {
+            await clearPendingSharePayload();
+          }
+        });
+
+        // 3. Salvar no Espaço / Ideias (aparece em "Precisa de você")
+        document.getElementById('shareActionSaveSpace')?.addEventListener('click', async () => {
+          const payload = pendingSharePayload;
+          if (!payload) return closeShareTargetSheet({ clear: true });
+          closeShareTargetSheet({ clear: false });
+          try {
+            let domainTitle = 'Conteúdo compartilhado';
+            if (payload.url) {
+              try { domainTitle = `Link: ${new URL(payload.url).hostname}`; } catch {}
+            }
+            const filesNote = payload.files.length > 0
+              ? `\n\nArquivos anexados: ${payload.files.map((f) => f.name || 'arquivo').join(', ')}`
+              : '';
+            const savedIdea = await upsertIdea({
+              title: payload.title || domainTitle,
+              text: `${payload.finalMessage || ''}${filesNote}`.trim(),
+              category: 'App Dih Agents',
+              status: 'aguardando_voce',
+              origem: 'manual',
+              autor: 'Você',
+              impacto: 'medio',
+              tags: ['#compartilhado']
+            });
+            try { if (typeof updateNeedsYouBadges === 'function') updateNeedsYouBadges(); } catch {}
+            showToast(savedIdea ? '💾 Salvo em Ideias e na Central "Precisa de você"!' : 'Conteúdo salvo para revisão.');
+          } catch (err) {
+            console.warn('[ShareTarget] Erro ao salvar ideia:', err);
+            showToast('Falha ao salvar conteúdo compartilhado.');
+          } finally {
+            await clearPendingSharePayload();
+          }
+        });
+
+        // Opção discreta: apenas colar no chat para editar manualmente
+        document.getElementById('shareActionPasteChat')?.addEventListener('click', async () => {
+          const payload = pendingSharePayload;
+          if (!payload) return closeShareTargetSheet({ clear: true });
+          closeShareTargetSheet({ clear: false });
+          try {
+            if (payload.files.length > 0 && typeof handleFiles === 'function') {
+              await handleFiles(payload.files);
+            }
+            if (el.messageInput && payload.finalMessage) {
+              el.messageInput.value = payload.finalMessage;
+              autoResize();
+              updateSendButton();
+              try { el.messageInput.focus(); } catch {}
+            }
+            showToast('Conteúdo colado no chat para edição.');
+          } finally {
+            await clearPendingSharePayload();
+          }
+        });
+      }
+
       async function handleIncomingShareTarget() {
+        wireShareTargetSheetEvents();
         try {
           const params = new URLSearchParams(window.location.search || '');
           const isSharedFlag = params.get('shared') === '1';
@@ -25149,7 +25547,7 @@ window.addEventListener('DOMContentLoaded', function() {
             window.history.replaceState({}, document.title, window.location.pathname);
           } catch {}
 
-          // Carrega arquivos compartilhados salvos temporariamente pelo sw.js
+          // Carrega arquivos compartilhados salvos temporariamente pelo sw.js (mantidos em pendingSharePayload)
           const sharedFiles = [];
           if (isSharedFlag && 'caches' in window) {
             const SHARE_CACHE_NAME = 'dih-share-target-temp';
@@ -25174,16 +25572,7 @@ window.addEventListener('DOMContentLoaded', function() {
               }
             } catch (cacheErr) {
               console.warn('[ShareTarget] Falha ao ler cache temporário:', cacheErr);
-            } finally {
-              // Remove imediatamente o cache temporário após leitura
-              try {
-                await caches.delete(SHARE_CACHE_NAME);
-              } catch {}
             }
-          }
-
-          if (sharedFiles.length > 0 && typeof handleFiles === 'function') {
-            await handleFiles(sharedFiles);
           }
 
           // Extrai URL real (Instagram/YouTube/WhatsApp costumam enviar o link em share_text)
@@ -25212,60 +25601,22 @@ window.addEventListener('DOMContentLoaded', function() {
           }
           const finalMessage = parts.join('\n').trim() || extractedUrl || cleanText || cleanTitle;
 
-          if (el.messageInput && finalMessage) {
-            el.messageInput.value = finalMessage;
-            autoResize();
-            updateSendButton();
-            try { el.messageInput.focus(); } catch {}
+          if (!finalMessage && sharedFiles.length === 0) {
+            await clearPendingSharePayload();
+            return;
           }
 
-          if (extractedUrl) {
-            if (el.obscuraUrlInput) el.obscuraUrlInput.value = extractedUrl;
-            const prevBanner = document.getElementById('shareTargetBanner');
-            if (prevBanner) prevBanner.remove();
-
-            const banner = document.createElement('div');
-            banner.id = 'shareTargetBanner';
-            banner.style.cssText = 'position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:1200;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:8px 12px;border-radius:999px;background:var(--surface,#181924);border:1px solid var(--border,rgba(255,255,255,0.14));box-shadow:0 8px 24px rgba(0,0,0,0.35);color:var(--text,#f4f4f8);font-size:12px;';
-
-            const label = document.createElement('span');
-            label.textContent = sharedFiles.length > 0
-              ? `Link + ${sharedFiles.length} arquivo(s) no chat`
-              : 'Link recebido no chat';
-            label.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;';
-
-            const analyzeBtn = document.createElement('button');
-            analyzeBtn.type = 'button';
-            analyzeBtn.className = 'btn';
-            analyzeBtn.textContent = '🔎 Analisar com Obscura';
-            analyzeBtn.style.cssText = 'padding:5px 10px;font-size:11.5px;border-radius:999px;background:var(--accent,#7c5cff);color:#fff;border:none;white-space:nowrap;cursor:pointer;';
-            analyzeBtn.addEventListener('click', () => {
-              banner.remove();
-              startWebResearchListener();
-              if (el.obscuraUrlInput) el.obscuraUrlInput.value = extractedUrl;
-              renderObscuraTasksList();
-              openModal('obscuraResearchModal');
-              if (el.obscuraPromptInput) el.obscuraPromptInput.focus();
-            });
-
-            const closeBtn = document.createElement('button');
-            closeBtn.type = 'button';
-            closeBtn.textContent = '✕';
-            closeBtn.setAttribute('aria-label', 'Fechar aviso de link compartilhado');
-            closeBtn.style.cssText = 'background:transparent;border:none;color:var(--text,#f4f4f8);opacity:0.7;cursor:pointer;padding:2px 4px;font-size:13px;';
-            closeBtn.addEventListener('click', () => banner.remove());
-
-            banner.appendChild(label);
-            banner.appendChild(analyzeBtn);
-            banner.appendChild(closeBtn);
-            document.body.appendChild(banner);
-          } else if (sharedFiles.length > 0) {
-            showToast(`${sharedFiles.length} arquivo(s) compartilhado(s) anexado(s) no chat.`);
-          } else if (finalMessage) {
-            showToast('Texto compartilhado inserido no chat.');
-          }
+          openShareTargetSheet({
+            title: cleanTitle,
+            text: cleanText,
+            url: extractedUrl,
+            files: sharedFiles,
+            finalMessage,
+            thumbUrls: []
+          });
         } catch (err) {
           console.warn('[ShareTarget] Erro ao processar compartilhamento:', err);
+          await clearPendingSharePayload();
         }
       }
 
