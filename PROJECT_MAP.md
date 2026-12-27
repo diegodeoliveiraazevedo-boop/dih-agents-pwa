@@ -52,7 +52,7 @@
 - Não sugerir uso de Claude Code, terminal manual ou outras IDEs externas.
 
 ### 2. Regras Técnicas Obrigatórias ao alterar código
-- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v69'`).
+- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v70'`).
 - Preservar o funcionamento do **TokenOptimizer** universal (`token-optimizer.js`: limite de **12 mensagens** e orçamento de **12.000 caracteres**, preservando `systemInstruction`, `functionCall`/`functionResponse` e `tool_calls`).
 - Manter a sincronização em tempo real no **Firebase Firestore** (coleção `dih_sync`, subcoleções `agents`, `agents_spaces`, `departments`, `global_memory`, `routines`, `histories`, `push_subscriptions` e `hr_logs`).
 - Não alterar nem quebrar o script `scripts/run-routines.mjs` (GitHub Actions + Gemini + Web Push; bloco `purchases`/17Track migrado para o Espaço **Compras & Recompras** do `dih`).
@@ -67,6 +67,7 @@
 - **Auditoria de RH (`dih_sync/{syncId}/hr_logs/{logId}`):**
   - Gravada automaticamente por `logHrEvent()` em toda contratação (`hire`), alteração (`update` com `changedFields`) e demissão/arquivamento (`terminate`) com `action`, `agentId`, `name`/`agentName`, `department`, `date`, `timestamp`, `reason`, `lessonsLearned` e `replacedBy`.
 - **Ferramentas & UI:**
+  - `ROLE_CONTRACT_TEMPLATES` & `#roleContractModal`: modal universal de alto contraste acessível pelo cabeçalho do chat (`#headerRoleContractBtn`), por cada item da sidebar (`.sidebar-agent-contract-btn`) e no modal de Novo Agente (`#agentModalContractTemplates`), com templates prontos (Revisor de Compras, Triador de Links, Analista de Gastos, Pesquisador Web, Generalista / Assistente), botão **Preencher com IA**, gravação `{ merge: true }` e log automático em `hr_logs`.
   - `create_agent`: valida o Contrato de Cargo mínimo, checa duplicidade de função ativa (`isAgentActive`) no mesmo departamento (`findSimilarActiveAgentInDept`) e grava `hire` em `hr_logs`.
   - `update_agent`: permite editar campos do Contrato de Cargo e grava `update` + `changedFields` em `hr_logs`.
   - `terminate_agent`: executa soft delete (`status: 'arquivado'`), preserva histórico e memória, grava `terminate` em `hr_logs` e exclui o agente da delegação ativa (`delegate_parallel`).

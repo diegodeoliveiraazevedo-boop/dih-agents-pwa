@@ -7864,6 +7864,129 @@
       text-decoration: underline;
       text-underline-offset: 3px;
     }
+    /* Contrato de Cargo Universal (visual escuro inspirado no Pierre) */
+    .sidebar-agent-contract-btn {
+      font-size: 13px;
+      opacity: 0.52;
+      padding: 4px 5px;
+      border-radius: 7px;
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: opacity 0.14s ease, background 0.14s ease;
+    }
+    .sidebar-agent-contract-btn:hover,
+    .sidebar-agent-contract-btn:focus-visible {
+      opacity: 1;
+      background: rgba(255, 255, 255, 0.1);
+      outline: none;
+    }
+    .rc-modal {
+      width: min(94vw, 660px);
+      max-width: 660px;
+      max-height: calc(100dvh - 32px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #0d0f17;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .rc-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .rc-section-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted, #b8bdd0);
+    }
+    .rc-ai-btn {
+      border-color: rgba(124, 92, 255, 0.45);
+      background: rgba(124, 92, 255, 0.14);
+      color: #ddd6fe;
+    }
+    .rc-templates-row {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 2px 2px 6px;
+      flex-shrink: 0;
+      scrollbar-width: thin;
+    }
+    .rc-tpl-card {
+      min-width: 148px;
+      max-width: 190px;
+      flex: 0 0 auto;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: #141722;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text, #f4f4f8);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: border-color 0.14s ease, background 0.14s ease, transform 0.08s ease;
+    }
+    .rc-tpl-card:hover {
+      border-color: var(--rc-accent, #7c5cff);
+      background: #1a1e2e;
+    }
+    .rc-tpl-card.active {
+      border-color: var(--rc-accent, #7c5cff);
+      box-shadow: 0 0 0 1px var(--rc-accent, #7c5cff) inset;
+      background: color-mix(in srgb, var(--rc-accent, #7c5cff) 16%, #141722);
+    }
+    .rc-tpl-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--rc-accent, #7c5cff);
+      margin-bottom: 2px;
+    }
+    .rc-tpl-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .rc-tpl-sub {
+      font-size: 11px;
+      color: #94a3b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .rc-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      padding-right: 2px;
+      flex: 1 1 auto;
+    }
+    .rc-form textarea,
+    .rc-form input[type="text"] {
+      background: #141722;
+      border-color: rgba(255, 255, 255, 0.14);
+      color: #f8fafc;
+    }
+    .rc-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      flex-shrink: 0;
+    }
   </style>
 </head>
 <body>
@@ -8002,6 +8125,9 @@
           </button>
           <button class="btn btn-sm" id="audioBriefingBtn" type="button" title="Gerar boletim diário em áudio (estilo podcast rápido)" aria-label="Resumo em áudio" style="padding:6px 10px; font-size:12px; white-space:nowrap;">🎧 Resumo</button>
           <button class="btn btn-sm" id="headerSpaceBtn" type="button" title="Abrir ou criar o Espaço deste agente" aria-label="Espaço do agente" style="padding:6px 10px; font-size:12px; white-space:nowrap;">🧩 Espaço</button>
+          <button class="icon-btn" id="headerRoleContractBtn" type="button" title="Contrato de Cargo deste agente" aria-label="Contrato de Cargo">
+            <span aria-hidden="true" style="font-size:15px;">📋</span>
+          </button>
           <button class="icon-btn" id="editAgentBtn" title="Editar agente atual" aria-label="Editar agente" style="display:none;">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
           </button>
@@ -9118,6 +9244,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           <div class="color-row" id="colorSwatches"></div>
         </div>
         <div class="field">
+          <label>Template de Contrato de Cargo (opcional)</label>
+          <div class="rc-templates-row" id="agentModalContractTemplates"></div>
+        </div>
+        <div class="field">
           <label for="agentPromptInput">System Prompt</label>
           <textarea id="agentPromptInput" placeholder="Descreva a especialidade, responsabilidades e formato de resposta deste agente..." required></textarea>
         </div>
@@ -9318,6 +9448,51 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         <button type="button" class="needs-you-filter-btn" data-needs-you-filter="recompras">Recompras (0)</button>
       </div>
       <div class="needs-you-list" id="needsYouList"></div>
+    </div>
+  </div>
+
+  <!-- Contrato de Cargo Universal Modal -->
+  <div class="modal-backdrop" id="roleContractModal" role="dialog" aria-modal="true" aria-labelledby="roleContractTitle">
+    <div class="modal rc-modal">
+      <div class="modal-header" style="flex-shrink:0; margin-bottom:6px;">
+        <div>
+          <h2 class="modal-title" id="roleContractTitle">📋 Contrato de Cargo</h2>
+          <p class="helper-text" id="roleContractSubtitle" style="margin:2px 0 0;">Defina escopo, gatilhos e handoff</p>
+        </div>
+        <button class="icon-btn" type="button" data-close="roleContractModal" aria-label="Fechar Contrato de Cargo">✕</button>
+      </div>
+      <div class="rc-toolbar">
+        <span class="rc-section-label">Templates rápidos</span>
+        <button type="button" class="btn btn-sm rc-ai-btn" id="roleContractAiBtn">✨ Preencher com IA</button>
+      </div>
+      <div class="rc-templates-row" id="roleContractTemplatesRow"></div>
+      <form id="roleContractForm" class="rc-form">
+        <input type="hidden" id="rcAgentIdInput" />
+        <div class="field" style="margin-bottom:0;">
+          <label for="rcMissionInput">Missão (1 frase objetiva)</label>
+          <textarea id="rcMissionInput" rows="2" placeholder="Qual é o propósito principal deste agente?"></textarea>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="rcResponsibilitiesInput">Responsabilidades (uma por linha)</label>
+          <textarea id="rcResponsibilitiesInput" rows="3" placeholder="Ex.:&#10;Analisar links compartilhados&#10;Resumir em até 5 tópicos"></textarea>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="rcOutOfScopeInput">Fora do Escopo (uma por linha)</label>
+          <textarea id="rcOutOfScopeInput" rows="2" placeholder="O que este agente NÃO deve fazer..."></textarea>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="rcTriggersInput">Gatilhos de acionamento (um por linha)</label>
+          <textarea id="rcTriggersInput" rows="2" placeholder="Quando este agente deve ser acionado..."></textarea>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="rcHandoffInput">Handoff / Reporta para</label>
+          <input type="text" id="rcHandoffInput" placeholder="Ex.: dih" />
+        </div>
+        <div class="rc-footer">
+          <button type="button" class="btn" data-close="roleContractModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="rcSaveBtn">Salvar contrato</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -12914,6 +13089,28 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           meta.append(name, role);
 
           btn.append(dot, meta);
+
+          const contractBtn = document.createElement('span');
+          contractBtn.className = 'sidebar-agent-contract-btn';
+          contractBtn.setAttribute('role', 'button');
+          contractBtn.setAttribute('tabindex', '0');
+          contractBtn.title = `Contrato de Cargo — ${titleText}`;
+          contractBtn.setAttribute('aria-label', `Contrato de Cargo de ${titleText}`);
+          contractBtn.textContent = '📋';
+          contractBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            closeSidebar();
+            openRoleContractModal(agent.id);
+          });
+          contractBtn.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              e.stopPropagation();
+              closeSidebar();
+              openRoleContractModal(agent.id);
+            }
+          });
+          btn.appendChild(contractBtn);
 
           const count = getHistory(agent.id).length;
           if (count > 0) {
@@ -17366,15 +17563,26 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             name,
             role,
             department,
-            status,
+            status: status === 'paused' ? 'paused' : 'ativo',
             parentAgentId,
             personality,
             color: selectedColor,
             avatarUrl: el.agentAvatarUrlInput.value.trim() || generateDiceBearAvatar(fullName || name),
             systemPrompt,
+            ...(pendingNewAgentContract ? {
+              mission: pendingNewAgentContract.mission || '',
+              responsibilities: pendingNewAgentContract.responsibilities || [],
+              outOfScope: pendingNewAgentContract.outOfScope || [],
+              triggers: pendingNewAgentContract.triggers || [],
+              handoffTo: pendingNewAgentContract.handoffTo || 'dih'
+            } : {}),
+            hiredAt: Date.now(),
+            hiredReason: 'Criado manualmente via modal Novo Agente',
             learnedInsights: [],
             isCustom: true
           };
+          pendingNewAgentContract = null;
+          document.querySelectorAll('#agentModalContractTemplates .rc-tpl-card').forEach((c) => c.classList.remove('active'));
           agents.push(created);
           saveAgents();
           if (syncId && initFirebase() && navigator.onLine) {
@@ -17382,6 +17590,13 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               ...created, updatedAt: Date.now(), clientId: CLIENT_ID
             }, { merge: true }).catch(() => {});
           }
+          try {
+            logHrEvent({
+              action: 'hire',
+              agent: created,
+              reason: created.hiredReason
+            });
+          } catch {}
           activeAgentId = id;
           localStorage.setItem(STORAGE_KEYS.activeId, id);
           showToast(`Agente "${created.fullName}" criado!`);
@@ -26712,6 +26927,370 @@ window.addEventListener('DOMContentLoaded', function() {
           renderNeedsYouModal();
         });
       });
+
+      // === Contrato de Cargo Universal (Templates + Preenchimento por IA) ===
+      const ROLE_CONTRACT_TEMPLATES = [
+        {
+          id: 'revisor_compras',
+          title: 'Revisor de Compras',
+          subtitle: 'Custo-benefício & recompra',
+          accent: '#f59e0b',
+          mission: 'Revisar intenções de compra, prazos de entrega e ciclos de recompra para evitar gastos desnecessários.',
+          responsibilities: [
+            'Consultar o Espaço de Compras & Recompras via list_purchases antes de opinar',
+            'Alertar sobre itens próximos de acabar (<= 15 dias) ou vencidos',
+            'Comparar custo-benefício, preço histórico e necessidade real',
+            'Atualizar itens no Firestore via upsert_purchase quando solicitado e aprovado'
+          ],
+          outOfScope: [
+            'Efetuar pagamentos ou fechar pedidos automaticamente',
+            'Inventar preços, lojas ou códigos de rastreio não informados'
+          ],
+          triggers: [
+            'Quando o usuário perguntar se vale a pena comprar algo',
+            'Quando um produto recorrente estiver acabando',
+            'Ao revisar orçamento de compras pendentes'
+          ],
+          handoffTo: 'dih'
+        },
+        {
+          id: 'triador_links',
+          title: 'Triador de Links',
+          subtitle: 'Classificação & resumo rápido',
+          accent: '#3b82f6',
+          mission: 'Receber links, vídeos e textos compartilhados, extrair o essencial e encaminhar para o destino certo.',
+          responsibilities: [
+            'Resumir pontos-chave de links, artigos e vídeos em até 5 tópicos objetivos',
+            'Classificar conteúdo entre ação imediata, leitura profunda (Obscura) ou Ideia',
+            'Sinalizar itens que exigem decisão na Central "Precisa de você"'
+          ],
+          outOfScope: [
+            'Executar ações externas ou disparar webhooks sem aprovação explícita',
+            'Alterar configurações técnicas ou contratos de outros agentes'
+          ],
+          triggers: [
+            'Ao receber conteúdo via Web Share Target',
+            'Quando o usuário colar links do YouTube, Instagram ou artigos'
+          ],
+          handoffTo: 'dih'
+        },
+        {
+          id: 'analista_gastos',
+          title: 'Analista de Gastos',
+          subtitle: 'Orçamento & economia',
+          accent: '#10b981',
+          mission: 'Acompanhar gastos, metas de economia e prioridades financeiras com base apenas em dados reais.',
+          responsibilities: [
+            'Consolidar total gasto, estimado para comprar e total economizado',
+            'Identificar desvios, duplicidades e oportunidades de redução de custo',
+            'Sugerir priorização (Alta / Média / Baixa) para próximas compras'
+          ],
+          outOfScope: [
+            'Dar recomendação jurídica ou tributária formal',
+            'Simular extratos, saldos ou valores não fornecidos pelo usuário'
+          ],
+          triggers: [
+            'Ao pedir fechamento financeiro ou resumo de gastos',
+            'Antes de aprovar compras de impacto médio ou alto'
+          ],
+          handoffTo: 'dih'
+        },
+        {
+          id: 'pesquisador_web',
+          title: 'Pesquisador Web',
+          subtitle: 'Obscura, yt-dlp & trends',
+          accent: '#8b5cf6',
+          mission: 'Realizar pesquisas profundas e atualizadas, entregando sínteses curtas, verificáveis e com fontes.',
+          responsibilities: [
+            'Usar queue_web_research (Obscura/yt-dlp) para URLs completas e vídeos',
+            'Consolidar tendências recentes e comparar alternativas técnicas',
+            'Entregar resumo compacto com título, principais pontos e links de origem'
+          ],
+          outOfScope: [
+            'Despejar páginas brutas longas no histórico do chat',
+            'Inventar citações, links ou dados sem fonte verificada'
+          ],
+          triggers: [
+            'Quando o pedido exigir leitura de documentação, repositório ou site dinâmico',
+            'Ao investigar tendências dos últimos 30 dias'
+          ],
+          handoffTo: 'dih'
+        },
+        {
+          id: 'generalista',
+          title: 'Generalista / Assistente',
+          subtitle: 'Organização & execução',
+          accent: '#6366f1',
+          mission: 'Apoiar o usuário nas demandas diárias de forma clara, direta e bem organizada.',
+          responsibilities: [
+            'Responder dúvidas gerais com objetividade e passos acionáveis',
+            'Organizar listas, checklists e rascunhos de decisão',
+            'Registrar preferências e aprendizados relevantes na memória do agente'
+          ],
+          outOfScope: [
+            'Assumir escopo exclusivo de um especialista ativo quando houver melhor opção',
+            'Executar ações destrutivas ou externas sem aprovação'
+          ],
+          triggers: [
+            'Em pedidos amplos, dúvidas rápidas ou organização geral',
+            'Quando nenhum especialista específico for indicado'
+          ],
+          handoffTo: 'dih'
+        }
+      ];
+
+      let pendingNewAgentContract = null;
+      let activeRoleContractAgentId = '';
+
+      function toMultilineText(val) {
+        if (Array.isArray(val)) return val.map((x) => String(x || '').trim()).filter(Boolean).join('\n');
+        return String(val || '').trim();
+      }
+
+      function parseMultilineList(raw) {
+        return String(raw || '')
+          .split(/\r?\n/)
+          .map((line) => line.replace(/^[-•*]\s*/, '').trim())
+          .filter(Boolean);
+      }
+
+      function renderRoleContractTemplateCards(container, onSelect, activeTemplateId = '') {
+        if (!container) return;
+        container.innerHTML = '';
+        ROLE_CONTRACT_TEMPLATES.forEach((tpl) => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'rc-tpl-card' + (tpl.id === activeTemplateId ? ' active' : '');
+          card.style.setProperty('--rc-accent', tpl.accent || '#7c5cff');
+
+          const dot = document.createElement('span');
+          dot.className = 'rc-tpl-dot';
+          const title = document.createElement('span');
+          title.className = 'rc-tpl-title';
+          title.textContent = tpl.title;
+          const sub = document.createElement('span');
+          sub.className = 'rc-tpl-sub';
+          sub.textContent = tpl.subtitle;
+
+          card.append(dot, title, sub);
+          card.addEventListener('click', () => onSelect(tpl, card));
+          container.appendChild(card);
+        });
+      }
+
+      function applyTemplateToRoleContractModal(tpl) {
+        const m = document.getElementById('rcMissionInput');
+        const r = document.getElementById('rcResponsibilitiesInput');
+        const o = document.getElementById('rcOutOfScopeInput');
+        const t = document.getElementById('rcTriggersInput');
+        const h = document.getElementById('rcHandoffInput');
+        if (m) m.value = tpl.mission || '';
+        if (r) r.value = toMultilineText(tpl.responsibilities);
+        if (o) o.value = toMultilineText(tpl.outOfScope);
+        if (t) t.value = toMultilineText(tpl.triggers);
+        if (h) h.value = Array.isArray(tpl.handoffTo) ? tpl.handoffTo.join(', ') : String(tpl.handoffTo || '');
+      }
+
+      function openRoleContractModal(agentId) {
+        const resolvedId = !agentId || agentId === HOME_CHAT_ID ? 'dih' : agentId;
+        const agent = getAgent(resolvedId);
+        if (!agent) {
+          showToast('Agente não encontrado.');
+          return;
+        }
+        activeRoleContractAgentId = agent.id;
+
+        const titleEl = document.getElementById('roleContractSubtitle');
+        if (titleEl) {
+          titleEl.textContent = `${getAgentDisplayTitle(agent)}${agent.department ? ' • ' + agent.department : ''}${agent.role ? ' — ' + agent.role : ''}`;
+        }
+
+        document.getElementById('rcAgentIdInput').value = agent.id;
+        document.getElementById('rcMissionInput').value = String(agent.mission || '').trim();
+        document.getElementById('rcResponsibilitiesInput').value = toMultilineText(agent.responsibilities);
+        document.getElementById('rcOutOfScopeInput').value = toMultilineText(agent.outOfScope);
+        document.getElementById('rcTriggersInput').value = toMultilineText(agent.triggers);
+        document.getElementById('rcHandoffInput').value = Array.isArray(agent.handoffTo)
+          ? agent.handoffTo.join(', ')
+          : String(agent.handoffTo || '').trim();
+
+        const tplWrap = document.getElementById('roleContractTemplatesRow');
+        renderRoleContractTemplateCards(tplWrap, (tpl, cardEl) => {
+          applyTemplateToRoleContractModal(tpl);
+          tplWrap.querySelectorAll('.rc-tpl-card').forEach((c) => c.classList.toggle('active', c === cardEl));
+          showToast(`Template "${tpl.title}" aplicado. Revise e salve.`);
+        });
+
+        openModal('roleContractModal');
+      }
+
+      async function fillRoleContractWithAI() {
+        const agentId = activeRoleContractAgentId || document.getElementById('rcAgentIdInput')?.value;
+        const agent = getAgent(agentId);
+        if (!agent) return;
+        if (!isProviderConfigured()) {
+          showToast('Configure um provedor de IA e chave de API primeiro.');
+          return;
+        }
+
+        const btn = document.getElementById('roleContractAiBtn');
+        const prevText = btn ? btn.textContent : '';
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = '✨ Gerando rascunho...';
+        }
+
+        try {
+          const prompt = [
+            'Gere um Contrato de Cargo objetivo em português do Brasil para o agente abaixo.',
+            `Nome: ${agent.fullName || agent.name || agent.id}`,
+            `Cargo: ${agent.role || 'Assistente'}`,
+            `Departamento: ${agent.department || 'Geral'}`,
+            `System Prompt atual:\n${String(agent.systemPrompt || '').slice(0, 1500)}`,
+            '',
+            'Responda APENAS com um JSON válido no formato:',
+            '{"mission":"1 frase objetiva","responsibilities":["item 1","item 2","item 3"],"outOfScope":["item 1","item 2"],"triggers":["item 1","item 2"],"handoffTo":"dih"}'
+          ].join('\n');
+
+          const raw = await callAI({
+            systemPrompt: 'Você é um especialista em arquitetura organizacional de agentes de IA. Retorne apenas JSON válido.',
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            temperature: 0.3,
+            jsonMode: true,
+            enableTools: false,
+            modelRole: 'executor'
+          });
+
+          const firstBrace = String(raw || '').indexOf('{');
+          const lastBrace = String(raw || '').lastIndexOf('}');
+          if (firstBrace < 0 || lastBrace <= firstBrace) throw new Error('Resposta da IA não retornou JSON válido.');
+          const parsed = JSON.parse(String(raw).slice(firstBrace, lastBrace + 1));
+
+          if (parsed.mission) document.getElementById('rcMissionInput').value = String(parsed.mission).trim();
+          if (parsed.responsibilities) document.getElementById('rcResponsibilitiesInput').value = toMultilineText(parsed.responsibilities);
+          if (parsed.outOfScope) document.getElementById('rcOutOfScopeInput').value = toMultilineText(parsed.outOfScope);
+          if (parsed.triggers) document.getElementById('rcTriggersInput').value = toMultilineText(parsed.triggers);
+          if (parsed.handoffTo) {
+            document.getElementById('rcHandoffInput').value = Array.isArray(parsed.handoffTo)
+              ? parsed.handoffTo.join(', ')
+              : String(parsed.handoffTo).trim();
+          }
+          showToast('✨ Rascunho gerado! Revise os campos e clique em Salvar.');
+        } catch (err) {
+          console.warn('[Contrato de Cargo IA] Erro:', err);
+          showToast(`Falha ao preencher com IA: ${err?.message || 'erro'}`);
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = prevText || '✨ Preencher com IA';
+          }
+        }
+      }
+
+      async function saveRoleContractForm(e) {
+        e.preventDefault();
+        const agentId = String(document.getElementById('rcAgentIdInput')?.value || activeRoleContractAgentId || '').trim();
+        const target = agents.find((a) => a.id === agentId);
+        if (!target) {
+          showToast('Agente não encontrado.');
+          return;
+        }
+
+        const nextMission = String(document.getElementById('rcMissionInput')?.value || '').trim();
+        const nextResponsibilities = parseMultilineList(document.getElementById('rcResponsibilitiesInput')?.value);
+        const nextOutOfScope = parseMultilineList(document.getElementById('rcOutOfScopeInput')?.value);
+        const nextTriggers = parseMultilineList(document.getElementById('rcTriggersInput')?.value);
+        const nextHandoffTo = String(document.getElementById('rcHandoffInput')?.value || '').trim();
+
+        const changedFields = [];
+        if (String(target.mission || '').trim() !== nextMission) changedFields.push('mission');
+        if (JSON.stringify(target.responsibilities || []) !== JSON.stringify(nextResponsibilities)) changedFields.push('responsibilities');
+        if (JSON.stringify(target.outOfScope || []) !== JSON.stringify(nextOutOfScope)) changedFields.push('outOfScope');
+        if (JSON.stringify(target.triggers || []) !== JSON.stringify(nextTriggers)) changedFields.push('triggers');
+        if (String(Array.isArray(target.handoffTo) ? target.handoffTo.join(', ') : (target.handoffTo || '')).trim() !== nextHandoffTo) changedFields.push('handoffTo');
+
+        target.mission = nextMission;
+        target.responsibilities = nextResponsibilities;
+        target.outOfScope = nextOutOfScope;
+        target.triggers = nextTriggers;
+        target.handoffTo = nextHandoffTo;
+
+        const now = Date.now();
+        saveAgents();
+
+        const saveBtn = document.getElementById('rcSaveBtn');
+        if (saveBtn) saveBtn.disabled = true;
+        try {
+          if (syncId && initFirebase() && navigator.onLine) {
+            try {
+              await withTimeout(
+                db.collection(FIRESTORE_COLLECTION)
+                  .doc(syncId)
+                  .collection('agents')
+                  .doc(target.id)
+                  .set({
+                    mission: target.mission,
+                    responsibilities: target.responsibilities,
+                    outOfScope: target.outOfScope,
+                    triggers: target.triggers,
+                    handoffTo: target.handoffTo,
+                    updatedAt: now,
+                    clientId: CLIENT_ID
+                  }, { merge: true }),
+                FIRESTORE_WRITE_TIMEOUT_MS,
+                `gravação contrato agents/${target.id}`
+              );
+            } catch (err) {
+              console.warn('[Contrato de Cargo] Falha/timeout Firestore:', err?.message || err);
+            }
+            try {
+              await withTimeout(pushMetaToCloud(), FIRESTORE_WRITE_TIMEOUT_MS, 'pushMetaToCloud');
+            } catch {}
+          }
+
+          await logHrEvent({
+            action: 'update',
+            agent: target,
+            reason: 'Contrato de Cargo atualizado via modal',
+            changedFields,
+            details: changedFields.length ? `Campos atualizados: ${changedFields.join(', ')}` : 'Revisão sem alterações'
+          });
+
+          closeModal('roleContractModal');
+          renderHeader();
+          renderAgentsBar();
+          showToast(`📋 Contrato de "${getAgentDisplayTitle(target)}" salvo!`);
+        } finally {
+          if (saveBtn) saveBtn.disabled = false;
+        }
+      }
+
+      document.getElementById('headerRoleContractBtn')?.addEventListener('click', () => {
+        openRoleContractModal(activeAgentId === HOME_CHAT_ID ? 'dih' : activeAgentId);
+      });
+      document.getElementById('roleContractAiBtn')?.addEventListener('click', fillRoleContractWithAI);
+      document.getElementById('roleContractForm')?.addEventListener('submit', saveRoleContractForm);
+
+      // Render templates inside #agentModal for new agent creation
+      (function initAgentModalContractTemplates() {
+        const row = document.getElementById('agentModalContractTemplates');
+        if (!row) return;
+        renderRoleContractTemplateCards(row, (tpl, cardEl) => {
+          pendingNewAgentContract = {
+            mission: tpl.mission,
+            responsibilities: [...tpl.responsibilities],
+            outOfScope: [...tpl.outOfScope],
+            triggers: [...tpl.triggers],
+            handoffTo: tpl.handoffTo
+          };
+          row.querySelectorAll('.rc-tpl-card').forEach((c) => c.classList.toggle('active', c === cardEl));
+          if (el.agentRoleInput && !el.agentRoleInput.value.trim()) el.agentRoleInput.value = tpl.title;
+          if (el.agentPromptInput && !el.agentPromptInput.value.trim()) {
+            el.agentPromptInput.value = `${tpl.mission}\n\nResponsabilidades:\n- ${tpl.responsibilities.join('\n- ')}`;
+          }
+          showToast(`Template "${tpl.title}" selecionado para o novo agente.`);
+        });
+      })();
 
       // Initialize app
       loadState();
