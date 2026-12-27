@@ -7087,7 +7087,7 @@
         return messages;
       }
 
-      async function callOpenAICompatible({ systemPrompt, contents, temperature = 0.7, enableTools = false, signal = null, onUsage = null, endpointOverride = '', apiKeyOverride = null, modelOverride = '', providerLabel = '', modelRole = '', agentId = '' }) {
+      async function callOpenAICompatible({ systemPrompt, contents, temperature = 0.7, enableTools = false, jsonMode = false, signal = null, onUsage = null, endpointOverride = '', apiKeyOverride = null, modelOverride = '', providerLabel = '', modelRole = '', agentId = '' }) {
         const endpointBase = cleanBaseUrl(endpointOverride || baseUrl || PROVIDER_META[activeProvider]?.baseUrl || '');
         if (!endpointBase) {
           throw new Error('URL Base (Endpoint) não configurada.');
@@ -7104,7 +7104,16 @@
         const adaptive = getModelAdaptiveProfile(activeProvider, effectiveModel, endpointBase, rProfile, isLocalOrCustom);
         const requestTimeoutMs = adaptive.timeoutMs;
         const effectiveTemp = rProfile ? rProfile.temperature : temperature;
-        const effectiveMaxTokens = adaptive.maxTokens;
+        let effectiveMaxTokens = adaptive.maxTokens;
+        if (isLocalOrCustom && (jsonMode || adaptive.isHeavyModel || adaptive.reasoningDefaultOn)) {
+          const minForReasoning = 2048;
+          const serverCap = adaptive.meta?.max_completion_tokens || 0;
+          const bumped = effectiveMaxTokens ? Math.max(effectiveMaxTokens, minForReasoning) : minForReasoning;
+          effectiveMaxTokens = serverCap > 0 ? Math.min(bumped, serverCap) : bumped;
+        }
+        if (jsonMode && adaptive.reasoningDefaultOn && !adaptive.reasoningMandatory && !adaptive.reasoningEffort) {
+          adaptive.reasoningEffort = 'low';
+        }
 
         let effectiveSystemPrompt = systemPrompt || '';
         if (rProfile && rProfile.instruction) {
@@ -7164,6 +7173,8 @@
           const decoder = new TextDecoder();
           let buffer = '';
           let fullText = '';
+          let fullReasoning = '';
+          let finishReason = '';
           let totalTokens = 0;
           let streamedError = '';
 
@@ -7183,11 +7194,20 @@
                 if (chunk?.error?.message) {
                   streamedError = String(chunk.error.message);
                 }
-                const delta = chunk?.choices?.[0]?.delta;
+                const choice0 = chunk?.choices?.[0];
+                if (choice0?.finish_reason) {
+                  finishReason = String(choice0.finish_reason);
+                }
+                const delta = choice0?.delta;
                 if (delta && typeof delta.content === 'string') {
                   fullText += delta.content;
                 } else if (delta && Array.isArray(delta.content)) {
                   fullText += delta.content.map((p) => p.text || '').join('');
+                }
+                if (delta && typeof delta.reasoning_content === 'string') {
+                  fullReasoning += delta.reasoning_content;
+                } else if (delta && typeof delta.reasoning === 'string') {
+                  fullReasoning += delta.reasoning;
                 }
                 if (chunk?.usage?.total_tokens) {
                   totalTokens = Number(chunk.usage.total_tokens) || totalTokens;
@@ -7197,11 +7217,18 @@
               }
             }
           }
-          if (streamedError && !fullText) {
+          if (streamedError && !fullText && !fullReasoning) {
             throw new Error(streamedError);
           }
           return {
-            choices: [{ message: { role: 'assistant', content: fullText } }],
+            choices: [{
+              finish_reason: finishReason || undefined,
+              message: {
+                role: 'assistant',
+                content: fullText,
+                reasoning_content: fullReasoning || undefined
+              }
+            }],
             usage: totalTokens ? { total_tokens: totalTokens } : undefined
           };
         }
@@ -7330,12 +7357,34 @@
           }
 
           const content = message.content;
-          const replyText = Array.isArray(content)
+          let replyText = Array.isArray(content)
             ? content.map((c) => c.text || '').join('').trim()
             : String(content || '').trim();
 
           if (!replyText) {
-            throw new Error('Resposta vazia do modelo.');
+            const finishReason = data?.choices?.[0]?.finish_reason || '';
+            const reasoningRaw = message.reasoning_content || message.reasoning || '';
+            const reasoningText = Array.isArray(reasoningRaw)
+              ? reasoningRaw.map((c) => (typeof c === 'string' ? c : (c?.text || ''))).join('').trim()
+              : String(reasoningRaw || '').trim();
+
+            if (reasoningText) {
+              console.warn('[callOpenAICompatible] content vazio; usando reasoning_content/reasoning como fallback.', {
+                modelo: effectiveModel,
+                finishReason: finishReason || null,
+                sample: reasoningText.slice(0, 300)
+              });
+              replyText = reasoningText;
+            } else {
+              let rawSnippet = '';
+              try { rawSnippet = JSON.stringify(data).slice(0, 500); } catch {}
+              console.warn('[callOpenAICompatible] Resposta vazia do modelo. Trecho bruto:', {
+                modelo: effectiveModel,
+                finishReason: finishReason || null,
+                rawSnippet
+              });
+              throw new Error(finishReason ? `Resposta vazia do modelo (finish_reason: ${finishReason}).` : 'Resposta vazia do modelo.');
+            }
           }
           return replyText;
         }
