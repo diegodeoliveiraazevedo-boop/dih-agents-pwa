@@ -14697,6 +14697,25 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             },
             required: ['url', 'prompt']
           }
+        },
+        {
+          name: 'consultar_brasil_api',
+          description: 'Consulta dados públicos reais do Brasil via BrasilAPI (sem chave): CEP, CNPJ, feriados nacionais, DDD e bancos.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              tipo: {
+                type: 'STRING',
+                enum: ['cep', 'cnpj', 'feriados', 'ddd', 'bancos'],
+                description: 'Tipo de consulta pública desejada.'
+              },
+              valor: {
+                type: 'STRING',
+                description: 'CEP (somente dígitos), CNPJ (somente dígitos), ano para feriados (ex: "2026"), código DDD (ex: "11") ou código do banco (opcional/string vazia para listar os principais).'
+              }
+            },
+            required: ['tipo', 'valor']
+          }
         }
       ];
 
@@ -14922,6 +14941,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           '\n[PESQUISA WEB HÍBRIDA (Busca Rápida vs. Obscura)]:' +
           '\n- Dúvida rápida, factual ou descoberta geral (SEM URL específica e sem necessidade de ler página inteira): use a busca leve/nativa (Google Search Grounding quando ativado) ou seu conhecimento e responda imediatamente no chat.' +
           '\n- URL específica (http:// ou https://, exceto vídeos do YouTube anexados via fileData), leitura de documentação completa, repositório do GitHub, página de produto ou scraping de site dinâmico: chame a tool queue_web_research({ url, prompt, agentId }) para gravar uma tarefa pendente em dih_sync/{syncId}/web_research (processada pelo workflow .github/workflows/web-research.yml com o navegador headless Obscura). Avise o usuário claramente que a pesquisa foi enfileirada e que o resumo chegará automaticamente nesta conversa quando o workflow concluir.'
+        );
+
+        blocks.push(
+          '\n[BRASILAPI]: Use a tool consultar_brasil_api({ tipo, valor }) para consultar CEP, CNPJ, feriados nacionais, DDD e bancos do Brasil com dados reais — nunca invente esses dados.'
         );
 
         blocks.push(
@@ -15553,6 +15576,106 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             : (activeAgentId !== HOME_CHAT_ID ? activeAgentId : 'dih');
           const res = await enqueueWebResearchTask({ url, prompt, agentId: targetAgentId, origin: 'agente_tool' });
           return res;
+        }
+
+        if (name === 'consultar_brasil_api') {
+          const tipo = String(args.tipo || '').trim().toLowerCase();
+          const limpo = String(args.valor || '').replace(/\D+/g, '');
+          const base = 'https://brasilapi.com.br/api';
+          let endpoint = '';
+
+          if (tipo === 'cep') {
+            if (limpo.length !== 8) return { ok: false, erro: 'CEP inválido: informe 8 dígitos.' };
+            endpoint = `${base}/cep/v2/${limpo}`;
+          } else if (tipo === 'cnpj') {
+            if (limpo.length !== 14) return { ok: false, erro: 'CNPJ inválido: informe 14 dígitos.' };
+            endpoint = `${base}/cnpj/v1/${limpo}`;
+          } else if (tipo === 'feriados') {
+            if (!/^\d{4}$/.test(limpo)) return { ok: false, erro: 'Ano inválido para feriados: use 4 dígitos (ex.: "2026").' };
+            endpoint = `${base}/feriados/v1/${limpo}`;
+          } else if (tipo === 'ddd') {
+            if (!/^\d{2}$/.test(limpo)) return { ok: false, erro: 'DDD inválido: informe 2 dígitos (ex.: "11").' };
+            endpoint = `${base}/ddd/v1/${limpo}`;
+          } else if (tipo === 'bancos') {
+            endpoint = limpo ? `${base}/banks/v1/${limpo}` : `${base}/banks/v1`;
+          } else {
+            return { ok: false, erro: `Tipo "${tipo}" inválido. Use: cep, cnpj, feriados, ddd ou bancos.` };
+          }
+
+          try {
+            const res = await fetch(endpoint);
+            if (!res.ok) {
+              const errMsg = res.status === 404
+                ? `Nenhum registro encontrado na BrasilAPI para ${tipo}="${limpo || '(todos)'}".`
+                : `BrasilAPI retornou HTTP ${res.status} para ${tipo}.`;
+              return { ok: false, erro: errMsg };
+            }
+            const data = await res.json();
+
+            // Compact JSON response to respect TokenOptimizer budget (12.000 chars)
+            if (tipo === 'bancos') {
+              const mapBank = (b) => ({ ispb: b.ispb, name: b.name, code: b.code, fullName: b.fullName });
+              if (Array.isArray(data)) {
+                const principais = data.filter((b) => b && b.code != null).slice(0, 40).map(mapBank);
+                return { ok: true, tipo, total: data.length, exibindo: principais.length, dados: principais };
+              }
+              return { ok: true, tipo, dados: mapBank(data || {}) };
+            }
+            if (tipo === 'cnpj' && data && typeof data === 'object') {
+              return {
+                ok: true,
+                tipo,
+                dados: {
+                  cnpj: data.cnpj,
+                  razao_social: data.razao_social,
+                  nome_fantasia: data.nome_fantasia,
+                  situacao_cadastral: data.descricao_situacao_cadastral,
+                  data_inicio_atividade: data.data_inicio_atividade,
+                  cnae_fiscal: data.cnae_fiscal,
+                  cnae_fiscal_descricao: data.cnae_fiscal_descricao,
+                  natureza_juridica: data.natureza_juridica,
+                  porte: data.porte,
+                  capital_social: data.capital_social,
+                  municipio: data.municipio,
+                  uf: data.uf,
+                  cep: data.cep,
+                  logradouro: data.logradouro,
+                  numero: data.numero,
+                  bairro: data.bairro,
+                  ddd_telefone_1: data.ddd_telefone_1
+                }
+              };
+            }
+            if (tipo === 'cep' && data && typeof data === 'object') {
+              return {
+                ok: true,
+                tipo,
+                dados: {
+                  cep: data.cep,
+                  street: data.street,
+                  neighborhood: data.neighborhood,
+                  city: data.city,
+                  state: data.state,
+                  service: data.service
+                }
+              };
+            }
+            if (tipo === 'ddd' && data && typeof data === 'object') {
+              const cities = Array.isArray(data.cities) ? data.cities : [];
+              return {
+                ok: true,
+                tipo,
+                dados: {
+                  state: data.state,
+                  totalCidades: cities.length,
+                  cities: cities.slice(0, 40)
+                }
+              };
+            }
+            return { ok: true, tipo, dados: data };
+          } catch (err) {
+            return { ok: false, erro: `Falha de rede ao consultar BrasilAPI: ${err?.message || err}` };
+          }
         }
 
         if (name === 'trigger_webhook') {
