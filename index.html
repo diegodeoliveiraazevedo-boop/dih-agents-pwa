@@ -14797,6 +14797,37 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             },
             required: ['tipo', 'valor']
           }
+        },
+        {
+          name: 'gerenciar_estacao_escritorio',
+          description: 'Adiciona, move ou remove uma estação de trabalho no escritório virtual 2D/3D por comando de texto, validando limites e sobreposição e sincronizando o layout no Firestore.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              acao: {
+                type: 'STRING',
+                enum: ['adicionar', 'mover', 'remover'],
+                description: 'Ação desejada na estação de trabalho.'
+              },
+              agentId: {
+                type: 'STRING',
+                description: 'ID ou nome do agente dono da estação (ou departamento).'
+              },
+              x: {
+                type: 'NUMBER',
+                description: 'Coordenada X opcional no grid do escritório.'
+              },
+              y: {
+                type: 'NUMBER',
+                description: 'Coordenada Y/Z opcional no grid do escritório.'
+              },
+              rotacao: {
+                type: 'NUMBER',
+                description: 'Ângulo em graus opcional (0, 90, 180 ou 270).'
+              }
+            },
+            required: ['acao', 'agentId']
+          }
         }
       ];
 
@@ -15026,6 +15057,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
         blocks.push(
           '\n[BRASILAPI]: Use a tool consultar_brasil_api({ tipo, valor }) para consultar CEP, CNPJ, feriados nacionais, DDD e bancos do Brasil com dados reais — nunca invente esses dados.'
+        );
+
+        blocks.push(
+          '\n[ESCRITÓRIO VIRTUAL]: Use gerenciar_estacao_escritorio({ acao, agentId, x, y, rotacao }) para adicionar, mover ou remover estações de trabalho no escritório 2D/3D por comando de texto.'
         );
 
         blocks.push(
@@ -15757,6 +15792,124 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           } catch (err) {
             return { ok: false, erro: `Falha de rede ao consultar BrasilAPI: ${err?.message || err}` };
           }
+        }
+
+        if (name === 'gerenciar_estacao_escritorio') {
+          const acao = String(args.acao || '').trim().toLowerCase();
+          if (!['adicionar', 'mover', 'remover'].includes(acao)) {
+            return { ok: false, erro: `Ação "${acao}" inválida. Use: adicionar, mover ou remover.` };
+          }
+          const rawAgentRef = String(args.agentId || '').trim();
+          if (!rawAgentRef) {
+            return { ok: false, erro: 'agentId é obrigatório.' };
+          }
+          const resolvedAg = resolveAgentByIdOrName(rawAgentRef);
+          const targetId = resolvedAg ? resolvedAg.id : slugifyId(rawAgentRef);
+
+          const rawRot = args.rotacao !== undefined && args.rotacao !== null && args.rotacao !== ''
+            ? Number(args.rotacao)
+            : (officeLayoutOverrides[targetId]?.rotacao ?? 0);
+          const allowedAngles = [0, 90, 180, 270];
+          const normRot = Number.isFinite(rawRot)
+            ? ((((Math.round(rawRot / 90) * 90) % 360) + 360) % 360)
+            : 0;
+          const rotacao = allowedAngles.includes(normRot) ? normRot : 0;
+
+          if (acao === 'remover') {
+            officeLayoutOverrides[targetId] = {
+              ...(officeLayoutOverrides[targetId] || {}),
+              agentId: targetId,
+              hidden: true,
+              updatedAt: Date.now()
+            };
+            await saveOfficeLayoutState();
+            refreshOfficeLayoutNow();
+            showToast(`Estação de "${resolvedAg?.name || targetId}" removida do escritório.`);
+            return { ok: true, acao, agentId: targetId, x: null, y: null, rotacao };
+          }
+
+          const bounds = (office3dState && office3dState.bounds)
+            ? office3dState.bounds
+            : { minX: -10, maxX: 10, minZ: -8, maxZ: 12 };
+          const MIN_SPACING = 1.85;
+
+          const hasExplicitCoords = Number.isFinite(Number(args.x)) && Number.isFinite(Number(args.y));
+          let tx = hasExplicitCoords ? Number(args.x) : null;
+          let ty = hasExplicitCoords ? Number(args.y) : null;
+
+          // Collect currently occupied positions (excluding targetId itself)
+          const occupied = [];
+          if (office3dState && Array.isArray(office3dState.stations)) {
+            office3dState.stations.forEach((st) => {
+              if (!st || st.agentId === targetId) return;
+              const px = Number(st.group?.position?.x);
+              const pz = Number(st.group?.position?.z);
+              if (Number.isFinite(px) && Number.isFinite(pz)) occupied.push({ id: st.agentId || st.label, x: px, z: pz });
+            });
+          }
+          Object.entries(officeLayoutOverrides).forEach(([oid, ov]) => {
+            if (oid === targetId || !ov || ov.hidden) return;
+            if (Number.isFinite(Number(ov.x)) && Number.isFinite(Number(ov.y))) {
+              occupied.push({ id: oid, x: Number(ov.x), z: Number(ov.y) });
+            }
+          });
+
+          const isOverlapping = (cx, cy) =>
+            occupied.some((o) => Math.hypot(o.x - cx, o.z - cy) < MIN_SPACING);
+
+          if (acao === 'mover' && !hasExplicitCoords) {
+            return { ok: false, erro: 'Para mover uma estação, informe as coordenadas numéricas x e y.' };
+          }
+
+          if (!hasExplicitCoords && acao === 'adicionar') {
+            // Pick first free grid slot inside bounds
+            outer: for (let gz = Math.ceil(bounds.minZ + 1.5); gz <= Math.floor(bounds.maxZ - 1.5); gz += 2.5) {
+              for (let gx = Math.ceil(bounds.minX + 1.5); gx <= Math.floor(bounds.maxX - 1.5); gx += 2.5) {
+                if (!isOverlapping(gx, gz)) {
+                  tx = gx;
+                  ty = gz;
+                  break outer;
+                }
+              }
+            }
+            if (tx === null || ty === null) {
+              return { ok: false, erro: 'Não há espaço livre disponível no grid do escritório.' };
+            }
+          }
+
+          if (tx < bounds.minX || tx > bounds.maxX || ty < bounds.minZ || ty > bounds.maxZ) {
+            return {
+              ok: false,
+              erro: `Posição (${tx}, ${ty}) fora dos limites do escritório (X: ${bounds.minX.toFixed(1)} a ${bounds.maxX.toFixed(1)}, Y: ${bounds.minZ.toFixed(1)} a ${bounds.maxZ.toFixed(1)}).`
+            };
+          }
+
+          if (isOverlapping(tx, ty)) {
+            return {
+              ok: false,
+              erro: `Posição (${tx}, ${ty}) sobrepõe outra estação já ocupada (distância mínima: ${MIN_SPACING}).`
+            };
+          }
+
+          officeLayoutOverrides[targetId] = {
+            agentId: targetId,
+            x: Number(tx.toFixed(2)),
+            y: Number(ty.toFixed(2)),
+            rotacao,
+            hidden: false,
+            updatedAt: Date.now()
+          };
+          await saveOfficeLayoutState();
+          refreshOfficeLayoutNow();
+          showToast(`Estação de "${resolvedAg?.name || targetId}" ${acao === 'mover' ? 'movida' : 'adicionada'} em (${tx.toFixed(1)}, ${ty.toFixed(1)}).`);
+          return {
+            ok: true,
+            acao,
+            agentId: targetId,
+            x: Number(tx.toFixed(2)),
+            y: Number(ty.toFixed(2)),
+            rotacao
+          };
         }
 
         if (name === 'trigger_webhook') {
@@ -21401,10 +21554,15 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         s.stations.push(youStation);
 
         const dihAgent = allAgents.find((a) => a.id === 'dih') || getAgent('dih');
-        if (dihAgent) {
+        const dihOv = (typeof officeLayoutOverrides === 'object' && officeLayoutOverrides && officeLayoutOverrides.dih) || null;
+        if (dihAgent && !(dihOv && dihOv.hidden)) {
+          const dihX = (dihOv && Number.isFinite(Number(dihOv.x))) ? Number(dihOv.x) : 2.2;
+          const dihZ = (dihOv && Number.isFinite(Number(dihOv.y))) ? Number(dihOv.y) : execZ;
+          const dihRotY = (dihOv && Number.isFinite(Number(dihOv.rotacao))) ? (Number(dihOv.rotacao) * Math.PI / 180) : 0;
           const dihStation = buildStation3d(THREE, {
-            x: 2.2,
-            z: execZ,
+            x: dihX,
+            z: dihZ,
+            rotY: dihRotY,
             label: 'Dih (Diretor)',
             colorHex: dihAgent.corHex || dihAgent.color || theme.accent || '#C5A059',
             agentId: 'dih',
@@ -21413,13 +21571,13 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             working: isAgentWorking(dihAgent),
             paused: dihAgent.status === 'paused'
           });
-          dihStation.corridorExitX = 2.2;
+          dihStation.corridorExitX = dihX;
           dihStation.corridorExitZ = centralCorridorZ;
           dihStation.roomId = 'direcao';
           dihStation.doorNodeId = execDihDoor.id;
-          dihStation.deskStandNodeId = addNavNode('desk_dih', 2.2, execZ + 1.12, 'desk', 'direcao').id;
+          dihStation.deskStandNodeId = addNavNode('desk_dih', dihX, dihZ + 1.12, 'desk', 'direcao').id;
           connectNavNodes(dihStation.deskStandNodeId, execDihDoor.id);
-          addDeskObstacles(2.2, execZ, true, dihStation);
+          addDeskObstacles(dihX, dihZ, true, dihStation);
           worldGroup.add(dihStation.group);
           worldGroup.add(dihStation.avatarGroup);
           s.stations.push(dihStation);
@@ -21583,14 +21741,18 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                 const innerW = (inRow - 1) * cellX;
                 const innerRows = Math.ceil(rb.agents.length / rb.cols);
                 const innerD = (innerRows - 1) * cellZ;
-                const sx = roomCenterX - innerW / 2 + ac * cellX;
-                const sz = rowCenterZ + 0.22 - innerD / 2 + ar * cellZ;
+                const ov = (typeof officeLayoutOverrides === 'object' && officeLayoutOverrides && officeLayoutOverrides[agent.id]) || null;
+                if (ov && ov.hidden) return;
+                const sx = (ov && Number.isFinite(Number(ov.x))) ? Number(ov.x) : (roomCenterX - innerW / 2 + ac * cellX);
+                const sz = (ov && Number.isFinite(Number(ov.y))) ? Number(ov.y) : (rowCenterZ + 0.22 - innerD / 2 + ar * cellZ);
+                const rotY = (ov && Number.isFinite(Number(ov.rotacao))) ? (Number(ov.rotacao) * Math.PI / 180) : 0;
                 const working = isAgentWorking(agent);
                 const paused = !working && agent.status === 'paused';
 
                 const st = buildStation3d(THREE, {
                   x: sx,
                   z: sz,
+                  rotY,
                   label: agent.fullName || agent.name || agent.id,
                   colorHex: agent.corHex || agent.color || roomColorHex,
                   agentId: agent.id,
@@ -25249,9 +25411,83 @@ window.addEventListener('DOMContentLoaded', function() {
         hrHistoryBtnEl.addEventListener('click', openHrGovernanceModal);
       }
 
+      // === Layout Editável do Escritório 2D/3D (Pascal-style via gerenciar_estacao_escritorio) ===
+      const OFFICE_LAYOUT_STORAGE_KEY = 'dih_agents_office_layout_v1';
+      let officeLayoutOverrides = {};
+      let unsubOfficeLayout = null;
+      let officeLayoutSyncId = '';
+
+      function loadOfficeLayoutLocal() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(OFFICE_LAYOUT_STORAGE_KEY) || '{}');
+          officeLayoutOverrides = (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+        } catch {
+          officeLayoutOverrides = {};
+        }
+      }
+
+      async function saveOfficeLayoutState() {
+        try {
+          localStorage.setItem(OFFICE_LAYOUT_STORAGE_KEY, JSON.stringify(officeLayoutOverrides));
+        } catch {}
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await db.collection(FIRESTORE_COLLECTION)
+              .doc(syncId)
+              .collection('office_layout')
+              .doc('stations')
+              .set({
+                stations: officeLayoutOverrides,
+                updatedAt: Date.now(),
+                clientId: CLIENT_ID
+              }, { merge: true });
+          } catch (err) {
+            console.warn('[Office Layout] Falha ao sincronizar com Firestore:', err?.message || err);
+          }
+        }
+      }
+
+      function refreshOfficeLayoutNow() {
+        if (typeof office3dState === 'object' && office3dState) {
+          office3dState.lastBuildKey = '';
+        }
+        if (officeViewOpen && typeof renderOfficeView === 'function') {
+          renderOfficeView();
+        }
+      }
+
+      function startOfficeLayoutListener() {
+        if (!syncId || !initFirebase()) return;
+        if (unsubOfficeLayout && officeLayoutSyncId === syncId) return;
+        if (unsubOfficeLayout) {
+          try { unsubOfficeLayout(); } catch {}
+          unsubOfficeLayout = null;
+        }
+        officeLayoutSyncId = syncId;
+        unsubOfficeLayout = db.collection(FIRESTORE_COLLECTION)
+          .doc(syncId)
+          .collection('office_layout')
+          .doc('stations')
+          .onSnapshot(
+            (doc) => {
+              if (!doc.exists) return;
+              const data = doc.data() || {};
+              if (data.stations && typeof data.stations === 'object' && !Array.isArray(data.stations)) {
+                officeLayoutOverrides = data.stations;
+                try {
+                  localStorage.setItem(OFFICE_LAYOUT_STORAGE_KEY, JSON.stringify(officeLayoutOverrides));
+                } catch {}
+                refreshOfficeLayoutNow();
+              }
+            },
+            (err) => console.warn('[Office Layout Listener] Erro:', err)
+          );
+      }
+
       // Initialize app
       loadState();
       loadSpacesLocal();
+      loadOfficeLayoutLocal();
       updateArchivedCountBadge();
       updateApiIndicators();
       syncSettingsControls();
@@ -25262,6 +25498,7 @@ window.addEventListener('DOMContentLoaded', function() {
       startRootPurchasesListener();
       startWebResearchListener();
       startSpacesListener();
+      startOfficeLayoutListener();
       if (isLoggedIn) {
         completeLogin();
       } else {
