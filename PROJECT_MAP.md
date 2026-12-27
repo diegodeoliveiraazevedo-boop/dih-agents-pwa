@@ -22,19 +22,19 @@
 | **Tools (Function Calling) & Prompt Base** | `~14050–15820` | `DIH_TOOLS`, `executeDihTool()`, `[PESQUISA WEB HÍBRIDA]`, `queue_web_research`, `consultar_brasil_api`, `gerenciar_estacao_escritorio` |
 | **Envio de Mensagens & TokenOptimizer** | `~15017+` | `sendMessage()` (`15017`), `AbortController` por agente |
 | **Atualizações (SW manual)** | `~15940–16100` | `checkForUpdatesSilently()`, `checkForAppUpdates()`, `markUpdateAvailable()`, `dih_reopen_settings_tab` |
-| **Compras (`dih_sync` tempo real)** | `~18850–18920` | `startRootPurchasesListener()` (`18854`) |
+| **Compras (`dih_sync` migrado)** | `~25300+` | Módulo fixo **Compras & Entregas** / `purchases` / 17Track removido; migração única automática `migratePurchasesToSpaceOnce()` para o Espaço **Compras & Recompras** do agente `dih`. |
 | **Escritório 2D/3D (Three.js + BFS)** | `~19460–21750` | `getAgent3dAppearance()`, `buildStation3d()`, `findNavPathBFS()`, `animateOffice3d()`, `renderOffice3dScene()`, `renderOfficeView()`, `gerenciar_estacao_escritorio` (`dih_sync/{syncId}/office_layout/stations`) |
 | **Ideias & Aprovação Hierárquica** | `~21400–22800` | `upsertIdea()`, `resolveIdeaApproval()`, limites diários (`idea_quotas`) |
 | **Auto-Heal (erros & layout)** | `~22920–23085` | `reportAppError()` (`22985`), `checkOfficeFiltersLayout()` |
 | **Pesquisa Web Híbrida (Obscura)** | `~23086–25610` | `enqueueWebResearchTask()`, `startWebResearchListener()`, `deliverWebResearchResultToChat()`, `handleIncomingShareTarget()` (`share_target`) |
-| **Espaços por Agente (Mini Apps)** | `~23697–24340` | `#headerSpaceBtn`, `#spacesView`, `#newSpaceModal`, `openAgentSpace()`, `generateMiniApp()`, `buildSpaceSrcDoc()`, `extractSpaceJson()`, `startSpacesListener()` (`dih_sync/{syncId}/agents_spaces/{agentId}`) |
+| **Espaços por Agente (Mini Apps)** | `~23697–25397` | `#headerSpaceBtn`, `#spacesView`, `#newSpaceModal`, `openAgentSpace()`, `generateMiniApp()`, `buildSpaceSrcDoc()`, `buildComprasRecomprasSpaceHtml()`, `migratePurchasesToSpaceOnce()`, `startSpacesListener()` (`dih_sync/{syncId}/agents_spaces/{agentId}`) |
 
 ## Workflows (`.github/workflows/`)
 - `run-routines.yml` — Rotinas agendadas (cron `*/30 * * * *`): executa `run-routines.mjs`, `brainstorm-agentes.mjs`, `auditoria-custos.mjs` e `auto-heal.mjs`.
 - `web-research.yml` — Pesquisa web via `workflow_dispatch` (inputs opcionais `url` e `prompt`): baixa o binário `h4ckf0r0day/obscura` (`v0.2.9` Linux `x86_64`, com fallback), instala `yt-dlp` para vídeos/Shorts e executa `scripts/pesquisa-web.mjs`.
 
 ## Scripts (`scripts/`)
-- `run-routines.mjs` — Executa rotinas agendadas no Firestore, ignora agentes `arquivado`, injeta Contrato de Cargo no `systemInstruction` e envia notificações Web Push.
+- `run-routines.mjs` — Executa rotinas agendadas no Firestore (`routines`, `global_memory`, `agents/{agentId}/memory`, `histories`), ignora agentes `arquivado`, injeta Contrato de Cargo no `systemInstruction` e envia notificações Web Push (bloco 17Track/`purchases` removido).
 - `brainstorm-agentes.mjs` — Gera 1 ideia autônoma/execução respeitando o teto diário (`5/dia`) em `dih_sync/{syncId}/ideas`.
 - `auditoria-custos.mjs` — Estima consumo diário de chamadas/tokens e grava `metrics/cost_audit_YYYY-MM-DD`.
 - `auto-heal.mjs` — Lê `app_errors` com `status == 'pendente'`, diagnostica via `gemini-3.5-flash-lite` e envia proposta para **Ideias**.
@@ -52,10 +52,10 @@
 - Não sugerir uso de Claude Code, terminal manual ou outras IDEs externas.
 
 ### 2. Regras Técnicas Obrigatórias ao alterar código
-- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v64'`).
+- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v65'`).
 - Preservar o funcionamento do **TokenOptimizer** universal (`token-optimizer.js`: limite de **12 mensagens** e orçamento de **12.000 caracteres**, preservando `systemInstruction`, `functionCall`/`functionResponse` e `tool_calls`).
-- Manter a sincronização em tempo real no **Firebase Firestore** (coleção `dih_sync`, subcoleções `agents`, `departments`, `global_memory`, `routines`, `purchases`, `histories`, `push_subscriptions` e `hr_logs`).
-- Não alterar nem quebrar o script `scripts/run-routines.mjs` (GitHub Actions + Gemini + 17Track API v2.2 + Web Push).
+- Manter a sincronização em tempo real no **Firebase Firestore** (coleção `dih_sync`, subcoleções `agents`, `agents_spaces`, `departments`, `global_memory`, `routines`, `histories`, `push_subscriptions` e `hr_logs`).
+- Não alterar nem quebrar o script `scripts/run-routines.mjs` (GitHub Actions + Gemini + Web Push; bloco `purchases`/17Track migrado para o Espaço **Compras & Recompras** do `dih`).
 - Nunca simular ou inventar dados pessoais, compras ou códigos de rastreio.
 
 ### 3. Fluxo de Documentação

@@ -1465,213 +1465,6 @@
       display: block;
     }
 
-    /* Compras & Entregas Modal */
-    .purchases-filters {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-      margin-bottom: 10px;
-    }
-
-    .purchases-filter-btn {
-      padding: 6px 11px;
-      border-radius: var(--radius-pill);
-      border: 1px solid var(--border-strong);
-      background: var(--bg-surface);
-      color: var(--text-muted);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.14s ease;
-    }
-
-    .purchases-filter-btn.active {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-      color: var(--text);
-    }
-
-    .purchases-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      max-height: 50dvh;
-      overflow-y: auto;
-      padding-right: 2px;
-    }
-
-    .purchase-card {
-      background: var(--bg-surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-    }
-
-    .purchase-card-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .purchase-store {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--accent-badge-text);
-    }
-
-    .purchase-item {
-      font-size: 14px;
-      font-weight: 650;
-      color: var(--text);
-      margin-top: 2px;
-    }
-
-    .purchase-status-badge {
-      font-size: 10.5px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: var(--radius-pill);
-      white-space: nowrap;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text-muted);
-    }
-
-    .purchase-status-badge.pendente {
-      color: #fbbf24;
-      border-color: rgba(245, 158, 11, 0.35);
-      background: rgba(245, 158, 11, 0.12);
-    }
-
-    .purchase-status-badge.postado,
-    .purchase-status-badge.enviado {
-      color: #60a5fa;
-      border-color: rgba(59, 130, 246, 0.35);
-      background: rgba(59, 130, 246, 0.12);
-    }
-
-    .purchase-status-badge.saiu_para_entrega {
-      color: #f472b6;
-      border-color: rgba(244, 114, 182, 0.4);
-      background: rgba(244, 114, 182, 0.12);
-    }
-
-    .purchase-last-event {
-      font-size: 12px;
-      color: var(--text-muted);
-      background: var(--surface);
-      border-left: 2px solid var(--accent);
-      padding: 5px 8px;
-      border-radius: 0 8px 8px 0;
-      line-height: 1.35;
-    }
-
-    .purchase-status-badge.em_transito {
-      color: var(--accent-badge-text);
-      border-color: rgba(124, 92, 255, 0.4);
-      background: var(--accent-soft);
-    }
-
-    .purchase-status-badge.entregue {
-      color: var(--success);
-      border-color: rgba(52, 211, 153, 0.35);
-      background: rgba(52, 211, 153, 0.12);
-    }
-
-    .purchase-progress {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 4px;
-    }
-
-    .purchase-step {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-      font-size: 9.5px;
-      color: var(--text-dim);
-      text-align: center;
-    }
-
-    .purchase-step-bar {
-      height: 5px;
-      border-radius: 99px;
-      background: var(--border-strong);
-      transition: background 0.2s ease;
-    }
-
-    .purchase-step.done {
-      color: var(--text-muted);
-      font-weight: 600;
-    }
-
-    .purchase-step.done .purchase-step-bar {
-      background: var(--accent);
-    }
-
-    .purchase-step.delivered .purchase-step-bar {
-      background: var(--success);
-    }
-
-    .purchase-meta {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    .purchase-track-code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 2px 7px;
-      border-radius: 6px;
-      cursor: pointer;
-      color: var(--text);
-      font-size: 11.5px;
-    }
-
-    .purchase-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .purchase-form-panel {
-      display: none;
-      padding: 12px;
-      border-radius: 14px;
-      background: var(--bg);
-      border: 1px solid var(--border-strong);
-      margin-bottom: 12px;
-    }
-
-    .purchase-form-panel.open {
-      display: block;
-    }
-
-    .purchase-grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
-    @media (max-width: 480px) {
-      .purchase-grid-2 {
-        grid-template-columns: 1fr;
-      }
-    }
-
     /* Top Header */
     .topbar {
       display: flex;
@@ -7747,13 +7540,6 @@
           </span>
           <span class="chip-count" id="sidebarSpacesCount" style="display:none;">0</span>
         </button>
-        <button class="sidebar-footer-btn" id="purchasesBtn" type="button" title="Compras e Entregas" aria-label="Compras e Entregas">
-          <span class="left-group">
-            <span aria-hidden="true">📦</span>
-            <span>Compras</span>
-          </span>
-          <span class="chip-count" id="sidebarPurchasesCount" style="display:none;">0</span>
-        </button>
         <button class="sidebar-footer-btn" id="appsBtn" type="button" title="Apps & Integrações" aria-label="Apps e Integrações">
           <span class="left-group">
             <span aria-hidden="true">🔌</span>
@@ -8789,91 +8575,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
     </div>
   </div>
 
-  <!-- Compras & Entregas Modal -->
-  <div class="modal-backdrop" id="purchasesModal" role="dialog" aria-modal="true" aria-labelledby="purchasesModalTitle">
-    <div class="modal modal-apps" style="max-width:600px;">
-      <div class="modal-header" style="flex-shrink:0; margin-bottom:10px;">
-        <h2 class="modal-title" id="purchasesModalTitle">📦 Compras &amp; Entregas</h2>
-        <button class="icon-btn" type="button" data-close="purchasesModal" aria-label="Fechar">✕</button>
-      </div>
-
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-        <div class="purchases-filters" style="margin-bottom:0;">
-          <button type="button" class="purchases-filter-btn active" data-purchase-filter="active">Ativos</button>
-          <button type="button" class="purchases-filter-btn" data-purchase-filter="all">Todos</button>
-          <button type="button" class="purchases-filter-btn" data-purchase-filter="entregue">Entregues</button>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm" id="togglePurchaseJsonBtn">📥 JSON</button>
-          <button type="button" class="btn btn-primary btn-sm" id="togglePurchaseFormBtn">+ Novo pedido</button>
-        </div>
-      </div>
-
-      <!-- Manual Add/Edit Form -->
-      <div class="purchase-form-panel" id="purchaseFormPanel">
-        <form id="purchaseForm">
-          <input type="hidden" id="editingPurchaseId" />
-          <div class="purchase-grid-2">
-            <div class="field" style="margin-bottom:8px;">
-              <label for="purchaseStoreInput">Loja</label>
-              <input type="text" id="purchaseStoreInput" placeholder="Ex: Amazon, Kabum, Mercado Livre" required />
-            </div>
-            <div class="field" style="margin-bottom:8px;">
-              <label for="purchaseStatusSelect">Status</label>
-              <select id="purchaseStatusSelect">
-                <option value="pendente">Pendente</option>
-                <option value="postado">Postado</option>
-                <option value="em_transito">Em trânsito</option>
-                <option value="saiu_para_entrega">Saiu p/ entrega</option>
-                <option value="entregue">Entregue</option>
-              </select>
-            </div>
-          </div>
-          <div class="field" style="margin-bottom:8px;">
-            <label for="purchaseItemInput">Produto / Pedido</label>
-            <input type="text" id="purchaseItemInput" placeholder="Ex: Memória DDR5 32GB" required />
-          </div>
-          <div class="purchase-grid-2">
-            <div class="field" style="margin-bottom:8px;">
-              <label for="purchaseTrackingInput">Código de rastreio</label>
-              <input type="text" id="purchaseTrackingInput" placeholder="Ex: AA123456789BR" />
-            </div>
-            <div class="field" style="margin-bottom:8px;">
-              <label for="purchaseEtaInput">Previsão de entrega (ETA)</label>
-              <input type="text" id="purchaseEtaInput" placeholder="Ex: 28/12/2026" />
-            </div>
-          </div>
-          <div class="field" style="margin-bottom:8px;">
-            <label for="purchaseLastEventInput">Última movimentação (opcional)</label>
-            <input type="text" id="purchaseLastEventInput" placeholder="Ex: Objeto chegou ao centro de distribuição" />
-          </div>
-          <div class="field" style="margin-bottom:10px;">
-            <label for="purchaseUrlInput">Link do pedido (opcional)</label>
-            <input type="text" id="purchaseUrlInput" placeholder="https://..." />
-          </div>
-          <div style="display:flex; justify-content:flex-end; gap:6px;">
-            <button type="button" class="btn btn-sm" id="cancelPurchaseFormBtn">Cancelar</button>
-            <button type="submit" class="btn btn-primary btn-sm">Salvar pedido</button>
-          </div>
-        </form>
-      </div>
-
-      <!-- External JSON Import (n8n / Make / Gmail) -->
-      <div class="purchase-form-panel" id="purchaseJsonPanel">
-        <div class="field" style="margin-bottom:8px;">
-          <label for="purchaseJsonInput">Colar JSON externo (n8n / Make / Gmail)</label>
-          <textarea id="purchaseJsonInput" style="min-height:86px; font-family:ui-monospace,monospace; font-size:12px;" placeholder='{"store":"Amazon","item":"SSD 2TB","status":"em_transito","trackingCode":"BR123","eta":"28/12/2026","orderUrl":"https://..."}'></textarea>
-        </div>
-        <div style="display:flex; justify-content:flex-end; gap:6px;">
-          <button type="button" class="btn btn-sm" id="cancelPurchaseJsonBtn">Fechar</button>
-          <button type="button" class="btn btn-primary btn-sm" id="importPurchaseJsonBtn">Importar / Atualizar</button>
-        </div>
-      </div>
-
-      <div class="purchases-list" id="purchasesList"></div>
-    </div>
-  </div>
-
   <!-- Central de Apps & Integrações Modal -->
   <div class="modal-backdrop" id="appsModal" role="dialog" aria-modal="true" aria-labelledby="appsModalTitle">
     <div class="modal modal-apps">
@@ -9626,7 +9327,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       let unsubHistories = null;
       let unsubDepartments = null;
       let unsubGlobalMemory = null;
-      let unsubPurchases = null;
       let unsubIdeas = null;
       let unsubIdeaQuotas = null;
       let unsubMetrics = null;
@@ -10422,10 +10122,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       }
       let ideas = [];
       let ideasViewOpen = false;
-      let unsubRootPurchases = null;
-      let rootCollectionPurchases = [];
-      let subCollectionPurchases = [];
-      let purchases = [];
       const GEMINI_VOICE_OPTIONS = ['Kore', 'Puck', 'Charon', 'Fenrir', 'Aoede', 'Zephyr', 'Orus', 'Leda'];
       let unsubVoice = null;
       const DEFAULT_KOKORO_BASE_URL = 'http://localhost:8880/v1';
@@ -10444,7 +10140,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         agentVoices: {}
       };
       let voiceConfig = { ...DEFAULT_VOICE_CONFIG, agentVoices: {} };
-      let purchaseFilter = 'active';
       let officeViewOpen = false;
       let officeSectorFilter = 'Tudo';
       let officeViewMode = '2d';
@@ -10563,27 +10258,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         ideaSendAgentModal: document.getElementById('ideaSendAgentModal'),
         ideaSendAgentList: document.getElementById('ideaSendAgentList'),
         composerWrap: document.querySelector('.composer-wrap'),
-        purchasesBtn: document.getElementById('purchasesBtn'),
-        sidebarPurchasesCount: document.getElementById('sidebarPurchasesCount'),
-        purchasesModal: document.getElementById('purchasesModal'),
-        purchasesList: document.getElementById('purchasesList'),
-        togglePurchaseFormBtn: document.getElementById('togglePurchaseFormBtn'),
-        purchaseFormPanel: document.getElementById('purchaseFormPanel'),
-        purchaseForm: document.getElementById('purchaseForm'),
-        editingPurchaseId: document.getElementById('editingPurchaseId'),
-        purchaseStoreInput: document.getElementById('purchaseStoreInput'),
-        purchaseStatusSelect: document.getElementById('purchaseStatusSelect'),
-        purchaseItemInput: document.getElementById('purchaseItemInput'),
-        purchaseTrackingInput: document.getElementById('purchaseTrackingInput'),
-        purchaseEtaInput: document.getElementById('purchaseEtaInput'),
-        purchaseLastEventInput: document.getElementById('purchaseLastEventInput'),
-        purchaseUrlInput: document.getElementById('purchaseUrlInput'),
-        cancelPurchaseFormBtn: document.getElementById('cancelPurchaseFormBtn'),
-        togglePurchaseJsonBtn: document.getElementById('togglePurchaseJsonBtn'),
-        purchaseJsonPanel: document.getElementById('purchaseJsonPanel'),
-        purchaseJsonInput: document.getElementById('purchaseJsonInput'),
-        cancelPurchaseJsonBtn: document.getElementById('cancelPurchaseJsonBtn'),
-        importPurchaseJsonBtn: document.getElementById('importPurchaseJsonBtn'),
         appsBtn: document.getElementById('appsBtn'),
         sidebarAppsDot: document.getElementById('sidebarAppsDot'),
         appsModal: document.getElementById('appsModal'),
@@ -10866,10 +10540,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           agentMemories = savedAMem && typeof savedAMem === 'object' ? savedAMem : {};
         } catch { agentMemories = {}; }
         try {
-          const savedPurchases = JSON.parse(localStorage.getItem(STORAGE_KEYS.purchases) || '[]');
-          purchases = Array.isArray(savedPurchases) ? savedPurchases : [];
-        } catch { purchases = []; }
-        try {
           const savedIdeas = JSON.parse(localStorage.getItem(STORAGE_KEYS.ideas) || '[]');
           ideas = Array.isArray(savedIdeas) ? savedIdeas : [];
         } catch { ideas = []; }
@@ -10990,10 +10660,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         if (unsubGlobalMemory) {
           unsubGlobalMemory();
           unsubGlobalMemory = null;
-        }
-        if (unsubPurchases) {
-          unsubPurchases();
-          unsubPurchases = null;
         }
         if (unsubIdeas) {
           unsubIdeas();
@@ -11619,22 +11285,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             try { localStorage.setItem(STORAGE_KEYS.globalMemory, JSON.stringify(globalMemory)); } catch {}
           },
           (err) => console.warn('Erro no listener Firestore (global_memory):', err)
-        );
-
-        let initialSubPurchasesLoaded = false;
-        unsubPurchases = rootDoc.collection('purchases').onSnapshot(
-          (snap) => {
-            const list = [];
-            snap.forEach((doc) => {
-              const p = doc.data() || {};
-              if (!isPurchaseDocument(p)) return;
-              list.push(mapPurchaseDoc(doc.id, p, 'sub'));
-            });
-            subCollectionPurchases = list;
-            mergeAndApplyPurchases(initialSubPurchasesLoaded);
-            initialSubPurchasesLoaded = true;
-          },
-          (err) => console.warn('Erro no listener Firestore (purchases):', err)
         );
 
         unsubIdeas = rootDoc.collection('ideas').onSnapshot(
@@ -14802,35 +14452,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           }
         },
         {
-          name: 'list_purchases',
-          description: 'Lista compras e entregas acompanhadas em tempo real no Firestore (coleção dih_sync e subcoleção dih_sync/{syncId}/purchases, alimentadas pela integração da Make).',
-          parameters: {
-            type: 'OBJECT',
-            properties: {
-              status: { type: 'STRING', description: 'Filtro opcional: pendente, postado, em_transito, saiu_para_entrega ou entregue.' },
-              includeDelivered: { type: 'BOOLEAN', description: 'Se true, inclui pedidos já entregues.' }
-            }
-          }
-        },
-        {
-          name: 'upsert_purchase',
-          description: 'Cadastra ou atualiza uma compra/entrega no Firestore (dih_sync/{syncId}/purchases).',
-          parameters: {
-            type: 'OBJECT',
-            properties: {
-              id: { type: 'STRING', description: 'ID opcional para atualizar um pedido existente.' },
-              store: { type: 'STRING', description: 'Nome da loja (ex: Amazon, Mercado Livre, Kabum, Shopee).' },
-              item: { type: 'STRING', description: 'Descrição do item/pedido.' },
-              status: { type: 'STRING', description: 'pendente, postado, em_transito, saiu_para_entrega ou entregue.' },
-              trackingCode: { type: 'STRING', description: 'Código de rastreio opcional.' },
-              lastEvent: { type: 'STRING', description: 'Descrição da última movimentação do pedido.' },
-              eta: { type: 'STRING', description: 'Previsão de entrega (ex: 28/12/2026).' },
-              orderUrl: { type: 'STRING', description: 'URL do pedido ou página de rastreio.' }
-            },
-            required: ['store', 'item']
-          }
-        },
-        {
           name: 'trigger_webhook',
           description: 'Dispara um payload JSON via POST para um webhook externo (n8n, Discord, Zapier, WhatsApp, Instagram) cadastrado em Apps & Integrações.',
           parameters: {
@@ -15042,34 +14663,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           blocks.push(`\n[Integrações Ativas]: ${activeInts.join(', ')}`);
         }
 
-        // 4b. Real-time purchases & deliveries from dih_sync (fed automatically by Make)
-        if (isContextSkillEnabled('purchasesContext')) {
-          if (Array.isArray(purchases) && purchases.length > 0) {
-            const pLines = purchases.map((p) => {
-              const parts = [
-                `item: ${String(p.item || 'Pedido sem título').trim()}`,
-                `store: ${String(p.store || 'Loja não informada').trim()}`,
-                `status: ${String(p.status || 'sem status').trim()}`
-              ];
-              if (p.lastEvent && String(p.lastEvent).trim()) parts.push(`lastEvent: ${String(p.lastEvent).trim()}`);
-              if (p.trackingCode && String(p.trackingCode).trim()) parts.push(`trackingCode: ${String(p.trackingCode).trim()}`);
-              if (p.eta && String(p.eta).trim()) parts.push(`eta: ${String(p.eta).trim()}`);
-              return `- ${parts.join(' | ')}`;
-            }).join('\n');
-            blocks.push(
-              `\n[Compras e Entregas em Tempo Real — coleção dih_sync (${purchases.length} pedido(s))]:` +
-              '\nOs e-mails de compras já chegam automaticamente via integração da Make na coleção dih_sync do Firestore.' +
-              '\nQuando o usuário perguntar sobre compras, pedidos ou entregas, responda DIRETAMENTE usando a lista abaixo (sem dizer que precisa ler o Gmail ou configurar webhook):' +
-              `\n${pLines}`
-            );
-          } else {
-            blocks.push(
-              '\n[Compras e Entregas em Tempo Real — coleção dih_sync]:' +
-              '\nOs e-mails de compras já são integrados automaticamente via Make na coleção dih_sync do Firestore, mas no momento a lista carregada está vazia (0 pedidos).'
-            );
-          }
-        }
-
         // 5. Dih / RH Function Calling guidance
         if (isContextSkillEnabled('toolsGuide')) {
           if (includeDihToolsGuide) {
@@ -15100,23 +14693,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         blocks.push(
           '\n[REGRA GLOBAL OBRIGATÓRIA — INTEGRIDADE DE DADOS]:' +
           '\nNunca simule, invente ou fabrique e-mails, compras, códigos de rastreio ou dados pessoais do usuário. ' +
-          'Para compras e entregas, os dados reais chegam automaticamente via integração da Make na coleção dih_sync e já estão listados acima (também acessíveis pela tool list_purchases). ' +
-          'Quando o usuário perguntar sobre compras ou últimos pedidos, responda diretamente com os dados dessa lista em vez de dizer que precisa ler o Gmail ou configurar webhook. ' +
-          'Se a lista realmente estiver vazia (0 pedidos), informe claramente que ainda não há pedidos registrados em dih_sync.'
+          'Para compras e recompras, os dados ficam no Espaço "Compras & Recompras" do agente Dih. '
         );
-
-        if (isContextSkillEnabled('purchasesPrints')) {
-          blocks.push(
-            '\n[PRINTS DE COMPRAS E RASTREIO]:' +
-            '\nQuando o usuário enviar uma imagem/print de pedido ou compra (ex.: Shopee, Mercado Livre, Amazon, Kabum, AliExpress, Shein), ' +
-            'extraia automaticamente da imagem os dados visíveis: store (loja), item (produto), status (pendente, postado, em_transito, saiu_para_entrega ou entregue), lastEvent (última movimentação visível), ' +
-            'trackingCode (código de rastreio, se houver) e eta (previsão de entrega, se houver). ' +
-            'NÃO invente campos que não estejam visíveis na imagem. ' +
-            'Em seguida, chame IMEDIATAMENTE a tool upsert_purchase para salvar no Firestore (purchases). ' +
-            'Se houver trackingCode, informe o link clicável de rastreio (https://t.17track.net/pt#nums=CODIGO ou Correios se terminar em BR). ' +
-            'Se o print NÃO tiver código público de transportadora (ex.: entrega própria da Amazon ou Mercado Livre), salve o pedido com store, item e eta para acompanhamento manual e avise que irá lembrar quando a data chegar. Sempre avise que a atualização automática em tempo real depende de API de rastreio (17Track configurada em TRACKING_API_KEY) ou do envio de novos prints / webhook.'
-          );
-        }
 
         if (isContextSkillEnabled('youtubeAnalysis')) {
           blocks.push(
@@ -15776,30 +15354,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               status: r.status,
               response: r.response || r.error
             }))
-          };
-        }
-
-        if (name === 'list_purchases') {
-          const filterStatus = args.status ? normalizePurchaseStatus(args.status) : '';
-          const includeDelivered = args.includeDelivered !== false;
-          const items = purchases.filter((p) => {
-            if (filterStatus) return p.status === filterStatus;
-            if (!includeDelivered) return p.status !== 'entregue';
-            return true;
-          });
-          return { ok: true, count: items.length, purchases: items };
-        }
-
-        if (name === 'upsert_purchase') {
-          const saved = await upsertPurchaseRecord(args);
-          return {
-            ok: true,
-            purchase: saved,
-            trackingUrl: buildTrackingUrl(saved.trackingCode, saved.orderUrl),
-            correiosUrl: saved.trackingCode && isCorreiosCode(saved.trackingCode)
-              ? 'https://rastreamento.correios.com.br/app/index.php'
-              : null,
-            aviso: 'Atualizações em tempo real dependem de uma API de rastreio externa ou do envio de novos prints.'
           };
         }
 
@@ -17053,7 +16607,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         if (e.key === 'Escape') {
           closeLightbox();
           hideDropOverlay();
-          el.purchasesModal.classList.remove('open');
           el.forwardModal.classList.remove('open');
           el.mapPreviewModal.classList.remove('open');
           if (voiceModeActive) exitVoiceMode();
@@ -19383,17 +18936,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           } catch {}
         }
 
-        // 2. Active purchases already loaded in memory
-        const activePurchases = (Array.isArray(purchases) ? purchases : [])
-          .filter((p) => p && String(p.status || '').toLowerCase() !== 'entregue')
-          .slice(0, 5);
-        if (activePurchases.length > 0) {
-          sections.push(
-            'Compras ativas:\n' +
-            activePurchases.map((p) => `- ${p.item || 'Pedido'} (${p.store || 'loja'}) — ${p.status || 'pendente'}${p.eta ? ', previsão ' + p.eta : ''}`).join('\n')
-          );
-        }
-
         // 3. Recent ideas already loaded in memory
         const recentIdeas = (Array.isArray(ideas) ? ideas : [])
           .slice()
@@ -19407,7 +18949,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         }
 
         const raw = sections.join('\n\n').trim();
-        return raw ? raw.slice(0, 3500) : 'Sem atualizações recentes em rotinas, compras ou ideias no momento.';
+        return raw ? raw.slice(0, 3500) : 'Sem atualizações recentes em rotinas ou ideias no momento.';
       }
 
       async function playBriefingScript(script) {
@@ -19438,7 +18980,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         stopSpeaking();
         const triggerBtn = document.getElementById('audioBriefingBtn');
         if (triggerBtn) triggerBtn.disabled = true;
-        setBriefingUI('Gerando roteiro...', 'Coletando rotinas, compras e ideias recentes...');
+        setBriefingUI('Gerando roteiro...', 'Coletando rotinas e ideias recentes...');
 
         try {
           const context = await collectBriefingContext();
@@ -20101,455 +19643,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           }
         });
       });
-
-      // === Compras & Entregas (Firestore dih_sync/{syncId}/purchases) ===
-      const PURCHASE_STEPS = ['pendente', 'postado', 'em_transito', 'saiu_para_entrega', 'entregue'];
-      const PURCHASE_STATUS_LABELS = {
-        pendente: 'Pendente',
-        postado: 'Postado',
-        enviado: 'Postado',
-        em_transito: 'Em trânsito',
-        saiu_para_entrega: 'Saiu p/ entrega',
-        entregue: 'Entregue'
-      };
-
-      function isPurchaseDocument(data) {
-        if (!data || typeof data !== 'object') return false;
-        const s = (v) => (typeof v === 'string' ? v.trim() : '');
-        return Boolean(
-          s(data.item) ||
-          s(data.store) ||
-          s(data.trackingCode) ||
-          s(data.eta) ||
-          s(data.lastEvent)
-        );
-      }
-
-      function mapPurchaseDoc(docId, data, source = 'root') {
-        const s = (v) => (typeof v === 'string' ? v.trim() : '');
-        const rawStatus = s(data.status);
-        const trackingCode = s(data.trackingCode);
-        const trackingUrl = s(data.trackingUrl) || (trackingCode ? buildTrackingUrl(trackingCode) : '');
-        return {
-          id: docId,
-          store: s(data.store),
-          item: s(data.item),
-          status: rawStatus ? normalizePurchaseStatus(rawStatus) : '',
-          rawStatus,
-          trackingCode,
-          trackingUrl,
-          lastEvent: s(data.lastEvent),
-          eta: s(data.eta),
-          orderUrl: s(data.orderUrl),
-          updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : 0,
-          source
-        };
-      }
-
-      function mergeAndApplyPurchases(notifyChanges = false) {
-        const prevStatusById = new Map(purchases.map((p) => [p.id, p.status]));
-        const byId = new Map();
-
-        // Merge root dih_sync documents first, then subcollection purchases
-        [...rootCollectionPurchases, ...subCollectionPurchases].forEach((item) => {
-          byId.set(item.id, item);
-        });
-
-        const merged = Array.from(byId.values());
-        merged.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-
-        if (notifyChanges) {
-          merged.forEach((p) => {
-            const prev = prevStatusById.get(p.id);
-            if (prev && p.status && prev !== p.status) {
-              notifyPurchaseStatusChange(p);
-            }
-          });
-        }
-
-        purchases = merged;
-        savePurchasesLocal();
-        renderPurchases();
-      }
-
-      function startRootPurchasesListener() {
-        if (unsubRootPurchases) return;
-        if (!initFirebase()) return;
-        let initialRootLoaded = false;
-        unsubRootPurchases = db.collection(FIRESTORE_COLLECTION).onSnapshot(
-          (snap) => {
-            const list = [];
-            snap.forEach((doc) => {
-              const data = doc.data() || {};
-              // Ignore sync/config documents (e.g., diego-dih-2026) that lack purchase fields
-              if (!isPurchaseDocument(data)) return;
-              list.push(mapPurchaseDoc(doc.id, data, 'root'));
-            });
-            rootCollectionPurchases = list;
-            mergeAndApplyPurchases(initialRootLoaded);
-            initialRootLoaded = true;
-          },
-          (err) => console.warn('Erro no listener Firestore (dih_sync compras):', err)
-        );
-      }
-
-      function normalizePurchaseStatus(raw) {
-        const s = String(raw || 'pendente').trim().toLowerCase()
-          .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-          .replace(/[\s-]+/g, '_');
-        if (s === 'postado' || s === 'enviado' || s === 'despachado' || s === 'shipped' || s === 'info_received') return 'postado';
-        if (s === 'saiu_para_entrega' || s === 'out_for_delivery' || s === 'available_for_pickup') return 'saiu_para_entrega';
-        if (s === 'em_transito' || s === 'transito' || s === 'in_transit') return 'em_transito';
-        if (s === 'entregue' || s === 'delivered' || s === 'concluido') return 'entregue';
-        return 'pendente';
-      }
-
-      function savePurchasesLocal() {
-        try { localStorage.setItem(STORAGE_KEYS.purchases, JSON.stringify(purchases)); } catch {}
-      }
-
-      function notifyPurchaseStatusChange(purchase) {
-        const label = PURCHASE_STATUS_LABELS[purchase.status] || purchase.status;
-        const msg = `📦 ${purchase.store}: ${purchase.item} → ${label}`;
-        showToast(msg, 'Ver compras', () => {
-          renderPurchases();
-          openModal('purchasesModal');
-        });
-        if ('Notification' in window && Notification.permission === 'granted') {
-          try {
-            new Notification(`📦 ${purchase.store} • Entrega atualizada`, {
-              body: `${purchase.item} → ${label}${purchase.eta ? ` (Previsão: ${purchase.eta})` : ''}`,
-              icon: './icon.svg'
-            });
-          } catch {}
-        }
-      }
-
-      function isCorreiosCode(code) {
-        return /^[A-Z]{2}\d{9}BR$/i.test(String(code || '').trim());
-      }
-
-      function buildTrackingUrl(trackingCode, orderUrl = '') {
-        const cleanUrl = String(orderUrl || '').trim();
-        if (cleanUrl) return cleanUrl;
-        const code = String(trackingCode || '').trim();
-        if (!code) return '';
-        return `https://t.17track.net/pt#nums=${encodeURIComponent(code)}`;
-      }
-
-      async function upsertPurchaseRecord(input = {}) {
-        const store = String(input.store || input.loja || 'Loja').trim();
-        const item = String(input.item || input.produto || 'Pedido').trim();
-        const status = normalizePurchaseStatus(input.status);
-        const trackingCode = String(input.trackingCode || input.rastreio || '').trim();
-        const eta = String(input.eta || input.previsao || '').trim();
-        const rawOrderUrl = String(input.orderUrl || input.url || '').trim();
-        const trackingUrl = String(input.trackingUrl || '').trim() || (trackingCode ? buildTrackingUrl(trackingCode) : '');
-        const lastEvent = String(input.lastEvent || input.ultimaMovimentacao || '').trim();
-        const orderUrl = rawOrderUrl;
-
-        // Find existing by id, trackingCode, or store+item
-        let existing = null;
-        if (input.id) existing = purchases.find((p) => p.id === input.id);
-        if (!existing && trackingCode) existing = purchases.find((p) => p.trackingCode && p.trackingCode.toLowerCase() === trackingCode.toLowerCase());
-        if (!existing) existing = purchases.find((p) => p.store.toLowerCase() === store.toLowerCase() && p.item.toLowerCase() === item.toLowerCase());
-
-        const id = existing ? existing.id : (normalizeSyncId(`${store}-${item}`).slice(0, 40) || `ord-${Date.now()}`);
-        const prevStatus = existing ? existing.status : null;
-        const record = {
-          id,
-          store,
-          item,
-          status,
-          trackingCode,
-          trackingUrl,
-          lastEvent: lastEvent || (existing ? existing.lastEvent || '' : ''),
-          eta,
-          orderUrl,
-          updatedAt: Date.now()
-        };
-
-        if (existing) {
-          Object.assign(existing, record);
-        } else {
-          purchases.unshift(record);
-        }
-        purchases.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-        savePurchasesLocal();
-        renderPurchases();
-
-        if (initFirebase() && navigator.onLine) {
-          try {
-            const targetRef = (existing && existing.source === 'root')
-              ? db.collection(FIRESTORE_COLLECTION).doc(id)
-              : (syncId
-                ? db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('purchases').doc(id)
-                : db.collection(FIRESTORE_COLLECTION).doc(id));
-            await targetRef.set({
-              ...record,
-              clientId: CLIENT_ID
-            }, { merge: true });
-          } catch (err) {
-            console.warn('Erro ao salvar compra no Firestore:', err);
-          }
-        }
-
-        if (prevStatus && prevStatus !== status) {
-          notifyPurchaseStatusChange(record);
-        }
-        return record;
-      }
-
-      async function deletePurchaseRecord(id) {
-        if (!confirm('Remover este pedido da lista de acompanhamento?')) return;
-        const removed = purchases.find((p) => p.id === id);
-        rootCollectionPurchases = rootCollectionPurchases.filter((p) => p.id !== id);
-        subCollectionPurchases = subCollectionPurchases.filter((p) => p.id !== id);
-        purchases = purchases.filter((p) => p.id !== id);
-        savePurchasesLocal();
-        renderPurchases();
-        if (initFirebase() && navigator.onLine) {
-          try {
-            if (removed && removed.source === 'root') {
-              await db.collection(FIRESTORE_COLLECTION).doc(id).delete();
-            } else if (syncId) {
-              await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('purchases').doc(id).delete();
-            }
-          } catch {}
-        }
-        showToast('Pedido removido');
-      }
-
-      function renderPurchases() {
-        const activeCount = purchases.filter((p) => p.status !== 'entregue').length;
-        if (el.sidebarPurchasesCount) {
-          el.sidebarPurchasesCount.textContent = String(activeCount);
-          el.sidebarPurchasesCount.style.display = activeCount > 0 ? 'inline-flex' : 'none';
-        }
-        if (!el.purchasesList) return;
-        el.purchasesList.innerHTML = '';
-
-        const filtered = purchases.filter((p) => {
-          if (purchaseFilter === 'active') return p.status !== 'entregue';
-          if (purchaseFilter === 'entregue') return p.status === 'entregue';
-          return true;
-        });
-
-        if (filtered.length === 0) {
-          const empty = document.createElement('div');
-          empty.className = 'sidebar-empty';
-          empty.style.margin = '6px 0';
-          empty.textContent = purchaseFilter === 'active'
-            ? 'Nenhuma compra ativa no momento. Clique em "+ Novo pedido" ou peça ao Dih para registrar!'
-            : 'Nenhum pedido encontrado neste filtro.';
-          el.purchasesList.appendChild(empty);
-          return;
-        }
-
-        filtered.forEach((p) => {
-          const card = document.createElement('div');
-          card.className = 'purchase-card';
-
-          const top = document.createElement('div');
-          top.className = 'purchase-card-top';
-          const info = document.createElement('div');
-          const storeEl = document.createElement('div');
-          storeEl.className = 'purchase-store';
-          storeEl.textContent = (p.store || '').trim() || 'Loja não informada';
-          const itemEl = document.createElement('div');
-          itemEl.className = 'purchase-item';
-          itemEl.textContent = (p.item || '').trim() || 'Pedido sem título';
-          info.append(storeEl, itemEl);
-
-          const statusKey = (p.status || '').trim();
-          const badge = document.createElement('span');
-          badge.className = statusKey ? `purchase-status-badge ${statusKey}` : 'purchase-status-badge';
-          badge.textContent = statusKey ? (PURCHASE_STATUS_LABELS[statusKey] || statusKey) : 'Sem status';
-          top.append(info, badge);
-
-          // 4-step progress bar
-          const stepIdx = PURCHASE_STEPS.indexOf(p.status);
-          const progress = document.createElement('div');
-          progress.className = 'purchase-progress';
-          PURCHASE_STEPS.forEach((stepKey, idx) => {
-            const stepEl = document.createElement('div');
-            const done = idx <= stepIdx;
-            stepEl.className = 'purchase-step' + (done ? ' done' : '') + (p.status === 'entregue' ? ' delivered' : '');
-            const bar = document.createElement('div');
-            bar.className = 'purchase-step-bar';
-            const lbl = document.createElement('span');
-            lbl.textContent = PURCHASE_STATUS_LABELS[stepKey];
-            stepEl.append(bar, lbl);
-            progress.appendChild(stepEl);
-          });
-
-          const meta = document.createElement('div');
-          meta.className = 'purchase-meta';
-          const cleanEta = (p.eta || '').trim();
-          if (cleanEta) {
-            const etaEl = document.createElement('span');
-            etaEl.textContent = `Previsão: ${cleanEta}`;
-            meta.appendChild(etaEl);
-          }
-          const cleanTracking = (p.trackingCode || '').trim();
-          if (cleanTracking) {
-            const trk = document.createElement('span');
-            trk.className = 'purchase-track-code';
-            trk.textContent = cleanTracking;
-            trk.title = 'Clique para copiar código de rastreio';
-            trk.addEventListener('click', () => copyText(cleanTracking));
-            meta.appendChild(trk);
-          }
-
-          const actions = document.createElement('div');
-          actions.className = 'purchase-actions';
-
-          const trackUrl = p.trackingUrl || buildTrackingUrl(p.trackingCode, p.orderUrl);
-          if (trackUrl) {
-            const link = document.createElement('a');
-            link.className = 'btn btn-primary btn-sm';
-            link.href = trackUrl;
-            link.target = '_blank';
-            link.rel = 'noopener noreferrer';
-            link.style.textDecoration = 'none';
-            link.textContent = p.trackingCode ? 'Rastrear (17TRACK)' : 'Abrir pedido';
-            actions.appendChild(link);
-          }
-          if (p.trackingCode && isCorreiosCode(p.trackingCode)) {
-            const cLink = document.createElement('a');
-            cLink.className = 'btn btn-sm';
-            cLink.href = 'https://rastreamento.correios.com.br/app/index.php';
-            cLink.target = '_blank';
-            cLink.rel = 'noopener noreferrer';
-            cLink.style.textDecoration = 'none';
-            cLink.textContent = 'Correios';
-            actions.appendChild(cLink);
-          }
-
-          const editBtn = document.createElement('button');
-          editBtn.type = 'button';
-          editBtn.className = 'btn btn-sm';
-          editBtn.textContent = 'Editar';
-          editBtn.addEventListener('click', () => {
-            el.editingPurchaseId.value = p.id;
-            el.purchaseStoreInput.value = p.store || '';
-            el.purchaseStatusSelect.value = p.status || 'pendente';
-            el.purchaseItemInput.value = p.item || '';
-            el.purchaseTrackingInput.value = p.trackingCode || '';
-            el.purchaseEtaInput.value = p.eta || '';
-            el.purchaseLastEventInput.value = p.lastEvent || '';
-            el.purchaseUrlInput.value = p.orderUrl || '';
-            el.purchaseJsonPanel.classList.remove('open');
-            el.purchaseFormPanel.classList.add('open');
-          });
-          actions.appendChild(editBtn);
-
-          const delBtn = document.createElement('button');
-          delBtn.type = 'button';
-          delBtn.className = 'btn btn-danger btn-sm';
-          delBtn.style.marginLeft = 'auto';
-          delBtn.textContent = 'Excluir';
-          delBtn.addEventListener('click', () => deletePurchaseRecord(p.id));
-          actions.appendChild(delBtn);
-
-          if (p.updatedAt) {
-            const updEl = document.createElement('span');
-            updEl.textContent = `Atualizado: ${formatBrasiliaDateTime(new Date(p.updatedAt).toISOString(), { short: true })}`;
-            meta.appendChild(updEl);
-          }
-          card.append(top, progress);
-          if (p.lastEvent) {
-            const evEl = document.createElement('div');
-            evEl.className = 'purchase-last-event';
-            evEl.textContent = p.lastEvent;
-            card.appendChild(evEl);
-          }
-          if (meta.childNodes.length > 0) card.appendChild(meta);
-          card.appendChild(actions);
-          el.purchasesList.appendChild(card);
-        });
-      }
-
-      // Wire Compras & Entregas listeners
-      el.purchasesBtn.addEventListener('click', () => {
-        if (isMobileViewport()) closeSidebar();
-        el.purchaseFormPanel.classList.remove('open');
-        el.purchaseJsonPanel.classList.remove('open');
-        renderPurchases();
-        openModal('purchasesModal');
-      });
-
-      document.querySelectorAll('[data-purchase-filter]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          purchaseFilter = btn.getAttribute('data-purchase-filter') || 'active';
-          document.querySelectorAll('[data-purchase-filter]').forEach((b) => {
-            b.classList.toggle('active', b === btn);
-          });
-          renderPurchases();
-        });
-      });
-
-      el.togglePurchaseFormBtn.addEventListener('click', () => {
-        el.purchaseJsonPanel.classList.remove('open');
-        el.editingPurchaseId.value = '';
-        el.purchaseForm.reset();
-        el.purchaseFormPanel.classList.toggle('open');
-      });
-
-      el.cancelPurchaseFormBtn.addEventListener('click', () => {
-        el.purchaseFormPanel.classList.remove('open');
-      });
-
-      el.purchaseForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        await upsertPurchaseRecord({
-          id: el.editingPurchaseId.value.trim() || undefined,
-          store: el.purchaseStoreInput.value.trim(),
-          item: el.purchaseItemInput.value.trim(),
-          status: el.purchaseStatusSelect.value,
-          trackingCode: el.purchaseTrackingInput.value.trim(),
-          eta: el.purchaseEtaInput.value.trim(),
-          lastEvent: el.purchaseLastEventInput.value.trim(),
-          orderUrl: el.purchaseUrlInput.value.trim()
-        });
-        el.purchaseFormPanel.classList.remove('open');
-        el.purchaseForm.reset();
-        showToast('Pedido salvo!');
-      });
-
-      el.togglePurchaseJsonBtn.addEventListener('click', () => {
-        el.purchaseFormPanel.classList.remove('open');
-        el.purchaseJsonPanel.classList.toggle('open');
-      });
-
-      el.cancelPurchaseJsonBtn.addEventListener('click', () => {
-        el.purchaseJsonPanel.classList.remove('open');
-      });
-
-      el.importPurchaseJsonBtn.addEventListener('click', async () => {
-        const raw = el.purchaseJsonInput.value.trim();
-        if (!raw) return;
-        try {
-          const parsed = JSON.parse(raw);
-          const list = Array.isArray(parsed) ? parsed : [parsed];
-          for (const entry of list) {
-            if (entry && typeof entry === 'object') {
-              await upsertPurchaseRecord(entry);
-            }
-          }
-          el.purchaseJsonInput.value = '';
-          el.purchaseJsonPanel.classList.remove('open');
-          showToast(`${list.length} pedido(s) importado(s)/atualizado(s)!`);
-        } catch {
-          showToast('JSON inválido. Verifique o formato e tente novamente.');
-        }
-      });
-
-      // Expose purchases helpers on window.DihApps
-      if (window.DihApps) {
-        window.DihApps.listPurchases = () => [...purchases];
-        window.DihApps.upsertPurchase = upsertPurchaseRecord;
-      }
 
       // === Escritório de Agentes ===
       const OFFICE_SECTOR_ORDER = ['Direção', 'Operações', 'Finanças', 'Tech', 'Conteúdo'];
@@ -25739,6 +24832,535 @@ window.addEventListener('DOMContentLoaded', function() {
         }
       }
 
+      function buildComprasRecomprasSpaceHtml() {
+        return `<style>
+.cr-wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.cr-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.cr-title{margin:0;font-size:18px;font-weight:750;letter-spacing:-0.02em}
+.cr-sub{margin:2px 0 0;font-size:12px;opacity:.72}
+.cr-actions{display:flex;gap:6px;flex-wrap:wrap}
+.cr-btn{padding:7px 11px;border-radius:10px;border:1px solid var(--border,rgba(255,255,255,.12));background:var(--surface,#181a24);color:var(--text,#f4f4f8);font-size:12px;font-weight:600;cursor:pointer}
+.cr-btn-pri{background:var(--accent,#7c5cff);border-color:transparent;color:#fff}
+.cr-btn-dan{color:#f87171;border-color:rgba(248,113,113,.35)}
+.cr-btn:hover{filter:brightness(1.08)}
+.cr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}
+.cr-stat{background:var(--surface,#181a24);border:1px solid var(--border,rgba(255,255,255,.1));border-radius:14px;padding:10px 12px}
+.cr-stat-l{font-size:11px;opacity:.7}
+.cr-stat-v{font-size:18px;font-weight:750;margin-top:2px}
+.cr-fin{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.cr-alert{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);border-radius:14px;padding:10px 12px;display:none}
+.cr-alert.show{display:block}
+.cr-alert-t{font-size:12px;font-weight:700;color:#fbbf24;margin-bottom:4px}
+.cr-alert-list{font-size:12px;opacity:.92;display:flex;flex-wrap:wrap;gap:6px}
+.cr-pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:650;padding:3px 8px;border-radius:999px;border:1px solid var(--border,rgba(255,255,255,.12));background:rgba(255,255,255,.04)}
+.cr-pill.warn{color:#fbbf24;border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.14)}
+.cr-pill.crit{color:#f87171;border-color:rgba(248,113,113,.45);background:rgba(248,113,113,.14)}
+.cr-pill.ok{color:#34d399;border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.12)}
+.cr-pill.info{color:#60a5fa;border-color:rgba(96,165,250,.4);background:rgba(96,165,250,.12)}
+.cr-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.cr-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.cr-tab{padding:6px 11px;border-radius:999px;border:1px solid var(--border,rgba(255,255,255,.12));background:var(--surface,#181a24);font-size:12px;font-weight:600;cursor:pointer;opacity:.8}
+.cr-tab.active{background:var(--accent,#7c5cff);border-color:transparent;color:#fff;opacity:1}
+.cr-search-row{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:220px}
+.cr-in,.cr-sel,.cr-ta{width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--border,rgba(255,255,255,.14));background:var(--bg,#0f1016);color:var(--text,#f4f4f8);font-size:12.5px}
+.cr-form{background:var(--surface,#181a24);border:1px solid var(--border,rgba(255,255,255,.14));border-radius:16px;padding:12px;display:none;flex-direction:column;gap:8px}
+.cr-form.open{display:flex}
+.cr-fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px}
+.cr-lbl{display:block;font-size:11px;opacity:.72;margin-bottom:3px}
+.cr-list{display:flex;flex-direction:column;gap:9px}
+.cr-card{background:var(--surface,#181a24);border:1px solid var(--border,rgba(255,255,255,.1));border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.cr-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap}
+.cr-name{font-size:14.5px;font-weight:700}
+.cr-brand{font-size:11px;opacity:.7;text-transform:uppercase;letter-spacing:.03em}
+.cr-meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px}
+.cr-tl{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:2px}
+.cr-step{font-size:9.5px;text-align:center;opacity:.45}
+.cr-step b{display:block;height:5px;border-radius:99px;background:rgba(255,255,255,.14);margin-bottom:3px}
+.cr-step.done{opacity:1}
+.cr-step.done b{background:var(--accent,#7c5cff)}
+.cr-step.ent b{background:#34d399}
+.cr-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.cr-empty{text-align:center;padding:24px;opacity:.65;font-size:13px;background:var(--surface,#181a24);border:1px dashed var(--border,rgba(255,255,255,.14));border-radius:14px}
+</style>
+<div class="cr-wrap">
+  <div class="cr-head">
+    <div>
+      <h1 class="cr-title">🛒 Compras &amp; Recompras</h1>
+      <p class="cr-sub">Controle de compras, entregas, orçamento e recompra por tempo de uso</p>
+    </div>
+    <div class="cr-actions">
+      <button type="button" class="cr-btn" id="crImportBtn">📥 Importar JSON</button>
+      <button type="button" class="cr-btn" id="crExportBtn">📤 Exportar JSON</button>
+      <button type="button" class="cr-btn cr-btn-pri" id="crNewBtn">+ Novo item</button>
+    </div>
+  </div>
+  <input type="file" id="crImportFile" accept="application/json,.json" style="display:none" />
+  <div class="cr-grid" id="crStats"></div>
+  <div class="cr-fin" id="crFin"></div>
+  <div class="cr-alert" id="crAlert">
+    <div class="cr-alert-t">⏰ Recompra próxima ou vencida</div>
+    <div class="cr-alert-list" id="crAlertList"></div>
+  </div>
+  <form class="cr-form" id="crForm">
+    <input type="hidden" id="crId" />
+    <div class="cr-fgrid">
+      <div><label class="cr-lbl">Nome do produto *</label><input class="cr-in" id="crName" required placeholder="Ex: Kaiak Aero 100ml" /></div>
+      <div><label class="cr-lbl">Marca / Loja</label><input class="cr-in" id="crBrand" placeholder="Ex: Natura, Amazon, Kabum" /></div>
+      <div><label class="cr-lbl">Categoria</label><select class="cr-sel" id="crCategory"><option>Perfumes/Higiene</option><option>Casa</option><option>Tech</option><option>Roupas</option><option>Mercado</option><option>Outros</option></select></div>
+      <div><label class="cr-lbl">Status</label><select class="cr-sel" id="crStatus"><option>Quero comprar</option><option>Acabou / Recomprar</option><option>Aguardando envio</option><option>Em trânsito</option><option>Entregue / Comprado</option><option>Não vou comprar</option></select></div>
+      <div><label class="cr-lbl">Prioridade</label><select class="cr-sel" id="crPriority"><option>Alta</option><option>Média</option><option>Baixa</option></select></div>
+      <div><label class="cr-lbl">Preço estimado (R$)</label><input class="cr-in" id="crEstPrice" type="number" step="0.01" min="0" placeholder="0.00" /></div>
+      <div><label class="cr-lbl">Preço real pago (R$)</label><input class="cr-in" id="crActPrice" type="number" step="0.01" min="0" placeholder="Opcional" /></div>
+      <div><label class="cr-lbl">Link do produto / pedido</label><input class="cr-in" id="crUrl" placeholder="https://..." /></div>
+      <div><label class="cr-lbl">Data da última compra</label><input class="cr-in" id="crLastDate" type="date" /></div>
+      <div><label class="cr-lbl">Duração média (dias)</label><input class="cr-in" id="crAvgDays" type="number" min="1" placeholder="Ex: 90, 120, 180" /></div>
+      <div><label class="cr-lbl">Código de rastreio</label><input class="cr-in" id="crTrack" placeholder="Ex: AA123456789BR" /></div>
+      <div><label class="cr-lbl">Previsão entrega (ETA)</label><input class="cr-in" id="crEta" placeholder="Ex: 28/12/2026" /></div>
+    </div>
+    <div><label class="cr-lbl">Observações</label><textarea class="cr-ta" id="crNotes" rows="2" placeholder="Última movimentação, variante, loja alternativa..."></textarea></div>
+    <div style="display:flex;justify-content:flex-end;gap:6px">
+      <button type="button" class="cr-btn" id="crCancelBtn">Cancelar</button>
+      <button type="submit" class="cr-btn cr-btn-pri">Salvar item</button>
+    </div>
+  </form>
+  <div class="cr-bar">
+    <div class="cr-tabs" id="crTabs">
+      <button type="button" class="cr-tab active" data-tab="ativos">Ativos</button>
+      <button type="button" class="cr-tab" data-tab="entregas">Entregas</button>
+      <button type="button" class="cr-tab" data-tab="descartados">Descartados</button>
+      <button type="button" class="cr-tab" data-tab="todos">Todos</button>
+    </div>
+    <div class="cr-search-row">
+      <input class="cr-in" id="crSearch" placeholder="Buscar por nome, loja ou marca..." style="flex:1;min-width:160px" />
+      <select class="cr-sel" id="crCatFilter" style="width:auto;min-width:140px">
+        <option value="">Todas categorias</option>
+        <option>Perfumes/Higiene</option><option>Casa</option><option>Tech</option><option>Roupas</option><option>Mercado</option><option>Outros</option>
+      </select>
+    </div>
+  </div>
+  <div class="cr-list" id="crList"></div>
+</div>
+<script>
+(function(){
+  const LS_KEY = 'dih_space_compras_recompras_v1';
+  const STATUSES = ['Quero comprar','Acabou / Recomprar','Aguardando envio','Em trânsito','Entregue / Comprado','Não vou comprar'];
+  const TL_STEPS = ['Pendente','Postado','Em trânsito','Saiu p/ entrega','Entregue'];
+  let state = { items: [], updatedAt: '' };
+  let activeTab = 'ativos';
+
+  const brl = (n) => (Number(n)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  const esc = (s) => String(s||'').replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const safeUrl = (u) => { const s=String(u||'').trim(); return /^https?:\\/\\//i.test(s)?s:''; };
+
+  function loadInitial() {
+    const fromHost = window.__SPACE_DATA__ && Array.isArray(window.__SPACE_DATA__.items) ? window.__SPACE_DATA__ : null;
+    if (fromHost) { state = { items: fromHost.items.slice(), updatedAt: fromHost.updatedAt || '' }; return; }
+    try {
+      const raw = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+      if (raw && Array.isArray(raw.items)) state = raw;
+    } catch {}
+  }
+
+  function persist() {
+    state.updatedAt = new Date().toISOString();
+    try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch {}
+    if (typeof window.dihSpaceSave === 'function') window.dihSpaceSave(state);
+  }
+
+  function getRepurchaseInfo(it) {
+    if (!it.lastPurchaseDate || !it.avgDurationDays || Number(it.avgDurationDays) <= 0) return null;
+    const start = new Date(it.lastPurchaseDate + 'T12:00:00');
+    if (isNaN(start.getTime())) return null;
+    const end = new Date(start.getTime() + Number(it.avgDurationDays) * 86400000);
+    const today = new Date(); today.setHours(12,0,0,0);
+    const daysLeft = Math.ceil((end.getTime() - today.getTime()) / 86400000);
+    return { endDate: end.toLocaleDateString('pt-BR'), daysLeft };
+  }
+
+  function getTimelineIdx(it) {
+    const st = String(it.status||'');
+    const nt = String(it.notes||'').toLowerCase();
+    if (st === 'Entregue / Comprado') return 4;
+    if (nt.includes('saiu para entrega') || nt.includes('saiu p/ entrega')) return 3;
+    if (st === 'Em trânsito') return 2;
+    if (st === 'Aguardando envio' && it.trackingCode) return 1;
+    if (st === 'Aguardando envio') return 0;
+    return -1;
+  }
+
+  function render() {
+    const items = state.items || [];
+    const cQuero = items.filter((i)=>i.status==='Quero comprar').length;
+    const cAcabou = items.filter((i)=>i.status==='Acabou / Recomprar').length;
+    const cEntrega = items.filter((i)=>i.status==='Aguardando envio'||i.status==='Em trânsito').length;
+    const cComp = items.filter((i)=>i.status==='Entregue / Comprado').length;
+    const cNao = items.filter((i)=>i.status==='Não vou comprar').length;
+
+    document.getElementById('crStats').innerHTML = [
+      ['Quero comprar', cQuero],
+      ['Acabou / Recomprar', cAcabou],
+      ['Em entrega', cEntrega],
+      ['Comprado', cComp],
+      ['Não vou comprar', cNao]
+    ].map(([l,v])=>'<div class="cr-stat"><div class="cr-stat-l">'+l+'</div><div class="cr-stat-v">'+v+'</div></div>').join('');
+
+    const estFalta = items.filter((i)=>i.status==='Quero comprar'||i.status==='Acabou / Recomprar').reduce((s,i)=>s+(Number(i.estimatedPrice)||0),0);
+    const totGasto = items.filter((i)=>i.status==='Entregue / Comprado'||i.status==='Aguardando envio'||i.status==='Em trânsito').reduce((s,i)=>s+(i.actualPrice!==null&&i.actualPrice!==undefined&&i.actualPrice!==''?Number(i.actualPrice):(Number(i.estimatedPrice)||0)),0);
+    const totEcon = items.filter((i)=>i.status==='Não vou comprar').reduce((s,i)=>s+(Number(i.estimatedPrice)||0),0);
+
+    document.getElementById('crFin').innerHTML = [
+      ['Estimado p/ comprar', brl(estFalta)],
+      ['Total já gasto', brl(totGasto)],
+      ['Total economizado', brl(totEcon)]
+    ].map(([l,v])=>'<div class="cr-stat"><div class="cr-stat-l">'+l+'</div><div class="cr-stat-v" style="font-size:15px">'+v+'</div></div>').join('');
+
+    const soon = [];
+    items.forEach((it) => {
+      if (it.status === 'Não vou comprar') return;
+      const r = getRepurchaseInfo(it);
+      if (r && r.daysLeft <= 15) soon.push({ name: it.name, daysLeft: r.daysLeft, endDate: r.endDate });
+    });
+    const alertBox = document.getElementById('crAlert');
+    const alertList = document.getElementById('crAlertList');
+    if (soon.length > 0) {
+      alertBox.classList.add('show');
+      alertList.innerHTML = soon.map((s)=> s.daysLeft <= 0
+        ? '<span class="cr-pill crit">🔴 '+esc(s.name)+' • Hora de recomprar</span>'
+        : '<span class="cr-pill warn">🟡 '+esc(s.name)+' • '+s.daysLeft+'d (até '+s.endDate+')</span>'
+      ).join('');
+    } else {
+      alertBox.classList.remove('show');
+    }
+
+    const q = String(document.getElementById('crSearch').value||'').trim().toLowerCase();
+    const cat = String(document.getElementById('crCatFilter').value||'');
+
+    const filtered = items.filter((it) => {
+      const r = getRepurchaseInfo(it);
+      const isSoon = r && r.daysLeft <= 15;
+      if (activeTab === 'ativos') {
+        if (it.status === 'Não vou comprar') return false;
+        if (it.status === 'Entregue / Comprado' && !isSoon) return false;
+      } else if (activeTab === 'entregas') {
+        if (it.status !== 'Aguardando envio' && it.status !== 'Em trânsito') return false;
+      } else if (activeTab === 'descartados') {
+        if (it.status !== 'Não vou comprar') return false;
+      }
+      if (cat && it.category !== cat) return false;
+      if (q) {
+        const hay = ((it.name||'')+' '+(it.brand||'')+' '+(it.notes||'')).toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const listEl = document.getElementById('crList');
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="cr-empty">Nenhum item encontrado nesta visualização.</div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map((it) => {
+      const r = getRepurchaseInfo(it);
+      const u = safeUrl(it.url);
+      const tlIdx = getTimelineIdx(it);
+      const repBadge = r
+        ? (r.daysLeft <= 0
+            ? '<span class="cr-pill crit">Hora de recomprar</span>'
+            : (r.daysLeft <= 15
+                ? '<span class="cr-pill warn">Perto de acabar • '+r.daysLeft+' dias</span>'
+                : '<span class="cr-pill ok">Dura ~'+r.daysLeft+'d ('+r.endDate+')</span>'))
+        : '';
+      const priCls = it.priority==='Alta'?'crit':(it.priority==='Média'?'warn':'');
+      const priceText = (it.actualPrice!==null && it.actualPrice!==undefined && it.actualPrice!=='')
+        ? ('Pago: '+brl(it.actualPrice))
+        : (Number(it.estimatedPrice)>0 ? ('Est.: '+brl(it.estimatedPrice)) : '');
+      const tlHtml = (activeTab === 'entregas' || it.status === 'Aguardando envio' || it.status === 'Em trânsito') && tlIdx >= 0
+        ? '<div class="cr-tl">'+TL_STEPS.map((st,i)=>'<div class="cr-step '+(i<=tlIdx?'done ':'')+(tlIdx===4?'ent':'')+'"><b></b>'+st+'</div>').join('')+'</div>'
+        : '';
+      const opts = STATUSES.map((st)=>'<option '+(st===it.status?'selected':'')+'>'+esc(st)+'</option>').join('');
+      const upd = it.updatedAt ? new Date(it.updatedAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}) : '';
+      return '<div class="cr-card" data-id="'+esc(it.id)+'">'
+        +'<div class="cr-card-top"><div><div class="cr-brand">'+esc(it.brand||'Sem loja')+' • '+esc(it.category||'Outros')+'</div><div class="cr-name">'+esc(it.name)+'</div></div>'
+        +'<select class="cr-sel cr-qstatus" style="width:auto;padding:5px 8px;font-size:11.5px">'+opts+'</select></div>'
+        +'<div class="cr-meta">'
+        +(it.priority?'<span class="cr-pill '+priCls+'">'+esc(it.priority)+'</span>':'')
+        +(priceText?'<span class="cr-pill info">'+priceText+'</span>':'')
+        +repBadge
+        +(it.trackingCode?'<span class="cr-pill">📦 '+esc(it.trackingCode)+'</span>':'')
+        +(it.eta?'<span class="cr-pill">ETA: '+esc(it.eta)+'</span>':'')
+        +'</div>'
+        +tlHtml
+        +(it.notes?'<div style="font-size:12px;opacity:.82">'+esc(it.notes)+'</div>':'')
+        +'<div class="cr-foot"><span style="font-size:11px;opacity:.55">'+(upd?'Atualizado: '+upd:'')+'</span>'
+        +'<div style="display:flex;gap:6px;flex-wrap:wrap">'
+        +(u?'<a class="cr-btn" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="'+esc(u)+'">🔗 Abrir link</a>':'')
+        +'<button type="button" class="cr-btn cr-edit">Editar</button>'
+        +'<button type="button" class="cr-btn cr-btn-dan cr-del">Excluir</button>'
+        +'</div></div></div>';
+    }).join('');
+
+    listEl.querySelectorAll('.cr-card').forEach((card) => {
+      const id = card.getAttribute('data-id');
+      const item = state.items.find((x)=>x.id===id);
+      if (!item) return;
+      card.querySelector('.cr-qstatus').addEventListener('change', (e) => {
+        item.status = e.target.value;
+        item.updatedAt = new Date().toISOString();
+        persist(); render();
+      });
+      card.querySelector('.cr-edit').addEventListener('click', () => openForm(item));
+      card.querySelector('.cr-del').addEventListener('click', () => {
+        if (!confirm('Excluir "'+item.name+'"?')) return;
+        state.items = state.items.filter((x)=>x.id!==id);
+        persist(); render();
+      });
+    });
+  }
+
+  function openForm(item) {
+    const f = document.getElementById('crForm');
+    f.classList.add('open');
+    document.getElementById('crId').value = item ? item.id : '';
+    document.getElementById('crName').value = item ? item.name||'' : '';
+    document.getElementById('crBrand').value = item ? item.brand||'' : '';
+    document.getElementById('crCategory').value = item ? item.category||'Outros' : 'Outros';
+    document.getElementById('crStatus').value = item ? item.status||'Quero comprar' : 'Quero comprar';
+    document.getElementById('crPriority').value = item ? item.priority||'Média' : 'Média';
+    document.getElementById('crEstPrice').value = item && item.estimatedPrice!=null ? item.estimatedPrice : 0;
+    document.getElementById('crActPrice').value = item && item.actualPrice!=null ? item.actualPrice : '';
+    document.getElementById('crUrl').value = item ? item.url||'' : '';
+    document.getElementById('crLastDate').value = item ? item.lastPurchaseDate||'' : '';
+    document.getElementById('crAvgDays').value = item && item.avgDurationDays ? item.avgDurationDays : '';
+    document.getElementById('crTrack').value = item ? item.trackingCode||'' : '';
+    document.getElementById('crEta').value = item ? item.eta||'' : '';
+    document.getElementById('crNotes').value = item ? item.notes||'' : '';
+    document.getElementById('crName').focus();
+  }
+
+  document.getElementById('crNewBtn').addEventListener('click', () => openForm(null));
+  document.getElementById('crCancelBtn').addEventListener('click', () => document.getElementById('crForm').classList.remove('open'));
+  document.getElementById('crForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = document.getElementById('crId').value || ('cr_' + Date.now() + '_' + Math.random().toString(36).slice(2,6));
+    const actRaw = document.getElementById('crActPrice').value.trim();
+    const avgRaw = document.getElementById('crAvgDays').value.trim();
+    const obj = {
+      id,
+      name: document.getElementById('crName').value.trim(),
+      brand: document.getElementById('crBrand').value.trim(),
+      category: document.getElementById('crCategory').value,
+      status: document.getElementById('crStatus').value,
+      priority: document.getElementById('crPriority').value,
+      estimatedPrice: Number(document.getElementById('crEstPrice').value) || 0,
+      actualPrice: actRaw === '' ? null : (Number(actRaw) || 0),
+      url: document.getElementById('crUrl').value.trim(),
+      lastPurchaseDate: document.getElementById('crLastDate').value,
+      avgDurationDays: avgRaw === '' ? null : (Number(avgRaw) || null),
+      trackingCode: document.getElementById('crTrack').value.trim(),
+      eta: document.getElementById('crEta').value.trim(),
+      notes: document.getElementById('crNotes').value.trim(),
+      updatedAt: new Date().toISOString()
+    };
+    const idx = state.items.findIndex((x)=>x.id===id);
+    if (idx >= 0) state.items[idx] = obj; else state.items.unshift(obj);
+    document.getElementById('crForm').classList.remove('open');
+    persist(); render();
+  });
+
+  document.getElementById('crTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tab]');
+    if (!b) return;
+    activeTab = b.getAttribute('data-tab');
+    document.querySelectorAll('#crTabs .cr-tab').forEach((x)=>x.classList.toggle('active', x===b));
+    render();
+  });
+  document.getElementById('crSearch').addEventListener('input', render);
+  document.getElementById('crCatFilter').addEventListener('change', render);
+
+  document.getElementById('crExportBtn').addEventListener('click', async () => {
+    const json = JSON.stringify(state, null, 2);
+    try { await navigator.clipboard.writeText(json); } catch {}
+    const blob = new Blob([json], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'compras-recompras-backup.json';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+  });
+
+  document.getElementById('crImportBtn').addEventListener('click', () => document.getElementById('crImportFile').click());
+  document.getElementById('crImportFile').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.items) ? parsed.items : []);
+      if (!arr.length) { alert('JSON sem itens válidos.'); return; }
+      const map = new Map(state.items.map((x)=>[x.id, x]));
+      arr.forEach((it, i) => {
+        if (!it || !it.name) return;
+        const id = it.id || ('imp_' + Date.now() + '_' + i);
+        map.set(id, { ...it, id });
+      });
+      state.items = Array.from(map.values());
+      persist(); render();
+    } catch { alert('Arquivo JSON inválido.'); }
+    e.target.value = '';
+  });
+
+  window.addEventListener('dih:dados-carregados', (ev) => {
+    if (ev.detail && Array.isArray(ev.detail.items)) {
+      state = { items: ev.detail.items.slice(), updatedAt: ev.detail.updatedAt || '' };
+      render();
+    }
+  });
+
+  loadInitial();
+  render();
+})();
+<\/script>`;
+      }
+
+      function inferPurchaseCategory(name, brand) {
+        const hay = `${name || ''} ${brand || ''}`.toLowerCase();
+        if (/(natura|perfume|kaiak|essencial|colonia|colônia|shampoo|sabonete|desodorante|higiene|creme|hidratante|boticario|boticário)/.test(hay)) return 'Perfumes/Higiene';
+        if (/(cabo|usb|hdmi|ssd|memoria|memória|ram|gpu|placa|mouse|teclado|monitor|fone|headset|carregador|adapter|adaptador|eletronico|eletrônico|pc|notebook|celular|galaxy)/.test(hay)) return 'Tech';
+        if (/(organizador|canaleta|suporte|prateleira|lixeira|lampada|lâmpada|cozinha|casa|ferramenta|fita|gancho)/.test(hay)) return 'Casa';
+        if (/(camisa|camiseta|calca|calça|tenis|tênis|sapato|meia|cueca|jaqueta|roupa)/.test(hay)) return 'Roupas';
+        if (/(arroz|feijao|feijão|cafe|café|leite|mercado|whey|creatina|suplemento|snack)/.test(hay)) return 'Mercado';
+        return 'Outros';
+      }
+
+      function mapLegacyPurchaseToSpaceItem(id, raw) {
+        const item = String(raw.item || raw.produto || raw.title || raw.name || '').trim();
+        const store = String(raw.store || raw.loja || raw.merchant || raw.brand || '').trim();
+        const isJunk = (s) => !s || /^[\s{}[\]"':,.;-]+$/.test(s) || s === '{"';
+        if (isJunk(item) && isJunk(store)) return null;
+
+        const cleanName = isJunk(item) ? store : item;
+        const cleanBrand = isJunk(store) ? '' : store;
+        const rawStatus = String(raw.status || '').trim().toLowerCase();
+        const rawNote = String(raw.lastEvent || raw.notes || raw.ultimaMovimentacao || '').trim();
+        const noteLc = rawNote.toLowerCase();
+
+        let status = 'Quero comprar';
+        if (noteLc.includes('acabou') || noteLc.includes('recomprar')) status = 'Acabou / Recomprar';
+        else if (rawStatus === 'entregue' || rawStatus === 'delivered') status = 'Entregue / Comprado';
+        else if (rawStatus === 'em_transito' || rawStatus === 'saiu_para_entrega' || rawStatus === 'intransit') status = 'Em trânsito';
+        else if (rawStatus === 'postado' || rawStatus === 'enviado' || rawStatus === 'pendente' || rawStatus === 'aguardando') status = 'Aguardando envio';
+
+        const priority = status === 'Acabou / Recomprar' ? 'Alta'
+          : (status === 'Aguardando envio' || status === 'Em trânsito' ? 'Média' : 'Baixa');
+
+        const ts = Number(raw.updatedAt || raw.createdAt || Date.now());
+        return {
+          id: String(id || `mig_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
+          name: cleanName,
+          brand: cleanBrand,
+          category: inferPurchaseCategory(cleanName, cleanBrand),
+          status,
+          priority,
+          estimatedPrice: 0,
+          actualPrice: null,
+          url: String(raw.orderUrl || raw.trackingUrl || raw.url || '').trim(),
+          trackingCode: String(raw.trackingCode || raw.tracking || '').trim(),
+          eta: String(raw.eta || raw.previsao || '').trim(),
+          notes: rawNote,
+          lastPurchaseDate: '',
+          avgDurationDays: null,
+          updatedAt: new Date(isNaN(ts) ? Date.now() : ts).toISOString()
+        };
+      }
+
+      async function migratePurchasesToSpaceOnce() {
+        const MIG_FLAG = 'dih_purchases_migrated_to_space_v1';
+        try {
+          if (localStorage.getItem(MIG_FLAG) === '1') return;
+        } catch {}
+
+        const rawDocs = [];
+        try {
+          const cached = JSON.parse(localStorage.getItem('dih_agents_purchases_v1') || '[]');
+          if (Array.isArray(cached)) cached.forEach((p, idx) => rawDocs.push({ id: p?.id || `local_${idx}`, data: p || {} }));
+        } catch {}
+
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            const subSnap = await withTimeout(
+              db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('purchases').get(),
+              FIRESTORE_WRITE_TIMEOUT_MS,
+              'leitura purchases (migração)'
+            );
+            subSnap.forEach((doc) => rawDocs.push({ id: doc.id, data: doc.data() || {} }));
+          } catch (err) {
+            console.warn('[Migração Compras] Falha ao ler subcoleção purchases:', err?.message || err);
+          }
+          try {
+            const rootSnap = await withTimeout(
+              db.collection(FIRESTORE_COLLECTION).get(),
+              FIRESTORE_WRITE_TIMEOUT_MS,
+              'leitura dih_sync raiz (migração)'
+            );
+            rootSnap.forEach((doc) => {
+              const d = doc.data() || {};
+              if (doc.id === syncId) return;
+              if (d.item || d.store || d.trackingCode || d.produto || d.loja) {
+                rawDocs.push({ id: doc.id, data: d });
+              }
+            });
+          } catch (err) {
+            console.warn('[Migração Compras] Falha ao ler dih_sync raiz:', err?.message || err);
+          }
+        }
+
+        const dedup = new Map();
+        rawDocs.forEach(({ id, data }) => {
+          const mapped = mapLegacyPurchaseToSpaceItem(id, data);
+          if (!mapped) return;
+          const key = `${mapped.name.toLowerCase()}|${mapped.brand.toLowerCase()}`;
+          if (!dedup.has(key)) dedup.set(key, mapped);
+        });
+        const migratedItems = Array.from(dedup.values());
+
+        const existingSpace = getSpaceByAgentId('dih');
+        const existingItems = Array.isArray(existingSpace?.dados?.items) ? existingSpace.dados.items : [];
+        const mergedMap = new Map();
+        existingItems.forEach((it) => { if (it && it.name) mergedMap.set(`${String(it.name).toLowerCase()}|${String(it.brand || '').toLowerCase()}`, it); });
+        migratedItems.forEach((it) => {
+          const k = `${it.name.toLowerCase()}|${it.brand.toLowerCase()}`;
+          if (!mergedMap.has(k)) mergedMap.set(k, it);
+        });
+
+        const spaceRecord = {
+          id: 'dih',
+          agentId: 'dih',
+          agentName: (getAgent('dih')?.name || 'Dih'),
+          titulo: 'Compras & Recompras',
+          descricao: 'Dashboard de compras, entregas, orçamento e recompra por tempo de uso (migrado do módulo antigo).',
+          html_ui: buildComprasRecomprasSpaceHtml(),
+          dados: { items: Array.from(mergedMap.values()), updatedAt: new Date().toISOString() },
+          motor: 'Nativo (Migração)',
+          atualizadoEm: Date.now()
+        };
+
+        await saveSpaceRecord(spaceRecord);
+
+        try { localStorage.setItem(MIG_FLAG, '1'); } catch {}
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await withTimeout(
+              db.collection(FIRESTORE_COLLECTION).doc(syncId).set({ purchasesMigratedToSpace: true, purchasesMigratedAt: Date.now() }, { merge: true }),
+              FIRESTORE_WRITE_TIMEOUT_MS,
+              'flag purchasesMigratedToSpace'
+            );
+          } catch {}
+        }
+        if (migratedItems.length > 0) {
+          showToast(`📦 ${migratedItems.length} item(ns) migrado(s) para o Espaço "Compras & Recompras" do Dih!`);
+        }
+      }
+
       // Initialize app
       loadState();
       loadSpacesLocal();
@@ -25747,10 +25369,8 @@ window.addEventListener('DOMContentLoaded', function() {
       updateApiIndicators();
       syncSettingsControls();
       updateDriveUI();
-      renderPurchases();
       updateOfficeCount();
       updateIdeasCount();
-      startRootPurchasesListener();
       startWebResearchListener();
       startSpacesListener();
       startOfficeLayoutListener();
@@ -25760,6 +25380,7 @@ window.addEventListener('DOMContentLoaded', function() {
         showLoginScreen();
       }
       handleIncomingShareTarget();
+      migratePurchasesToSpaceOnce();
       try {
         if (isLoggedIn && sessionStorage.getItem('dih_reopen_settings_tab') === 'atualizacoes') {
           sessionStorage.removeItem('dih_reopen_settings_tab');
