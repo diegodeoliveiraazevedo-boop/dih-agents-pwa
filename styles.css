@@ -8055,17 +8055,91 @@
       color: #60a5fa;
     }
 
-    /* === Mobile-first fixes — Galaxy S22 (~360px) === */
+    /* === Simplificação visual mobile (estilo ChatGPT / Gemini / WhatsApp) === */
+    .header-more-btn,
+    .composer-plus-btn,
+    .msg-more-wrap {
+      display: none;
+    }
+
+    .compact-popover {
+      position: fixed;
+      z-index: 1500;
+      min-width: 196px;
+      padding: 6px;
+      border-radius: 14px;
+      background: #141722;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .compact-popover.open {
+      display: flex;
+    }
+    .header-more-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+    }
+    .composer-more-menu {
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 0;
+    }
+    .msg-more-wrap {
+      position: relative;
+    }
+    .msg-more-menu {
+      position: absolute;
+      bottom: calc(100% + 6px);
+      right: 0;
+      min-width: 168px;
+    }
+    .msg-footer-assistant .msg-more-menu {
+      left: 0;
+      right: auto;
+    }
+    .compact-popover-item {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: none;
+      background: transparent;
+      color: #f4f4f8;
+      font-size: 13px;
+      font-weight: 550;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+    .compact-popover-item:hover,
+    .compact-popover-item:active {
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .compact-popover-item.active {
+      background: rgba(124, 92, 255, 0.2);
+      color: #ddd6fe;
+    }
+    .compact-popover-item.danger {
+      color: #fca5a5;
+    }
+
     @media (max-width: 520px) {
+      /* 1. Header minimalista */
       .topbar {
-        gap: 6px;
-        padding-left: max(8px, var(--safe-left));
-        padding-right: max(8px, var(--safe-right));
+        gap: 8px;
+        padding-left: max(10px, var(--safe-left));
+        padding-right: max(10px, var(--safe-right));
       }
       .topbar .brand-group {
         flex: 1 1 auto;
         min-width: 0;
-        gap: 7px;
+        gap: 8px;
         overflow: hidden;
       }
       .topbar .agent-info {
@@ -8073,129 +8147,120 @@
         flex: 1 1 auto;
         overflow: hidden;
       }
+      .topbar .agent-badge {
+        display: none !important;
+      }
       .topbar .agent-name {
-        font-size: 13.5px;
+        font-size: 15px;
+        font-weight: 700;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
       .topbar .agent-role {
-        font-size: 11px;
+        font-size: 11.5px;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
       .topbar .agent-avatar {
-        width: 32px;
-        height: 32px;
+        width: 34px;
+        height: 34px;
         flex-shrink: 0;
       }
       .topbar-actions {
-        flex: 0 1 auto;
-        min-width: 0;
-        max-width: 52%;
-        gap: 4px;
-        overflow-x: auto;
-        overflow-y: hidden;
-        scrollbar-width: none;
-        -webkit-overflow-scrolling: touch;
-        padding: 3px 2px;
+        flex: 0 0 auto;
+        gap: 6px;
+        overflow: visible;
       }
-      .topbar-actions::-webkit-scrollbar {
-        display: none;
+      .topbar-actions .header-desktop-only {
+        display: none !important;
       }
-      .topbar-actions .topbar-btn-label {
-        display: none;
-      }
-      .topbar-actions .topbar-pill-btn {
-        width: 32px !important;
-        min-width: 32px !important;
-        height: 32px !important;
-        padding: 0 !important;
+      .topbar-actions .header-more-btn {
         display: inline-flex !important;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        font-size: 14px !important;
-        border-radius: 10px;
-      }
-      .topbar-actions .icon-btn {
-        width: 32px;
-        min-width: 32px;
-        height: 32px;
-        flex-shrink: 0;
-        font-size: 14px;
-        border-radius: 10px;
+        width: 36px;
+        height: 36px;
+        font-size: 19px;
+        font-weight: 700;
       }
       .topbar-actions .needs-you-header-btn {
+        width: 36px;
+        height: 36px;
         overflow: visible;
       }
       .topbar-actions .needs-you-badge {
         top: -2px;
         right: -2px;
-        min-width: 15px;
-        height: 15px;
-        font-size: 9px;
-        padding: 0 3px;
+        min-width: 16px;
+        height: 16px;
+        font-size: 9.5px;
+        padding: 0 4px;
       }
 
-      /* Barra de ações das mensagens em linha única com rolagem horizontal limpa */
+      /* 2. Ações de mensagem limpas (até 3 ícones + ⋮) */
       .msg-footer {
         flex-wrap: nowrap !important;
-        overflow-x: auto;
-        overflow-y: hidden;
-        scrollbar-width: none;
-        -webkit-overflow-scrolling: touch;
         gap: 4px;
-        max-width: 100%;
-        padding-bottom: 2px;
+        align-items: center;
+        overflow: visible;
       }
-      .msg-footer::-webkit-scrollbar {
-        display: none;
-      }
-      .msg-footer .copy-btn {
-        flex-shrink: 0;
-        white-space: nowrap;
-        padding: 4px 7px;
-        font-size: 11px;
-      }
-      .msg-footer .msg-time,
-      .msg-footer .msg-edited-tag {
-        flex-shrink: 0;
-        white-space: nowrap;
-      }
-    }
-
-    @media (max-width: 480px) {
-      .composer-wrap {
-        padding-left: max(8px, var(--safe-left));
-        padding-right: max(8px, var(--safe-right));
-      }
-      .composer {
-        gap: 3px;
-        padding: 6px 7px;
-      }
-      .composer .attach-btn,
-      .composer .composer-tool-btn {
-        width: 30px;
-        min-width: 30px;
-        height: 30px;
-        padding: 0;
-        font-size: 15px;
-      }
-      .composer .composer-tool-btn.web-toggle .web-label {
+      .msg-footer .msg-secondary-action {
         display: none !important;
       }
-      .composer .composer-tool-btn.web-toggle {
-        width: 30px;
-        min-width: 30px;
-        padding: 0;
+      .msg-footer-assistant .msg-icon-btn .btn-lbl {
+        display: none;
       }
-      .composer .send-btn {
+      .msg-footer-assistant .msg-icon-btn {
+        padding: 5px 8px;
+        font-size: 13px;
+        min-height: 28px;
+        border-radius: 8px;
+      }
+      .msg-more-wrap {
+        display: inline-flex;
+        align-items: center;
+      }
+      .msg-more-btn {
+        padding: 3px 8px !important;
+        font-size: 15px !important;
+        line-height: 1;
+        min-height: 26px;
+        border-radius: 8px;
+        opacity: 0.78;
+      }
+
+      /* 3. Sidebar limpa (sem contadores nem prancheta repetida, ícones discretos) */
+      #sidebarAgentsList .sidebar-agent-item .chip-count,
+      #sidebarAgentsList .sidebar-agent-contract-btn {
+        display: none !important;
+      }
+      .sidebar-footer-btn .left-group > span:first-child {
+        filter: grayscale(1);
+        opacity: 0.72;
+      }
+
+      /* 4. Input de mensagem estilo ChatGPT / Gemini */
+      .composer-wrap {
+        padding-left: max(10px, var(--safe-left));
+        padding-right: max(10px, var(--safe-right));
+      }
+      .composer {
+        gap: 6px;
+        padding: 6px 8px;
+        border-radius: 26px;
+      }
+      .composer .composer-left-inline {
+        display: none !important;
+      }
+      .composer .composer-plus-btn {
+        display: inline-flex !important;
         width: 34px;
         min-width: 34px;
         height: 34px;
-        border-radius: 11px;
+        border-radius: 999px;
+        font-size: 20px;
+        font-weight: 500;
+        padding: 0;
       }
       .composer textarea {
         min-height: 36px;
@@ -8204,5 +8269,37 @@
         font-size: 15px;
         overflow-y: auto;
         vertical-align: middle;
+      }
+      .composer #micBtn {
+        width: 34px;
+        min-width: 34px;
+        height: 34px;
+        padding: 0;
+        font-size: 16px;
+      }
+      .composer:not(.composer-has-content) #sendBtn {
+        display: none !important;
+      }
+      .composer:not(.composer-has-content) #voiceModeBtn {
+        display: inline-flex !important;
+        width: 36px;
+        min-width: 36px;
+        height: 36px;
+        border-radius: 999px;
+        padding: 0;
+        font-size: 16px;
+        background: var(--accent, #7c5cff);
+        color: #fff;
+        border-color: transparent;
+      }
+      .composer.composer-has-content #voiceModeBtn {
+        display: none !important;
+      }
+      .composer.composer-has-content #sendBtn {
+        display: inline-flex !important;
+        width: 36px;
+        min-width: 36px;
+        height: 36px;
+        border-radius: 999px;
       }
     }

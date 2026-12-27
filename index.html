@@ -145,21 +145,30 @@
             <div class="agent-role" id="headerRole">Novo chat • Pronto para começar</div>
           </div>
         </div>
-        <div class="topbar-actions">
+        <div class="topbar-actions" style="position:relative;">
           <button class="icon-btn needs-you-header-btn" id="needsYouHeaderBtn" type="button" title="Precisa de você (aprovações, pesquisas e recompras)" aria-label="Precisa de você">
             <span aria-hidden="true">🔔</span>
             <span class="needs-you-badge" id="needsYouHeaderBadge" style="display:none;">0</span>
           </button>
-          <button class="btn btn-sm topbar-pill-btn" id="audioBriefingBtn" type="button" title="Gerar boletim diário em áudio (estilo podcast rápido)" aria-label="Resumo em áudio" style="padding:6px 10px; font-size:12px; white-space:nowrap;"><span>🎧</span><span class="topbar-btn-label"> Resumo</span></button>
-          <button class="btn btn-sm topbar-pill-btn" id="headerSpaceBtn" type="button" title="Abrir ou criar o Espaço deste agente" aria-label="Espaço do agente" style="padding:6px 10px; font-size:12px; white-space:nowrap;"><span>🧩</span><span class="topbar-btn-label"> Espaço</span></button>
-          <button class="btn btn-sm topbar-pill-btn" id="createSpaceFromChatBtn" type="button" title="Transformar esta conversa em um Espaço dedicado" aria-label="Criar Espaço desta conversa" style="padding:6px 10px; font-size:12px; white-space:nowrap;"><span>⊞</span><span class="topbar-btn-label"> Criar Espaço</span></button>
-          <button class="icon-btn" id="headerRoleContractBtn" type="button" title="Contrato de Cargo deste agente" aria-label="Contrato de Cargo">
+          <button class="icon-btn header-more-btn" id="headerMoreBtn" type="button" title="Mais ações" aria-label="Mais ações" aria-expanded="false">⋮</button>
+          <div class="compact-popover header-more-menu" id="headerMoreMenu" role="menu">
+            <button type="button" class="compact-popover-item" data-proxy-click="headerSpaceBtn" role="menuitem">🧩 Espaço</button>
+            <button type="button" class="compact-popover-item" data-proxy-click="createSpaceFromChatBtn" role="menuitem">⊞ Criar Espaço</button>
+            <button type="button" class="compact-popover-item" data-proxy-click="headerRoleContractBtn" role="menuitem">📋 Contrato de Cargo</button>
+            <button type="button" class="compact-popover-item" data-proxy-click="audioBriefingBtn" role="menuitem">🎧 Resumo</button>
+            <button type="button" class="compact-popover-item" data-proxy-click="editAgentBtn" role="menuitem" style="display:none;">✏️ Editar agente</button>
+            <button type="button" class="compact-popover-item danger" data-proxy-click="clearHistoryBtn" role="menuitem">🗑️ Limpar conversa</button>
+          </div>
+          <button class="btn btn-sm topbar-pill-btn header-desktop-only" id="audioBriefingBtn" type="button" title="Gerar boletim diário em áudio (estilo podcast rápido)" aria-label="Resumo em áudio" style="padding:6px 10px; font-size:12px; white-space:nowrap;"><span>🎧</span><span class="topbar-btn-label"> Resumo</span></button>
+          <button class="btn btn-sm topbar-pill-btn header-desktop-only" id="headerSpaceBtn" type="button" title="Abrir ou criar o Espaço deste agente" aria-label="Espaço do agente" style="padding:6px 10px; font-size:12px; white-space:nowrap;"><span>🧩</span><span class="topbar-btn-label"> Espaço</span></button>
+          <button class="btn btn-sm topbar-pill-btn header-desktop-only" id="createSpaceFromChatBtn" type="button" title="Transformar esta conversa em um Espaço dedicado" aria-label="Criar Espaço desta conversa" style="padding:6px 10px; font-size:12px; white-space:nowrap;"><span>⊞</span><span class="topbar-btn-label"> Criar Espaço</span></button>
+          <button class="icon-btn header-desktop-only" id="headerRoleContractBtn" type="button" title="Contrato de Cargo deste agente" aria-label="Contrato de Cargo">
             <span aria-hidden="true" style="font-size:15px;">📋</span>
           </button>
-          <button class="icon-btn" id="editAgentBtn" title="Editar agente atual" aria-label="Editar agente" style="display:none;">
+          <button class="icon-btn header-desktop-only" id="editAgentBtn" title="Editar agente atual" aria-label="Editar agente" style="display:none;">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
           </button>
-          <button class="icon-btn danger" id="clearHistoryBtn" title="Limpar conversa atual" aria-label="Limpar conversa">
+          <button class="icon-btn danger header-desktop-only" id="clearHistoryBtn" title="Limpar conversa atual" aria-label="Limpar conversa">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
           </button>
         </div>
@@ -363,7 +372,20 @@
       <footer class="composer-wrap">
         <div class="composer-inner">
           <div class="attachments-preview" id="attachmentsPreview" aria-label="Arquivos anexados"></div>
-          <form class="composer" id="composerForm">
+          <form class="composer" id="composerForm" style="position:relative;">
+            <button
+              type="button"
+              class="composer-tool-btn composer-plus-btn"
+              id="composerMoreBtn"
+              title="Mais opções (anexo, Web, Obscura)"
+              aria-label="Mais opções"
+              aria-expanded="false"
+            >+</button>
+            <div class="compact-popover composer-more-menu" id="composerMoreMenu" role="menu">
+              <button type="button" class="compact-popover-item" data-proxy-click="attachBtn" role="menuitem">📎 Anexar arquivo</button>
+              <button type="button" class="compact-popover-item" data-proxy-click="webSearchToggle" role="menuitem">🌐 Busca na Web</button>
+              <button type="button" class="compact-popover-item" data-proxy-click="obscuraResearchBtn" role="menuitem">🔎 Ler com Obscura</button>
+            </div>
             <input
               type="file"
               id="fileInput"
@@ -372,14 +394,14 @@
             />
             <button
               type="button"
-              class="attach-btn"
+              class="attach-btn composer-left-inline"
               id="attachBtn"
               title="Anexar arquivos (imagens, PDF, áudio, vídeo, docs, etc.)"
               aria-label="Anexar arquivos"
             >📎</button>
             <button
               type="button"
-              class="composer-tool-btn web-toggle"
+              class="composer-tool-btn web-toggle composer-left-inline"
               id="webSearchToggle"
               title="Ativar/desativar busca na internet (Google Search Grounding no Gemini)"
               aria-pressed="false"
@@ -387,7 +409,7 @@
             ><span>🌐</span><span class="web-label">Web</span></button>
             <button
               type="button"
-              class="composer-tool-btn web-toggle"
+              class="composer-tool-btn web-toggle composer-left-inline"
               id="obscuraResearchBtn"
               title="Ler página completa com Obscura (GitHub Actions)"
               aria-label="Ler com Obscura"
@@ -5627,21 +5649,28 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
           if (editingMessageIndex !== msgIdx) {
             const footer = document.createElement('div');
-            footer.className = 'msg-footer';
+            footer.className = 'msg-footer ' + (msg.role === 'user' ? 'msg-footer-user' : 'msg-footer-assistant');
+            const moreMenuItems = [];
 
             if (msg.role === 'assistant' && !msg.error) {
               const copyBtn = document.createElement('button');
               copyBtn.type = 'button';
-              copyBtn.className = 'copy-btn';
-              copyBtn.textContent = 'Copiar';
+              copyBtn.className = 'copy-btn msg-icon-btn';
+              copyBtn.title = 'Copiar resposta';
+              copyBtn.setAttribute('aria-label', 'Copiar resposta');
+              copyBtn.innerHTML = '<span aria-hidden="true">📋</span><span class="btn-lbl"> Copiar</span>';
               copyBtn.addEventListener('click', () => copyText(msg.text, copyBtn));
 
               const msgKey = String(msg.ts || (msg.text || '').slice(0, 24));
               const speakBtn = document.createElement('button');
               speakBtn.type = 'button';
-              speakBtn.className = 'copy-btn';
+              speakBtn.className = 'copy-btn msg-icon-btn';
               speakBtn.dataset.speakId = msgKey;
-              speakBtn.textContent = speakingMessageId === msgKey ? '⏹ Parar' : '🔊 Ouvir';
+              speakBtn.title = speakingMessageId === msgKey ? 'Parar áudio' : 'Ouvir resposta';
+              speakBtn.setAttribute('aria-label', speakBtn.title);
+              speakBtn.innerHTML = speakingMessageId === msgKey
+                ? '<span aria-hidden="true">⏹</span><span class="btn-lbl"> Parar</span>'
+                : '<span aria-hidden="true">🔊</span><span class="btn-lbl"> Ouvir</span>';
               speakBtn.addEventListener('click', () => {
                 if (speakingMessageId === msgKey) {
                   stopSpeaking();
@@ -5653,9 +5682,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                   speakText(msg.text, msgKey, null, speakerAgent);
                 }
               });
+
               const likeBtn = document.createElement('button');
               likeBtn.type = 'button';
-              likeBtn.className = 'copy-btn' + (msg.liked ? ' liked' : '');
+              likeBtn.className = 'copy-btn msg-secondary-action' + (msg.liked ? ' liked' : '');
               likeBtn.title = msg.liked ? 'Remover ponto positivo' : 'Avaliar resposta (+1 ponto para o agente)';
               likeBtn.textContent = msg.liked ? '👍 +1' : '👍';
               likeBtn.addEventListener('click', () => {
@@ -5678,6 +5708,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                   showToast(`👍 +1 ponto para ${speakerAgent?.name || 'Dih'}`);
                 }
               });
+              moreMenuItems.push({ label: msg.liked ? '👍 Remover +1' : '👍 Curtir (+1)', onClick: () => likeBtn.click() });
 
               footer.append(copyBtn, speakBtn, likeBtn);
             }
@@ -5685,7 +5716,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             if (!msg.error) {
               const editBtn = document.createElement('button');
               editBtn.type = 'button';
-              editBtn.className = 'copy-btn';
+              editBtn.className = 'copy-btn msg-secondary-action';
               editBtn.title = 'Editar mensagem';
               editBtn.textContent = '✏️ Editar';
               editBtn.addEventListener('click', () => {
@@ -5695,20 +5726,25 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
               const fwdBtn = document.createElement('button');
               fwdBtn.type = 'button';
-              fwdBtn.className = 'copy-btn';
+              fwdBtn.className = 'copy-btn msg-secondary-action';
               fwdBtn.title = 'Encaminhar para outro agente';
               fwdBtn.textContent = '↪️ Encaminhar';
               fwdBtn.addEventListener('click', () => openForwardModal(msg));
 
+              moreMenuItems.push(
+                { label: '✏️ Editar', onClick: () => editBtn.click() },
+                { label: '↪️ Encaminhar', onClick: () => fwdBtn.click() }
+              );
               footer.append(editBtn, fwdBtn);
             }
 
             const delBtn = document.createElement('button');
             delBtn.type = 'button';
-            delBtn.className = 'copy-btn danger-action';
+            delBtn.className = 'copy-btn danger-action msg-secondary-action';
             delBtn.title = 'Apagar mensagem';
             delBtn.textContent = '🗑️ Apagar';
             delBtn.addEventListener('click', () => deleteMessageAtIndex(msgIdx));
+            moreMenuItems.push({ label: '🗑️ Apagar', danger: true, onClick: () => delBtn.click() });
             footer.appendChild(delBtn);
 
             if (msg.edited) {
@@ -5726,6 +5762,42 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                 userTime.textContent = userFormattedTs;
                 footer.appendChild(userTime);
               }
+            }
+
+            if (moreMenuItems.length > 0) {
+              const moreWrap = document.createElement('span');
+              moreWrap.className = 'msg-more-wrap';
+              const moreBtn = document.createElement('button');
+              moreBtn.type = 'button';
+              moreBtn.className = 'copy-btn msg-more-btn';
+              moreBtn.title = 'Mais ações';
+              moreBtn.setAttribute('aria-label', 'Mais ações da mensagem');
+              moreBtn.textContent = '⋮';
+
+              const moreMenu = document.createElement('div');
+              moreMenu.className = 'compact-popover msg-more-menu';
+              moreMenuItems.forEach((mi) => {
+                const itemBtn = document.createElement('button');
+                itemBtn.type = 'button';
+                itemBtn.className = 'compact-popover-item' + (mi.danger ? ' danger' : '');
+                itemBtn.textContent = mi.label;
+                itemBtn.addEventListener('click', (e) => {
+                  e.stopPropagation();
+                  closeAllCompactPopovers();
+                  mi.onClick();
+                });
+                moreMenu.appendChild(itemBtn);
+              });
+
+              const toggleMsgMenu = (e) => {
+                e.stopPropagation();
+                const willOpen = !moreMenu.classList.contains('open');
+                closeAllCompactPopovers();
+                moreMenu.classList.toggle('open', willOpen);
+              };
+              moreBtn.addEventListener('click', toggleMsgMenu);
+              moreWrap.append(moreBtn, moreMenu);
+              footer.appendChild(moreWrap);
             }
 
             if (msg.role === 'user' && msg.ytRequiresGeminiNotice) {
@@ -5817,6 +5889,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         }
         el.attachBtn.disabled = currentPending;
         el.messageInput.disabled = false;
+        const formEl = document.getElementById('composerForm');
+        if (formEl) formEl.classList.toggle('composer-has-content', hasContent || currentPending);
       }
 
       function stopActiveGeneration() {
@@ -19061,6 +19135,75 @@ window.addEventListener('DOMContentLoaded', function() {
             el.agentPromptInput.value = `${tpl.mission}\n\nResponsabilidades:\n- ${tpl.responsibilities.join('\n- ')}`;
           }
           showToast(`Template "${tpl.title}" selecionado para o novo agente.`);
+        });
+      })();
+
+      // === Menus compactos mobile (Header ⋮, Composer + e Ações de Mensagem ⋮) ===
+      function closeAllCompactPopovers() {
+        document.querySelectorAll('.compact-popover.open').forEach((p) => p.classList.remove('open'));
+        document.getElementById('headerMoreBtn')?.setAttribute('aria-expanded', 'false');
+        document.getElementById('composerMoreBtn')?.setAttribute('aria-expanded', 'false');
+      }
+
+      (function wireCompactMobileMenus() {
+        const headerMoreBtn = document.getElementById('headerMoreBtn');
+        const headerMoreMenu = document.getElementById('headerMoreMenu');
+        if (headerMoreBtn && headerMoreMenu) {
+          headerMoreBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const willOpen = !headerMoreMenu.classList.contains('open');
+            closeAllCompactPopovers();
+            const editSrc = document.getElementById('editAgentBtn');
+            const editItem = headerMoreMenu.querySelector('[data-proxy-click="editAgentBtn"]');
+            if (editItem) {
+              editItem.style.display = (editSrc && editSrc.style.display !== 'none') ? 'flex' : 'none';
+            }
+            headerMoreMenu.classList.toggle('open', willOpen);
+            headerMoreBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+          });
+          headerMoreMenu.querySelectorAll('[data-proxy-click]').forEach((item) => {
+            item.addEventListener('click', (e) => {
+              e.stopPropagation();
+              const targetId = item.getAttribute('data-proxy-click');
+              closeAllCompactPopovers();
+              if (targetId) document.getElementById(targetId)?.click();
+            });
+          });
+        }
+
+        const composerMoreBtn = document.getElementById('composerMoreBtn');
+        const composerMoreMenu = document.getElementById('composerMoreMenu');
+        if (composerMoreBtn && composerMoreMenu) {
+          composerMoreBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const willOpen = !composerMoreMenu.classList.contains('open');
+            closeAllCompactPopovers();
+            const webSrc = document.getElementById('webSearchToggle');
+            const webItem = composerMoreMenu.querySelector('[data-proxy-click="webSearchToggle"]');
+            if (webItem && webSrc) {
+              const active = webSrc.getAttribute('aria-pressed') === 'true' || webSrc.classList.contains('active');
+              webItem.classList.toggle('active', active);
+            }
+            composerMoreMenu.classList.toggle('open', willOpen);
+            composerMoreBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+          });
+          composerMoreMenu.querySelectorAll('[data-proxy-click]').forEach((item) => {
+            item.addEventListener('click', (e) => {
+              e.stopPropagation();
+              const targetId = item.getAttribute('data-proxy-click');
+              closeAllCompactPopovers();
+              if (targetId) document.getElementById(targetId)?.click();
+            });
+          });
+        }
+
+        document.addEventListener('click', (e) => {
+          if (!e.target.closest('.compact-popover') && !e.target.closest('#headerMoreBtn') && !e.target.closest('#composerMoreBtn') && !e.target.closest('.msg-more-btn')) {
+            closeAllCompactPopovers();
+          }
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') closeAllCompactPopovers();
         });
       })();
 
