@@ -670,9 +670,9 @@
 
                 <div class="field" id="baseUrlField" style="display:none; margin-bottom:0;">
                   <label for="baseUrlInput">URL Base (Endpoint)</label>
-                  <input type="text" id="baseUrlInput" placeholder="https://openrouter.ai/api/v1" autocomplete="off" spellcheck="false" />
+                  <input type="text" id="baseUrlInput" placeholder="http://192.168.18.152:10100/inference/v1" autocomplete="off" spellcheck="false" />
                   <div class="provider-notice" id="localCorsNotice">
-                    <strong>Dica para IA Local:</strong> no <strong>Ollama</strong> ou <strong>LM Studio</strong>, é necessário liberar <strong>CORS</strong> para a origem do GitHub Pages (ex.: <code>OLLAMA_ORIGINS=*</code>).
+                    <strong>Dica para IA Local (Magnitude / Ollama / LM Studio):</strong> libere <strong>CORS</strong> (incluindo o header <code>Authorization</code>) para a origem do app. Se o PWA estiver aberto em <strong>HTTPS</strong> (GitHub Pages), navegadores bloqueiam chamadas para <strong>HTTP</strong> na rede local (<em>Mixed Content</em>) — use um túnel HTTPS (ex.: Cloudflare Tunnel / Tailscale Serve) ou acesse via HTTP local.
                   </div>
                 </div>
 
@@ -682,11 +682,12 @@
                     <select id="modelSelect"></select>
                     <button type="button" class="btn btn-sm" id="refreshModelsBtn" title="Buscar modelos disponíveis na API" style="padding:10px 11px; white-space:nowrap;">🔄 Atualizar modelos</button>
                   </div>
+                  <div id="refreshModelsStatus" class="helper-text" style="display:none; margin-top:6px; padding:8px 10px; border-radius:8px; line-height:1.45; word-break:break-word;" role="status" aria-live="polite"></div>
                 </div>
 
                 <div class="field" id="customModelField" style="display:none; margin-bottom:0;">
                   <label for="customModelInput">Nome do modelo personalizado</label>
-                  <input type="text" id="customModelInput" placeholder="Ex: gemini-helium" />
+                  <input type="text" id="customModelInput" placeholder="Ex: hf:AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF/..." autocomplete="off" spellcheck="false" />
                 </div>
               </div>
             </details>
@@ -5106,31 +5107,94 @@
         el.baseUrlField.style.display = isGemini ? 'none' : 'flex';
         el.baseUrlInput.value = cfg.baseUrl || meta.baseUrl || '';
         el.localCorsNotice.classList.toggle('visible', providerId === 'custom');
+        setRefreshModelsStatus('', 'clear');
 
         populateModelSelect(providerId, cfg.model || meta.defaultModel);
       }
 
       function cleanBaseUrl(raw) {
-        return String(raw || '').trim().replace(/\/+$/, '');
+        return String(raw || '')
+          .trim()
+          .replace(/\/+$/, '')
+          .replace(/\/(?:chat\/completions|models)$/i, '')
+          .replace(/\/+$/, '');
+      }
+
+      function buildOpenAIEndpointUrl(rawBase, suffix) {
+        const base = cleanBaseUrl(rawBase);
+        const cleanSuffix = String(suffix || '').startsWith('/') ? String(suffix) : `/${suffix}`;
+        if (!base) return '';
+        // Avoid duplicating /v1 or /inference/v1 if already present in base
+        const dedupedSuffix = (base.match(/\/v1$/i) && cleanSuffix.match(/^\/v1(\/|$)/i))
+          ? cleanSuffix.replace(/^\/v1/i, '')
+          : cleanSuffix;
+        return `${base}${dedupedSuffix}`;
+      }
+
+      function setRefreshModelsStatus(message, kind = 'info') {
+        const statusEl = document.getElementById('refreshModelsStatus');
+        if (!statusEl) return;
+        if (!message || kind === 'clear') {
+          statusEl.textContent = '';
+          statusEl.style.display = 'none';
+          return;
+        }
+        statusEl.textContent = message;
+        statusEl.style.display = 'block';
+        if (kind === 'error') {
+          statusEl.style.background = 'rgba(229, 57, 53, 0.14)';
+          statusEl.style.border = '1px solid rgba(229, 57, 53, 0.45)';
+          statusEl.style.color = '#fca5a5';
+        } else if (kind === 'ok') {
+          statusEl.style.background = 'rgba(52, 211, 153, 0.12)';
+          statusEl.style.border = '1px solid rgba(52, 211, 153, 0.4)';
+          statusEl.style.color = '#6ee7b7';
+        } else {
+          statusEl.style.background = 'rgba(255, 255, 255, 0.06)';
+          statusEl.style.border = '1px solid var(--border)';
+          statusEl.style.color = 'var(--fg-muted, var(--text-muted))';
+        }
+      }
+
+      function isLikelyMixedContent(endpointUrl) {
+        try {
+          if (window.location.protocol !== 'https:') return false;
+          const u = new URL(endpointUrl);
+          const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
+          return u.protocol === 'http:' && !isLocal;
+        } catch {
+          return false;
+        }
       }
 
       async function fetchModelsForCurrentForm() {
         const providerId = el.providerSelect.value;
         const key = el.apiKeyInput.value.trim();
-        const endpointBase = cleanBaseUrl(el.baseUrlInput.value || PROVIDER_META[providerId]?.baseUrl || '');
+        const rawBase = el.baseUrlInput.value.trim() || PROVIDER_META[providerId]?.baseUrl || '';
+        const endpointBase = cleanBaseUrl(rawBase);
 
         if (providerId === 'gemini' && !key) {
-          showToast('Informe a chave da API do Gemini antes de atualizar os modelos.');
+          const msg = 'Informe a chave da API do Gemini antes de atualizar os modelos.';
+          setRefreshModelsStatus(msg, 'error');
+          showToast(msg);
           return;
         }
         if (providerId !== 'gemini' && !endpointBase) {
-          showToast('Informe a URL Base (Endpoint) antes de atualizar os modelos.');
+          const msg = 'Informe a URL Base (Endpoint) antes de atualizar os modelos.';
+          setRefreshModelsStatus(msg, 'error');
+          showToast(msg);
           return;
+        }
+
+        // Normalize input visually so the user sees the clean base URL
+        if (providerId !== 'gemini') {
+          el.baseUrlInput.value = endpointBase;
         }
 
         const prevLabel = el.refreshModelsBtn.textContent;
         el.refreshModelsBtn.disabled = true;
         el.refreshModelsBtn.textContent = '⏳ Buscando...';
+        setRefreshModelsStatus(`Consultando ${providerId === 'gemini' ? 'Gemini API' : buildOpenAIEndpointUrl(endpointBase, '/models')}...`, 'info');
 
         try {
           let models = [];
@@ -5148,16 +5212,23 @@
               .filter(Boolean)
               .sort((a, b) => a.localeCompare(b));
           } else {
-            const headers = {};
+            const modelsUrl = buildOpenAIEndpointUrl(endpointBase, '/models');
+            const headers = { Accept: 'application/json' };
             if (key) headers.Authorization = `Bearer ${key}`;
-            const res = await fetch(`${endpointBase}/models`, { headers });
+            const res = await fetch(modelsUrl, { method: 'GET', headers });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-              throw new Error(data?.error?.message || `Erro HTTP ${res.status}`);
+              if (res.status === 401 || res.status === 403) {
+                throw new Error(`HTTP ${res.status}: Bearer token recusado ou ausente em ${modelsUrl}.`);
+              }
+              if (res.status === 404) {
+                throw new Error(`HTTP 404: endpoint não encontrado em ${modelsUrl}. Verifique a URL Base.`);
+              }
+              throw new Error(data?.error?.message || data?.message || `Erro HTTP ${res.status} em ${modelsUrl}`);
             }
             const rawList = Array.isArray(data.data) ? data.data : (Array.isArray(data.models) ? data.models : []);
             models = rawList
-              .map((m) => (typeof m === 'string' ? m : (m.id || m.name || '')))
+              .map((m) => (typeof m === 'string' ? m.trim() : String(m?.id || m?.name || '').trim()))
               .filter(Boolean)
               .sort((a, b) => a.localeCompare(b));
           }
@@ -5166,21 +5237,43 @@
             throw new Error('Nenhum modelo compatível retornado pela API.');
           }
 
+          const wasCustomManual = el.modelSelect.value === '__custom__';
+          const currentSelected = wasCustomManual
+            ? el.customModelInput.value.trim()
+            : el.modelSelect.value;
+
           providersConfig[providerId] = {
             ...providersConfig[providerId],
             apiKey: key,
             baseUrl: endpointBase,
             fetchedModels: models
           };
-          const currentSelected = el.modelSelect.value === '__custom__'
-            ? el.customModelInput.value.trim()
-            : el.modelSelect.value;
-          populateModelSelect(providerId, models.includes(currentSelected) ? currentSelected : models[0]);
+
+          // Keep exact manual model text if user typed one, otherwise select matching or first fetched model
+          const nextSelected = models.includes(currentSelected)
+            ? currentSelected
+            : (wasCustomManual && currentSelected ? currentSelected : models[0]);
+          providersConfig[providerId].model = nextSelected;
+          if (providerId === activeProvider) syncActiveProviderVars();
+
+          populateModelSelect(providerId, nextSelected);
           saveProvidersConfig();
+          setRefreshModelsStatus(`✓ ${models.length} modelo(s) carregado(s) com sucesso.`, 'ok');
           showToast(`${models.length} modelos carregados!`);
         } catch (err) {
           console.warn('Erro ao buscar modelos:', err);
-          showToast(`Falha ao atualizar modelos: ${err.message || 'erro de rede/CORS'}`);
+          const rawMsg = String(err?.message || err || 'erro de rede/CORS');
+          const modelsUrl = providerId === 'gemini' ? 'Gemini API' : buildOpenAIEndpointUrl(endpointBase, '/models');
+          let diagnostic = `Falha ao atualizar modelos: ${rawMsg}`;
+          if (/failed to fetch|networkerror|load failed/i.test(rawMsg)) {
+            if (providerId !== 'gemini' && isLikelyMixedContent(modelsUrl)) {
+              diagnostic = `Bloqueado pelo navegador (Mixed Content): este app está em HTTPS (${window.location.origin}) e não pode acessar HTTP local (${modelsUrl}) diretamente. Use um túnel HTTPS (ex.: Cloudflare Tunnel / Tailscale Serve) ou abra o app via HTTP local.`;
+            } else {
+              diagnostic = `Erro de rede/CORS ao acessar ${modelsUrl}. Verifique se o servidor Magnitude está acessível deste aparelho e libera CORS (Access-Control-Allow-Origin e header Authorization).`;
+            }
+          }
+          setRefreshModelsStatus(diagnostic, 'error');
+          showToast(diagnostic.slice(0, 140));
         } finally {
           el.refreshModelsBtn.disabled = false;
           el.refreshModelsBtn.textContent = prevLabel;
@@ -6908,6 +7001,7 @@
         const tools = enableTools ? toOpenAIToolsFormat() : null;
         const maxLoops = enableTools ? MAX_TOOL_CALL_ROUNDS : 1;
 
+        const chatCompletionsUrl = buildOpenAIEndpointUrl(endpointBase, '/chat/completions');
         for (let step = 0; step < maxLoops; step++) {
           const payload = { model: effectiveModel, messages, temperature: effectiveTemp };
           if (effectiveMaxTokens) {
@@ -6920,7 +7014,7 @@
             payload.tools = tools;
           }
 
-          let res = await fetchWithTimeout(`${endpointBase}/chat/completions`, {
+          let res = await fetchWithTimeout(chatCompletionsUrl, {
             method: 'POST',
             headers,
             body: JSON.stringify(payload)
@@ -6931,7 +7025,7 @@
           if (!res.ok && res.status === 400 && payload.reasoning_effort && /reasoning/i.test(String(data?.error?.message || data?.message || ''))) {
             console.warn(`[Dih Agents] Endpoint "${effectiveLabel}" rejeitou reasoning_effort. Reenviando com max_tokens/temperature/instrução.`);
             delete payload.reasoning_effort;
-            res = await fetchWithTimeout(`${endpointBase}/chat/completions`, {
+            res = await fetchWithTimeout(chatCompletionsUrl, {
               method: 'POST',
               headers,
               body: JSON.stringify(payload)
@@ -6940,7 +7034,7 @@
           }
           if (!res.ok && payload.tools && res.status === 400) {
             delete payload.tools;
-            res = await fetchWithTimeout(`${endpointBase}/chat/completions`, {
+            res = await fetchWithTimeout(chatCompletionsUrl, {
               method: 'POST',
               headers,
               body: JSON.stringify(payload)
@@ -9366,8 +9460,11 @@
       function saveSettingsNow({ close = false, silent = true } = {}) {
         const chosenProvider = PROVIDER_META[el.providerSelect.value] ? el.providerSelect.value : 'gemini';
         const meta = PROVIDER_META[chosenProvider];
+        const prevCfg = providersConfig[chosenProvider] || {};
+        const prevBaseUrl = cleanBaseUrl(prevCfg.baseUrl || meta.baseUrl || '');
         const newKey = el.apiKeyInput.value.trim();
         const newBaseUrl = cleanBaseUrl(el.baseUrlInput.value || meta.baseUrl || '');
+        const baseUrlChanged = chosenProvider !== 'gemini' && newBaseUrl !== prevBaseUrl;
         let newModel = el.modelSelect.value;
         if (newModel === '__custom__') {
           newModel = el.customModelInput.value.trim() || meta.defaultModel;
@@ -9376,11 +9473,16 @@
         activeProvider = chosenProvider;
         draftProviderId = chosenProvider;
         providersConfig[activeProvider] = {
-          ...providersConfig[activeProvider],
+          ...prevCfg,
           apiKey: newKey,
           baseUrl: newBaseUrl,
-          model: newModel
+          model: newModel,
+          fetchedModels: baseUrlChanged ? [] : (Array.isArray(prevCfg.fetchedModels) ? prevCfg.fetchedModels : [])
         };
+        if (baseUrlChanged) {
+          populateModelSelect(activeProvider, newModel);
+          setRefreshModelsStatus('URL Base alterada. Clique em "Atualizar modelos" para buscar os modelos do novo servidor.', 'info');
+        }
         syncActiveProviderVars();
         saveProvidersConfig();
         saveTheme();
