@@ -44,3 +44,19 @@
 1. **Planejar:** antes de editar, consulte este `PROJECT_MAP.md` e liste exatamente quais arquivos/trechos serão alterados.
 2. **Executar:** aplique a menor mudança limpa que resolve o problema (sem dependências extras).
 3. **Revisar:** antes de commit/push, valide a sintaxe (`node --check` em scripts JS e blocos `<script>`), garanta compatibilidade com `sw.js` e `dih_sync`, e incremente o `CACHE_NAME` quando alterar o PWA.
+
+## Fluxo de Trabalho & Regras de Desenvolvimento
+
+### 1. Ambiente de Desenvolvimento
+- Este projeto é desenvolvido, editado e commitado **exclusivamente pelo Antigravity**.
+- Não sugerir uso de Claude Code, terminal manual ou outras IDEs externas.
+
+### 2. Regras Técnicas Obrigatórias ao alterar código
+- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v56'`).
+- Preservar o funcionamento do **TokenOptimizer** universal (`token-optimizer.js`: limite de **12 mensagens** e orçamento de **12.000 caracteres**, preservando `systemInstruction`, `functionCall`/`functionResponse` e `tool_calls`).
+- Manter a sincronização em tempo real no **Firebase Firestore** (coleção `dih_sync`, subcoleções `agents`, `departments`, `global_memory`, `routines`, `purchases`, `histories` e `push_subscriptions`).
+- Não alterar nem quebrar o script `scripts/run-routines.mjs` (GitHub Actions + Gemini + 17Track API v2.2 + Web Push).
+- Nunca simular ou inventar dados pessoais, compras ou códigos de rastreio.
+
+### 3. Fluxo de Documentação
+- Ao finalizar releases ou mudanças relevantes, manter `changelog.json` (versão atual: `v1.2.0`) e este `PROJECT_MAP.md` atualizados.
