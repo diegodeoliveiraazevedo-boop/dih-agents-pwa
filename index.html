@@ -1132,6 +1132,70 @@
       color: var(--text);
     }
 
+    /* === Mini Player Flutuante — Resumo em Áudio === */
+    .audio-briefing-player {
+      position: fixed;
+      right: 16px;
+      bottom: 84px;
+      width: min(360px, calc(100vw - 24px));
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+      padding: 12px 14px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 1200;
+    }
+
+    .audio-briefing-player.open {
+      display: flex;
+    }
+
+    .audio-briefing-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .audio-briefing-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .audio-briefing-status {
+      font-size: 11px;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .audio-briefing-text {
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text-dim);
+      max-height: 130px;
+      overflow-y: auto;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      white-space: pre-wrap;
+    }
+
+    .audio-briefing-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
     .changelog-timeline {
       display: flex;
       flex-direction: column;
@@ -7736,6 +7800,7 @@
           </div>
         </div>
         <div class="topbar-actions">
+          <button class="btn btn-sm" id="audioBriefingBtn" type="button" title="Gerar boletim diário em áudio (estilo podcast rápido)" aria-label="Resumo em áudio" style="padding:6px 10px; font-size:12px; white-space:nowrap;">🎧 Resumo</button>
           <button class="btn btn-sm" id="headerSpaceBtn" type="button" title="Abrir ou criar o Espaço deste agente" aria-label="Espaço do agente" style="padding:6px 10px; font-size:12px; white-space:nowrap;">🧩 Espaço</button>
           <button class="icon-btn" id="editAgentBtn" title="Editar agente atual" aria-label="Editar agente" style="display:none;">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
@@ -9178,6 +9243,22 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       </div>
     </div>
   </div>
+
+  <!-- Mini Player Flutuante: Resumo em Áudio (Daily Briefing) -->
+  <aside class="audio-briefing-player" id="audioBriefingPlayer" aria-label="Resumo em áudio diário">
+    <div class="audio-briefing-head">
+      <div class="audio-briefing-title">
+        <span>🎧 Resumo em Áudio</span>
+      </div>
+      <span class="audio-briefing-status" id="briefingStatusText">Pronto</span>
+      <button class="icon-btn" type="button" id="briefingCloseBtn" title="Fechar player" aria-label="Fechar resumo em áudio" style="width:26px; height:26px; font-size:13px;">✕</button>
+    </div>
+    <div class="audio-briefing-text" id="briefingScriptText">Clique em "🎧 Resumo" para gerar o boletim diário.</div>
+    <div class="audio-briefing-controls">
+      <button type="button" class="btn btn-primary btn-sm" id="briefingPlayPauseBtn" disabled>▶ Ouvir</button>
+      <button type="button" class="btn btn-sm" id="briefingRegenBtn">↻ Atualizar</button>
+    </div>
+  </aside>
 
   <!-- Voice Mode Overlay -->
   <div class="voice-overlay" id="voiceModeOverlay" role="dialog" aria-modal="true" aria-label="Modo conversa por voz">
@@ -18973,6 +19054,208 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         // 3. Fallback: native browser speechSynthesis in pt-BR
         fallbackToBrowser(fallbackReason);
       }
+
+      // === Resumo em Áudio Diário (estilo Open Notebook) ===
+      let lastBriefingScript = '';
+      let briefingGenerating = false;
+      let briefingPaused = false;
+
+      function setBriefingUI(statusText, scriptText = null) {
+        const player = document.getElementById('audioBriefingPlayer');
+        const stEl = document.getElementById('briefingStatusText');
+        const txEl = document.getElementById('briefingScriptText');
+        const playBtn = document.getElementById('briefingPlayPauseBtn');
+        if (player) player.classList.add('open');
+        if (stEl && statusText !== undefined) stEl.textContent = statusText;
+        if (txEl && scriptText !== null) txEl.textContent = scriptText;
+        if (playBtn) playBtn.disabled = !lastBriefingScript || briefingGenerating;
+      }
+
+      function updateBriefingPlayLabel(playing, paused = false) {
+        const playBtn = document.getElementById('briefingPlayPauseBtn');
+        if (!playBtn) return;
+        playBtn.textContent = (playing && !paused) ? '⏸ Pausar' : '▶ Ouvir';
+      }
+
+      async function collectBriefingContext() {
+        const sections = [];
+
+        // 1. Recent routines from dih_sync (if online + syncId)
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            const snap = await db.collection(FIRESTORE_COLLECTION)
+              .doc(syncId)
+              .collection('routines')
+              .limit(6)
+              .get();
+            const recentRoutines = [];
+            snap.forEach((doc) => {
+              const r = doc.data() || {};
+              if (r.lastResult || r.lastStatus) {
+                recentRoutines.push({
+                  name: String(r.name || doc.id).trim(),
+                  status: String(r.lastStatus || 'ok'),
+                  result: String(r.lastResult || '').replace(/\s+/g, ' ').slice(0, 180),
+                  ts: Number(r.lastRunAt) || 0
+                });
+              }
+            });
+            recentRoutines.sort((a, b) => b.ts - a.ts);
+            if (recentRoutines.length > 0) {
+              sections.push(
+                'Rotinas recentes:\n' +
+                recentRoutines.slice(0, 4).map((r) => `- ${r.name} (${r.status}): ${r.result}`).join('\n')
+              );
+            }
+          } catch {}
+        }
+
+        // 2. Active purchases already loaded in memory
+        const activePurchases = (Array.isArray(purchases) ? purchases : [])
+          .filter((p) => p && String(p.status || '').toLowerCase() !== 'entregue')
+          .slice(0, 5);
+        if (activePurchases.length > 0) {
+          sections.push(
+            'Compras ativas:\n' +
+            activePurchases.map((p) => `- ${p.item || 'Pedido'} (${p.store || 'loja'}) — ${p.status || 'pendente'}${p.eta ? ', previsão ' + p.eta : ''}`).join('\n')
+          );
+        }
+
+        // 3. Recent ideas already loaded in memory
+        const recentIdeas = (Array.isArray(ideas) ? ideas : [])
+          .slice()
+          .sort((a, b) => (Number(b.updatedAt || b.createdAt) || 0) - (Number(a.updatedAt || a.createdAt) || 0))
+          .slice(0, 5);
+        if (recentIdeas.length > 0) {
+          sections.push(
+            'Ideias recentes:\n' +
+            recentIdeas.map((i) => `- ${i.title || String(i.text || '').slice(0, 70)} [${i.status || 'nova'}]`).join('\n')
+          );
+        }
+
+        const raw = sections.join('\n\n').trim();
+        return raw ? raw.slice(0, 3500) : 'Sem atualizações recentes em rotinas, compras ou ideias no momento.';
+      }
+
+      async function playBriefingScript(script) {
+        if (!script) return;
+        briefingPaused = false;
+        updateBriefingPlayLabel(true, false);
+        setBriefingUI('Preparando áudio...');
+        await speakText(
+          script,
+          'daily-briefing',
+          () => {
+            briefingPaused = false;
+            updateBriefingPlayLabel(false, false);
+            setBriefingUI('Concluído');
+          },
+          getAgent('dih'),
+          null,
+          (statusMsg) => {
+            if (statusMsg) setBriefingUI(statusMsg);
+          }
+        );
+      }
+
+      async function generateDailyAudioBriefing() {
+        if (briefingGenerating) return;
+        briefingGenerating = true;
+        briefingPaused = false;
+        stopSpeaking();
+        const triggerBtn = document.getElementById('audioBriefingBtn');
+        if (triggerBtn) triggerBtn.disabled = true;
+        setBriefingUI('Gerando roteiro...', 'Coletando rotinas, compras e ideias recentes...');
+
+        try {
+          const context = await collectBriefingContext();
+          const nowStr = new Date().toLocaleString('pt-BR', { dateStyle: 'full', timeStyle: 'short' });
+          const sysPrompt =
+            'Você é o apresentador do boletim diário em áudio do Dih Agents (estilo podcast rápido). ' +
+            'Escreva APENAS o texto falado em português do Brasil, natural e direto, com no máximo 60 segundos de leitura (cerca de 110 a 140 palavras). ' +
+            'PROIBIDO usar markdown, asteriscos, hashtags, emojis, listas ou símbolos. Apenas frases fluidas para narração.';
+          const userPrompt = `Data/hora atual: ${nowStr}\n\nDados recentes do workspace:\n${context}\n\nGere o boletim falado agora.`;
+
+          const rawScript = await callAI({
+            systemPrompt: sysPrompt,
+            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+            temperature: 0.5,
+            enableTools: false
+          });
+          const cleaned = cleanTextForSpeech(rawScript || '');
+          if (!cleaned) throw new Error('O modelo retornou um roteiro vazio.');
+
+          lastBriefingScript = cleaned;
+          briefingGenerating = false;
+          setBriefingUI('Reproduzindo...', cleaned);
+          await playBriefingScript(cleaned);
+        } catch (err) {
+          briefingGenerating = false;
+          updateBriefingPlayLabel(false, false);
+          setBriefingUI('Erro', `Não foi possível gerar o resumo: ${err?.message || err}`);
+        } finally {
+          briefingGenerating = false;
+          if (triggerBtn) triggerBtn.disabled = false;
+          const playBtn = document.getElementById('briefingPlayPauseBtn');
+          if (playBtn) playBtn.disabled = !lastBriefingScript;
+        }
+      }
+
+      (() => {
+        const audioBtn = document.getElementById('audioBriefingBtn');
+        const playBtn = document.getElementById('briefingPlayPauseBtn');
+        const regenBtn = document.getElementById('briefingRegenBtn');
+        const closeBtn = document.getElementById('briefingCloseBtn');
+        const player = document.getElementById('audioBriefingPlayer');
+
+        if (audioBtn) audioBtn.addEventListener('click', generateDailyAudioBriefing);
+        if (regenBtn) regenBtn.addEventListener('click', generateDailyAudioBriefing);
+        if (closeBtn) {
+          closeBtn.addEventListener('click', () => {
+            stopSpeaking();
+            briefingPaused = false;
+            updateBriefingPlayLabel(false, false);
+            if (player) player.classList.remove('open');
+          });
+        }
+        if (playBtn) {
+          playBtn.addEventListener('click', () => {
+            if (!lastBriefingScript) return;
+            // Toggle HTMLAudioElement (Kokoro / Gemini TTS)
+            if (currentTtsAudio) {
+              if (currentTtsAudio.paused) {
+                currentTtsAudio.play().catch(() => {});
+                briefingPaused = false;
+                updateBriefingPlayLabel(true, false);
+                setBriefingUI('Tocando');
+              } else {
+                currentTtsAudio.pause();
+                briefingPaused = true;
+                updateBriefingPlayLabel(false, true);
+                setBriefingUI('Pausado');
+              }
+              return;
+            }
+            // Toggle browser speechSynthesis
+            if (window.speechSynthesis && (window.speechSynthesis.speaking || window.speechSynthesis.paused)) {
+              if (window.speechSynthesis.paused) {
+                window.speechSynthesis.resume();
+                briefingPaused = false;
+                updateBriefingPlayLabel(true, false);
+                setBriefingUI('Tocando');
+              } else {
+                window.speechSynthesis.pause();
+                briefingPaused = true;
+                updateBriefingPlayLabel(false, true);
+                setBriefingUI('Pausado');
+              }
+              return;
+            }
+            // Replay from start
+            playBriefingScript(lastBriefingScript);
+          });
+        }
+      })();
 
       function setVoiceUIState(mode, statusText, captionText = null) {
         if (!el.voiceOrb) return;

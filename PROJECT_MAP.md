@@ -18,7 +18,7 @@
 | **UI Principal & Escritório** | `~7380–7710` | `#settingsBtn`, `#officeView`, `#ideasView`, `#webSearchToggle`, `#obscuraResearchBtn` |
 | **Modais** | `~7746–8885` | `#settingsModal` (`7746`), `#purchasesModal` (`8483`), `#ideaEditorModal`, `#obscuraResearchModal` (`8849`) |
 | **Estado, Firestore & Sync (`dih_sync`)** | `~8740–11050` | `STORAGE_KEYS`, `initFirebase()`, `pushHistoryToCloud()`, `db.collection('dih_sync')` |
-| **Avatares DiceBear & TTS** | `~11580–11700` | `getDefaultAvatarUrl()`, `getAgentAvatarUrl()`, Kokoro-FastAPI / Gemini TTS |
+| **Avatares DiceBear & TTS** | `~11580–11700` / `~18558–19250` | `getDefaultAvatarUrl()`, `getAgentAvatarUrl()`, `speakText()`, `generateDailyAudioBriefing()` (`#audioBriefingBtn`, `#audioBriefingPlayer`), Kokoro-FastAPI / Gemini TTS |
 | **Tools (Function Calling) & Prompt Base** | `~14050–15640` | `DIH_TOOLS`, `executeDihTool()`, `[PESQUISA WEB HÍBRIDA]`, `queue_web_research`, `consultar_brasil_api` |
 | **Envio de Mensagens & TokenOptimizer** | `~15017+` | `sendMessage()` (`15017`), `AbortController` por agente |
 | **Atualizações (SW manual)** | `~15940–16100` | `checkForUpdatesSilently()`, `checkForAppUpdates()`, `markUpdateAvailable()`, `dih_reopen_settings_tab` |
@@ -52,7 +52,7 @@
 - Não sugerir uso de Claude Code, terminal manual ou outras IDEs externas.
 
 ### 2. Regras Técnicas Obrigatórias ao alterar código
-- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v59'`).
+- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v60'`).
 - Preservar o funcionamento do **TokenOptimizer** universal (`token-optimizer.js`: limite de **12 mensagens** e orçamento de **12.000 caracteres**, preservando `systemInstruction`, `functionCall`/`functionResponse` e `tool_calls`).
 - Manter a sincronização em tempo real no **Firebase Firestore** (coleção `dih_sync`, subcoleções `agents`, `departments`, `global_memory`, `routines`, `purchases`, `histories`, `push_subscriptions` e `hr_logs`).
 - Não alterar nem quebrar o script `scripts/run-routines.mjs` (GitHub Actions + Gemini + 17Track API v2.2 + Web Push).
