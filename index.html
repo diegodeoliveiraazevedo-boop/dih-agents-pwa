@@ -383,13 +383,22 @@
             >+</button>
             <div class="compact-popover composer-more-menu" id="composerMoreMenu" role="menu" hidden>
               <button type="button" class="compact-popover-item" data-proxy-click="attachBtn" role="menuitem">📎 Anexar arquivo</button>
+              <button type="button" class="compact-popover-item" data-proxy-click="cameraInput" role="menuitem">📷 Tirar foto</button>
               <button type="button" class="compact-popover-item" data-proxy-click="webSearchToggle" role="menuitem">🌐 Busca na Web</button>
               <button type="button" class="compact-popover-item" data-proxy-click="obscuraResearchBtn" role="menuitem">🔎 Ler com Obscura</button>
+              <button type="button" class="compact-popover-item" id="composerRegisterPurchaseBtn" role="menuitem">🛒 Registrar compra</button>
             </div>
             <input
               type="file"
               id="fileInput"
               multiple
+              hidden
+            />
+            <input
+              type="file"
+              id="cameraInput"
+              accept="image/*"
+              capture="environment"
               hidden
             />
             <button
@@ -19204,6 +19213,34 @@ window.addEventListener('DOMContentLoaded', function() {
               if (targetId) document.getElementById(targetId)?.click();
             });
           });
+
+          const cameraInput = document.getElementById('cameraInput');
+          if (cameraInput) {
+            cameraInput.addEventListener('change', (e) => {
+              if (e.target.files && e.target.files.length > 0 && typeof handleFiles === 'function') {
+                handleFiles(e.target.files);
+              }
+              e.target.value = '';
+            });
+          }
+
+          const regPurchaseBtn = document.getElementById('composerRegisterPurchaseBtn');
+          if (regPurchaseBtn) {
+            regPurchaseBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              closeAllCompactPopovers();
+              if (el.messageInput) {
+                const prefix = 'Registrar compra: ';
+                el.messageInput.value = prefix;
+                autoResize();
+                updateSendButton();
+                try {
+                  el.messageInput.focus();
+                  el.messageInput.setSelectionRange(prefix.length, prefix.length);
+                } catch {}
+              }
+            });
+          }
         }
 
         document.addEventListener('click', (e) => {
