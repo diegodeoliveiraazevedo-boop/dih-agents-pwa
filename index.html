@@ -1181,11 +1181,13 @@
                 <label for="syncIdInput">Código de Sincronização (Sync ID)</label>
                 <div class="sync-id-row">
                   <input type="text" id="syncIdInput" placeholder="Ex: diego-dih-2026" autocomplete="off" spellcheck="false" maxlength="64" />
+                  <button type="button" class="btn btn-sm" id="copySyncIdBtn" style="padding:10px 10px; white-space:nowrap;" title="Copiar Código de Sincronização">Copiar</button>
                   <button type="button" class="btn btn-primary btn-sm" id="applySyncBtn" style="padding:10px 12px;">Salvar</button>
                   <button type="button" class="btn btn-sm" id="disableSyncBtn" style="padding:10px 10px; display:none;" title="Desativar sincronização">Desligar</button>
                 </div>
               </div>
               <span class="helper-text" style="display:block;">Use o mesmo <strong>Sync ID</strong> no PC, Galaxy S22 e Galaxy S9 para sincronizar agentes, históricos e tema via Firestore. A chave da API do Gemini <strong>não</strong> é sincronizada (fica salva só neste aparelho).</span>
+              <span class="helper-text" id="syncIdDriveBackupHint" style="display:block; margin-top:6px; opacity:0.85;">Conecte o Google Drive abaixo para salvar e recuperar seu Sync ID automaticamente em <code>sync-id.json</code>.</span>
             </div>
 
             <div class="settings-section">
@@ -3728,6 +3730,9 @@
         if (typeof renderAppsCenter === 'function') {
           renderAppsCenter();
         }
+        if (typeof updateSyncIdDriveHint === 'function') {
+          updateSyncIdDriveHint();
+        }
       }
 
       function saveDriveToken(token, expiresInSeconds) {
@@ -3784,7 +3789,16 @@
               try {
                 await ensureDriveFolder();
                 updateDriveUI('connected');
-                showToast('Google Drive conectado! Pasta pronta.');
+                if (!syncId) {
+                  const restored = await restoreSyncIdFromDrive();
+                  if (!restored) {
+                    showToast('Google Drive conectado! Pasta pronta.');
+                  }
+                } else {
+                  saveSyncIdBackupToDrive(syncId).catch(() => {});
+                  showToast('Google Drive conectado! Pasta pronta.');
+                }
+                updateSyncIdDriveHint();
               } catch (err) {
                 console.warn('Erro ao verificar/criar pasta no Drive:', err);
                 showToast('Conectado ao Drive (erro ao criar pasta: ' + (err.message || 'falha') + ')');
@@ -3854,6 +3868,131 @@
         driveFolderId = created.id;
         localStorage.setItem(STORAGE_KEYS.driveFolderId, driveFolderId);
         return driveFolderId;
+      }
+
+      // === Backup / Recuperação automática do Sync ID via Google Drive (sync-id.json) ===
+      const DRIVE_SYNC_BACKUP_FILENAME = 'sync-id.json';
+
+      function updateSyncIdDriveHint() {
+        const hintEl = document.getElementById('syncIdDriveBackupHint');
+        if (!hintEl) return;
+        const driveReady = isDriveTokenValid();
+        if (driveReady && syncId) {
+          hintEl.innerHTML = '☁️ Sync ID protegido automaticamente no Google Drive (<strong>Dih Agents - Anexos/sync-id.json</strong>).';
+        } else if (driveReady) {
+          hintEl.innerHTML = '☁️ Google Drive conectado — ao salvar um Sync ID, um backup será salvo automaticamente em <code>sync-id.json</code>.';
+        } else {
+          hintEl.innerHTML = 'Conecte o Google Drive abaixo para salvar e recuperar seu Sync ID automaticamente em <code>sync-id.json</code>.';
+        }
+      }
+
+      async function findSyncIdBackupFileId(folderId = '') {
+        if (!isDriveTokenValid()) return '';
+        const queryParts = [`name = '${DRIVE_SYNC_BACKUP_FILENAME}'`, 'trashed = false'];
+        if (folderId) queryParts.push(`'${folderId}' in parents`);
+        const q = encodeURIComponent(queryParts.join(' and '));
+        const res = await fetch(
+          `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=3`,
+          { headers: { Authorization: `Bearer ${driveAccessToken}` } }
+        );
+        if (res.status === 401) {
+          driveTokenExpiry = 0;
+          updateDriveUI('expired');
+          return '';
+        }
+        if (!res.ok) return '';
+        const data = await res.json().catch(() => ({}));
+        if (Array.isArray(data.files) && data.files.length > 0) {
+          return data.files[0].id || '';
+        }
+        return '';
+      }
+
+      async function saveSyncIdBackupToDrive(targetSyncId = syncId) {
+        const cleanId = normalizeSyncId(targetSyncId);
+        if (!cleanId || cleanId.length < 3 || !isDriveTokenValid()) return false;
+        try {
+          const folderId = await ensureDriveFolder();
+          const payloadStr = JSON.stringify({ syncId: cleanId, updatedAt: Date.now() }, null, 2);
+          const existingFileId = await findSyncIdBackupFileId(folderId);
+
+          if (existingFileId) {
+            const patchRes = await fetch(
+              `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(existingFileId)}?uploadType=media&fields=id,name`,
+              {
+                method: 'PATCH',
+                headers: {
+                  Authorization: `Bearer ${driveAccessToken}`,
+                  'Content-Type': 'application/json'
+                },
+                body: payloadStr
+              }
+            );
+            if (!patchRes.ok) {
+              throw new Error(`HTTP ${patchRes.status} ao atualizar ${DRIVE_SYNC_BACKUP_FILENAME}`);
+            }
+          } else {
+            const metadata = {
+              name: DRIVE_SYNC_BACKUP_FILENAME,
+              mimeType: 'application/json',
+              parents: [folderId]
+            };
+            const form = new FormData();
+            form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+            form.append('file', new Blob([payloadStr], { type: 'application/json' }), DRIVE_SYNC_BACKUP_FILENAME);
+
+            const createRes = await fetch(
+              'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name',
+              {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${driveAccessToken}` },
+                body: form
+              }
+            );
+            if (!createRes.ok) {
+              throw new Error(`HTTP ${createRes.status} ao criar ${DRIVE_SYNC_BACKUP_FILENAME}`);
+            }
+          }
+          updateSyncIdDriveHint();
+          return true;
+        } catch (err) {
+          console.warn('[Drive Sync ID] Falha ao salvar backup:', err?.message || err);
+          return false;
+        }
+      }
+
+      async function restoreSyncIdFromDrive() {
+        if (!isDriveTokenValid()) return '';
+        try {
+          let folderId = '';
+          try { folderId = await ensureDriveFolder(); } catch {}
+          let fileId = folderId ? await findSyncIdBackupFileId(folderId) : '';
+          if (!fileId) fileId = await findSyncIdBackupFileId('');
+          if (!fileId) return '';
+
+          const dlRes = await fetch(
+            `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`,
+            { headers: { Authorization: `Bearer ${driveAccessToken}` } }
+          );
+          if (!dlRes.ok) return '';
+          const parsed = await dlRes.json().catch(() => null);
+          const recovered = normalizeSyncId(parsed?.syncId || '');
+          if (!recovered || recovered.length < 3) return '';
+
+          syncId = recovered;
+          localStorage.setItem(STORAGE_KEYS.syncId, syncId);
+          if (typeof syncSettingsControls === 'function') syncSettingsControls();
+          startCloudSync(syncId);
+          if (typeof startSpacesListener === 'function') startSpacesListener();
+          if (typeof startModelProfilesListener === 'function') startModelProfilesListener();
+          if (typeof startOfficeLayoutListener === 'function') startOfficeLayoutListener();
+          updateSyncIdDriveHint();
+          showToast(`☁️ Sync ID recuperado do Google Drive: ${syncId}`);
+          return syncId;
+        } catch (err) {
+          console.warn('[Drive Sync ID] Falha ao recuperar backup:', err?.message || err);
+          return '';
+        }
       }
 
       async function uploadFileToDrive(file, mimeType) {
@@ -11361,6 +11500,41 @@
       el.driveDisconnectBtn.addEventListener('click', disconnectGoogleDrive);
 
       // Sync ID controls
+      const copySyncIdBtn = document.getElementById('copySyncIdBtn');
+      if (copySyncIdBtn) {
+        copySyncIdBtn.addEventListener('click', async () => {
+          const val = String(el.syncIdInput?.value || syncId || '').trim();
+          if (!val) {
+            showToast('Nenhum Sync ID configurado para copiar.');
+            return;
+          }
+          let copied = false;
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(val);
+              copied = true;
+            }
+          } catch {}
+          if (!copied) {
+            try {
+              const prev = el.syncIdInput.value;
+              el.syncIdInput.value = val;
+              el.syncIdInput.select();
+              copied = document.execCommand('copy');
+              el.syncIdInput.value = prev;
+            } catch {}
+          }
+          if (copied) {
+            const orig = copySyncIdBtn.textContent;
+            copySyncIdBtn.textContent = 'Copiado!';
+            setTimeout(() => { copySyncIdBtn.textContent = orig; }, 1600);
+            showToast(`Sync ID copiado: ${val}`);
+          } else {
+            showToast('Não foi possível copiar automaticamente.');
+          }
+        });
+      }
+
       el.applySyncBtn.addEventListener('click', () => {
         const nextId = normalizeSyncId(el.syncIdInput.value);
         if (!nextId || nextId.length < 3) {
@@ -11370,7 +11544,15 @@
         syncId = nextId;
         localStorage.setItem(STORAGE_KEYS.syncId, syncId);
         startCloudSync(syncId);
-        showToast(`Sincronização ativada: ${syncId}`);
+        updateSyncIdDriveHint();
+        if (isDriveTokenValid()) {
+          saveSyncIdBackupToDrive(syncId).then((ok) => {
+            if (ok) showToast(`Sincronização ativada e salva no Drive: ${syncId}`);
+            else showToast(`Sincronização ativada: ${syncId}`);
+          });
+        } else {
+          showToast(`Sincronização ativada: ${syncId}`);
+        }
       });
 
       el.disableSyncBtn.addEventListener('click', () => {
@@ -11378,8 +11560,11 @@
         localStorage.removeItem(STORAGE_KEYS.syncId);
         stopCloudSync();
         syncSettingsControls();
+        updateSyncIdDriveHint();
         showToast('Sincronização em tempo real desativada');
       });
+
+      updateSyncIdDriveHint();
 
       window.addEventListener('online', () => {
         if (syncId) {
@@ -11789,6 +11974,9 @@
           startCloudSync(syncId);
         } else {
           setSyncStatus('offline');
+          if (isDriveTokenValid() && typeof restoreSyncIdFromDrive === 'function') {
+            restoreSyncIdFromDrive();
+          }
         }
         el.messageInput.focus();
       }
