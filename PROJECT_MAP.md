@@ -34,7 +34,7 @@
 - `web-research.yml` — Pesquisa web via `workflow_dispatch` (inputs opcionais `url` e `prompt`): baixa o binário `h4ckf0r0day/obscura` (`v0.2.9` Linux `x86_64`, com fallback), instala `yt-dlp` para vídeos/Shorts e executa `scripts/pesquisa-web.mjs`.
 
 ## Scripts (`scripts/`)
-- `run-routines.mjs` — Executa rotinas agendadas no Firestore e envia notificações Web Push.
+- `run-routines.mjs` — Executa rotinas agendadas no Firestore, ignora agentes `arquivado`, injeta Contrato de Cargo no `systemInstruction` e envia notificações Web Push.
 - `brainstorm-agentes.mjs` — Gera 1 ideia autônoma/execução respeitando o teto diário (`5/dia`) em `dih_sync/{syncId}/ideas`.
 - `auditoria-custos.mjs` — Estima consumo diário de chamadas/tokens e grava `metrics/cost_audit_YYYY-MM-DD`.
 - `auto-heal.mjs` — Lê `app_errors` com `status == 'pendente'`, diagnostica via `gemini-3.5-flash-lite` e envia proposta para **Ideias**.
@@ -52,23 +52,25 @@
 - Não sugerir uso de Claude Code, terminal manual ou outras IDEs externas.
 
 ### 2. Regras Técnicas Obrigatórias ao alterar código
-- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v57'`).
+- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v58'`).
 - Preservar o funcionamento do **TokenOptimizer** universal (`token-optimizer.js`: limite de **12 mensagens** e orçamento de **12.000 caracteres**, preservando `systemInstruction`, `functionCall`/`functionResponse` e `tool_calls`).
 - Manter a sincronização em tempo real no **Firebase Firestore** (coleção `dih_sync`, subcoleções `agents`, `departments`, `global_memory`, `routines`, `purchases`, `histories`, `push_subscriptions` e `hr_logs`).
 - Não alterar nem quebrar o script `scripts/run-routines.mjs` (GitHub Actions + Gemini + 17Track API v2.2 + Web Push).
 - Nunca simular ou inventar dados pessoais, compras ou códigos de rastreio.
 
 ### 3. Fluxo de Documentação
-- Ao finalizar releases ou mudanças relevantes, manter `changelog.json` (versão atual: `v1.2.0`) e este `PROJECT_MAP.md` atualizados.
+- Ao finalizar releases ou mudanças relevantes, manter `changelog.json` (versão atual: `v1.3.0`) e este `PROJECT_MAP.md` atualizados.
 
 ## Governança de Agentes (Contrato de Cargo & `hr_logs`)
 - **Esquema de Contrato de Cargo (`dih_sync/{syncId}/agents/{agentId}`):**
-  - Campos opcionais para agentes legados e obrigatórios para novas contratações via `create_agent`: `mission`, `responsibilities`, `outOfScope`, `triggers`, `handoffTo`, `status` (`'ativo' | 'arquivado'`), `hiredReason`, `hiredAt`, `terminatedReason` e `terminatedAt`.
+  - Campos opcionais para agentes legados e obrigatórios para novas contratações via `create_agent`: `mission`, `responsibilities`, `outOfScope`, `triggers`, `handoffTo`, `status` (`'ativo' | 'pausado' | 'arquivado'`), `hiredReason`, `hiredAt`, `terminatedReason` e `terminatedAt`.
 - **Auditoria de RH (`dih_sync/{syncId}/hr_logs/{logId}`):**
-  - Gravada automaticamente por `logHrEvent()` em toda contratação (`hire`), alteração (`update`) e demissão/arquivamento (`terminate`) com `action`, `agentId`, `agentName`, `department`, `date`, `timestamp`, `reason`, `lessonsLearned` e `replacedBy`.
-- **Ferramentas:**
-  - `create_agent`: valida o Contrato de Cargo mínimo, checa duplicidade de função no mesmo departamento (`findSimilarActiveAgentInDept`) e grava `hire` em `hr_logs`.
-  - `update_agent`: permite editar campos do Contrato de Cargo e grava `update` em `hr_logs`.
+  - Gravada automaticamente por `logHrEvent()` em toda contratação (`hire`), alteração (`update` com `changedFields`) e demissão/arquivamento (`terminate`) com `action`, `agentId`, `name`/`agentName`, `department`, `date`, `timestamp`, `reason`, `lessonsLearned` e `replacedBy`.
+- **Ferramentas & UI:**
+  - `create_agent`: valida o Contrato de Cargo mínimo, checa duplicidade de função ativa (`isAgentActive`) no mesmo departamento (`findSimilarActiveAgentInDept`) e grava `hire` em `hr_logs`.
+  - `update_agent`: permite editar campos do Contrato de Cargo e grava `update` + `changedFields` em `hr_logs`.
   - `terminate_agent`: executa soft delete (`status: 'arquivado'`), preserva histórico e memória, grava `terminate` em `hr_logs` e exclui o agente da delegação ativa (`delegate_parallel`).
-- **Injeção de contexto do Dih Diretor Geral:**
-  - `getSidebarAgents()` e `buildEnrichedSystemPrompt()` excluem agentes com `status === 'arquivado'` e exibem `mission`, `triggers`, `outOfScope` e `handoffTo` para orientar delegações.
+  - Sidebar **MEUS AGENTES**: exibe por padrão apenas agentes ativos; botão discreto **`📁 Arquivados / RH`** (`#hrHistoryBtn`) abre `#hrGovernanceModal` com agentes arquivados (botão **Reativar**) e log `hr_logs`.
+- **Injeção de contexto do Dih & `run-routines.mjs`:**
+  - `getSidebarAgents()` e `buildEnrichedSystemPrompt()` excluem agentes com `status === 'arquivado'` e exibem `mission`, `triggers`, `outOfScope` e `handoffTo`; `delegate_parallel` ignora qualquer agente com `status !== 'ativo'`.
+  - `scripts/run-routines.mjs` pula rotinas de agentes com `status === 'arquivado'` e injeta o Contrato de Cargo no `systemInstruction`.

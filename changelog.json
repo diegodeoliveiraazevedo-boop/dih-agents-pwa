@@ -1,8 +1,21 @@
 {
-  "version": "v1.2.0",
-  "buildDate": "2026-12-26",
-  "updatedAt": "2026-12-26T16:26:30Z",
+  "version": "v1.3.0",
+  "buildDate": "2026-12-27",
+  "updatedAt": "2026-12-27T01:26:00Z",
   "changelog": [
+    {
+      "version": "v1.3.0",
+      "date": "2026-12-27",
+      "title": "Governança Corporativa de Agentes, Espaços por Agente & Pesquisa Web Híbrida",
+      "changes": [
+        { "type": "novidade", "text": "Contrato de Cargo em agents (mission, responsibilities, outOfScope, triggers, handoffTo, status ativo/pausado/arquivado, hiredReason/hiredAt, terminatedReason/terminatedAt) compatível com agentes existentes." },
+        { "type": "novidade", "text": "Auditoria automática em dih_sync/{syncId}/hr_logs (hire, update, terminate), nova tool terminate_agent (soft delete preservando histórico/memória) e painel discreto Arquivados / RH na barra lateral." },
+        { "type": "novidade", "text": "Espaços por Agente (dih_sync/{syncId}/agents_spaces/{agentId}): mini apps interativos em iframe sandbox com tema sincronizado em tempo real e ponte postMessage segura." },
+        { "type": "novidade", "text": "Pesquisa Web Híbrida com Obscura headless e yt-dlp (metadados e legendas VTT de vídeos/Shorts) via GitHub Actions + Auto-Heal de erros e layout." },
+        { "type": "melhoria", "text": "Runner run-routines.mjs agora ignora agentes arquivados e injeta Contrato de Cargo no systemInstruction; delegate_parallel ignora agentes com status diferente de ativo." },
+        { "type": "melhoria", "text": "Atualização do PWA 100% manual com checagem silenciosa em segundo plano, 2 botões separados e reabertura automática da aba Atualizações." }
+      ]
+    },
     {
       "version": "v1.2.0",
       "date": "2026-12-26",

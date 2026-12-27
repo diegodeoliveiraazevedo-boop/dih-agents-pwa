@@ -138,6 +138,10 @@ async function main() {
           targetAgent = { id: agentDocSnap.id, ...(agentDocSnap.data() || {}) };
         }
       }
+      if (String(targetAgent?.status || '').trim().toLowerCase() === 'arquivado') {
+        console.log(`[${syncId}] Rotina "${routineName}" ignorada: agente "${agentId}" está arquivado.`);
+        continue;
+      }
       const modelName = String(routine.model || 'gemini-2.5-flash').trim();
 
       // Load exclusive agent memory / learned insights
@@ -159,10 +163,26 @@ async function main() {
       if (targetAgent?.department) identityLines.push(`Departamento: ${targetAgent.department}`);
       if (targetAgent?.personality) identityLines.push(`Personalidade e jeito de falar: ${targetAgent.personality}`);
 
+      const toListText = (val) => {
+        if (Array.isArray(val)) return val.map((x) => String(x || '').trim()).filter(Boolean).join('; ');
+        return String(val || '').trim();
+      };
+      const contractLines = [];
+      if (targetAgent?.mission) contractLines.push(`Missão: ${String(targetAgent.mission).trim()}`);
+      const respText = toListText(targetAgent?.responsibilities);
+      if (respText) contractLines.push(`Responsabilidades: ${respText}`);
+      const oosText = toListText(targetAgent?.outOfScope);
+      if (oosText) contractLines.push(`Fora de escopo (NÃO fazer): ${oosText}`);
+      const trigText = toListText(targetAgent?.triggers);
+      if (trigText) contractLines.push(`Gatilhos de acionamento: ${trigText}`);
+      const handoffText = toListText(targetAgent?.handoffTo);
+      if (handoffText) contractLines.push(`Entregar resultado para (handoffTo): ${handoffText}`);
+
       const systemParts = [
         targetAgent?.systemPrompt || 'Você é o Dih, Diretor Geral do Dih Agents. Responda de forma objetiva em português do Brasil.'
       ];
       if (identityLines.length > 0) systemParts.push(`\n[Sua Identidade]:\n${identityLines.join('\n')}`);
+      if (contractLines.length > 0) systemParts.push(`\n[Contrato de Cargo]:\n${contractLines.join('\n')}`);
       if (globalMemoryText) systemParts.push(`\n[Memória Global]:\n${globalMemoryText}`);
       if (agentMemoryText) systemParts.push(`\n[Memória Exclusiva & Aprendizados]:\n${agentMemoryText}`);
       systemParts.push(

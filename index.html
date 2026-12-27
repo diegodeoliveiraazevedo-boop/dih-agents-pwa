@@ -7653,6 +7653,13 @@
 
       <div class="sidebar-section-label">Meus Agentes</div>
       <div class="sidebar-agents-list" id="sidebarAgentsList" role="navigation" aria-label="Agentes personalizados"></div>
+      <button type="button" class="sidebar-footer-btn" id="hrHistoryBtn" style="margin:2px 8px 6px; padding:6px 10px; font-size:11.5px; opacity:0.78;" title="Ver agentes arquivados e histórico de RH (hr_logs)">
+        <span class="left-group">
+          <span aria-hidden="true">📁</span>
+          <span>Arquivados / RH</span>
+        </span>
+        <span class="chip-count" id="sidebarArchivedCount" style="display:none;">0</span>
+      </button>
 
       <div class="sidebar-footer">
         <button class="sidebar-footer-btn" id="officeBtn" type="button" title="Meu escritório de agentes" aria-label="Escritório">
@@ -8682,8 +8689,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             <div class="update-hero-card">
               <div class="update-hero-top">
                 <div>
-                  <div class="update-hero-version" id="currentVersionDisplay">v1.2.0</div>
-                  <div class="update-hero-date" id="buildDateDisplay">Última atualização: 26/12/2026 às 13:26</div>
+                  <div class="update-hero-version" id="currentVersionDisplay">v1.3.0</div>
+                  <div class="update-hero-date" id="buildDateDisplay">Última atualização: 27/12/2026 às 01:26</div>
                 </div>
                 <span class="sync-status-pill synced" id="updateStatusPill">
                   <span class="sync-dot"></span>
@@ -8711,7 +8718,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               <button type="submit" class="btn btn-primary">Salvar</button>
             </div>
           </div>
-          <div class="footer-version-tag" id="footerVersionLabel">Dih Agents v1.2.0</div>
+          <div class="footer-version-tag" id="footerVersionLabel">Dih Agents v1.3.0</div>
         </div>
       </form>
     </div>
@@ -9145,6 +9152,29 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           <button type="button" class="btn" data-close="newSpaceModal">Cancelar</button>
           <button type="button" class="btn btn-primary" id="spaceGenerateBtn">✨ Gerar Espaço</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Arquivados & Histórico de RH (Governança) Modal -->
+  <div class="modal-backdrop" id="hrGovernanceModal" role="dialog" aria-modal="true" aria-labelledby="hrGovernanceTitle">
+    <div class="modal" style="max-width:600px; display:flex; flex-direction:column; max-height:calc(100dvh - 32px);">
+      <div class="modal-header">
+        <h2 class="modal-title" id="hrGovernanceTitle">📁 Arquivados &amp; Histórico de RH</h2>
+        <button class="icon-btn" type="button" data-close="hrGovernanceModal" aria-label="Fechar histórico de RH">✕</button>
+      </div>
+      <div style="overflow-y:auto; display:flex; flex-direction:column; gap:16px;">
+        <div>
+          <div style="font-size:12.5px; font-weight:700; color:var(--text); margin-bottom:8px;">Agentes arquivados (histórico e memória preservados)</div>
+          <div id="hrArchivedAgentsList" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+        <div style="border-top:1px solid var(--border); padding-top:12px;">
+          <div style="font-size:12.5px; font-weight:700; color:var(--text); margin-bottom:8px;">Auditoria de RH (<code>dih_sync/hr_logs</code>)</div>
+          <div id="hrLogsList" style="display:flex; flex-direction:column; gap:8px; max-height:280px; overflow-y:auto;"></div>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; margin-top:12px;">
+        <button type="button" class="btn" data-close="hrGovernanceModal">Fechar</button>
       </div>
     </div>
   </div>
@@ -11997,6 +12027,11 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         return String(agent?.status || '').trim().toLowerCase() === 'arquivado';
       }
 
+      function isAgentActive(agent) {
+        const st = String(agent?.status || 'ativo').trim().toLowerCase();
+        return st !== 'arquivado' && st !== 'pausado' && st !== 'paused';
+      }
+
       function normalizeStringList(val) {
         if (Array.isArray(val)) {
           return val.map((x) => String(x || '').trim()).filter(Boolean);
@@ -12019,7 +12054,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         if (!normDept || targetTokens.size === 0) return null;
 
         return agents.find((a) => {
-          if (!a || isAgentArchived(a)) return false;
+          if (!a || !isAgentActive(a)) return false;
           const aDept = String(a.department || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
           if (aDept !== normDept) return false;
           const aRoleTokens = tokenize(`${a.role || ''} ${a.mission || ''}`);
@@ -12028,19 +12063,22 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         }) || null;
       }
 
-      async function logHrEvent({ action, agent, reason = '', lessonsLearned = '', replacedBy = '', details = '' } = {}) {
+      async function logHrEvent({ action, agent, reason = '', lessonsLearned = '', replacedBy = '', changedFields = [], details = '' } = {}) {
         const now = Date.now();
         const logId = `hr_${action || 'event'}_${now}_${Math.random().toString(36).slice(2, 6)}`;
+        const resolvedName = String(agent?.fullName || agent?.name || agent?.id || '');
         const entry = {
           id: logId,
           action: String(action || 'update'),
           agentId: String(agent?.id || ''),
-          agentName: String(agent?.fullName || agent?.name || agent?.id || ''),
+          name: resolvedName,
+          agentName: resolvedName,
           role: String(agent?.role || ''),
           department: String(agent?.department || ''),
           reason: String(reason || '').trim(),
           lessonsLearned: String(lessonsLearned || '').trim(),
           replacedBy: String(replacedBy || '').trim(),
+          ...(Array.isArray(changedFields) && changedFields.length > 0 ? { changedFields } : {}),
           details: String(details || '').trim(),
           date: new Date(now).toISOString(),
           timestamp: now,
@@ -12058,6 +12096,15 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           }
         }
         return entry;
+      }
+
+      function updateArchivedCountBadge() {
+        const count = agents.filter((a) => isAgentArchived(a)).length;
+        const badge = document.getElementById('sidebarArchivedCount');
+        if (badge) {
+          badge.textContent = String(count);
+          badge.style.display = count > 0 ? 'inline-flex' : 'none';
+        }
       }
 
       function getSidebarAgents() {
@@ -12559,6 +12606,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       }
 
       function renderAgentsBar() {
+        if (typeof updateArchivedCountBadge === 'function') updateArchivedCountBadge();
         if (!el.sidebarAgentsList) return;
         el.sidebarHomeBtn.classList.toggle('active', activeAgentId === HOME_CHAT_ID);
         el.sidebarAgentsList.innerHTML = '';
@@ -15194,6 +15242,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             agent: target,
             reason: String(args.reason || 'Atualização de cargo/cadastro'),
             lessonsLearned: String(args.lessonsLearned || ''),
+            changedFields,
             details: changedFields.length > 0 ? `Campos alterados: ${changedFields.join(', ')}` : ''
           });
           renderHeader();
@@ -15425,9 +15474,9 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                 task.error = `Agente "${task.agentId}" não encontrado.`;
                 return task;
               }
-              if (isAgentArchived(target)) {
+              if (!isAgentActive(target)) {
                 task.status = 'erro';
-                task.error = `Agente "${target.fullName || target.name}" está arquivado e não pode receber delegações.`;
+                task.error = `Agente "${target.fullName || target.name}" não está ativo (status: ${target.status || 'inativo'}) e foi ignorado na delegação.`;
                 return task;
               }
               try {
@@ -16538,7 +16587,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       });
 
       // === Version, Changelog & Service Worker Updates ===
-      const APP_FALLBACK_VERSION = 'v1.2.0';
+      const APP_FALLBACK_VERSION = 'v1.3.0';
       const APP_UPDATED_AT = '2026-12-26T16:26:30Z';
       const GITHUB_COMMIT_API = 'https://api.github.com/repos/diegodeoliveiraazevedo-boop/dih-agents-pwa/commits/main';
       const LAST_COMMIT_STORAGE_KEY = 'dih_agents_last_commit_v1';
@@ -24671,9 +24720,133 @@ window.addEventListener('DOMContentLoaded', function() {
         });
       }
 
+      // === Governança de RH: Arquivados & Histórico (hr_logs) ===
+      async function openHrGovernanceModal() {
+        renderArchivedAgentsModalList();
+        const logsContainer = document.getElementById('hrLogsList');
+        if (logsContainer) {
+          logsContainer.innerHTML = '<div class="helper-text" style="margin:0;">Carregando auditoria de RH...</div>';
+        }
+        openModal('hrGovernanceModal');
+
+        if (!logsContainer) return;
+        if (!syncId || !initFirebase() || !navigator.onLine) {
+          logsContainer.innerHTML = '<div class="helper-text" style="margin:0;">Conecte o Sync ID e a internet para consultar dih_sync/hr_logs.</div>';
+          return;
+        }
+        try {
+          const snap = await db.collection(FIRESTORE_COLLECTION)
+            .doc(syncId)
+            .collection('hr_logs')
+            .limit(40)
+            .get();
+          const logs = [];
+          snap.forEach((doc) => logs.push({ id: doc.id, ...(doc.data() || {}) }));
+          logs.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+          logsContainer.innerHTML = '';
+          if (logs.length === 0) {
+            logsContainer.innerHTML = '<div class="helper-text" style="margin:0;">Nenhum registro em hr_logs ainda.</div>';
+            return;
+          }
+          const actionLabels = {
+            hire: '🟢 Contratação',
+            update: '🔵 Alteração',
+            terminate: '🟠 Arquivamento'
+          };
+          logs.forEach((entry) => {
+            const card = document.createElement('div');
+            card.className = 'obscura-task-card';
+            const top = document.createElement('div');
+            top.className = 'obscura-task-top';
+            const title = document.createElement('span');
+            title.style.cssText = 'font-size:12.5px; font-weight:700; color:var(--text);';
+            title.textContent = `${actionLabels[entry.action] || entry.action} — ${entry.name || entry.agentName || entry.agentId}`;
+            const time = document.createElement('span');
+            time.className = 'obscura-task-meta';
+            time.textContent = entry.timestamp
+              ? new Date(Number(entry.timestamp)).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+              : '';
+            top.append(title, time);
+            card.appendChild(top);
+
+            const lines = [];
+            if (entry.department || entry.role) lines.push(`${entry.role || ''} ${entry.department ? '[' + entry.department + ']' : ''}`.trim());
+            if (entry.reason) lines.push(`Motivo: ${entry.reason}`);
+            if (Array.isArray(entry.changedFields) && entry.changedFields.length > 0) lines.push(`Campos: ${entry.changedFields.join(', ')}`);
+            if (entry.lessonsLearned) lines.push(`Lições: ${entry.lessonsLearned}`);
+            if (entry.replacedBy) lines.push(`Substituto: ${entry.replacedBy}`);
+            if (lines.length > 0) {
+              const meta = document.createElement('div');
+              meta.className = 'obscura-task-meta';
+              meta.style.whiteSpace = 'pre-wrap';
+              meta.textContent = lines.join('\n');
+              card.appendChild(meta);
+            }
+            logsContainer.appendChild(card);
+          });
+        } catch (err) {
+          logsContainer.innerHTML = `<div class="helper-text" style="margin:0;">Falha ao carregar hr_logs: ${err?.message || err}</div>`;
+        }
+      }
+
+      function renderArchivedAgentsModalList() {
+        const container = document.getElementById('hrArchivedAgentsList');
+        if (!container) return;
+        const archived = agents.filter((a) => isAgentArchived(a));
+        container.innerHTML = '';
+        if (archived.length === 0) {
+          container.innerHTML = '<div class="helper-text" style="margin:0;">Nenhum agente arquivado no momento.</div>';
+          return;
+        }
+        archived.forEach((ag) => {
+          const card = document.createElement('div');
+          card.className = 'obscura-task-card';
+          const top = document.createElement('div');
+          top.className = 'obscura-task-top';
+          const info = document.createElement('span');
+          info.style.cssText = 'font-size:13px; font-weight:700; color:var(--text);';
+          info.textContent = `${ag.fullName || ag.name || ag.id} ${ag.department ? '[' + ag.department + ']' : ''}`.trim();
+          const reactivateBtn = document.createElement('button');
+          reactivateBtn.type = 'button';
+          reactivateBtn.className = 'btn btn-sm';
+          reactivateBtn.textContent = 'Reativar';
+          reactivateBtn.addEventListener('click', async () => {
+            await executeDihTool('update_agent', {
+              agentId: ag.id,
+              status: 'ativo',
+              reason: 'Reativado manualmente pelo painel Arquivados / RH'
+            });
+            renderArchivedAgentsModalList();
+            updateArchivedCountBadge();
+            if (officeViewOpen && typeof renderOfficeView === 'function') renderOfficeView();
+          });
+          top.append(info, reactivateBtn);
+          card.appendChild(top);
+
+          const metaLines = [];
+          if (ag.role) metaLines.push(`Cargo: ${ag.role}`);
+          if (ag.terminatedReason) metaLines.push(`Motivo: ${ag.terminatedReason}`);
+          if (ag.terminatedAt) metaLines.push(`Arquivado em: ${new Date(Number(ag.terminatedAt)).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`);
+          if (metaLines.length > 0) {
+            const meta = document.createElement('div');
+            meta.className = 'obscura-task-meta';
+            meta.style.whiteSpace = 'pre-wrap';
+            meta.textContent = metaLines.join('\n');
+            card.appendChild(meta);
+          }
+          container.appendChild(card);
+        });
+      }
+
+      const hrHistoryBtnEl = document.getElementById('hrHistoryBtn');
+      if (hrHistoryBtnEl) {
+        hrHistoryBtnEl.addEventListener('click', openHrGovernanceModal);
+      }
+
       // Initialize app
       loadState();
       loadSpacesLocal();
+      updateArchivedCountBadge();
       updateApiIndicators();
       syncSettingsControls();
       updateDriveUI();
