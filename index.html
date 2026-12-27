@@ -3298,7 +3298,8 @@
             apiKey: typeof existing.apiKey === 'string' ? existing.apiKey : (id === 'gemini' ? legacyKey : ''),
             model: typeof existing.model === 'string' && existing.model.trim() ? existing.model : (id === 'gemini' ? legacyModel : meta.defaultModel),
             baseUrl: typeof existing.baseUrl === 'string' && existing.baseUrl.trim() ? existing.baseUrl : meta.baseUrl,
-            fetchedModels: Array.isArray(existing.fetchedModels) ? existing.fetchedModels : []
+            fetchedModels: Array.isArray(existing.fetchedModels) ? existing.fetchedModels : [],
+            modelMeta: (existing.modelMeta && typeof existing.modelMeta === 'object') ? existing.modelMeta : {}
           };
         });
 
@@ -5267,6 +5268,7 @@
 
         try {
           let models = [];
+          let modelMetaMap = {};
           if (providerId === 'gemini') {
             const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
               headers: { 'x-goog-api-key': key.trim() }
@@ -5282,7 +5284,7 @@
               .sort((a, b) => a.localeCompare(b));
           } else {
             const modelsUrl = buildOpenAIEndpointUrl(endpointBase, '/models');
-            const headers = { Accept: 'application/json' };
+            const headers = {};
             if (key) headers.Authorization = `Bearer ${key}`;
             const res = await fetch(modelsUrl, { method: 'GET', headers });
             const data = await res.json().catch(() => ({}));
@@ -5296,6 +5298,22 @@
               throw new Error(data?.error?.message || data?.message || `Erro HTTP ${res.status} em ${modelsUrl}`);
             }
             const rawList = Array.isArray(data.data) ? data.data : (Array.isArray(data.models) ? data.models : []);
+            rawList.forEach((m) => {
+              const id = typeof m === 'string' ? m.trim() : String(m?.id || m?.name || '').trim();
+              if (!id) return;
+              if (typeof m === 'object' && m !== null) {
+                const maxComp = Number(m.max_completion_tokens || m.top_provider?.max_completion_tokens || m.max_output_tokens || 0) || null;
+                const ctxLen = Number(m.context_length || m.top_provider?.context_length || 0) || null;
+                modelMetaMap[id] = {
+                  id,
+                  name: String(m.name || id),
+                  context_length: ctxLen,
+                  max_completion_tokens: maxComp,
+                  supported_parameters: Array.isArray(m.supported_parameters) ? m.supported_parameters.map(String) : null,
+                  reasoning: (m.reasoning && typeof m.reasoning === 'object') ? { ...m.reasoning } : null
+                };
+              }
+            });
             models = rawList
               .map((m) => (typeof m === 'string' ? m.trim() : String(m?.id || m?.name || '').trim()))
               .filter(Boolean)
@@ -5315,7 +5333,8 @@
             ...providersConfig[providerId],
             apiKey: key,
             baseUrl: endpointBase,
-            fetchedModels: models
+            fetchedModels: models,
+            modelMeta: modelMetaMap
           };
 
           // Keep exact manual model text if user typed one, otherwise select matching or first fetched model
@@ -5328,7 +5347,15 @@
           populateModelSelect(providerId, nextSelected);
           saveProvidersConfig();
           syncOrchestratorModelUI();
-          setRefreshModelsStatus(`✓ ${models.length} modelo(s) carregado(s) com sucesso.`, 'ok');
+          const selMeta = modelMetaMap[nextSelected];
+          const metaNotes = [];
+          if (selMeta?.max_completion_tokens) metaNotes.push(`max_out: ${selMeta.max_completion_tokens}`);
+          if (selMeta?.reasoning?.default_enabled) metaNotes.push('reasoning: auto');
+          if (Array.isArray(selMeta?.supported_parameters)) {
+            metaNotes.push(selMeta.supported_parameters.includes('tools') ? 'tools: sim' : 'tools: não');
+          }
+          const extra = metaNotes.length ? ` (${metaNotes.join(' • ')})` : '';
+          setRefreshModelsStatus(`✓ ${models.length} modelo(s) carregado(s)${extra}.`, 'ok');
           showToast(`${models.length} modelos carregados!`);
         } catch (err) {
           console.warn('Erro ao buscar modelos:', err);
@@ -5348,6 +5375,50 @@
           el.refreshModelsBtn.disabled = false;
           el.refreshModelsBtn.textContent = prevLabel;
         }
+      }
+
+      function getModelAdaptiveProfile(providerId, modelId, endpointBase, rProfile, isLocalOrCustom) {
+        const cfg = providersConfig?.[providerId] || providersConfig?.custom || {};
+        const meta = (cfg.modelMeta && modelId && cfg.modelMeta[modelId]) ? cfg.modelMeta[modelId] : null;
+        const supportedParams = Array.isArray(meta?.supported_parameters) ? meta.supported_parameters : null;
+        const supportsTools = supportedParams ? supportedParams.includes('tools') : true;
+
+        const hasReasoningObj = Boolean(meta?.reasoning && typeof meta.reasoning === 'object');
+        const reasoningDefaultOn = Boolean(meta?.reasoning?.default_enabled);
+        const reasoningMandatory = Boolean(meta?.reasoning?.mandatory);
+        const supportsReasoningParam = hasReasoningObj || Boolean(supportedParams && (supportedParams.includes('reasoning') || supportedParams.includes('reasoning_effort')));
+
+        let reasoningEffort = null;
+        if (supportsReasoningParam) {
+          if (rProfile) {
+            reasoningEffort = rProfile.effort;
+          } else if (reasoningDefaultOn && !reasoningMandatory) {
+            reasoningEffort = 'low';
+          }
+        } else if (!isLocalOrCustom && ['openrouter', 'openai', 'groq'].includes(providerId) && rProfile) {
+          reasoningEffort = rProfile.effort;
+        }
+
+        const isHeavyModel = /(?:^|[-_/])(2[4-9]|3[0-9]|4[0-9]|7[0-9]|1\d\d)b(?:$|[-_/\s])/i.test(String(modelId || ''));
+        const timeoutMs = isLocalOrCustom
+          ? ((isHeavyModel || reasoningDefaultOn) ? 300000 : LOCAL_API_TIMEOUT_MS)
+          : API_REQUEST_TIMEOUT_MS;
+
+        let maxTokens = rProfile ? rProfile.maxTokens : null;
+        if (meta?.max_completion_tokens && meta.max_completion_tokens > 0) {
+          maxTokens = maxTokens ? Math.min(maxTokens, meta.max_completion_tokens) : meta.max_completion_tokens;
+        }
+
+        return {
+          meta,
+          supportsTools,
+          reasoningEffort,
+          reasoningDefaultOn,
+          reasoningMandatory,
+          isHeavyModel,
+          timeoutMs,
+          maxTokens
+        };
       }
 
       function renderHeader() {
@@ -7030,21 +7101,22 @@
         const effectiveLabel = providerLabel || activeProvider;
         const rProfile = getReasoningProfile(modelRole);
         const isLocalOrCustom = Boolean(endpointOverride) || activeProvider === 'custom' || /localhost|127\.0\.0\.1|192\.168\.|10\.\d+\.\d+\.|\.ts\.net/i.test(endpointBase);
-        const requestTimeoutMs = isLocalOrCustom ? LOCAL_API_TIMEOUT_MS : API_REQUEST_TIMEOUT_MS;
-        const supportsNativeEffort = !isLocalOrCustom && ['openrouter', 'openai', 'groq'].includes(activeProvider);
+        const adaptive = getModelAdaptiveProfile(activeProvider, effectiveModel, endpointBase, rProfile, isLocalOrCustom);
+        const requestTimeoutMs = adaptive.timeoutMs;
         const effectiveTemp = rProfile ? rProfile.temperature : temperature;
-        const effectiveMaxTokens = rProfile ? rProfile.maxTokens : null;
+        const effectiveMaxTokens = adaptive.maxTokens;
 
         let effectiveSystemPrompt = systemPrompt || '';
         if (rProfile && rProfile.instruction) {
           effectiveSystemPrompt = `${effectiveSystemPrompt}\n\n${rProfile.instruction}`.trim();
         }
 
+        // Strict CORS-safe headers for local/OpenAI-compatible providers
         const headers = { 'Content-Type': 'application/json' };
         if (effectiveKey.trim()) {
           headers.Authorization = `Bearer ${effectiveKey.trim()}`;
         }
-        if (!endpointOverride && activeProvider === 'openrouter') {
+        if (!isLocalOrCustom && !endpointOverride && activeProvider === 'openrouter') {
           headers['HTTP-Referer'] = window.location.origin;
           headers['X-Title'] = 'Dih Agents';
         }
@@ -7062,59 +7134,158 @@
             midiasAntigasRemovidas: opt.metrics.midiasAntigasRemovidas
           });
         }
-        console.info('[Raciocínio aplicado]', {
+
+        const tools = (enableTools && adaptive.supportsTools) ? toOpenAIToolsFormat() : null;
+        const useSseStream = isLocalOrCustom && !tools;
+        const maxLoops = (enableTools && adaptive.supportsTools) ? MAX_TOOL_CALL_ROUNDS : 1;
+
+        console.info('[Adaptação do modelo]', {
           provedor: effectiveLabel,
           papel: modelRole || 'padrao',
           modelo: effectiveModel,
           nivel: rProfile ? rProfile.label : 'Padrão',
-          reasoning_effort: (rProfile && supportsNativeEffort) ? rProfile.effort : null,
+          reasoning_effort: adaptive.reasoningEffort,
+          supportsTools: adaptive.supportsTools,
+          stream: useSseStream,
           max_tokens: effectiveMaxTokens,
           temperature: effectiveTemp,
           timeoutMs: requestTimeoutMs,
-          instrucaoExtra: Boolean(rProfile && rProfile.instruction)
+          modeloPesado: adaptive.isHeavyModel
         });
-        const tools = enableTools ? toOpenAIToolsFormat() : null;
-        const maxLoops = enableTools ? MAX_TOOL_CALL_ROUNDS : 1;
 
         const chatCompletionsUrl = buildOpenAIEndpointUrl(endpointBase, '/chat/completions');
+
+        async function parseOpenAIResponse(res) {
+          const ctype = String(res.headers.get('content-type') || '').toLowerCase();
+          if (!ctype.includes('text/event-stream') || !res.body) {
+            return res.json().catch(() => ({}));
+          }
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = '';
+          let fullText = '';
+          let totalTokens = 0;
+          let streamedError = '';
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split(/\r?\n/);
+            buffer = lines.pop() || '';
+            for (const rawLine of lines) {
+              const line = rawLine.trim();
+              if (!line || !line.startsWith('data:')) continue;
+              const jsonStr = line.slice(5).trim();
+              if (jsonStr === '[DONE]') continue;
+              try {
+                const chunk = JSON.parse(jsonStr);
+                if (chunk?.error?.message) {
+                  streamedError = String(chunk.error.message);
+                }
+                const delta = chunk?.choices?.[0]?.delta;
+                if (delta && typeof delta.content === 'string') {
+                  fullText += delta.content;
+                } else if (delta && Array.isArray(delta.content)) {
+                  fullText += delta.content.map((p) => p.text || '').join('');
+                }
+                if (chunk?.usage?.total_tokens) {
+                  totalTokens = Number(chunk.usage.total_tokens) || totalTokens;
+                }
+              } catch {
+                // ignore partial/keepalive SSE comments
+              }
+            }
+          }
+          if (streamedError && !fullText) {
+            throw new Error(streamedError);
+          }
+          return {
+            choices: [{ message: { role: 'assistant', content: fullText } }],
+            usage: totalTokens ? { total_tokens: totalTokens } : undefined
+          };
+        }
+
+        function formatOpenAIFetchError(err) {
+          const rawMsg = String(err?.message || err || '');
+          if (err?.code === 'TIMEOUT') return rawMsg;
+          if (err?.name === 'AbortError') return 'Requisição cancelada pelo usuário.';
+          if (/failed to fetch|networkerror|load failed/i.test(rawMsg)) {
+            if (isLikelyMixedContent(chatCompletionsUrl)) {
+              return `Bloqueado pelo navegador (Mixed Content): o app está em HTTPS (${window.location.origin}) e não pode acessar HTTP (${chatCompletionsUrl}). Use o túnel HTTPS (Tailscale Serve).`;
+            }
+            return `Falha de rede/CORS ao enviar POST para ${chatCompletionsUrl}. Verifique se o proxy CORS (Caddy/10101), o túnel Tailscale Serve e o servidor local (Magnitude) estão ativos e liberam Authorization + Content-Type.`;
+          }
+          return rawMsg || `Erro desconhecido ao acessar ${effectiveLabel}.`;
+        }
+
         for (let step = 0; step < maxLoops; step++) {
           const payload = { model: effectiveModel, messages, temperature: effectiveTemp };
           if (effectiveMaxTokens) {
             payload.max_tokens = effectiveMaxTokens;
           }
-          if (rProfile && supportsNativeEffort) {
-            payload.reasoning_effort = rProfile.effort;
+          if (adaptive.reasoningEffort) {
+            payload.reasoning_effort = adaptive.reasoningEffort;
           }
           if (tools && step < maxLoops - 1) {
             payload.tools = tools;
           }
+          if (useSseStream) {
+            payload.stream = true;
+          }
 
-          let res = await fetchWithTimeout(chatCompletionsUrl, {
-            method: 'POST',
-            headers,
-            body: JSON.stringify(payload)
-          }, requestTimeoutMs, signal);
-
-          let data = await res.json().catch(() => ({}));
-          // Fallback gracefully if a provider rejects reasoning_effort or tool schemas
-          if (!res.ok && res.status === 400 && payload.reasoning_effort && /reasoning/i.test(String(data?.error?.message || data?.message || ''))) {
-            console.warn(`[Dih Agents] Endpoint "${effectiveLabel}" rejeitou reasoning_effort. Reenviando com max_tokens/temperature/instrução.`);
-            delete payload.reasoning_effort;
+          let res;
+          try {
             res = await fetchWithTimeout(chatCompletionsUrl, {
               method: 'POST',
               headers,
               body: JSON.stringify(payload)
             }, requestTimeoutMs, signal);
-            data = await res.json().catch(() => ({}));
+          } catch (fetchErr) {
+            throw new Error(formatOpenAIFetchError(fetchErr));
+          }
+
+          let data = res.ok ? await parseOpenAIResponse(res) : await res.json().catch(() => ({}));
+          // Fallback gracefully if a provider rejects reasoning_effort, stream, or tool schemas
+          if (!res.ok && res.status === 400 && payload.reasoning_effort && /reasoning/i.test(String(data?.error?.message || data?.message || ''))) {
+            console.warn(`[Dih Agents] Endpoint "${effectiveLabel}" rejeitou reasoning_effort. Reenviando sem reasoning_effort.`);
+            delete payload.reasoning_effort;
+            try {
+              res = await fetchWithTimeout(chatCompletionsUrl, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify(payload)
+              }, requestTimeoutMs, signal);
+            } catch (fetchErr) {
+              throw new Error(formatOpenAIFetchError(fetchErr));
+            }
+            data = res.ok ? await parseOpenAIResponse(res) : await res.json().catch(() => ({}));
+          }
+          if (!res.ok && payload.stream && res.status === 400) {
+            delete payload.stream;
+            try {
+              res = await fetchWithTimeout(chatCompletionsUrl, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify(payload)
+              }, requestTimeoutMs, signal);
+            } catch (fetchErr) {
+              throw new Error(formatOpenAIFetchError(fetchErr));
+            }
+            data = res.ok ? await parseOpenAIResponse(res) : await res.json().catch(() => ({}));
           }
           if (!res.ok && payload.tools && res.status === 400) {
             delete payload.tools;
-            res = await fetchWithTimeout(chatCompletionsUrl, {
-              method: 'POST',
-              headers,
-              body: JSON.stringify(payload)
-            }, requestTimeoutMs, signal);
-            data = await res.json().catch(() => ({}));
+            try {
+              res = await fetchWithTimeout(chatCompletionsUrl, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify(payload)
+              }, requestTimeoutMs, signal);
+            } catch (fetchErr) {
+              throw new Error(formatOpenAIFetchError(fetchErr));
+            }
+            data = res.ok ? await parseOpenAIResponse(res) : await res.json().catch(() => ({}));
           }
 
           if (!res.ok) {
