@@ -12,6 +12,8 @@
 | `token-optimizer.js` | Otimizador universal de payload (limite de histórico, orçamento `maxChars`, limpeza de mídias/anexos antigos e truncamento inteligente). |
 | `changelog.json` | Versão semântica e histórico exibido em **Configurações → Atualizações**. |
 | `manifest.json` / `icon.svg` | Metadados, ícone e `share_target` (`POST multipart/form-data` para textos, links, imagens, áudios, vídeos e PDFs). |
+| `assets/avatars/` | Avatares otimizados (públicos) prontos para uso pelo app. |
+| `design-refs/` | Referências **locais** (ignorada no `.gitignore`): `layouts/` (mockups S22, S9, PC e temas adaptativos), `inspiracoes/` (prints e referências visuais) e `avatares-orig/` (avatares originais em alta resolução). |
 
 ## Seções principais em `index.html`
 | Área | Âncora / Linhas aproximadas | Símbolos principais |
