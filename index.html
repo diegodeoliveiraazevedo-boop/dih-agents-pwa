@@ -151,7 +151,7 @@
             <span class="needs-you-badge" id="needsYouHeaderBadge" style="display:none;">0</span>
           </button>
           <button class="icon-btn header-more-btn" id="headerMoreBtn" type="button" title="Mais ações" aria-label="Mais ações" aria-expanded="false">⋮</button>
-          <div class="compact-popover header-more-menu" id="headerMoreMenu" role="menu">
+          <div class="compact-popover header-more-menu" id="headerMoreMenu" role="menu" hidden>
             <button type="button" class="compact-popover-item" data-proxy-click="headerSpaceBtn" role="menuitem">🧩 Espaço</button>
             <button type="button" class="compact-popover-item" data-proxy-click="createSpaceFromChatBtn" role="menuitem">⊞ Criar Espaço</button>
             <button type="button" class="compact-popover-item" data-proxy-click="headerRoleContractBtn" role="menuitem">📋 Contrato de Cargo</button>
@@ -381,7 +381,7 @@
               aria-label="Mais opções"
               aria-expanded="false"
             >+</button>
-            <div class="compact-popover composer-more-menu" id="composerMoreMenu" role="menu">
+            <div class="compact-popover composer-more-menu" id="composerMoreMenu" role="menu" hidden>
               <button type="button" class="compact-popover-item" data-proxy-click="attachBtn" role="menuitem">📎 Anexar arquivo</button>
               <button type="button" class="compact-popover-item" data-proxy-click="webSearchToggle" role="menuitem">🌐 Busca na Web</button>
               <button type="button" class="compact-popover-item" data-proxy-click="obscuraResearchBtn" role="menuitem">🔎 Ler com Obscura</button>
@@ -5776,6 +5776,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
               const moreMenu = document.createElement('div');
               moreMenu.className = 'compact-popover msg-more-menu';
+              moreMenu.hidden = true;
               moreMenuItems.forEach((mi) => {
                 const itemBtn = document.createElement('button');
                 itemBtn.type = 'button';
@@ -5791,8 +5792,9 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
               const toggleMsgMenu = (e) => {
                 e.stopPropagation();
-                const willOpen = !moreMenu.classList.contains('open');
+                const willOpen = moreMenu.hidden || !moreMenu.classList.contains('open');
                 closeAllCompactPopovers();
+                moreMenu.hidden = !willOpen;
                 moreMenu.classList.toggle('open', willOpen);
               };
               moreBtn.addEventListener('click', toggleMsgMenu);
@@ -19140,7 +19142,10 @@ window.addEventListener('DOMContentLoaded', function() {
 
       // === Menus compactos mobile (Header ⋮, Composer + e Ações de Mensagem ⋮) ===
       function closeAllCompactPopovers() {
-        document.querySelectorAll('.compact-popover.open').forEach((p) => p.classList.remove('open'));
+        document.querySelectorAll('.compact-popover').forEach((p) => {
+          p.classList.remove('open');
+          p.hidden = true;
+        });
         document.getElementById('headerMoreBtn')?.setAttribute('aria-expanded', 'false');
         document.getElementById('composerMoreBtn')?.setAttribute('aria-expanded', 'false');
       }
@@ -19149,15 +19154,17 @@ window.addEventListener('DOMContentLoaded', function() {
         const headerMoreBtn = document.getElementById('headerMoreBtn');
         const headerMoreMenu = document.getElementById('headerMoreMenu');
         if (headerMoreBtn && headerMoreMenu) {
+          headerMoreMenu.hidden = true;
           headerMoreBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            const willOpen = !headerMoreMenu.classList.contains('open');
+            const willOpen = headerMoreMenu.hidden || !headerMoreMenu.classList.contains('open');
             closeAllCompactPopovers();
             const editSrc = document.getElementById('editAgentBtn');
             const editItem = headerMoreMenu.querySelector('[data-proxy-click="editAgentBtn"]');
             if (editItem) {
               editItem.style.display = (editSrc && editSrc.style.display !== 'none') ? 'flex' : 'none';
             }
+            headerMoreMenu.hidden = !willOpen;
             headerMoreMenu.classList.toggle('open', willOpen);
             headerMoreBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
           });
@@ -19174,9 +19181,10 @@ window.addEventListener('DOMContentLoaded', function() {
         const composerMoreBtn = document.getElementById('composerMoreBtn');
         const composerMoreMenu = document.getElementById('composerMoreMenu');
         if (composerMoreBtn && composerMoreMenu) {
+          composerMoreMenu.hidden = true;
           composerMoreBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            const willOpen = !composerMoreMenu.classList.contains('open');
+            const willOpen = composerMoreMenu.hidden || !composerMoreMenu.classList.contains('open');
             closeAllCompactPopovers();
             const webSrc = document.getElementById('webSearchToggle');
             const webItem = composerMoreMenu.querySelector('[data-proxy-click="webSearchToggle"]');
@@ -19184,6 +19192,7 @@ window.addEventListener('DOMContentLoaded', function() {
               const active = webSrc.getAttribute('aria-pressed') === 'true' || webSrc.classList.contains('active');
               webItem.classList.toggle('active', active);
             }
+            composerMoreMenu.hidden = !willOpen;
             composerMoreMenu.classList.toggle('open', willOpen);
             composerMoreBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
           });

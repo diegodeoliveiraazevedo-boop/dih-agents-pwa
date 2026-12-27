@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dih-agents-v74';
+const CACHE_NAME = 'dih-agents-v75';
 const SHARE_CACHE_NAME = 'dih-share-target-temp';
 const STATIC_ASSETS = [
   './',

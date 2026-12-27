@@ -8062,31 +8062,36 @@
       display: none;
     }
 
-    .compact-popover {
+    .compact-popover,
+    .compact-popover[hidden],
+    .compact-popover.hidden {
+      display: none !important;
       position: fixed;
-      z-index: 1500;
-      min-width: 196px;
+      z-index: 9999;
+      min-width: 210px;
       padding: 6px;
       border-radius: 14px;
       background: #141722;
       border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
-      display: none;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
       flex-direction: column;
       gap: 2px;
+      white-space: nowrap;
     }
-    .compact-popover.open {
-      display: flex;
+    .compact-popover.open:not([hidden]):not(.hidden) {
+      display: flex !important;
     }
     .header-more-menu {
       position: absolute;
       top: calc(100% + 6px);
       right: 0;
+      z-index: 9999;
     }
     .composer-more-menu {
       position: absolute;
       bottom: calc(100% + 8px);
       left: 0;
+      z-index: 9999;
     }
     .msg-more-wrap {
       position: relative;
@@ -8095,7 +8100,8 @@
       position: absolute;
       bottom: calc(100% + 6px);
       right: 0;
-      min-width: 168px;
+      min-width: 190px;
+      z-index: 9999;
     }
     .msg-footer-assistant .msg-more-menu {
       left: 0;
@@ -8103,7 +8109,7 @@
     }
     .compact-popover-item {
       width: 100%;
-      padding: 9px 11px;
+      padding: 9px 12px;
       border-radius: 9px;
       border: none;
       background: transparent;
@@ -8130,32 +8136,41 @@
     }
 
     @media (max-width: 520px) {
-      /* 1. Header minimalista */
+      /* 1. Header minimalista (altura fixa 60px) */
       .topbar {
+        height: 60px;
+        max-height: 60px;
+        min-height: 60px;
+        display: flex;
+        align-items: center;
         gap: 8px;
+        padding-top: 0;
+        padding-bottom: 0;
         padding-left: max(10px, var(--safe-left));
         padding-right: max(10px, var(--safe-right));
+        overflow: visible;
       }
       .topbar .brand-group {
         flex: 1 1 auto;
         min-width: 0;
         gap: 8px;
-        overflow: hidden;
+        overflow: visible;
       }
       .topbar .agent-info {
         min-width: 0;
         flex: 1 1 auto;
-        overflow: hidden;
+        overflow: visible;
       }
-      .topbar .agent-badge {
+      .topbar .agent-badge,
+      .topbar .header-sync-dot {
         display: none !important;
       }
       .topbar .agent-name {
+        min-width: 0;
         font-size: 15px;
         font-weight: 700;
         white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        overflow: visible;
       }
       .topbar .agent-role {
         font-size: 11.5px;
@@ -8169,7 +8184,10 @@
         flex-shrink: 0;
       }
       .topbar-actions {
+        position: relative;
         flex: 0 0 auto;
+        display: flex;
+        align-items: center;
         gap: 6px;
         overflow: visible;
       }
@@ -8245,15 +8263,21 @@
         padding-right: max(10px, var(--safe-right));
       }
       .composer {
+        position: relative;
         gap: 6px;
         padding: 6px 8px;
         border-radius: 26px;
+        align-items: center;
       }
-      .composer .composer-left-inline {
+      .composer .composer-left-inline,
+      .composer #attachBtn,
+      .composer #webSearchToggle,
+      .composer #obscuraResearchBtn {
         display: none !important;
       }
       .composer .composer-plus-btn {
         display: inline-flex !important;
+        flex: 0 0 34px;
         width: 34px;
         min-width: 34px;
         height: 34px;
@@ -8262,7 +8286,14 @@
         font-weight: 500;
         padding: 0;
       }
+      .composer .composer-more-menu {
+        bottom: calc(100% + 8px);
+        left: 0;
+      }
       .composer textarea {
+        flex: 1;
+        min-width: 0;
+        width: 100%;
         min-height: 36px;
         line-height: 1.45;
         padding: 8px 4px;
@@ -8271,6 +8302,7 @@
         vertical-align: middle;
       }
       .composer #micBtn {
+        flex: 0 0 34px;
         width: 34px;
         min-width: 34px;
         height: 34px;
@@ -8282,6 +8314,7 @@
       }
       .composer:not(.composer-has-content) #voiceModeBtn {
         display: inline-flex !important;
+        flex: 0 0 36px;
         width: 36px;
         min-width: 36px;
         height: 36px;
@@ -8297,6 +8330,7 @@
       }
       .composer.composer-has-content #sendBtn {
         display: inline-flex !important;
+        flex: 0 0 36px;
         width: 36px;
         min-width: 36px;
         height: 36px;
