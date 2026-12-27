@@ -829,6 +829,20 @@
 
                 <div class="voice-row">
                   <div class="voice-row-info">
+                    <span class="voice-row-title">Estilo do sistema</span>
+                    <span class="voice-row-desc">Use o visual padrão do Dih Agents ou adapte automaticamente ao seu sistema operacional.</span>
+                    <span class="os-theme-badge" id="osThemeDetectedBadge" hidden></span>
+                  </div>
+                  <div class="voice-row-control">
+                    <div class="app-seg" role="group" aria-label="Estilo do sistema">
+                      <button type="button" class="app-seg-btn active" id="osThemeDefaultBtn" data-os-mode="default" title="Padrão (Dih Agents)">Padrão</button>
+                      <button type="button" class="app-seg-btn" id="osThemeAdaptiveBtn" data-os-mode="adaptive" title="Adaptativo (Nativo do sistema)">Adaptativo</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="voice-row">
+                  <div class="voice-row-info">
                     <span class="voice-row-title">Tema</span>
                     <span class="voice-row-desc">Escolha o modo de cor da interface.</span>
                   </div>
@@ -4336,10 +4350,37 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         'inter': '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
         'google-sans': '"Google Sans", "Product Sans", Roboto, -apple-system, BlinkMacSystemFont, sans-serif'
       };
+      const OS_THEME_LABELS = {
+        android: 'Android',
+        apple: 'Apple (iOS / macOS)',
+        windows: 'Windows',
+        linux: 'Linux',
+        web: 'Web'
+      };
+
+      function detectPlatformTheme() {
+        try {
+          const uaDataPlat = String(navigator.userAgentData?.platform || '').toLowerCase();
+          const plat = String(navigator.platform || '').toLowerCase();
+          const ua = String(navigator.userAgent || '').toLowerCase();
+          const hint = `${uaDataPlat} ${plat} ${ua}`;
+          if (hint.includes('android')) return 'android';
+          if (/iphone|ipad|ipod|macintosh|mac os|macintel/.test(hint) || (uaDataPlat.includes('macos')) || (plat.includes('mac') && navigator.maxTouchPoints > 1)) {
+            return 'apple';
+          }
+          if (hint.includes('windows') || uaDataPlat.includes('win')) return 'windows';
+          if (hint.includes('linux') && !hint.includes('android')) return 'linux';
+          return 'web';
+        } catch {
+          return 'web';
+        }
+      }
+
       let appearancePrefs = {
         conversationSteps: 'standard',
         language: 'system',
         themeMode: 'dark',
+        osThemeMode: 'default',
         contrast: 'standard',
         fontFamily: 'system',
         fontSize: '15px',
@@ -4396,8 +4437,17 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         root.dataset.convSteps = appearancePrefs.conversationSteps || 'standard';
         root.dataset.contrast = appearancePrefs.contrast || 'standard';
         root.dataset.seasonal = appearancePrefs.seasonal ? 'on' : 'off';
+
+        const isAdaptiveOs = appearancePrefs.osThemeMode === 'adaptive';
+        const activeOsTheme = isAdaptiveOs ? detectPlatformTheme() : 'default';
+        root.dataset.osTheme = activeOsTheme;
+
         const fontStack = FONT_STACK_MAP[appearancePrefs.fontFamily] || FONT_STACK_MAP.system;
-        root.style.setProperty('--app-font', fontStack);
+        if (isAdaptiveOs && (activeOsTheme === 'apple' || activeOsTheme === 'windows' || activeOsTheme === 'linux') && (!appearancePrefs.fontFamily || appearancePrefs.fontFamily === 'system')) {
+          root.style.removeProperty('--app-font');
+        } else {
+          root.style.setProperty('--app-font', fontStack);
+        }
         const fSize = ['12px', '14px', '15px', '16px', '18px'].includes(appearancePrefs.fontSize) ? appearancePrefs.fontSize : '15px';
         root.style.setProperty('--app-font-size', fSize);
         if (appearancePrefs.language && appearancePrefs.language !== 'system') {
@@ -4416,6 +4466,24 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         }
         const langSel = document.getElementById('appLangSelect');
         if (langSel) langSel.value = appearancePrefs.language || 'system';
+
+        const isAdaptiveOs = appearancePrefs.osThemeMode === 'adaptive';
+        const osDefBtn = document.getElementById('osThemeDefaultBtn');
+        const osAdpBtn = document.getElementById('osThemeAdaptiveBtn');
+        const osBadge = document.getElementById('osThemeDetectedBadge');
+        if (osDefBtn && osAdpBtn) {
+          osDefBtn.classList.toggle('active', !isAdaptiveOs);
+          osAdpBtn.classList.toggle('active', isAdaptiveOs);
+        }
+        if (osBadge) {
+          if (isAdaptiveOs) {
+            const detected = detectPlatformTheme();
+            osBadge.textContent = `Detectado: ${OS_THEME_LABELS[detected] || 'Web'}`;
+            osBadge.hidden = false;
+          } else {
+            osBadge.hidden = true;
+          }
+        }
 
         const sysBtn = document.getElementById('themeSystemBtn');
         if (sysBtn) sysBtn.classList.toggle('active', appearancePrefs.themeMode === 'system');
@@ -9986,6 +10054,26 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           applyAppearancePrefs();
           persistAppearancePrefs();
           showToast('Idioma atualizado.');
+        });
+      }
+
+      const osThemeDefaultBtn = document.getElementById('osThemeDefaultBtn');
+      const osThemeAdaptiveBtn = document.getElementById('osThemeAdaptiveBtn');
+      if (osThemeDefaultBtn) {
+        osThemeDefaultBtn.addEventListener('click', () => {
+          appearancePrefs.osThemeMode = 'default';
+          applyAppearancePrefs();
+          persistAppearancePrefs();
+          showToast('Estilo do sistema: Padrão (Dih Agents)');
+        });
+      }
+      if (osThemeAdaptiveBtn) {
+        osThemeAdaptiveBtn.addEventListener('click', () => {
+          appearancePrefs.osThemeMode = 'adaptive';
+          const detected = detectPlatformTheme();
+          applyAppearancePrefs();
+          persistAppearancePrefs();
+          showToast(`Estilo Adaptativo ativado (${OS_THEME_LABELS[detected] || 'Web'})`);
         });
       }
 
