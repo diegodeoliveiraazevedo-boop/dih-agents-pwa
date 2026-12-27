@@ -7771,125 +7771,15 @@
       border-color: var(--accent);
     }
 
-    .app-preset-control {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
-    .app-reset-icon-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      border: 1px solid var(--border-strong);
-      background: var(--bg-elevated, var(--surface));
-      color: var(--text-muted);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      font-size: 15px;
-      flex-shrink: 0;
-      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-    }
-
-    .app-reset-icon-btn:hover {
-      background: var(--bg-hover);
-      color: var(--text);
-      border-color: var(--accent);
-    }
-
-    .app-hex-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 4px 10px 4px 5px;
-      border-radius: 12px;
-      border: 1px solid var(--border-strong);
-      background: var(--bg-elevated, var(--surface));
-      min-width: 132px;
-    }
-
-    .app-hex-pill input[type="color"] {
-      width: 26px;
-      height: 24px;
-      border: none;
-      border-radius: 7px;
-      padding: 0;
-      background: transparent;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-
-    .app-hex-pill input[type="text"] {
-      width: 74px;
-      border: none;
-      background: transparent;
-      color: var(--text);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 12.5px;
-      font-weight: 600;
-      outline: none;
-      text-transform: uppercase;
-    }
-
-    .app-inline-details {
-      padding: 12px 0;
-      border-top: 1px solid var(--border);
-    }
-
-    .app-inline-details > summary {
-      list-style: none;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-muted);
-      user-select: none;
-    }
-
-    .app-inline-details > summary::-webkit-details-marker {
-      display: none;
-    }
-
-    .app-inline-details > summary::after {
-      content: "›";
-      font-size: 16px;
-      transition: transform 0.15s ease;
-    }
-
-    .app-inline-details[open] > summary::after {
-      transform: rotate(90deg);
-    }
-
-    .app-code-preview {
-      margin-top: 10px;
-      border-radius: 12px;
-      padding: 12px 14px;
-      border: 1px solid var(--border-strong);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 12px;
-      line-height: 1.55;
-      overflow-x: auto;
-    }
-
     @media (max-width: 560px) {
       .app-seg,
-      .app-select,
-      .app-preset-control {
+      .app-select {
         width: 100%;
         max-width: 100%;
       }
 
       .app-seg-btn {
         flex: 1 1 0;
-      }
-
-      .app-preset-control .app-select {
-        flex: 1 1 auto;
       }
     }
     /* Card de aprovação explícita para tools sensíveis */

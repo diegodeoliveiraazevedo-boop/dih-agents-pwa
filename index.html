@@ -1008,99 +1008,6 @@
                 </div>
               </div>
             </div>
-
-            <!-- Seção: Tema escuro -->
-            <div class="usage-group">
-              <div class="usage-group-label" id="themePaletteGroupLabel">Tema escuro</div>
-              <div class="voice-card">
-                <div class="voice-row">
-                  <div class="voice-row-info">
-                    <label class="voice-row-title" for="themePresetSelect">Predefinição</label>
-                    <span class="voice-row-desc">Esquema de cores base editável em tempo real.</span>
-                  </div>
-                  <div class="voice-row-control">
-                    <div class="app-preset-control">
-                      <button type="button" class="app-reset-icon-btn" id="resetThemeBtn" title="Restaurar tema padrão" aria-label="Restaurar tema padrão">↺</button>
-                      <select class="app-select" id="themePresetSelect">
-                        <option value="dark">Escuro Padrão</option>
-                        <option value="oled">Escuro OLED</option>
-                        <option value="fluid">One UI Fluid AI</option>
-                        <option value="light">Claro Padrão</option>
-                        <option value="custom">Personalizado</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="voice-row">
-                  <div class="voice-row-info">
-                    <label class="voice-row-title" for="bgHexInput">Plano de fundo</label>
-                    <span class="voice-row-desc">Cor principal do fundo da janela.</span>
-                  </div>
-                  <div class="voice-row-control">
-                    <div class="app-hex-pill">
-                      <input type="color" id="bgColorPicker" value="#0f1016" aria-label="Seletor de cor de plano de fundo" />
-                      <input type="text" id="bgHexInput" value="#0f1016" maxlength="7" placeholder="#000000" spellcheck="false" autocomplete="off" />
-                    </div>
-                  </div>
-                </div>
-
-                <div class="voice-row">
-                  <div class="voice-row-info">
-                    <label class="voice-row-title" for="textHexInput">Primeiro plano</label>
-                    <span class="voice-row-desc">Cor principal de textos e títulos.</span>
-                  </div>
-                  <div class="voice-row-control">
-                    <div class="app-hex-pill">
-                      <input type="color" id="textColorPicker" value="#f3f4f8" aria-label="Seletor de cor de primeiro plano" />
-                      <input type="text" id="textHexInput" value="#f3f4f8" maxlength="7" placeholder="#FFFFFF" spellcheck="false" autocomplete="off" />
-                    </div>
-                  </div>
-                </div>
-
-                <div class="voice-row">
-                  <div class="voice-row-info">
-                    <label class="voice-row-title" for="accentHexInput">Destaque</label>
-                    <span class="voice-row-desc">Cor de botões, links e seleções ativas.</span>
-                  </div>
-                  <div class="voice-row-control">
-                    <div class="app-hex-pill">
-                      <input type="color" id="accentColorPicker" value="#7c5cff" aria-label="Seletor de cor de destaque" />
-                      <input type="text" id="accentHexInput" value="#7c5cff" maxlength="7" placeholder="#2F71E3" spellcheck="false" autocomplete="off" />
-                    </div>
-                  </div>
-                </div>
-
-                <details class="app-inline-details" id="appCodePreviewDetails">
-                  <summary>Prévia do código</summary>
-                  <pre class="app-code-preview" id="appCodePreviewBox"><code>const agent = { name: "Dih", status: "ativo" };
-await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
-                </details>
-              </div>
-            </div>
-
-            <!-- Rodapé: Configurações avançadas -->
-            <details class="models-advanced" id="appAdvancedDetails">
-              <summary>Configurações avançadas</summary>
-              <div class="models-advanced-body">
-                <div class="voice-row" style="padding:4px 0;">
-                  <div class="voice-row-info">
-                    <label class="voice-row-title" for="surfaceHexInput">Cartões / bolhas / barra</label>
-                    <span class="voice-row-desc">Cor de superfície dos cartões, bolhas e barra lateral.</span>
-                  </div>
-                  <div class="voice-row-control">
-                    <div class="app-hex-pill">
-                      <input type="color" id="surfaceColorPicker" value="#161822" aria-label="Seletor de cor de superfície" />
-                      <input type="text" id="surfaceHexInput" value="#161822" maxlength="7" placeholder="#161822" spellcheck="false" autocomplete="off" />
-                    </div>
-                  </div>
-                </div>
-                <div id="fluidThemeManualRow" style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding-top:8px; border-top:1px solid var(--border);">
-                  <span class="helper-text">Ativar tema vidro fosco Samsung:</span>
-                  <button type="button" class="theme-base-btn" id="themeFluidBtn" data-theme-base="fluid" style="width:auto; min-height:36px; padding:6px 14px;">✨ One UI Fluid AI</button>
-                </div>
-              </div>
-            </details>
           </div>
 
           <!-- Sincronização & Drive -->
@@ -3225,18 +3132,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         modelSelect: document.getElementById('modelSelect'),
         customModelField: document.getElementById('customModelField'),
         customModelInput: document.getElementById('customModelInput'),
-        resetThemeBtn: document.getElementById('resetThemeBtn'),
         themeDarkBtn: document.getElementById('themeDarkBtn'),
         themeLightBtn: document.getElementById('themeLightBtn'),
-        themeFluidBtn: document.getElementById('themeFluidBtn'),
-        accentColorPicker: document.getElementById('accentColorPicker'),
-        accentHexInput: document.getElementById('accentHexInput'),
-        bgColorPicker: document.getElementById('bgColorPicker'),
-        bgHexInput: document.getElementById('bgHexInput'),
-        surfaceColorPicker: document.getElementById('surfaceColorPicker'),
-        surfaceHexInput: document.getElementById('surfaceHexInput'),
-        textColorPicker: document.getElementById('textColorPicker'),
-        textHexInput: document.getElementById('textHexInput'),
         metaThemeColor: document.querySelector('meta[name="theme-color"]'),
         includeApiKeyBackup: document.getElementById('includeApiKeyBackup'),
         exportBackupBtn: document.getElementById('exportBackupBtn'),
@@ -4451,18 +4348,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         const isSys = typeof appearancePrefs === 'object' && appearancePrefs && appearancePrefs.themeMode === 'system';
         el.themeDarkBtn.classList.toggle('active', !isSys && t.base === 'dark');
         el.themeLightBtn.classList.toggle('active', !isSys && t.base === 'light');
-        if (el.themeFluidBtn) el.themeFluidBtn.classList.toggle('active', t.base === 'fluid');
-
-        const pairs = [
-          ['accent', el.accentColorPicker, el.accentHexInput],
-          ['bg', el.bgColorPicker, el.bgHexInput],
-          ['surface', el.surfaceColorPicker, el.surfaceHexInput],
-          ['text', el.textColorPicker, el.textHexInput]
-        ];
-        pairs.forEach(([key, picker, hexInput]) => {
-          if (picker) picker.value = t[key];
-          if (hexInput) hexInput.value = t[key];
-        });
       }
 
       // Extended Appearance Preferences (localStorage + Firestore)
@@ -4598,7 +4483,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         const osDefBtn = document.getElementById('osThemeDefaultBtn');
         const osAdpBtn = document.getElementById('osThemeAdaptiveBtn');
         const osBadge = document.getElementById('osThemeDetectedBadge');
-        const fluidRow = document.getElementById('fluidThemeManualRow');
         if (osDefBtn && osAdpBtn) {
           osDefBtn.classList.toggle('active', !isAdaptiveOs);
           osAdpBtn.classList.toggle('active', isAdaptiveOs);
@@ -4611,9 +4495,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           } else {
             osBadge.hidden = true;
           }
-        }
-        if (fluidRow) {
-          fluidRow.style.display = isAdaptiveOs ? 'none' : 'flex';
         }
 
         const sysBtn = document.getElementById('themeSystemBtn');
@@ -4641,21 +4522,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
         const seaToggle = document.getElementById('appSeasonalToggle');
         if (seaToggle) seaToggle.checked = Boolean(appearancePrefs.seasonal);
-
-        const pSel = document.getElementById('themePresetSelect');
-        if (pSel && [...pSel.options].some((o) => o.value === (appearancePrefs.preset || theme.base))) {
-          pSel.value = appearancePrefs.preset || theme.base;
-        }
-
-        const grpLabel = document.getElementById('themePaletteGroupLabel');
-        if (grpLabel) {
-          if (isAdaptiveOs) {
-            const detected = detectPlatformTheme();
-            grpLabel.textContent = `Adaptativo • ${OS_THEME_LABELS[detected] || 'Web (Neutro)'}`;
-          } else {
-            grpLabel.textContent = theme.base === 'light' ? 'Tema claro' : (theme.base === 'fluid' ? 'Tema One UI Fluid AI' : 'Tema escuro');
-          }
-        }
       }
 
       loadAppearancePrefs();
@@ -9313,56 +9179,16 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         el.customModelField.style.display = el.modelSelect.value === '__custom__' ? 'flex' : 'none';
       });
 
-      // Theme customization listeners (real-time + localStorage)
-      [el.themeDarkBtn, el.themeLightBtn, el.themeFluidBtn].filter(Boolean).forEach((btn) => {
+      // Theme mode listeners (Escuro / Claro)
+      [el.themeDarkBtn, el.themeLightBtn].filter(Boolean).forEach((btn) => {
         btn.addEventListener('click', () => {
           const raw = btn.getAttribute('data-theme-base');
-          const base = raw === 'light' ? 'light' : (raw === 'fluid' ? 'fluid' : 'dark');
+          const base = raw === 'light' ? 'light' : 'dark';
           theme = { ...THEME_PRESETS[base] };
           applyTheme(theme);
           syncThemeControls(theme);
           saveTheme();
         });
-      });
-
-      [
-        ['accent', el.accentColorPicker, el.accentHexInput],
-        ['bg', el.bgColorPicker, el.bgHexInput],
-        ['surface', el.surfaceColorPicker, el.surfaceHexInput],
-        ['text', el.textColorPicker, el.textHexInput]
-      ].forEach(([key, picker, hexInput]) => {
-        picker.addEventListener('input', () => {
-          const value = picker.value.toLowerCase();
-          if (!isValidHex(value)) return;
-          theme[key] = value;
-          hexInput.value = value;
-          applyTheme(theme);
-          saveTheme();
-        });
-
-        hexInput.addEventListener('input', () => {
-          const raw = hexInput.value.trim().toLowerCase();
-          // Strictly validate #RRGGBB; ignore incomplete values while typing
-          if (!isValidHex(raw)) return;
-          theme[key] = raw;
-          picker.value = raw;
-          applyTheme(theme);
-          saveTheme();
-        });
-
-        hexInput.addEventListener('blur', () => {
-          if (!isValidHex(hexInput.value.trim())) {
-            hexInput.value = theme[key];
-          }
-        });
-      });
-
-      el.resetThemeBtn.addEventListener('click', () => {
-        theme = { ...THEME_PRESETS.dark };
-        applyTheme(theme);
-        syncThemeControls(theme);
-        saveTheme();
-        showToast('Tema padrão restaurado');
       });
 
       // Backup / Manual Sync (Export & Import JSON)
@@ -10343,14 +10169,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           persistAppearancePrefs();
         });
       }
-      if (el.themeFluidBtn) {
-        el.themeFluidBtn.addEventListener('click', () => {
-          appearancePrefs.themeMode = 'fluid';
-          appearancePrefs.preset = 'fluid';
-          syncAppearanceUI();
-          persistAppearancePrefs();
-        });
-      }
 
       const contrastStdBtn = document.getElementById('contrastStdBtn');
       const contrastStrongBtn = document.getElementById('contrastStrongBtn');
@@ -10395,35 +10213,6 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           persistAppearancePrefs();
         });
       }
-
-      const themePresetSelect = document.getElementById('themePresetSelect');
-      if (themePresetSelect) {
-        themePresetSelect.addEventListener('change', () => {
-          const val = themePresetSelect.value;
-          appearancePrefs.preset = val;
-          if (val !== 'custom' && THEME_PRESETS[val]) {
-            theme = { ...THEME_PRESETS[val] };
-            appearancePrefs.themeMode = val === 'oled' ? 'dark' : val;
-            saveTheme();
-            applyTheme(theme);
-            syncThemeControls(theme);
-            applyAppearancePrefs();
-            persistAppearancePrefs();
-            showToast(`Predefinição aplicada: ${themePresetSelect.options[themePresetSelect.selectedIndex].text}`);
-          } else {
-            persistAppearancePrefs();
-          }
-        });
-      }
-
-      [el.bgColorPicker, el.bgHexInput, el.textColorPicker, el.textHexInput, el.accentColorPicker, el.accentHexInput, el.surfaceColorPicker, el.surfaceHexInput].forEach((inp) => {
-        if (!inp) return;
-        inp.addEventListener('change', () => {
-          appearancePrefs.preset = 'custom';
-          syncAppearanceUI();
-          persistAppearancePrefs();
-        });
-      });
 
       syncAppearanceUI();
 
