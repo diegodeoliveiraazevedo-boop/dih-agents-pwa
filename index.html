@@ -838,6 +838,15 @@
                 </div>
               </div>
             </details>
+
+            <div class="setting-group models-section model-history-section">
+              <div class="model-history-header">
+                <span class="setting-group-label models-section-label" style="margin:0;">Histórico / Perfis salvos</span>
+                <button type="button" class="btn btn-sm model-history-save-btn" id="saveModelProfileBtn" title="Salvar combinação atual de provedor, endpoint, modelos e chave neste aparelho">Salvar no histórico</button>
+              </div>
+              <p class="models-section-desc">Alterne rapidamente entre servidores salvos (Magnitude, LM Studio, Ollama, Gemini). Salvo apenas no <code>localStorage</code> deste aparelho.</p>
+              <div class="setting-group-list models-card" id="modelProfilesHistoryList" aria-label="Perfis de modelos salvos"></div>
+            </div>
           </div>
 
           <!-- Uso (Cotas & Consumo) -->
@@ -5598,6 +5607,9 @@
           populateModelSelect(providerId, nextSelected);
           saveProvidersConfig();
           syncOrchestratorModelUI();
+          if (typeof saveModelProfileToHistory === 'function') {
+            saveModelProfileToHistory({ auto: true });
+          }
           const selMeta = modelMetaMap[nextSelected];
           const metaNotes = [];
           if (selMeta?.max_completion_tokens) metaNotes.push(`max_out: ${selMeta.max_completion_tokens}`);
@@ -5627,6 +5639,286 @@
           el.refreshModelsBtn.textContent = prevLabel;
         }
       }
+
+      // === Histórico / Perfis Salvos de Modelos (estritamente localStorage, nunca Firestore) ===
+      const MODEL_PROFILES_HISTORY_KEY = 'dih_model_profiles_history';
+      const MODEL_PROFILES_MAX_ITEMS = 20;
+
+      function loadModelProfilesHistory() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(MODEL_PROFILES_HISTORY_KEY) || '[]');
+          return Array.isArray(raw) ? raw.filter((p) => p && typeof p === 'object' && p.id) : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function saveModelProfilesHistoryList(list) {
+        try {
+          localStorage.setItem(MODEL_PROFILES_HISTORY_KEY, JSON.stringify(Array.isArray(list) ? list : []));
+        } catch (err) {
+          console.warn('[ModelProfilesHistory] Falha ao salvar no localStorage:', err?.message || err);
+        }
+      }
+
+      function maskModelProfileApiKey(rawKey) {
+        const k = String(rawKey || '').trim();
+        if (!k) return '';
+        if (k.length <= 6) return '••••••';
+        const tail = k.slice(-4);
+        const prefix = k.startsWith('sk-') ? 'sk-…' : (k.startsWith('AIza') ? 'AIza…' : '••••');
+        return `${prefix}${tail}`;
+      }
+
+      function formatReasoningShort(level) {
+        const map = { baixo: 'Baixo', medio: 'Médio', alto: 'Alto', low: 'Baixo', medium: 'Médio', high: 'Alto' };
+        return map[String(level || '').toLowerCase()] || '';
+      }
+
+      function buildFriendlyModelProfileHost(provider, rawBaseUrl) {
+        const base = String(rawBaseUrl || '').trim();
+        if (provider === 'gemini') return 'Gemini';
+        if (provider === 'openrouter') return 'OpenRouter';
+        if (provider === 'openai') return 'OpenAI';
+        if (provider === 'groq') return 'Groq';
+        if (/10100|10101|inference\/v1|tail\w*\.ts\.net/i.test(base)) return 'Magnitude';
+        if (/1234|1235/i.test(base)) return 'LM Studio';
+        if (/11434/i.test(base)) return 'Ollama';
+        if (base) {
+          try { return new URL(base).hostname; } catch { return 'IA Local'; }
+        }
+        return 'IA Local';
+      }
+
+      function buildAutoModelProfileLabel(snapshot) {
+        const host = buildFriendlyModelProfileHost(snapshot.provider, snapshot.baseUrl);
+        if (snapshot.provider === 'gemini') {
+          const orchName = getCatalogModel(snapshot.orchestratorModel?.modelId)?.name || 'Gemini';
+          const execName = getCatalogModel(snapshot.executorModel?.modelId)?.name || '';
+          const shortExec = execName.replace(/^Gemini\s+/i, '');
+          return execName && execName !== orchName ? `${orchName} + ${shortExec}` : orchName;
+        }
+        const modelStr = String(snapshot.activeModel || '').trim();
+        if (modelStr && modelStr !== '__custom__' && modelStr !== '__lm_studio__') {
+          const friendly = formatFriendlyLocalModelName(modelStr).replace(/^IA Local\s*—\s*/i, '');
+          return `${host} — ${friendly}`;
+        }
+        return host;
+      }
+
+      function captureCurrentModelProfileSnapshot(customLabel = '') {
+        const provider = String(el.providerSelect?.value || activeProvider || 'gemini').trim();
+        const meta = PROVIDER_META[provider] || PROVIDER_META.gemini;
+        const cfg = providersConfig[provider] || {};
+        const isManualCustom = el.modelSelect && el.modelSelect.value === '__custom__';
+        const rawActiveModel = isManualCustom
+          ? String(el.customModelInput?.value || '').trim()
+          : String(el.modelSelect?.value || cfg.model || meta.defaultModel || '').trim();
+        const resolvedBaseUrl = provider === 'gemini'
+          ? ''
+          : cleanBaseUrl(el.baseUrlInput?.value || cfg.baseUrl || meta.baseUrl || '');
+        const resolvedApiKey = String(el.apiKeyInput?.value ?? cfg.apiKey ?? '').trim();
+
+        const orch = orchestratorConfig?.orchestrator
+          ? { modelId: String(orchestratorConfig.orchestrator.modelId || ''), reasoning: String(orchestratorConfig.orchestrator.reasoning || 'alto') }
+          : { modelId: '', reasoning: 'alto' };
+        const exec = orchestratorConfig?.executor
+          ? { modelId: String(orchestratorConfig.executor.modelId || ''), reasoning: String(orchestratorConfig.executor.reasoning || 'baixo') }
+          : { modelId: '', reasoning: 'baixo' };
+
+        const now = Date.now();
+        const snap = {
+          id: now,
+          label: String(customLabel || '').trim(),
+          provider,
+          baseUrl: resolvedBaseUrl,
+          activeModel: rawActiveModel,
+          apiKey: resolvedApiKey,
+          orchestratorModel: orch,
+          executorModel: exec,
+          savedAt: now
+        };
+        if (!snap.label) {
+          snap.label = buildAutoModelProfileLabel(snap);
+        }
+        return snap;
+      }
+
+      function isSameModelProfile(a, b) {
+        if (!a || !b) return false;
+        return (
+          String(a.provider || '') === String(b.provider || '') &&
+          String(a.baseUrl || '') === String(b.baseUrl || '') &&
+          String(a.activeModel || '') === String(b.activeModel || '') &&
+          String(a.apiKey || '') === String(b.apiKey || '') &&
+          String(a.orchestratorModel?.modelId || '') === String(b.orchestratorModel?.modelId || '') &&
+          String(a.orchestratorModel?.reasoning || '') === String(b.orchestratorModel?.reasoning || '') &&
+          String(a.executorModel?.modelId || '') === String(b.executorModel?.modelId || '') &&
+          String(a.executorModel?.reasoning || '') === String(b.executorModel?.reasoning || '')
+        );
+      }
+
+      function saveModelProfileToHistory({ auto = false, label = '' } = {}) {
+        const snap = captureCurrentModelProfileSnapshot(label);
+        const list = loadModelProfilesHistory();
+        const existingIdx = list.findIndex((item) => isSameModelProfile(item, snap));
+        if (existingIdx >= 0) {
+          const existing = list.splice(existingIdx, 1)[0];
+          existing.savedAt = Date.now();
+          if (label && String(label).trim()) existing.label = String(label).trim();
+          list.unshift(existing);
+          saveModelProfilesHistoryList(list);
+          renderModelProfilesHistory();
+          if (!auto) showToast('Perfil já estava salvo (atualizado no topo).');
+          return existing;
+        }
+        list.unshift(snap);
+        const trimmed = list.slice(0, MODEL_PROFILES_MAX_ITEMS);
+        saveModelProfilesHistoryList(trimmed);
+        renderModelProfilesHistory();
+        if (!auto) showToast(`Perfil salvo: ${snap.label}`);
+        return snap;
+      }
+
+      function applyModelProfileFromHistory(profileId) {
+        const list = loadModelProfilesHistory();
+        const found = list.find((p) => String(p.id) === String(profileId));
+        if (!found) return;
+
+        const targetProvider = PROVIDER_META[found.provider] ? found.provider : 'gemini';
+        activeProvider = targetProvider;
+        draftProviderId = targetProvider;
+
+        const existingCfg = providersConfig[targetProvider] || {};
+        providersConfig[targetProvider] = {
+          ...existingCfg,
+          apiKey: String(found.apiKey || ''),
+          baseUrl: targetProvider === 'gemini' ? '' : cleanBaseUrl(found.baseUrl || ''),
+          model: String(found.activeModel || existingCfg.model || PROVIDER_META[targetProvider].defaultModel || '')
+        };
+
+        if (found.orchestratorModel && found.orchestratorModel.modelId) {
+          orchestratorConfig.orchestrator = {
+            modelId: String(found.orchestratorModel.modelId),
+            reasoning: REASONING_LABELS[found.orchestratorModel.reasoning] ? found.orchestratorModel.reasoning : 'alto'
+          };
+        }
+        if (found.executorModel && found.executorModel.modelId) {
+          orchestratorConfig.executor = {
+            modelId: String(found.executorModel.modelId),
+            reasoning: REASONING_LABELS[found.executorModel.reasoning] ? found.executorModel.reasoning : 'baixo'
+          };
+        }
+
+        syncActiveProviderVars();
+        saveProvidersConfig();
+        applyProviderFormUI(targetProvider);
+        populateModelSelect(targetProvider, providersConfig[targetProvider].model);
+        saveOrchestratorLocal();
+        syncOrchestratorModelUI();
+        updateApiIndicators();
+        if (typeof renderUsageDashboard === 'function') {
+          try { renderUsageDashboard(); } catch {}
+        }
+        showToast(`✓ Perfil aplicado: ${found.label}`);
+      }
+
+      function removeModelProfileFromHistory(profileId) {
+        const list = loadModelProfilesHistory();
+        const next = list.filter((p) => String(p.id) !== String(profileId));
+        saveModelProfilesHistoryList(next);
+        renderModelProfilesHistory();
+        showToast('Perfil removido do histórico local.');
+      }
+
+      function renderModelProfilesHistory() {
+        const container = document.getElementById('modelProfilesHistoryList');
+        if (!container) return;
+        const list = loadModelProfilesHistory();
+        container.innerHTML = '';
+
+        if (list.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'model-history-empty';
+          empty.textContent = 'Nenhum perfil salvo ainda.';
+          container.appendChild(empty);
+          return;
+        }
+
+        list.forEach((profile) => {
+          const row = document.createElement('div');
+          row.className = 'setting-row model-history-item';
+
+          const info = document.createElement('div');
+          info.className = 'model-history-info';
+
+          const title = document.createElement('div');
+          title.className = 'model-history-title';
+          title.textContent = profile.label || buildAutoModelProfileLabel(profile);
+
+          const subParts = [];
+          if (profile.baseUrl) {
+            try { subParts.push(new URL(profile.baseUrl).host); } catch { subParts.push(profile.baseUrl); }
+          } else {
+            subParts.push(PROVIDER_META[profile.provider]?.label || profile.provider || 'Gemini');
+          }
+          if (profile.activeModel) {
+            const mTail = profile.activeModel.includes('/') ? profile.activeModel.split('/').pop() : profile.activeModel;
+            subParts.push(mTail.length > 32 ? mTail.slice(0, 32) + '…' : mTail);
+          }
+          const orchLbl = profile.orchestratorModel?.modelId
+            ? `${getCatalogModel(profile.orchestratorModel.modelId)?.name?.replace(/^IA Local\s*—\s*/i, 'Local') || profile.orchestratorModel.modelId}${formatReasoningShort(profile.orchestratorModel.reasoning) ? ` (${formatReasoningShort(profile.orchestratorModel.reasoning)})` : ''}`
+            : '';
+          const execLbl = profile.executorModel?.modelId
+            ? `${getCatalogModel(profile.executorModel.modelId)?.name?.replace(/^IA Local\s*—\s*/i, 'Local') || profile.executorModel.modelId}${formatReasoningShort(profile.executorModel.reasoning) ? ` (${formatReasoningShort(profile.executorModel.reasoning)})` : ''}`
+            : '';
+          if (orchLbl || execLbl) {
+            subParts.push([orchLbl, execLbl].filter(Boolean).join(' / '));
+          }
+          const masked = maskModelProfileApiKey(profile.apiKey);
+          if (masked) {
+            subParts.push(`🔑 ${masked}`);
+          }
+
+          const sub = document.createElement('div');
+          sub.className = 'model-history-sub';
+          sub.textContent = subParts.join(' • ');
+
+          info.appendChild(title);
+          info.appendChild(sub);
+
+          const actions = document.createElement('div');
+          actions.className = 'model-history-actions';
+
+          const applyBtn = document.createElement('button');
+          applyBtn.type = 'button';
+          applyBtn.className = 'btn btn-sm model-history-apply-btn';
+          applyBtn.textContent = 'Aplicar';
+          applyBtn.title = 'Restaurar todos os campos deste perfil';
+          applyBtn.addEventListener('click', () => applyModelProfileFromHistory(profile.id));
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'icon-btn model-history-del-btn';
+          delBtn.textContent = '×';
+          delBtn.title = 'Remover do histórico local';
+          delBtn.setAttribute('aria-label', `Remover perfil ${title.textContent}`);
+          delBtn.addEventListener('click', () => removeModelProfileFromHistory(profile.id));
+
+          actions.appendChild(applyBtn);
+          actions.appendChild(delBtn);
+
+          row.appendChild(info);
+          row.appendChild(actions);
+          container.appendChild(row);
+        });
+      }
+
+      document.getElementById('saveModelProfileBtn')?.addEventListener('click', () => {
+        saveModelProfileToHistory({ auto: false });
+      });
+
+      renderModelProfilesHistory();
 
       function getModelAdaptiveProfile(providerId, modelId, endpointBase, rProfile, isLocalOrCustom) {
         const cfg = providersConfig?.[providerId] || providersConfig?.custom || {};
