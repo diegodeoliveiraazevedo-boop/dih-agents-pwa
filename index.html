@@ -2338,8 +2338,67 @@
         updatedAt: 0
       };
 
+      function formatFriendlyLocalModelName(rawModelId) {
+        const raw = String(rawModelId || '').trim();
+        if (!raw || raw === '__lm_studio__') return 'IA Local (Personalizado)';
+        const tail = raw.includes('/') ? raw.split('/').pop() : raw;
+        const noExt = tail.replace(/\.gguf$/i, '').replace(/^hf:/i, '');
+        const quantMatch = noExt.match(/[-_](Q\d+(?:_[A-Z0-9]+)*|FP16|FP8|BF16)$/i);
+        const quant = quantMatch ? quantMatch[1].toUpperCase() : '';
+        const core = quantMatch ? noExt.slice(0, quantMatch.index) : noExt;
+        const clean = core
+          .replace(/[-_]+/g, ' ')
+          .replace(/\bUncensored\b/gi, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        const label = clean || noExt;
+        return `IA Local — ${label}${quant ? ` (${quant})` : ''}`;
+      }
+
+      function getActiveLocalModelDisplayName() {
+        const customFieldVisible = el && el.modelSelect && el.modelSelect.value === '__custom__';
+        const liveModel = (el && el.providerSelect && el.providerSelect.value === 'custom')
+          ? (customFieldVisible ? el.customModelInput?.value : el.modelSelect?.value)
+          : '';
+        const savedModel = providersConfig?.custom?.model || '';
+        const activeId = String(liveModel || savedModel || '').trim();
+        if (activeId && activeId !== '__custom__' && activeId !== '__lm_studio__') {
+          return formatFriendlyLocalModelName(activeId);
+        }
+        const liveBase = String(providersConfig?.custom?.baseUrl || '').trim();
+        if (/localhost:(1234|1235)|127\.0\.0\.1:(1234|1235)/i.test(liveBase)) {
+          return 'LM Studio (Local)';
+        }
+        return 'IA Local (Personalizado)';
+      }
+
       function getCatalogModel(modelId) {
-        return ORCHESTRATOR_MODEL_CATALOG.find((m) => m.id === modelId) || ORCHESTRATOR_MODEL_CATALOG[1];
+        const found = ORCHESTRATOR_MODEL_CATALOG.find((m) => m.id === modelId) || ORCHESTRATOR_MODEL_CATALOG[1];
+        if (found.id === '__lm_studio__') {
+          return { ...found, name: getActiveLocalModelDisplayName() };
+        }
+        return found;
+      }
+
+      function syncAdvancedProviderFromCatalogItem(item) {
+        if (!item || !item.provider || !PROVIDER_META[item.provider]) return;
+        const targetProvider = item.provider;
+        if (targetProvider === 'custom') {
+          activeProvider = 'custom';
+          draftProviderId = 'custom';
+        } else {
+          activeProvider = targetProvider;
+          draftProviderId = targetProvider;
+          if (providersConfig[targetProvider]) {
+            providersConfig[targetProvider].model = item.id;
+          }
+        }
+        if (typeof syncActiveProviderVars === 'function') syncActiveProviderVars();
+        if (typeof saveProvidersConfig === 'function') saveProvidersConfig();
+        if (el && el.providerSelect && typeof applyProviderFormUI === 'function') {
+          applyProviderFormUI(activeProvider);
+        }
+        if (typeof updateApiIndicators === 'function') updateApiIndicators();
       }
 
       function loadOrchestratorConfig() {
@@ -2403,7 +2462,10 @@
         if (!popoverEl) return;
 
         popoverEl.innerHTML = '';
-        ORCHESTRATOR_MODEL_CATALOG.forEach((item) => {
+        ORCHESTRATOR_MODEL_CATALOG.forEach((rawItem) => {
+          const item = rawItem.id === '__lm_studio__'
+            ? { ...rawItem, name: getActiveLocalModelDisplayName() }
+            : rawItem;
           const isSelected = cfg.modelId === item.id;
           const wrap = document.createElement('div');
           wrap.className = `models-option${isSelected ? ' selected expanded' : ''}`;
@@ -2451,6 +2513,7 @@
               modelId: item.id,
               reasoning: cfg.reasoning || (isOrch ? 'alto' : 'baixo')
             };
+            if (isOrch) syncAdvancedProviderFromCatalogItem(item);
             persistOrchestratorConfig();
             renderModelRoleDropdown(roleKey);
             closeAllModelPopovers();
@@ -2467,6 +2530,7 @@
             pill.addEventListener('click', (e) => {
               e.stopPropagation();
               orchestratorConfig[roleKey] = { modelId: item.id, reasoning: lvlKey };
+              if (isOrch) syncAdvancedProviderFromCatalogItem(item);
               persistOrchestratorConfig();
               renderModelRoleDropdown(roleKey);
               closeAllModelPopovers();
@@ -2483,6 +2547,10 @@
       function renderOrchestratorUI() {
         renderModelRoleDropdown('orchestrator');
         renderModelRoleDropdown('executor');
+      }
+
+      function syncOrchestratorModelUI() {
+        renderOrchestratorUI();
       }
 
       loadOrchestratorConfig();
@@ -4609,6 +4677,7 @@
       }
 
       const API_REQUEST_TIMEOUT_MS = 45000;
+      const LOCAL_API_TIMEOUT_MS = 180000;
       const FIRESTORE_WRITE_TIMEOUT_MS = 10000;
       const TOOL_EXEC_TIMEOUT_MS = 20000;
       const MAX_TOOL_CALL_ROUNDS = 5;
@@ -5258,6 +5327,7 @@
 
           populateModelSelect(providerId, nextSelected);
           saveProvidersConfig();
+          syncOrchestratorModelUI();
           setRefreshModelsStatus(`✓ ${models.length} modelo(s) carregado(s) com sucesso.`, 'ok');
           showToast(`${models.length} modelos carregados!`);
         } catch (err) {
@@ -6953,10 +7023,14 @@
         }
 
         const effectiveKey = apiKeyOverride !== null ? String(apiKeyOverride || '') : String(apiKey || '');
-        const effectiveModel = String(modelOverride || model || '').trim();
+        const rawEffectiveModel = String(modelOverride || model || '').trim();
+        const effectiveModel = (!rawEffectiveModel || rawEffectiveModel === '__lm_studio__' || rawEffectiveModel === '__custom__')
+          ? String(providersConfig?.custom?.model || '').trim()
+          : rawEffectiveModel;
         const effectiveLabel = providerLabel || activeProvider;
         const rProfile = getReasoningProfile(modelRole);
-        const isLocalOrCustom = Boolean(endpointOverride) || activeProvider === 'custom' || /localhost|127\.0\.0\.1|192\.168\.|10\.\d+\.\d+\./i.test(endpointBase);
+        const isLocalOrCustom = Boolean(endpointOverride) || activeProvider === 'custom' || /localhost|127\.0\.0\.1|192\.168\.|10\.\d+\.\d+\.|\.ts\.net/i.test(endpointBase);
+        const requestTimeoutMs = isLocalOrCustom ? LOCAL_API_TIMEOUT_MS : API_REQUEST_TIMEOUT_MS;
         const supportsNativeEffort = !isLocalOrCustom && ['openrouter', 'openai', 'groq'].includes(activeProvider);
         const effectiveTemp = rProfile ? rProfile.temperature : temperature;
         const effectiveMaxTokens = rProfile ? rProfile.maxTokens : null;
@@ -6996,6 +7070,7 @@
           reasoning_effort: (rProfile && supportsNativeEffort) ? rProfile.effort : null,
           max_tokens: effectiveMaxTokens,
           temperature: effectiveTemp,
+          timeoutMs: requestTimeoutMs,
           instrucaoExtra: Boolean(rProfile && rProfile.instruction)
         });
         const tools = enableTools ? toOpenAIToolsFormat() : null;
@@ -7018,7 +7093,7 @@
             method: 'POST',
             headers,
             body: JSON.stringify(payload)
-          }, API_REQUEST_TIMEOUT_MS, signal);
+          }, requestTimeoutMs, signal);
 
           let data = await res.json().catch(() => ({}));
           // Fallback gracefully if a provider rejects reasoning_effort or tool schemas
@@ -7029,7 +7104,7 @@
               method: 'POST',
               headers,
               body: JSON.stringify(payload)
-            }, API_REQUEST_TIMEOUT_MS, signal);
+            }, requestTimeoutMs, signal);
             data = await res.json().catch(() => ({}));
           }
           if (!res.ok && payload.tools && res.status === 400) {
@@ -7038,7 +7113,7 @@
               method: 'POST',
               headers,
               body: JSON.stringify(payload)
-            }, API_REQUEST_TIMEOUT_MS, signal);
+            }, requestTimeoutMs, signal);
             data = await res.json().catch(() => ({}));
           }
 
@@ -9265,13 +9340,27 @@
         }
         draftProviderId = el.providerSelect.value;
         applyProviderFormUI(draftProviderId);
+        syncOrchestratorModelUI();
       });
 
       el.refreshModelsBtn.addEventListener('click', fetchModelsForCurrentForm);
 
       el.modelSelect.addEventListener('change', () => {
         el.customModelField.style.display = el.modelSelect.value === '__custom__' ? 'flex' : 'none';
+        syncOrchestratorModelUI();
       });
+
+      if (el.baseUrlInput) {
+        el.baseUrlInput.addEventListener('change', () => {
+          syncOrchestratorModelUI();
+        });
+      }
+
+      if (el.customModelInput) {
+        el.customModelInput.addEventListener('input', () => {
+          syncOrchestratorModelUI();
+        });
+      }
 
       // Theme mode listeners (Escuro / Claro)
       [el.themeDarkBtn, el.themeLightBtn].filter(Boolean).forEach((btn) => {
@@ -9490,6 +9579,7 @@
         saveVoiceConfig(!silent);
         syncVoiceCardUI();
         updateApiIndicators();
+        syncOrchestratorModelUI();
         setSettingsAutosaveLabel('✓ Salvo automaticamente');
         if (close) closeModal('settingsModal');
         if (!silent) showToast(`Salvo • ${meta.label}: ${model}`);
