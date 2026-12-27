@@ -52,7 +52,7 @@
 - Não sugerir uso de Claude Code, terminal manual ou outras IDEs externas.
 
 ### 2. Regras Técnicas Obrigatórias ao alterar código
-- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v63'`).
+- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v64'`).
 - Preservar o funcionamento do **TokenOptimizer** universal (`token-optimizer.js`: limite de **12 mensagens** e orçamento de **12.000 caracteres**, preservando `systemInstruction`, `functionCall`/`functionResponse` e `tool_calls`).
 - Manter a sincronização em tempo real no **Firebase Firestore** (coleção `dih_sync`, subcoleções `agents`, `departments`, `global_memory`, `routines`, `purchases`, `histories`, `push_subscriptions` e `hr_logs`).
 - Não alterar nem quebrar o script `scripts/run-routines.mjs` (GitHub Actions + Gemini + 17Track API v2.2 + Web Push).

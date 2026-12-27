@@ -12144,6 +12144,64 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         }) || null;
       }
 
+      const API_REQUEST_TIMEOUT_MS = 45000;
+      const FIRESTORE_WRITE_TIMEOUT_MS = 10000;
+      const TOOL_EXEC_TIMEOUT_MS = 20000;
+      const MAX_TOOL_CALL_ROUNDS = 5;
+
+      function withTimeout(promise, ms, label = 'operação') {
+        let timer = null;
+        return Promise.race([
+          promise,
+          new Promise((_, reject) => {
+            timer = setTimeout(() => {
+              const err = new Error(`Tempo limite excedido (${Math.round(ms / 1000)}s) em ${label}.`);
+              err.code = 'TIMEOUT';
+              reject(err);
+            }, ms);
+          })
+        ]).finally(() => {
+          if (timer) clearTimeout(timer);
+        });
+      }
+
+      async function fetchWithTimeout(url, options = {}, timeoutMs = API_REQUEST_TIMEOUT_MS, parentSignal = null) {
+        const timeoutCtrl = new AbortController();
+        let timedOut = false;
+        const timer = setTimeout(() => {
+          timedOut = true;
+          timeoutCtrl.abort();
+        }, timeoutMs);
+
+        const onParentAbort = () => timeoutCtrl.abort();
+        if (parentSignal) {
+          if (parentSignal.aborted) {
+            clearTimeout(timer);
+            const abortErr = new Error('Requisição cancelada pelo usuário.');
+            abortErr.name = 'AbortError';
+            throw abortErr;
+          }
+          parentSignal.addEventListener('abort', onParentAbort, { once: true });
+        }
+
+        try {
+          return await fetch(url, { ...options, signal: timeoutCtrl.signal });
+        } catch (err) {
+          if (timedOut) {
+            const timeoutErr = new Error(`Tempo limite excedido (${Math.round(timeoutMs / 1000)}s) ao aguardar resposta da API.`);
+            timeoutErr.name = 'TimeoutError';
+            timeoutErr.code = 'TIMEOUT';
+            throw timeoutErr;
+          }
+          throw err;
+        } finally {
+          clearTimeout(timer);
+          if (parentSignal) {
+            try { parentSignal.removeEventListener('abort', onParentAbort); } catch {}
+          }
+        }
+      }
+
       async function logHrEvent({ action, agent, reason = '', lessonsLearned = '', replacedBy = '', changedFields = [], details = '' } = {}) {
         const now = Date.now();
         const logId = `hr_${action || 'event'}_${now}_${Math.random().toString(36).slice(2, 6)}`;
@@ -12167,11 +12225,15 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         };
         if (syncId && initFirebase() && navigator.onLine) {
           try {
-            await db.collection(FIRESTORE_COLLECTION)
-              .doc(syncId)
-              .collection('hr_logs')
-              .doc(logId)
-              .set(entry, { merge: true });
+            await withTimeout(
+              db.collection(FIRESTORE_COLLECTION)
+                .doc(syncId)
+                .collection('hr_logs')
+                .doc(logId)
+                .set(entry, { merge: true }),
+              FIRESTORE_WRITE_TIMEOUT_MS,
+              'gravação em hr_logs'
+            );
           } catch (err) {
             console.warn('[HR Logs] Falha ao gravar em hr_logs:', err?.message || err);
           }
@@ -14006,7 +14068,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           temperature: effectiveTemp,
           instrucaoExtra: Boolean(rProfile && rProfile.instruction && !jsonMode)
         });
-        const maxLoops = (enableTools && !jsonMode && !useWebSearch) ? 4 : 1;
+        const maxLoops = (enableTools && !jsonMode && !useWebSearch) ? MAX_TOOL_CALL_ROUNDS : 1;
 
         for (let step = 0; step < maxLoops; step++) {
           const generationConfig = {
@@ -14044,24 +14106,22 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             const activeModel = modelChain[modelIdx];
             const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
 
-            let res = await fetch(endpoint, {
+            let res = await fetchWithTimeout(endpoint, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(body),
-              ...(signal ? { signal } : {})
-            });
+              body: JSON.stringify(body)
+            }, API_REQUEST_TIMEOUT_MS, signal);
 
             data = await res.json().catch(() => ({}));
             // Retry without thinkingConfig if this specific Gemini model rejects it with HTTP 400
             if (!res.ok && res.status === 400 && body.generationConfig.thinkingConfig && /thinking/i.test(String(data?.error?.message || ''))) {
               console.warn(`[Dih Agents] Modelo "${activeModel}" não aceitou thinkingConfig. Reenviando sem thinkingConfig (mantendo temperature/maxOutputTokens/instrução).`);
               delete body.generationConfig.thinkingConfig;
-              res = await fetch(endpoint, {
+              res = await fetchWithTimeout(endpoint, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body),
-                ...(signal ? { signal } : {})
-              });
+                body: JSON.stringify(body)
+              }, API_REQUEST_TIMEOUT_MS, signal);
               data = await res.json().catch(() => ({}));
             }
             if (res.ok) {
@@ -14168,7 +14228,17 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               functionCalls.map(async (p) => {
                 const fc = p.functionCall;
                 updateTypingLabel(`⚙️ Executando ${fc.name}...`);
-                const result = await executeDihTool(fc.name, fc.args || {});
+                let result;
+                try {
+                  result = await withTimeout(
+                    executeDihTool(fc.name, fc.args || {}),
+                    TOOL_EXEC_TIMEOUT_MS,
+                    `ferramenta ${fc.name}`
+                  );
+                } catch (toolErr) {
+                  console.warn(`[Dih Tool] Falha/timeout em "${fc.name}":`, toolErr?.message || toolErr);
+                  result = { ok: false, error: toolErr?.message || `Erro ao executar ${fc.name}.` };
+                }
                 return {
                   functionResponse: {
                     name: fc.name,
@@ -14290,7 +14360,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           instrucaoExtra: Boolean(rProfile && rProfile.instruction)
         });
         const tools = enableTools ? toOpenAIToolsFormat() : null;
-        const maxLoops = enableTools ? 4 : 1;
+        const maxLoops = enableTools ? MAX_TOOL_CALL_ROUNDS : 1;
 
         for (let step = 0; step < maxLoops; step++) {
           const payload = { model: effectiveModel, messages, temperature: effectiveTemp };
@@ -14304,34 +14374,31 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             payload.tools = tools;
           }
 
-          let res = await fetch(`${endpointBase}/chat/completions`, {
+          let res = await fetchWithTimeout(`${endpointBase}/chat/completions`, {
             method: 'POST',
             headers,
-            body: JSON.stringify(payload),
-            ...(signal ? { signal } : {})
-          });
+            body: JSON.stringify(payload)
+          }, API_REQUEST_TIMEOUT_MS, signal);
 
           let data = await res.json().catch(() => ({}));
           // Fallback gracefully if a provider rejects reasoning_effort or tool schemas
           if (!res.ok && res.status === 400 && payload.reasoning_effort && /reasoning/i.test(String(data?.error?.message || data?.message || ''))) {
             console.warn(`[Dih Agents] Endpoint "${effectiveLabel}" rejeitou reasoning_effort. Reenviando com max_tokens/temperature/instrução.`);
             delete payload.reasoning_effort;
-            res = await fetch(`${endpointBase}/chat/completions`, {
+            res = await fetchWithTimeout(`${endpointBase}/chat/completions`, {
               method: 'POST',
               headers,
-              body: JSON.stringify(payload),
-              ...(signal ? { signal } : {})
-            });
+              body: JSON.stringify(payload)
+            }, API_REQUEST_TIMEOUT_MS, signal);
             data = await res.json().catch(() => ({}));
           }
           if (!res.ok && payload.tools && res.status === 400) {
             delete payload.tools;
-            res = await fetch(`${endpointBase}/chat/completions`, {
+            res = await fetchWithTimeout(`${endpointBase}/chat/completions`, {
               method: 'POST',
               headers,
-              body: JSON.stringify(payload),
-              ...(signal ? { signal } : {})
-            });
+              body: JSON.stringify(payload)
+            }, API_REQUEST_TIMEOUT_MS, signal);
             data = await res.json().catch(() => ({}));
           }
 
@@ -14355,7 +14422,17 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                 let fnArgs = {};
                 try { fnArgs = JSON.parse(tc?.function?.arguments || '{}'); } catch {}
                 updateTypingLabel(`⚙️ Executando ${fnName}...`);
-                const result = await executeDihTool(fnName, fnArgs);
+                let result;
+                try {
+                  result = await withTimeout(
+                    executeDihTool(fnName, fnArgs),
+                    TOOL_EXEC_TIMEOUT_MS,
+                    `ferramenta ${fnName}`
+                  );
+                } catch (toolErr) {
+                  console.warn(`[Dih Tool] Falha/timeout em "${fnName}":`, toolErr?.message || toolErr);
+                  result = { ok: false, error: toolErr?.message || `Erro ao executar ${fnName}.` };
+                }
                 return {
                   role: 'tool',
                   tool_call_id: tc.id,
@@ -15314,8 +15391,20 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         }
 
         if (name === 'update_agent') {
-          const target = resolveAgentByIdOrName(args.agentId || args.id || args.name);
-          if (!target) return { ok: false, error: `Agente "${args.agentId}" não encontrado.` };
+          const rawAgentRef = String(args.agentId || args.id || args.name || '').trim();
+          if (!rawAgentRef) {
+            return {
+              ok: false,
+              error: 'Parâmetro obrigatório ausente: informe agentId (ou id/name) do agente a atualizar.'
+            };
+          }
+          const target = resolveAgentByIdOrName(rawAgentRef);
+          if (!target) {
+            return {
+              ok: false,
+              error: `Agente "${rawAgentRef}" não encontrado.`
+            };
+          }
           const changedFields = [];
           const track = (field) => { if (!changedFields.includes(field)) changedFields.push(field); };
 
@@ -15354,40 +15443,70 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           if (Array.isArray(args.tools)) { target.tools = args.tools.map((t) => String(t)); track('tools'); }
 
           if (target.department && !departments.some((d) => d.name.toLowerCase() === target.department.toLowerCase())) {
-            await executeDihTool('create_department', { name: target.department, colorHex: target.color });
+            try {
+              await withTimeout(
+                executeDihTool('create_department', { name: target.department, colorHex: target.color }),
+                FIRESTORE_WRITE_TIMEOUT_MS,
+                'create_department'
+              );
+            } catch (deptErr) {
+              console.warn('Falha/timeout ao criar departamento em update_agent:', deptErr?.message || deptErr);
+            }
           }
 
           const now = Date.now();
+          let cloudSynced = false;
+          let cloudWarning = '';
           saveAgents();
           if (syncId && initFirebase() && navigator.onLine) {
             try {
-              await db
-                .collection(FIRESTORE_COLLECTION)
-                .doc(syncId)
-                .collection('agents')
-                .doc(target.id)
-                .set({
-                  ...target,
-                  updatedAt: now,
-                  clientId: CLIENT_ID
-                }, { merge: true });
+              await withTimeout(
+                db
+                  .collection(FIRESTORE_COLLECTION)
+                  .doc(syncId)
+                  .collection('agents')
+                  .doc(target.id)
+                  .set({
+                    ...target,
+                    updatedAt: now,
+                    clientId: CLIENT_ID
+                  }, { merge: true }),
+                FIRESTORE_WRITE_TIMEOUT_MS,
+                `gravação em agents/${target.id}`
+              );
+              cloudSynced = true;
             } catch (err) {
+              cloudWarning = err?.message || 'Timeout/erro ao gravar agente no Firestore.';
               console.warn('Erro ao atualizar coleção agents:', err);
             }
-            await pushMetaToCloud();
+            try {
+              await withTimeout(pushMetaToCloud(), FIRESTORE_WRITE_TIMEOUT_MS, 'pushMetaToCloud');
+            } catch (metaErr) {
+              console.warn('Erro/timeout em pushMetaToCloud após update_agent:', metaErr?.message || metaErr);
+            }
           }
-          await logHrEvent({
-            action: 'update',
-            agent: target,
-            reason: String(args.reason || 'Atualização de cargo/cadastro'),
-            lessonsLearned: String(args.lessonsLearned || ''),
-            changedFields,
-            details: changedFields.length > 0 ? `Campos alterados: ${changedFields.join(', ')}` : ''
-          });
+          try {
+            await logHrEvent({
+              action: 'update',
+              agent: target,
+              reason: String(args.reason || 'Atualização de cargo/cadastro'),
+              lessonsLearned: String(args.lessonsLearned || ''),
+              changedFields,
+              details: changedFields.length > 0 ? `Campos alterados: ${changedFields.join(', ')}` : ''
+            });
+          } catch (hrErr) {
+            console.warn('Falha ao registrar log de RH em update_agent:', hrErr?.message || hrErr);
+          }
           renderHeader();
           renderAgentsBar();
           showToast(`Agente "${getAgentDisplayTitle(target)}" atualizado!`);
-          return { ok: true, agent: { id: target.id, fullName: target.fullName, gender: target.gender || inferAgentGender(target), role: target.role, status: target.status, mission: target.mission || '' } };
+          return {
+            ok: true,
+            cloudSynced,
+            ...(cloudWarning ? { warning: `Salvo localmente; nuvem pendente (${cloudWarning})` } : {}),
+            changedFields,
+            agent: { id: target.id, fullName: target.fullName, gender: target.gender || inferAgentGender(target), role: target.role, status: target.status, mission: target.mission || '' }
+          };
         }
 
         if (name === 'terminate_agent') {
@@ -16209,7 +16328,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           }
         } catch (err) {
           console.error('[Dih Agents] Erro em sendMessage:', err);
-          const isAbort = pendingEntry.abortedByUser || err?.name === 'AbortError' || controller.signal.aborted;
+          const isTimeout = err?.code === 'TIMEOUT' || err?.name === 'TimeoutError';
+          const isAbort = !isTimeout && (pendingEntry.abortedByUser || err?.name === 'AbortError' || controller.signal.aborted);
           if (isAbort) {
             appendReplyToTargetHistory({
               role: 'assistant',
