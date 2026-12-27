@@ -932,6 +932,206 @@
       border-top: 1px solid var(--border);
     }
 
+    /* === Aba Espaços (Mini Apps Interativos) === */
+    .spaces-view {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 20px 22px 32px;
+      gap: 16px;
+      background: var(--bg);
+      min-height: 0;
+    }
+
+    .spaces-view.open {
+      display: flex;
+    }
+
+    .spaces-list-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+
+    .spaces-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .spaces-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .spaces-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .spaces-count-badge {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+
+    .spaces-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+
+    .space-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 15px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+      transition: border-color 0.16s ease, transform 0.16s ease;
+    }
+
+    .space-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .space-card-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .space-card-desc {
+      font-size: 12.5px;
+      color: var(--text-dim);
+      line-height: 1.45;
+      margin: 0;
+      flex: 1;
+      overflow-wrap: anywhere;
+    }
+
+    .space-card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .space-engine-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--border);
+    }
+
+    .space-card-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .space-viewer-panel {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .space-viewer-panel.open {
+      display: flex;
+    }
+
+    .space-viewer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+    }
+
+    .space-viewer-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .space-viewer-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .space-iframe {
+      flex: 1;
+      width: 100%;
+      min-height: 460px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+    }
+
+    .space-status-banner {
+      display: none;
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-dim);
+    }
+
+    .space-status-banner.visible {
+      display: block;
+    }
+
+    .space-status-banner.error {
+      border-color: var(--danger);
+      color: var(--text);
+    }
+
+    .space-status-banner.loading {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--text);
+    }
+
     .changelog-timeline {
       display: flex;
       flex-direction: column;
@@ -7469,6 +7669,13 @@
           </span>
           <span class="chip-count" id="sidebarIdeasCount" style="display:none;">0</span>
         </button>
+        <button class="sidebar-footer-btn" id="spacesBtn" type="button" title="Espaços (mini apps interativos)" aria-label="Espaços">
+          <span class="left-group">
+            <span aria-hidden="true">🧩</span>
+            <span>Espaços</span>
+          </span>
+          <span class="chip-count" id="sidebarSpacesCount" style="display:none;">0</span>
+        </button>
         <button class="sidebar-footer-btn" id="purchasesBtn" type="button" title="Compras e Entregas" aria-label="Compras e Entregas">
           <span class="left-group">
             <span aria-hidden="true">📦</span>
@@ -7670,6 +7877,32 @@
         </div>
 
         <div class="ideas-groups-container" id="ideasGroupsContainer"></div>
+      </section>
+
+      <!-- Aba Espaços (Mini Apps Interativos) View -->
+      <section class="spaces-view" id="spacesView" aria-label="Espaços">
+        <div class="spaces-list-panel" id="spacesListPanel">
+          <div class="spaces-header">
+            <div class="spaces-title-group">
+              <h1 class="spaces-title">Espaços</h1>
+              <span class="spaces-count-badge" id="spacesCountBadge">0 espaços</span>
+            </div>
+            <button type="button" class="btn btn-primary" id="newSpaceBtn">+ Novo Espaço</button>
+          </div>
+          <div class="spaces-grid" id="spacesGrid"></div>
+        </div>
+
+        <div class="space-viewer-panel" id="spaceViewerPanel">
+          <div class="space-viewer-bar">
+            <div class="space-viewer-left">
+              <button type="button" class="btn btn-sm" id="spaceBackBtn">← Voltar para Espaços</button>
+              <h2 class="space-viewer-title" id="spaceViewerTitle">Espaço</h2>
+              <span class="space-engine-badge" id="spaceViewerEngineBadge"></span>
+            </div>
+            <button type="button" class="btn btn-danger btn-sm" id="spaceDeleteCurrentBtn">Excluir Espaço</button>
+          </div>
+          <iframe id="spaceSandboxIframe" class="space-iframe" sandbox="allow-scripts" title="Espaço Interativo"></iframe>
+        </div>
       </section>
 
       <!-- Input Composer -->
@@ -8874,6 +9107,34 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             <span class="helper-text" id="obscuraTasksCount" style="margin:0;">0 itens</span>
           </div>
           <div class="obscura-tasks-list" id="obscuraTasksList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Novo Espaço (Mini App Sob Demanda) Modal -->
+  <div class="modal-backdrop" id="newSpaceModal" role="dialog" aria-modal="true" aria-labelledby="newSpaceModalTitle">
+    <div class="modal" style="max-width:520px; display:flex; flex-direction:column; max-height:calc(100dvh - 32px);">
+      <div class="modal-header">
+        <h2 class="modal-title" id="newSpaceModalTitle">🧩 Novo Espaço</h2>
+        <button class="icon-btn" type="button" data-close="newSpaceModal" aria-label="Fechar modal">✕</button>
+      </div>
+      <div style="overflow-y:auto; display:flex; flex-direction:column; gap:14px;">
+        <div class="field" style="margin-bottom:0;">
+          <label for="spacePromptInput">O que esse Espaço deve fazer?</label>
+          <textarea id="spacePromptInput" rows="4" placeholder="Ex.: racha de churrasco com divisão por pessoa, revisão de flashcards de Psicologia, controle de peças de PC com preços e status..."></textarea>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="spaceEngineSelect">Motor de geração</label>
+          <select id="spaceEngineSelect">
+            <option value="local">Padrão atual (LM Studio Local)</option>
+            <option value="gemini">Gemini (nuvem) — recomendado para Espaços complexos</option>
+          </select>
+        </div>
+        <div class="space-status-banner" id="spaceGenStatus" role="status" aria-live="polite"></div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" class="btn" data-close="newSpaceModal">Cancelar</button>
+          <button type="button" class="btn btn-primary" id="spaceGenerateBtn">✨ Gerar Espaço</button>
         </div>
       </div>
     </div>
@@ -10231,6 +10492,24 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         obscuraSubmitBtn: document.getElementById('obscuraSubmitBtn'),
         obscuraTasksList: document.getElementById('obscuraTasksList'),
         obscuraTasksCount: document.getElementById('obscuraTasksCount'),
+        spacesBtn: document.getElementById('spacesBtn'),
+        sidebarSpacesCount: document.getElementById('sidebarSpacesCount'),
+        spacesView: document.getElementById('spacesView'),
+        spacesListPanel: document.getElementById('spacesListPanel'),
+        spacesCountBadge: document.getElementById('spacesCountBadge'),
+        newSpaceBtn: document.getElementById('newSpaceBtn'),
+        spacesGrid: document.getElementById('spacesGrid'),
+        spaceViewerPanel: document.getElementById('spaceViewerPanel'),
+        spaceBackBtn: document.getElementById('spaceBackBtn'),
+        spaceViewerTitle: document.getElementById('spaceViewerTitle'),
+        spaceViewerEngineBadge: document.getElementById('spaceViewerEngineBadge'),
+        spaceDeleteCurrentBtn: document.getElementById('spaceDeleteCurrentBtn'),
+        spaceSandboxIframe: document.getElementById('spaceSandboxIframe'),
+        newSpaceModal: document.getElementById('newSpaceModal'),
+        spacePromptInput: document.getElementById('spacePromptInput'),
+        spaceEngineSelect: document.getElementById('spaceEngineSelect'),
+        spaceGenStatus: document.getElementById('spaceGenStatus'),
+        spaceGenerateBtn: document.getElementById('spaceGenerateBtn'),
         micBtn: document.getElementById('micBtn'),
         voiceModeBtn: document.getElementById('voiceModeBtn'),
         voiceModeOverlay: document.getElementById('voiceModeOverlay'),
@@ -12866,6 +13145,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         if (isMobileViewport()) closeSidebar();
         closeOfficeView();
         if (typeof closeIdeasView === 'function') closeIdeasView();
+        if (typeof closeSpacesView === 'function') closeSpacesView();
         renderHeader();
         renderAgentsBar();
         renderChat();
@@ -21387,6 +21667,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
       function openOfficeView() {
         if (typeof closeIdeasView === 'function') closeIdeasView();
+        if (typeof closeSpacesView === 'function') closeSpacesView();
         officeViewOpen = true;
         officeViewMode = getDefaultOfficeViewMode();
         if (el.officeView) el.officeView.classList.add('open');
@@ -22794,6 +23075,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
       function openIdeasView() {
         if (typeof closeOfficeView === 'function') closeOfficeView();
+        if (typeof closeSpacesView === 'function') closeSpacesView();
         ideasViewOpen = true;
         if (el.ideasView) el.ideasView.classList.add('open');
         if (el.chatArea) el.chatArea.style.display = 'none';
@@ -22955,6 +23237,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         try {
           if (officeViewOpen) return `escritorio_${officeViewMode || '2d'}`;
           if (typeof ideasViewOpen !== 'undefined' && ideasViewOpen) return 'ideias';
+          if (typeof spacesViewOpen !== 'undefined' && spacesViewOpen) return 'espacos';
           if (el.settingsModal && el.settingsModal.classList.contains('open')) return 'configuracoes';
           return 'chat';
         } catch {
@@ -23395,8 +23678,537 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         });
       }
 
+      // === Aba Espaços (Mini Apps Interativos sob demanda) ===
+      const SPACES_STORAGE_KEY = 'dih_agents_mini_apps_v1';
+      let spacesViewOpen = false;
+      let spacesList = [];
+      let activeSpace = null;
+      let unsubSpaces = null;
+      let spacesListenerSyncId = '';
+
+      function loadSpacesLocal() {
+        try {
+          const arr = JSON.parse(localStorage.getItem(SPACES_STORAGE_KEY) || '[]');
+          spacesList = Array.isArray(arr) ? arr.filter((s) => s && s.id && s.titulo) : [];
+        } catch {
+          spacesList = [];
+        }
+        updateSpacesCount();
+      }
+
+      function saveSpacesLocal() {
+        try {
+          localStorage.setItem(SPACES_STORAGE_KEY, JSON.stringify(spacesList));
+        } catch {}
+        updateSpacesCount();
+      }
+
+      function updateSpacesCount() {
+        const count = spacesList.length;
+        if (el.spacesCountBadge) {
+          el.spacesCountBadge.textContent = count === 1 ? '1 espaço' : `${count} espaços`;
+        }
+        if (el.sidebarSpacesCount) {
+          el.sidebarSpacesCount.textContent = String(count);
+          el.sidebarSpacesCount.style.display = count > 0 ? 'inline-flex' : 'none';
+        }
+      }
+
+      function getSpaceThemeCssVars() {
+        const cs = getComputedStyle(document.documentElement);
+        const readVar = (name, fallback) => (cs.getPropertyValue(name) || '').trim() || fallback;
+        return {
+          '--bg': readVar('--bg', '#0b0d14'),
+          '--surface': readVar('--surface', '#131622'),
+          '--card': readVar('--card', '#161a28'),
+          '--border': readVar('--border', 'rgba(255,255,255,0.08)'),
+          '--border-strong': readVar('--border-strong', 'rgba(255,255,255,0.16)'),
+          '--text': readVar('--text', '#eef1f8'),
+          '--text-dim': readVar('--text-dim', '#b2b8c9'),
+          '--text-muted': readVar('--text-muted', '#7c849b'),
+          '--accent': readVar('--accent', '#7c5cff'),
+          '--accent-soft': readVar('--accent-soft', 'rgba(124,92,255,0.16)'),
+          '--success': readVar('--success', '#22c55e'),
+          '--danger': readVar('--danger', '#ef4444')
+        };
+      }
+
+      function buildSpaceSrcDoc(space) {
+        const vars = getSpaceThemeCssVars();
+        const rootDecl = Object.entries(vars).map(([k, v]) => `${k}: ${v};`).join(' ');
+        const safeId = JSON.stringify(String(space.id || ''));
+        const safeInitialData = JSON.stringify(space.dados && typeof space.dados === 'object' ? space.dados : {});
+        const rawHtml = String(space.html_ui || '').trim();
+
+        const injectedStyle = `<style>
+:root { ${rootDecl} }
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 14px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  line-height: 1.45;
+}
+button, input, select, textarea {
+  font: inherit;
+  color: var(--text);
+}
+</style>`;
+
+        const bridgeScript = `<script>
+window.__SPACE_ID__ = ${safeId};
+window.__SPACE_DATA__ = ${safeInitialData};
+window.dihSpaceSave = function(novosDados) {
+  window.__SPACE_DATA__ = novosDados;
+  window.parent.postMessage({
+    tipo: 'SALVAR_DADOS_MINI_APP',
+    appId: window.__SPACE_ID__,
+    novosDados: novosDados
+  }, '*');
+};
+window.addEventListener('message', function(ev) {
+  const d = ev && ev.data;
+  if (!d || typeof d !== 'object') return;
+  if (d.tipo === 'CARREGAR_DADOS_MINI_APP' && d.appId === window.__SPACE_ID__) {
+    window.__SPACE_DATA__ = d.dados || {};
+    window.dispatchEvent(new CustomEvent('dih:dados-carregados', { detail: window.__SPACE_DATA__ }));
+  } else if (d.tipo === 'ATUALIZAR_TEMA_MINI_APP' && d.vars) {
+    Object.entries(d.vars).forEach(function(pair) {
+      document.documentElement.style.setProperty(pair[0], pair[1]);
+    });
+  }
+});
+window.addEventListener('DOMContentLoaded', function() {
+  window.parent.postMessage({ tipo: 'SOLICITAR_DADOS_MINI_APP', appId: window.__SPACE_ID__ }, '*');
+});
+<\/script>`;
+
+        if (/<html[\s>]/i.test(rawHtml)) {
+          if (/<\/head>/i.test(rawHtml)) {
+            return rawHtml.replace(/<\/head>/i, `${injectedStyle}\n${bridgeScript}\n</head>`);
+          }
+          return `${injectedStyle}\n${bridgeScript}\n${rawHtml}`;
+        }
+        return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />${injectedStyle}${bridgeScript}</head><body>${rawHtml}</body></html>`;
+      }
+
+      function extractSpaceJson(rawText) {
+        const cleaned = String(rawText || '').trim();
+        const firstBrace = cleaned.indexOf('{');
+        const lastBrace = cleaned.lastIndexOf('}');
+        if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
+          throw new Error('O modelo não retornou um objeto JSON válido.');
+        }
+        const jsonStr = cleaned.slice(firstBrace, lastBrace + 1);
+        const parsed = JSON.parse(jsonStr);
+        const titulo = String(parsed.titulo || '').trim();
+        const descricao = String(parsed.descricao || '').trim();
+        const html_ui = String(parsed.html_ui || '').trim();
+        const dados_iniciais = (parsed.dados_iniciais && typeof parsed.dados_iniciais === 'object')
+          ? parsed.dados_iniciais
+          : {};
+        if (!titulo || !html_ui) {
+          throw new Error('JSON incompleto: "titulo" e "html_ui" são obrigatórios.');
+        }
+        return { titulo, descricao, html_ui, dados_iniciais };
+      }
+
+      function setSpaceGenStatus(mode, text) {
+        if (!el.spaceGenStatus) return;
+        el.spaceGenStatus.className = 'space-status-banner' + (mode ? ` visible ${mode}` : '');
+        el.spaceGenStatus.textContent = text || '';
+      }
+
+      async function generateMiniApp({ prompt, engine }) {
+        const systemLines = [
+          'Você gera mini apps interativos em HTML/CSS/JS puro para o app Dih Agents (aba Espaços).',
+          'Responda APENAS com um JSON válido, sem texto fora do JSON, com estas chaves exatas:',
+          '{"titulo":"Nome curto","descricao":"Descrição em 1 frase","html_ui":"HTML+JS completo sem estilos globais destrutivos","dados_iniciais":{}}',
+          'Regras obrigatórias para html_ui:',
+          '- Use somente as variáveis CSS já injetadas: var(--bg), var(--surface), var(--card), var(--border), var(--text), var(--text-dim), var(--accent), var(--accent-soft), var(--success), var(--danger).',
+          '- Não coloque reset destrutivo global (evite * { all: unset } ou overflow: hidden no body).',
+          '- Use window.dihSpaceSave(novosDados) sempre que o usuário adicionar, editar ou remover dados.',
+          '- Ao carregar, leia window.__SPACE_DATA__ (ou ouça o evento "dih:dados-carregados") e renderize os dados salvos.',
+          '- Mantenha o código limpo, responsivo (funciona bem em celular e PC) e 100% em português do Brasil.'
+        ];
+        if (engine === 'local') {
+          systemLines.push('/no_think');
+        }
+        const sysPrompt = systemLines.join('\n');
+        const userMsg = `Crie um mini app interativo para: ${prompt}`;
+
+        if (engine === 'gemini') {
+          const geminiKey = (
+            activeProvider === 'gemini'
+              ? (apiKey || el.apiKeyInput?.value || '')
+              : (providersConfig.gemini?.apiKey || '')
+          ).trim();
+          if (!geminiKey) {
+            throw new Error('Chave da API do Gemini não configurada. Adicione em Configurações → Modelos.');
+          }
+          const activeGeminiModel = (activeProvider === 'gemini' && model && model.includes('flash-lite'))
+            ? model
+            : 'gemini-3.5-flash-lite';
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeGeminiModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: sysPrompt }] },
+              contents: [{ role: 'user', parts: [{ text: userMsg }] }],
+              generationConfig: {
+                responseMimeType: 'application/json',
+                temperature: 0.4,
+                maxOutputTokens: 4096
+              }
+            })
+          });
+          if (!res.ok) {
+            const errTxt = await res.text().catch(() => '');
+            throw new Error(`Erro no Gemini (HTTP ${res.status}): ${errTxt.slice(0, 220)}`);
+          }
+          const data = await res.json();
+          const rawText = (data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('\n').trim();
+          return { ...extractSpaceJson(rawText), motor: `Gemini (${activeGeminiModel})` };
+        }
+
+        // Default: LM Studio / Local (OpenAI-compatible)
+        const localBase = cleanBaseUrl(
+          (activeProvider === 'custom' ? baseUrl : '') ||
+          providersConfig.custom?.baseUrl ||
+          'http://localhost:1235/v1'
+        );
+        const localModel = String(
+          (activeProvider === 'custom' ? model : '') ||
+          providersConfig.custom?.model ||
+          'google/gemma-4-12b-qat'
+        ).trim();
+        const localKey = String(
+          (activeProvider === 'custom' ? apiKey : '') ||
+          providersConfig.custom?.apiKey ||
+          ''
+        ).trim();
+
+        const headers = { 'Content-Type': 'application/json' };
+        if (localKey) headers.Authorization = `Bearer ${localKey}`;
+
+        let res;
+        try {
+          res = await fetch(`${localBase}/chat/completions`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              model: localModel,
+              temperature: 0.35,
+              max_tokens: 3072,
+              messages: [
+                { role: 'system', content: sysPrompt },
+                { role: 'user', content: userMsg }
+              ]
+            })
+          });
+        } catch (netErr) {
+          throw new Error(`LM Studio offline ou bloqueado por CORS em ${localBase}. Alterne o seletor acima para "Gemini (nuvem)" e tente novamente.`);
+        }
+        if (!res.ok) {
+          const errTxt = await res.text().catch(() => '');
+          throw new Error(`LM Studio retornou HTTP ${res.status}: ${errTxt.slice(0, 180)}. Tente alternar para "Gemini (nuvem)".`);
+        }
+        const data = await res.json();
+        const rawText = String(data?.choices?.[0]?.message?.content || '').trim();
+        return { ...extractSpaceJson(rawText), motor: `LM Studio (${localModel})` };
+      }
+
+      async function saveSpaceRecord(record) {
+        const idx = spacesList.findIndex((s) => s.id === record.id);
+        if (idx >= 0) spacesList[idx] = { ...spacesList[idx], ...record };
+        else spacesList.unshift(record);
+        saveSpacesLocal();
+        renderSpacesGrid();
+
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await db.collection(FIRESTORE_COLLECTION)
+              .doc(syncId)
+              .collection('mini_apps')
+              .doc(record.id)
+              .set(record, { merge: true });
+          } catch (err) {
+            console.warn('[Espaços] Falha ao sincronizar com Firestore:', err?.message || err);
+          }
+        }
+      }
+
+      async function deleteSpaceById(spaceId) {
+        const target = spacesList.find((s) => s.id === spaceId);
+        if (!target) return;
+        if (!window.confirm(`Excluir o Espaço "${target.titulo}"?`)) return;
+
+        spacesList = spacesList.filter((s) => s.id !== spaceId);
+        saveSpacesLocal();
+        if (activeSpace && activeSpace.id === spaceId) {
+          closeActiveSpaceViewer();
+        }
+        renderSpacesGrid();
+
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await db.collection(FIRESTORE_COLLECTION)
+              .doc(syncId)
+              .collection('mini_apps')
+              .doc(spaceId)
+              .delete();
+          } catch (err) {
+            console.warn('[Espaços] Falha ao excluir no Firestore:', err?.message || err);
+          }
+        }
+        showToast(`Espaço "${target.titulo}" excluído.`);
+      }
+
+      function renderSpacesGrid() {
+        if (!el.spacesGrid) return;
+        el.spacesGrid.innerHTML = '';
+        if (spacesList.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'space-card';
+          empty.style.gridColumn = '1 / -1';
+          const title = document.createElement('p');
+          title.className = 'space-card-title';
+          title.textContent = 'Nenhum Espaço criado ainda';
+          const desc = document.createElement('p');
+          desc.className = 'space-card-desc';
+          desc.textContent = 'Clique em "+ Novo Espaço" para gerar um mini app interativo sob demanda (ex.: racha de churrasco, flashcards de estudo, controle de peças de PC).';
+          empty.append(title, desc);
+          el.spacesGrid.appendChild(empty);
+          return;
+        }
+
+        spacesList.forEach((sp) => {
+          const card = document.createElement('div');
+          card.className = 'space-card';
+
+          const h = document.createElement('h3');
+          h.className = 'space-card-title';
+          h.textContent = sp.titulo || 'Espaço sem título';
+
+          const desc = document.createElement('p');
+          desc.className = 'space-card-desc';
+          desc.textContent = sp.descricao || 'Mini app interativo.';
+
+          const meta = document.createElement('div');
+          meta.className = 'space-card-meta';
+          const badge = document.createElement('span');
+          badge.className = 'space-engine-badge';
+          badge.textContent = sp.motor || 'Dih Agents';
+          const dateSpan = document.createElement('span');
+          const ts = Number(sp.updatedAt || sp.createdAt || 0);
+          dateSpan.textContent = ts > 0
+            ? new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+            : '';
+          meta.append(badge, dateSpan);
+
+          const actions = document.createElement('div');
+          actions.className = 'space-card-actions';
+          const openBtn = document.createElement('button');
+          openBtn.type = 'button';
+          openBtn.className = 'btn btn-primary btn-sm';
+          openBtn.textContent = 'Abrir';
+          openBtn.addEventListener('click', () => openSpaceInViewer(sp.id));
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn-danger btn-sm';
+          delBtn.textContent = 'Excluir';
+          delBtn.addEventListener('click', () => deleteSpaceById(sp.id));
+          actions.append(openBtn, delBtn);
+
+          card.append(h, desc, meta, actions);
+          el.spacesGrid.appendChild(card);
+        });
+      }
+
+      function sendDataToSpaceIframe(space) {
+        if (!space || !el.spaceSandboxIframe?.contentWindow) return;
+        el.spaceSandboxIframe.contentWindow.postMessage({
+          tipo: 'CARREGAR_DADOS_MINI_APP',
+          appId: space.id,
+          dados: space.dados && typeof space.dados === 'object' ? space.dados : {}
+        }, '*');
+      }
+
+      function openSpaceInViewer(spaceId) {
+        const sp = spacesList.find((s) => s.id === spaceId);
+        if (!sp || !el.spaceSandboxIframe) return;
+        activeSpace = sp;
+        if (el.spacesListPanel) el.spacesListPanel.style.display = 'none';
+        if (el.spaceViewerPanel) el.spaceViewerPanel.classList.add('open');
+        if (el.spaceViewerTitle) el.spaceViewerTitle.textContent = sp.titulo || 'Espaço';
+        if (el.spaceViewerEngineBadge) el.spaceViewerEngineBadge.textContent = sp.motor || 'Mini App';
+        el.spaceSandboxIframe.srcdoc = buildSpaceSrcDoc(sp);
+      }
+
+      function closeActiveSpaceViewer() {
+        activeSpace = null;
+        if (el.spaceViewerPanel) el.spaceViewerPanel.classList.remove('open');
+        if (el.spacesListPanel) el.spacesListPanel.style.display = '';
+        if (el.spaceSandboxIframe) el.spaceSandboxIframe.srcdoc = '';
+      }
+
+      function openSpacesView() {
+        if (typeof closeOfficeView === 'function') closeOfficeView();
+        if (typeof closeIdeasView === 'function') closeIdeasView();
+        spacesViewOpen = true;
+        if (el.spacesView) el.spacesView.classList.add('open');
+        if (el.chatArea) el.chatArea.style.display = 'none';
+        if (el.composerWrap) el.composerWrap.style.display = 'none';
+        if (el.spacesBtn) el.spacesBtn.classList.add('active-view');
+        if (isMobileViewport()) closeSidebar();
+        closeActiveSpaceViewer();
+        startSpacesListener();
+        renderSpacesGrid();
+      }
+
+      function closeSpacesView() {
+        if (!spacesViewOpen) return;
+        spacesViewOpen = false;
+        closeActiveSpaceViewer();
+        if (el.spacesView) el.spacesView.classList.remove('open');
+        if (el.chatArea) el.chatArea.style.display = '';
+        if (el.composerWrap) el.composerWrap.style.display = '';
+        if (el.spacesBtn) el.spacesBtn.classList.remove('active-view');
+      }
+
+      function startSpacesListener() {
+        if (!syncId || !initFirebase()) return;
+        if (unsubSpaces && spacesListenerSyncId === syncId) return;
+        if (unsubSpaces) {
+          try { unsubSpaces(); } catch {}
+          unsubSpaces = null;
+        }
+        spacesListenerSyncId = syncId;
+        unsubSpaces = db.collection(FIRESTORE_COLLECTION)
+          .doc(syncId)
+          .collection('mini_apps')
+          .onSnapshot(
+            (snap) => {
+              const items = [];
+              snap.forEach((doc) => {
+                const d = doc.data() || {};
+                if (!d.titulo && !d.html_ui) return;
+                items.push({ id: doc.id, ...d });
+              });
+              items.sort((a, b) => (Number(b.updatedAt || b.createdAt) || 0) - (Number(a.updatedAt || a.createdAt) || 0));
+              spacesList = items;
+              saveSpacesLocal();
+              if (activeSpace) {
+                const fresh = spacesList.find((s) => s.id === activeSpace.id);
+                if (fresh) activeSpace = fresh;
+              }
+              if (spacesViewOpen && !activeSpace) renderSpacesGrid();
+            },
+            (err) => console.warn('[Espaços Listener] Erro:', err)
+          );
+      }
+
+      // Bridge postMessage between sandboxed iframe and PWA (never exposes API keys)
+      window.addEventListener('message', async (event) => {
+        if (!el.spaceSandboxIframe || event.source !== el.spaceSandboxIframe.contentWindow) return;
+        const msg = event.data;
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.tipo === 'SOLICITAR_DADOS_MINI_APP') {
+          const sp = spacesList.find((s) => s.id === msg.appId) || activeSpace;
+          if (sp) sendDataToSpaceIframe(sp);
+        } else if (msg.tipo === 'SALVAR_DADOS_MINI_APP' && msg.appId) {
+          const sp = spacesList.find((s) => s.id === msg.appId);
+          if (!sp) return;
+          const updated = {
+            ...sp,
+            dados: (msg.novosDados && typeof msg.novosDados === 'object') ? msg.novosDados : {},
+            updatedAt: Date.now()
+          };
+          if (activeSpace && activeSpace.id === sp.id) activeSpace = updated;
+          await saveSpaceRecord(updated);
+        }
+      });
+
+      if (el.spaceSandboxIframe) {
+        el.spaceSandboxIframe.addEventListener('load', () => {
+          if (activeSpace) sendDataToSpaceIframe(activeSpace);
+        });
+      }
+
+      if (el.spacesBtn) {
+        el.spacesBtn.addEventListener('click', () => {
+          if (spacesViewOpen) closeSpacesView();
+          else openSpacesView();
+        });
+      }
+
+      if (el.spaceBackBtn) {
+        el.spaceBackBtn.addEventListener('click', closeActiveSpaceViewer);
+      }
+
+      if (el.spaceDeleteCurrentBtn) {
+        el.spaceDeleteCurrentBtn.addEventListener('click', () => {
+          if (activeSpace) deleteSpaceById(activeSpace.id);
+        });
+      }
+
+      if (el.newSpaceBtn) {
+        el.newSpaceBtn.addEventListener('click', () => {
+          setSpaceGenStatus('', '');
+          openModal('newSpaceModal');
+          if (el.spacePromptInput) el.spacePromptInput.focus();
+        });
+      }
+
+      if (el.spaceGenerateBtn) {
+        el.spaceGenerateBtn.addEventListener('click', async () => {
+          const prompt = String(el.spacePromptInput?.value || '').trim();
+          const engine = String(el.spaceEngineSelect?.value || 'local');
+          if (!prompt) {
+            setSpaceGenStatus('error', 'Descreva o que esse Espaço deve fazer antes de gerar.');
+            return;
+          }
+          el.spaceGenerateBtn.disabled = true;
+          const prevLabel = el.spaceGenerateBtn.textContent;
+          el.spaceGenerateBtn.textContent = '⏳ Gerando...';
+          setSpaceGenStatus('loading', engine === 'gemini' ? 'Gerando Espaço com Gemini (nuvem)...' : 'Gerando Espaço com LM Studio Local...');
+          try {
+            const generated = await generateMiniApp({ prompt, engine });
+            const now = Date.now();
+            const spaceId = `space_${now}_${Math.random().toString(36).slice(2, 7)}`;
+            const record = {
+              id: spaceId,
+              titulo: generated.titulo,
+              descricao: generated.descricao,
+              html_ui: generated.html_ui,
+              dados: generated.dados_iniciais || {},
+              motor: generated.motor,
+              promptOriginal: prompt,
+              createdAt: now,
+              updatedAt: now,
+              clientId: 'web-pwa'
+            };
+            await saveSpaceRecord(record);
+            if (el.spacePromptInput) el.spacePromptInput.value = '';
+            setSpaceGenStatus('', '');
+            if (el.newSpaceModal) el.newSpaceModal.classList.remove('open');
+            showToast(`🧩 Espaço "${record.titulo}" criado!`);
+            openSpaceInViewer(record.id);
+          } catch (err) {
+            setSpaceGenStatus('error', err?.message || 'Não foi possível gerar o Espaço.');
+          } finally {
+            el.spaceGenerateBtn.disabled = false;
+            el.spaceGenerateBtn.textContent = prevLabel;
+          }
+        });
+      }
+
       // Initialize app
       loadState();
+      loadSpacesLocal();
       updateApiIndicators();
       syncSettingsControls();
       updateDriveUI();
@@ -23405,6 +24217,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       updateIdeasCount();
       startRootPurchasesListener();
       startWebResearchListener();
+      startSpacesListener();
       if (isLoggedIn) {
         completeLogin();
       } else {
