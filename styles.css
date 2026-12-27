@@ -8394,9 +8394,32 @@
     }
 
     /* === Simplificação visual unificada (mobile, tablet e desktop) === */
-    .header-more-btn,
-    .composer-plus-btn {
-      display: none;
+    .topbar-actions .header-desktop-only {
+      display: none !important;
+    }
+    .topbar-actions .header-more-btn {
+      display: inline-flex !important;
+      width: 36px;
+      height: 36px;
+      font-size: 19px;
+      font-weight: 700;
+    }
+    .composer .composer-left-inline,
+    .composer #attachBtn,
+    .composer #webSearchToggle,
+    .composer #obscuraResearchBtn {
+      display: none !important;
+    }
+    .composer .composer-plus-btn {
+      display: inline-flex !important;
+      flex: 0 0 34px;
+      width: 34px;
+      min-width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      font-size: 20px;
+      font-weight: 500;
+      padding: 0;
     }
 
     /* Ações de mensagem limpas em todas as resoluções (até 3 ícones + ⋮) */
