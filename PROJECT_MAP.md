@@ -52,11 +52,23 @@
 - Não sugerir uso de Claude Code, terminal manual ou outras IDEs externas.
 
 ### 2. Regras Técnicas Obrigatórias ao alterar código
-- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v56'`).
+- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v57'`).
 - Preservar o funcionamento do **TokenOptimizer** universal (`token-optimizer.js`: limite de **12 mensagens** e orçamento de **12.000 caracteres**, preservando `systemInstruction`, `functionCall`/`functionResponse` e `tool_calls`).
-- Manter a sincronização em tempo real no **Firebase Firestore** (coleção `dih_sync`, subcoleções `agents`, `departments`, `global_memory`, `routines`, `purchases`, `histories` e `push_subscriptions`).
+- Manter a sincronização em tempo real no **Firebase Firestore** (coleção `dih_sync`, subcoleções `agents`, `departments`, `global_memory`, `routines`, `purchases`, `histories`, `push_subscriptions` e `hr_logs`).
 - Não alterar nem quebrar o script `scripts/run-routines.mjs` (GitHub Actions + Gemini + 17Track API v2.2 + Web Push).
 - Nunca simular ou inventar dados pessoais, compras ou códigos de rastreio.
 
 ### 3. Fluxo de Documentação
 - Ao finalizar releases ou mudanças relevantes, manter `changelog.json` (versão atual: `v1.2.0`) e este `PROJECT_MAP.md` atualizados.
+
+## Governança de Agentes (Contrato de Cargo & `hr_logs`)
+- **Esquema de Contrato de Cargo (`dih_sync/{syncId}/agents/{agentId}`):**
+  - Campos opcionais para agentes legados e obrigatórios para novas contratações via `create_agent`: `mission`, `responsibilities`, `outOfScope`, `triggers`, `handoffTo`, `status` (`'ativo' | 'arquivado'`), `hiredReason`, `hiredAt`, `terminatedReason` e `terminatedAt`.
+- **Auditoria de RH (`dih_sync/{syncId}/hr_logs/{logId}`):**
+  - Gravada automaticamente por `logHrEvent()` em toda contratação (`hire`), alteração (`update`) e demissão/arquivamento (`terminate`) com `action`, `agentId`, `agentName`, `department`, `date`, `timestamp`, `reason`, `lessonsLearned` e `replacedBy`.
+- **Ferramentas:**
+  - `create_agent`: valida o Contrato de Cargo mínimo, checa duplicidade de função no mesmo departamento (`findSimilarActiveAgentInDept`) e grava `hire` em `hr_logs`.
+  - `update_agent`: permite editar campos do Contrato de Cargo e grava `update` em `hr_logs`.
+  - `terminate_agent`: executa soft delete (`status: 'arquivado'`), preserva histórico e memória, grava `terminate` em `hr_logs` e exclui o agente da delegação ativa (`delegate_parallel`).
+- **Injeção de contexto do Dih Diretor Geral:**
+  - `getSidebarAgents()` e `buildEnrichedSystemPrompt()` excluem agentes com `status === 'arquivado'` e exibem `mission`, `triggers`, `outOfScope` e `handoffTo` para orientar delegações.

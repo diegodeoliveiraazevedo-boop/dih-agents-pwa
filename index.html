@@ -11993,8 +11993,75 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         return histories[id];
       }
 
+      function isAgentArchived(agent) {
+        return String(agent?.status || '').trim().toLowerCase() === 'arquivado';
+      }
+
+      function normalizeStringList(val) {
+        if (Array.isArray(val)) {
+          return val.map((x) => String(x || '').trim()).filter(Boolean);
+        }
+        if (typeof val === 'string' && val.trim()) {
+          return val.split(/[;\n,]+/).map((x) => x.trim()).filter(Boolean);
+        }
+        return [];
+      }
+
+      function findSimilarActiveAgentInDept(deptName, roleText) {
+        const normDept = String(deptName || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const stopWords = new Set(['de', 'da', 'do', 'das', 'dos', 'em', 'para', 'com', 'e', 'o', 'a', 'agente', 'especialista', 'analista', 'assistente']);
+        const tokenize = (s) => String(s || '')
+          .toLowerCase()
+          .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+          .split(/[^a-z0-9]+/)
+          .filter((w) => w.length >= 3 && !stopWords.has(w));
+        const targetTokens = new Set(tokenize(roleText));
+        if (!normDept || targetTokens.size === 0) return null;
+
+        return agents.find((a) => {
+          if (!a || isAgentArchived(a)) return false;
+          const aDept = String(a.department || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          if (aDept !== normDept) return false;
+          const aRoleTokens = tokenize(`${a.role || ''} ${a.mission || ''}`);
+          const overlap = aRoleTokens.filter((t) => targetTokens.has(t));
+          return overlap.length > 0 && (overlap.length >= 2 || overlap.length >= targetTokens.size);
+        }) || null;
+      }
+
+      async function logHrEvent({ action, agent, reason = '', lessonsLearned = '', replacedBy = '', details = '' } = {}) {
+        const now = Date.now();
+        const logId = `hr_${action || 'event'}_${now}_${Math.random().toString(36).slice(2, 6)}`;
+        const entry = {
+          id: logId,
+          action: String(action || 'update'),
+          agentId: String(agent?.id || ''),
+          agentName: String(agent?.fullName || agent?.name || agent?.id || ''),
+          role: String(agent?.role || ''),
+          department: String(agent?.department || ''),
+          reason: String(reason || '').trim(),
+          lessonsLearned: String(lessonsLearned || '').trim(),
+          replacedBy: String(replacedBy || '').trim(),
+          details: String(details || '').trim(),
+          date: new Date(now).toISOString(),
+          timestamp: now,
+          clientId: CLIENT_ID
+        };
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await db.collection(FIRESTORE_COLLECTION)
+              .doc(syncId)
+              .collection('hr_logs')
+              .doc(logId)
+              .set(entry, { merge: true });
+          } catch (err) {
+            console.warn('[HR Logs] Falha ao gravar em hr_logs:', err?.message || err);
+          }
+        }
+        return entry;
+      }
+
       function getSidebarAgents() {
-        return agents.filter((a) => a.id !== 'dih' && (a.isCustom === true || !DEFAULT_AGENT_IDS.has(a.id)));
+        return agents.filter((a) => !isAgentArchived(a) && a.id !== 'dih' && (a.isCustom === true || !DEFAULT_AGENT_IDS.has(a.id)));
       }
 
       // Single source of truth for real/active agents (matches MEUS AGENTES sidebar)
@@ -14381,7 +14448,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         },
         {
           name: 'create_agent',
-          description: 'Cria um novo agente ou subagente real no Firestore (coleção agents) com identidade própria completa e atualiza a sidebar MEUS AGENTES em tempo real.',
+          description: 'Cria um novo agente ou subagente real no Firestore (coleção agents) com identidade própria e Contrato de Cargo mínimo obrigatório, checando duplicidade de função no mesmo departamento e registrando contratação em hr_logs.',
           parameters: {
             type: 'OBJECT',
             properties: {
@@ -14394,6 +14461,25 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               departamento: { type: 'STRING', description: 'Nome do departamento (ex: Finanças, RH, Operações).' },
               parentAgentId: { type: 'STRING', description: 'ID do agente superior se for um subagente (opcional).' },
               systemPrompt: { type: 'STRING', description: 'Instrução de sistema detalhada do agente.' },
+              mission: { type: 'STRING', description: 'Missão principal do cargo (obrigatório no Contrato de Cargo).' },
+              responsibilities: {
+                type: 'ARRAY',
+                items: { type: 'STRING' },
+                description: 'Lista de responsabilidades claras do agente (obrigatório no Contrato de Cargo).'
+              },
+              outOfScope: {
+                type: 'ARRAY',
+                items: { type: 'STRING' },
+                description: 'O que está fora do escopo deste agente (obrigatório no Contrato de Cargo).'
+              },
+              triggers: {
+                type: 'ARRAY',
+                items: { type: 'STRING' },
+                description: 'Gatilhos/palavras-chave de quando o Dih deve delegar para este agente (obrigatório no Contrato de Cargo).'
+              },
+              handoffTo: { type: 'STRING', description: 'ID ou nome do agente para quem deve repassar demandas fora do escopo (opcional).' },
+              hiredReason: { type: 'STRING', description: 'Motivo da contratação (obrigatório para registro em hr_logs).' },
+              force: { type: 'BOOLEAN', description: 'Use true apenas se o usuário confirmar explicitamente criar mesmo havendo cargo parecido no departamento.' },
               corHex: { type: 'STRING', description: 'Cor hexadecimal #RRGGBB do agente.' },
               avatarUrl: { type: 'STRING', description: 'URL de avatar opcional (se omitida, gera automaticamente via DiceBear).' },
               ferramentas: {
@@ -14402,12 +14488,12 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                 description: 'Ferramentas/integrações permitidas (ex: gmail, calendar, drive, web, webhook).'
               }
             },
-            required: ['fullName', 'gender', 'age', 'personality', 'role', 'departamento', 'systemPrompt']
+            required: ['fullName', 'gender', 'age', 'personality', 'role', 'departamento', 'systemPrompt', 'mission', 'responsibilities', 'outOfScope', 'triggers', 'hiredReason']
           }
         },
         {
           name: 'update_agent',
-          description: 'Edita qualquer campo de um agente ou subagente existente (inclusive nome próprio, gênero, idade, personalidade, cargo, departamento, parentAgentId, systemPrompt, corHex ou status: active/paused).',
+          description: 'Edita qualquer campo de um agente ou subagente existente (incluindo Contrato de Cargo: mission, responsibilities, outOfScope, triggers, handoffTo, ou status: ativo/active/paused/arquivado) e registra a alteração em hr_logs.',
           parameters: {
             type: 'OBJECT',
             properties: {
@@ -14421,16 +14507,37 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               department: { type: 'STRING', description: 'Novo departamento.' },
               parentAgentId: { type: 'STRING', description: 'ID do agente pai (use string vazia para tornar agente principal).' },
               systemPrompt: { type: 'STRING', description: 'Novo system prompt.' },
+              mission: { type: 'STRING', description: 'Nova missão do cargo.' },
+              responsibilities: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Novas responsabilidades.' },
+              outOfScope: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Novo escopo negado (fora de escopo).' },
+              triggers: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Novos gatilhos de delegação.' },
+              handoffTo: { type: 'STRING', description: 'ID/nome do agente de repasse.' },
+              reason: { type: 'STRING', description: 'Motivo da alteração para hr_logs.' },
+              lessonsLearned: { type: 'STRING', description: 'Lições aprendidas opcionais para hr_logs.' },
               colorHex: { type: 'STRING', description: 'Nova cor hexadecimal #RRGGBB.' },
               avatarUrl: { type: 'STRING', description: 'Nova URL de imagem de avatar para o agente.' },
-              status: { type: 'STRING', description: 'Use "active" ou "paused".' }
+              status: { type: 'STRING', description: 'Use "ativo", "active", "paused" ou "arquivado".' }
             },
             required: ['agentId']
           }
         },
         {
+          name: 'terminate_agent',
+          description: 'Demite/arquiva um agente (soft delete: status "arquivado", preservando histórico e memória), registra em hr_logs com motivo e lições aprendidas, e remove o agente da delegação ativa.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              agentId: { type: 'STRING', description: 'ID ou nome do agente/subagente a arquivar.' },
+              reason: { type: 'STRING', description: 'Motivo do desligamento/arquivamento.' },
+              lessonsLearned: { type: 'STRING', description: 'Lições aprendidas para governança em hr_logs.' },
+              replacedBy: { type: 'STRING', description: 'ID ou nome do agente substituto (opcional).' }
+            },
+            required: ['agentId', 'reason']
+          }
+        },
+        {
           name: 'delete_agent',
-          description: 'Remove definitivamente um agente ou subagente do Firestore e da barra lateral MEUS AGENTES (bloqueia apenas a exclusão do Dih).',
+          description: 'Remove definitivamente um agente ou subagente do Firestore e da barra lateral MEUS AGENTES (bloqueia apenas a exclusão do Dih). Prefira terminate_agent para preservar histórico e memória.',
           parameters: {
             type: 'OBJECT',
             properties: {
@@ -14648,15 +14755,24 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           }
         }
 
-        // 3. Updated list of active departments/rooms & agents
+        // 3. Updated list of active departments/rooms & agents (excluding archived)
         if (isContextSkillEnabled('teamRoster')) {
-          const activeAgents = getSidebarAgents().filter((a) => isContextAgentEnabled(a.id));
+          const activeAgents = getSidebarAgents().filter((a) => !isAgentArchived(a) && isContextAgentEnabled(a.id));
           if (activeAgents.length > 0 || departments.length > 0) {
             const deptList = departments.map((d) => `${d.name} [tipo: ${d.type || 'equipe'}]${d.description ? ' (' + d.description + ')' : ''}`).join(', ');
             const agentList = activeAgents
-              .map((a) => `- id="${a.id}" | ${a.name}${a.department ? ' [' + a.department + ']' : ''}: ${a.role || 'especialista'}`)
+              .map((a) => {
+                const details = [`id="${a.id}"`, `${a.name}${a.department ? ' [' + a.department + ']' : ''}: ${a.role || 'especialista'}`];
+                if (a.mission) details.push(`missão: ${a.mission}`);
+                const trig = normalizeStringList(a.triggers);
+                if (trig.length > 0) details.push(`triggers: [${trig.join(', ')}]`);
+                const oos = normalizeStringList(a.outOfScope);
+                if (oos.length > 0) details.push(`outOfScope: [${oos.join(', ')}]`);
+                if (a.handoffTo) details.push(`handoffTo: ${a.handoffTo}`);
+                return `- ${details.join(' | ')}`;
+              })
               .join('\n');
-            blocks.push(`\n[Equipe Atual / Salas do Escritório 3D]:${deptList ? '\nSalas/Departamentos: ' + deptList : ''}\nAgentes ativos:\n${agentList || '(nenhum)'}`);
+            blocks.push(`\n[Equipe Atual / Salas do Escritório 3D]:${deptList ? '\nSalas/Departamentos: ' + deptList : ''}\nAgentes ativos (respeite triggers e outOfScope ao delegar; arquivados foram excluídos):\n${agentList || '(nenhum)'}`);
           }
         }
 
@@ -14703,11 +14819,13 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           if (includeDihToolsGuide) {
             blocks.push(
               '\n[Ferramentas de Gestão e Aprendizado (Function Calling)]:' +
-              '\nVocê TEM permissão total e ferramentas reais: create_agent, update_agent, delete_agent, create_department, create_room, update_department, delete_department, save_memory, save_agent_learning, delegate_parallel e trigger_webhook.' +
-              '\nVocê PODE criar, editar, renomear, pausar e apagar agentes, subagentes, departamentos e salas do Escritório 3D (apenas o Dih não pode ser excluído).' +
+              '\nVocê TEM permissão total e ferramentas reais: create_agent, update_agent, terminate_agent, delete_agent, create_department, create_room, update_department, delete_department, save_memory, save_agent_learning, delegate_parallel e trigger_webhook.' +
+              '\nGovernança de RH: para desligar/demitir um agente, prefira terminate_agent (soft delete status="arquivado", preservando histórico e memória e registrando lições aprendidas em hr_logs). Antes de criar um novo agente com create_agent, preencha o Contrato de Cargo mínimo (mission, responsibilities, outOfScope, triggers, hiredReason) e verifique se já não existe agente ativo com função parecida no mesmo departamento.' +
+              '\nVocê PODE criar, editar, renomear, pausar, arquivar e apagar agentes, subagentes, departamentos e salas do Escritório 3D (apenas o Dih não pode ser excluído/arquivado).' +
               '\nQuando o usuário pedir para criar uma nova sala ou equipe (ex.: "cria uma sala para o RH", "cria uma sala de entrevistas", "expande o escritório para Marketing"), use create_room ou create_department definindo name, colorHex e type ("sala_exclusiva", "sala_reuniao" para mesa de reunião com cadeiras, ou "equipe").' +
               '\nSe o usuário pedir para mover um agente para uma sala/departamento, use update_agent atualizando o campo department daquele agente.' +
-              '\nAo criar um agente ou subagente, SEMPRE defina fullName (nome próprio realista), gender ("female" ou "male", para seleção automática de voz TTS), age (idade), personality (tom/jeito de falar), role (cargo), department e systemPrompt.' +
+              '\nAo criar um agente ou subagente, SEMPRE defina fullName (nome próprio realista), gender ("female" ou "male", para seleção automática de voz TTS), age (idade), personality (tom/jeito de falar), role (cargo), department, systemPrompt, mission, responsibilities, outOfScope, triggers e hiredReason.' +
+              '\nAo delegar tarefas, respeite os triggers e outOfScope de cada agente ativo (nunca delegue para agentes arquivados).' +
               '\nSempre que receber feedback, correção ou descobrir um padrão útil/preferência do Diego, registre com save_agent_learning ou save_memory.' +
               '\nUse delegate_parallel para acionar 2+ agentes em paralelo e trigger_webhook para automações externas.' +
               '\n\n[Protocolo de Trabalho — Superpowers (Planejar → Executar → Revisar)]:' +
@@ -14883,8 +15001,51 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           const agentName = String(args.nome || args.name || fullName).trim();
           const sysPrompt = String(args.systemPrompt || '').trim();
           if (!agentName || !sysPrompt) return { ok: false, error: 'fullName/nome e systemPrompt são obrigatórios.' };
-          const id = slugifyId(fullName || agentName);
+
           const deptName = String(args.departamento || args.department || '').trim();
+          const roleText = String(args.role || args.cargo || deptName || 'Especialista criado pelo Dih').trim();
+          const mission = String(args.mission || '').trim();
+          const responsibilities = normalizeStringList(args.responsibilities);
+          const outOfScope = normalizeStringList(args.outOfScope);
+          const triggers = normalizeStringList(args.triggers);
+          const handoffTo = Array.isArray(args.handoffTo)
+            ? args.handoffTo.map((x) => String(x || '').trim()).filter(Boolean)
+            : String(args.handoffTo || '').trim();
+          const hiredReason = String(args.hiredReason || '').trim();
+
+          // Minimum Contrato de Cargo validation for new hires via tool
+          const missingContract = [];
+          if (!mission) missingContract.push('mission');
+          if (responsibilities.length === 0) missingContract.push('responsibilities');
+          if (outOfScope.length === 0) missingContract.push('outOfScope');
+          if (triggers.length === 0) missingContract.push('triggers');
+          if (!hiredReason) missingContract.push('hiredReason');
+          if (missingContract.length > 0) {
+            return {
+              ok: false,
+              error: `Contrato de Cargo incompleto para contratação. Campos obrigatórios ausentes: ${missingContract.join(', ')}.`
+            };
+          }
+
+          // Duplicate role check in the same department
+          if (args.force !== true) {
+            const similar = findSimilarActiveAgentInDept(deptName, `${roleText} ${mission}`);
+            if (similar) {
+              return {
+                ok: false,
+                error: `Já existe um agente ativo com função parecida no departamento "${deptName}": ${similar.fullName || similar.name} (${similar.role || 'especialista'}, id="${similar.id}"). Reaproveite esse agente, diferencie melhor o escopo/departamento ou confirme com o usuário (force: true).`,
+                existingAgent: {
+                  id: similar.id,
+                  fullName: similar.fullName || similar.name,
+                  role: similar.role,
+                  department: similar.department
+                }
+              };
+            }
+          }
+
+          const now = Date.now();
+          const id = slugifyId(fullName || agentName);
           const ageNum = Number(args.age || args.idade) || 30;
           const personality = String(args.personality || args.personalidade || 'Objetivo, colaborativo e claro em português do Brasil.').trim();
           const rawColor = args.corHex || args.colorHex;
@@ -14901,10 +15062,19 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             personality,
             department: deptName,
             parentAgentId: parentRef ? parentRef.id : String(args.parentAgentId || '').trim(),
-            role: String(args.role || args.cargo || deptName || 'Especialista criado pelo Dih').trim(),
+            role: roleText,
             color,
             avatarUrl: isValidAvatarUrl(args.avatarUrl) ? args.avatarUrl.trim() : getDefaultAvatarUrl({ id, name: agentName, fullName: fullName || agentName }),
-            status: args.status === 'paused' ? 'paused' : 'active',
+            status: args.status === 'paused' ? 'paused' : 'ativo',
+            mission,
+            responsibilities,
+            outOfScope,
+            triggers,
+            handoffTo,
+            hiredReason,
+            hiredAt: now,
+            terminatedReason: '',
+            terminatedAt: null,
             systemPrompt: sysPrompt,
             tools: rawTools.map((t) => String(t)),
             learnedInsights: [],
@@ -14926,7 +15096,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                 .doc(id)
                 .set({
                   ...newAgent,
-                  updatedAt: Date.now(),
+                  updatedAt: now,
                   clientId: CLIENT_ID
                 }, { merge: true });
             } catch (err) {
@@ -14934,35 +15104,73 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             }
             await pushMetaToCloud();
           }
+          await logHrEvent({ action: 'hire', agent: newAgent, reason: hiredReason, details: `Missão: ${mission}` });
           renderAgentsBar();
-          showToast(`Agente "${newAgent.fullName}" criado!`);
-          return { ok: true, agent: { id, fullName: newAgent.fullName, gender: newAgent.gender, age: newAgent.age, role: newAgent.role, department: deptName, color, status: newAgent.status } };
+          showToast(`Agente "${newAgent.fullName}" contratado!`);
+          return {
+            ok: true,
+            agent: {
+              id,
+              fullName: newAgent.fullName,
+              gender: newAgent.gender,
+              age: newAgent.age,
+              role: newAgent.role,
+              department: deptName,
+              color,
+              status: newAgent.status,
+              mission: newAgent.mission,
+              triggers: newAgent.triggers,
+              outOfScope: newAgent.outOfScope,
+              hiredAt: now
+            }
+          };
         }
 
         if (name === 'update_agent') {
           const target = resolveAgentByIdOrName(args.agentId || args.id || args.name);
           if (!target) return { ok: false, error: `Agente "${args.agentId}" não encontrado.` };
-          if (args.fullName) target.fullName = String(args.fullName).trim();
-          if (args.name) target.name = String(args.name).trim();
+          const changedFields = [];
+          const track = (field) => { if (!changedFields.includes(field)) changedFields.push(field); };
+
+          if (args.fullName) { target.fullName = String(args.fullName).trim(); track('fullName'); }
+          if (args.name) { target.name = String(args.name).trim(); track('name'); }
           if (args.gender !== undefined || args.genero !== undefined) {
             const gNorm = normalizeGender(args.gender !== undefined ? args.gender : args.genero);
-            if (gNorm) target.gender = gNorm;
+            if (gNorm) { target.gender = gNorm; track('gender'); }
           }
-          if (args.age !== undefined && Number(args.age) > 0) target.age = Number(args.age);
-          if (typeof args.personality === 'string') target.personality = args.personality.trim();
-          if (typeof args.role === 'string') target.role = args.role.trim();
-          if (typeof args.department === 'string') target.department = args.department.trim();
-          if (typeof args.parentAgentId === 'string') target.parentAgentId = args.parentAgentId.trim();
-          if (typeof args.systemPrompt === 'string' && args.systemPrompt.trim()) target.systemPrompt = args.systemPrompt.trim();
-          if (isValidHex(args.colorHex)) target.color = args.colorHex.toLowerCase();
-          if (typeof args.avatarUrl === 'string' && args.avatarUrl.trim()) target.avatarUrl = args.avatarUrl.trim();
-          if (args.status === 'active' || args.status === 'paused') target.status = args.status;
-          if (Array.isArray(args.tools)) target.tools = args.tools.map((t) => String(t));
+          if (args.age !== undefined && Number(args.age) > 0) { target.age = Number(args.age); track('age'); }
+          if (typeof args.personality === 'string') { target.personality = args.personality.trim(); track('personality'); }
+          if (typeof args.role === 'string') { target.role = args.role.trim(); track('role'); }
+          if (typeof args.department === 'string') { target.department = args.department.trim(); track('department'); }
+          if (typeof args.parentAgentId === 'string') { target.parentAgentId = args.parentAgentId.trim(); track('parentAgentId'); }
+          if (typeof args.systemPrompt === 'string' && args.systemPrompt.trim()) { target.systemPrompt = args.systemPrompt.trim(); track('systemPrompt'); }
+          if (typeof args.mission === 'string') { target.mission = args.mission.trim(); track('mission'); }
+          if (args.responsibilities !== undefined) { target.responsibilities = normalizeStringList(args.responsibilities); track('responsibilities'); }
+          if (args.outOfScope !== undefined) { target.outOfScope = normalizeStringList(args.outOfScope); track('outOfScope'); }
+          if (args.triggers !== undefined) { target.triggers = normalizeStringList(args.triggers); track('triggers'); }
+          if (args.handoffTo !== undefined) {
+            target.handoffTo = Array.isArray(args.handoffTo)
+              ? args.handoffTo.map((x) => String(x || '').trim()).filter(Boolean)
+              : String(args.handoffTo || '').trim();
+            track('handoffTo');
+          }
+          if (isValidHex(args.colorHex)) { target.color = args.colorHex.toLowerCase(); track('color'); }
+          if (typeof args.avatarUrl === 'string' && args.avatarUrl.trim()) { target.avatarUrl = args.avatarUrl.trim(); track('avatarUrl'); }
+          if (['active', 'ativo', 'paused', 'arquivado'].includes(String(args.status || '').toLowerCase())) {
+            const st = String(args.status).toLowerCase();
+            if (target.id === 'dih' && st === 'arquivado') {
+              return { ok: false, error: 'O Diretor Dih não pode ser arquivado.' };
+            }
+            target.status = st;
+            track('status');
+          }
+          if (Array.isArray(args.tools)) { target.tools = args.tools.map((t) => String(t)); track('tools'); }
 
           if (target.department && !departments.some((d) => d.name.toLowerCase() === target.department.toLowerCase())) {
             await executeDihTool('create_department', { name: target.department, colorHex: target.color });
           }
 
+          const now = Date.now();
           saveAgents();
           if (syncId && initFirebase() && navigator.onLine) {
             try {
@@ -14973,7 +15181,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
                 .doc(target.id)
                 .set({
                   ...target,
-                  updatedAt: Date.now(),
+                  updatedAt: now,
                   clientId: CLIENT_ID
                 }, { merge: true });
             } catch (err) {
@@ -14981,10 +15189,83 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             }
             await pushMetaToCloud();
           }
+          await logHrEvent({
+            action: 'update',
+            agent: target,
+            reason: String(args.reason || 'Atualização de cargo/cadastro'),
+            lessonsLearned: String(args.lessonsLearned || ''),
+            details: changedFields.length > 0 ? `Campos alterados: ${changedFields.join(', ')}` : ''
+          });
           renderHeader();
           renderAgentsBar();
           showToast(`Agente "${getAgentDisplayTitle(target)}" atualizado!`);
-          return { ok: true, agent: { id: target.id, fullName: target.fullName, gender: target.gender || inferAgentGender(target), role: target.role, status: target.status } };
+          return { ok: true, agent: { id: target.id, fullName: target.fullName, gender: target.gender || inferAgentGender(target), role: target.role, status: target.status, mission: target.mission || '' } };
+        }
+
+        if (name === 'terminate_agent') {
+          const target = resolveAgentByIdOrName(args.agentId || args.id || args.name);
+          if (!target) return { ok: false, error: `Agente "${args.agentId}" não encontrado.` };
+          if (target.id === 'dih') return { ok: false, error: 'O Diretor Dih não pode ser demitido/arquivado.' };
+          const reason = String(args.reason || '').trim();
+          if (!reason) return { ok: false, error: 'reason (motivo do desligamento) é obrigatório.' };
+          const lessonsLearned = String(args.lessonsLearned || '').trim();
+          const replacedByRef = args.replacedBy ? resolveAgentByIdOrName(args.replacedBy) : null;
+          const replacedBy = replacedByRef ? replacedByRef.id : String(args.replacedBy || '').trim();
+          const now = Date.now();
+
+          // Soft delete: preserve history and memory!
+          target.status = 'arquivado';
+          target.terminatedReason = reason;
+          target.terminatedAt = now;
+          if (replacedBy) target.replacedBy = replacedBy;
+
+          saveAgents();
+          if (activeAgentId === target.id) {
+            activeAgentId = HOME_CHAT_ID;
+            freshSessionMessages = [];
+          }
+          if (syncId && initFirebase() && navigator.onLine) {
+            try {
+              await db
+                .collection(FIRESTORE_COLLECTION)
+                .doc(syncId)
+                .collection('agents')
+                .doc(target.id)
+                .set({
+                  status: 'arquivado',
+                  terminatedReason: reason,
+                  terminatedAt: now,
+                  ...(replacedBy ? { replacedBy } : {}),
+                  updatedAt: now,
+                  clientId: CLIENT_ID
+                }, { merge: true });
+            } catch (err) {
+              console.warn('Erro ao arquivar agente na coleção agents:', err);
+            }
+            await pushMetaToCloud();
+          }
+          await logHrEvent({
+            action: 'terminate',
+            agent: target,
+            reason,
+            lessonsLearned,
+            replacedBy,
+            details: 'Soft delete: histórico e memória preservados.'
+          });
+          renderHeader();
+          renderAgentsBar();
+          renderChat();
+          if (officeViewOpen && typeof renderOfficeView === 'function') renderOfficeView();
+          showToast(`Agente "${getAgentDisplayTitle(target)}" arquivado (histórico preservado).`);
+          return {
+            ok: true,
+            agentId: target.id,
+            agentName: getAgentDisplayTitle(target),
+            status: 'arquivado',
+            terminatedAt: now,
+            terminatedReason: reason,
+            replacedBy: replacedBy || null
+          };
         }
 
         if (name === 'delete_agent') {
@@ -15142,6 +15423,11 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               if (!target) {
                 task.status = 'erro';
                 task.error = `Agente "${task.agentId}" não encontrado.`;
+                return task;
+              }
+              if (isAgentArchived(target)) {
+                task.status = 'erro';
+                task.error = `Agente "${target.fullName || target.name}" está arquivado e não pode receber delegações.`;
                 return task;
               }
               try {
