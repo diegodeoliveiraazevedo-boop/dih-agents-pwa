@@ -27,7 +27,7 @@
 | **Ideias & Aprovação Hierárquica** | `~21400–22800` | `upsertIdea()`, `resolveIdeaApproval()`, limites diários (`idea_quotas`) |
 | **Auto-Heal (erros & layout)** | `~22920–23085` | `reportAppError()` (`22985`), `checkOfficeFiltersLayout()` |
 | **Pesquisa Web Híbrida (Obscura)** | `~23086–23680` | `enqueueWebResearchTask()`, `startWebResearchListener()`, `deliverWebResearchResultToChat()` |
-| **Espaços (Mini Apps Interativos)** | `~23681–24220` | `#spacesView`, `#newSpaceModal`, `generateMiniApp()`, `buildSpaceSrcDoc()`, `extractSpaceJson()`, `startSpacesListener()` (`dih_sync/{syncId}/mini_apps`) |
+| **Espaços por Agente (Mini Apps)** | `~23697–24340` | `#headerSpaceBtn`, `#spacesView`, `#newSpaceModal`, `openAgentSpace()`, `generateMiniApp()`, `buildSpaceSrcDoc()`, `extractSpaceJson()`, `startSpacesListener()` (`dih_sync/{syncId}/agents_spaces/{agentId}`) |
 
 ## Workflows (`.github/workflows/`)
 - `run-routines.yml` — Rotinas agendadas (cron `*/30 * * * *`): executa `run-routines.mjs`, `brainstorm-agentes.mjs`, `auditoria-custos.mjs` e `auto-heal.mjs`.

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dih-agents-v55';
+const CACHE_NAME = 'dih-agents-v56';
 const STATIC_ASSETS = [
   './',
   './index.html',

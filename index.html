@@ -7729,6 +7729,7 @@
           </div>
         </div>
         <div class="topbar-actions">
+          <button class="btn btn-sm" id="headerSpaceBtn" type="button" title="Abrir ou criar o Espaço deste agente" aria-label="Espaço do agente" style="padding:6px 10px; font-size:12px; white-space:nowrap;">🧩 Espaço</button>
           <button class="icon-btn" id="editAgentBtn" title="Editar agente atual" aria-label="Editar agente" style="display:none;">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
           </button>
@@ -7895,11 +7896,15 @@
         <div class="space-viewer-panel" id="spaceViewerPanel">
           <div class="space-viewer-bar">
             <div class="space-viewer-left">
-              <button type="button" class="btn btn-sm" id="spaceBackBtn">← Voltar para Espaços</button>
+              <button type="button" class="btn btn-sm" id="spaceBackBtn">← Voltar ao Chat</button>
               <h2 class="space-viewer-title" id="spaceViewerTitle">Espaço</h2>
+              <span class="space-engine-badge" id="spaceViewerOwnerBadge"></span>
               <span class="space-engine-badge" id="spaceViewerEngineBadge"></span>
             </div>
-            <button type="button" class="btn btn-danger btn-sm" id="spaceDeleteCurrentBtn">Excluir Espaço</button>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm" id="spaceRecreateBtn">↻ Recriar Espaço</button>
+              <button type="button" class="btn btn-danger btn-sm" id="spaceDeleteCurrentBtn">Excluir Espaço</button>
+            </div>
           </div>
           <iframe id="spaceSandboxIframe" class="space-iframe" sandbox="allow-scripts" title="Espaço Interativo"></iframe>
         </div>
@@ -9120,8 +9125,12 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         <button class="icon-btn" type="button" data-close="newSpaceModal" aria-label="Fechar modal">✕</button>
       </div>
       <div style="overflow-y:auto; display:flex; flex-direction:column; gap:14px;">
+        <div class="field" id="spaceOwnerSelectWrap" style="margin-bottom:0;">
+          <label for="spaceOwnerSelect">Agente dono deste Espaço</label>
+          <select id="spaceOwnerSelect"></select>
+        </div>
         <div class="field" style="margin-bottom:0;">
-          <label for="spacePromptInput">O que esse Espaço deve fazer?</label>
+          <label for="spacePromptInput" id="spacePromptLabel">O que o Espaço deve fazer?</label>
           <textarea id="spacePromptInput" rows="4" placeholder="Ex.: racha de churrasco com divisão por pessoa, revisão de flashcards de Psicologia, controle de peças de PC com preços e status..."></textarea>
         </div>
         <div class="field" style="margin-bottom:0;">
@@ -10493,6 +10502,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         obscuraTasksList: document.getElementById('obscuraTasksList'),
         obscuraTasksCount: document.getElementById('obscuraTasksCount'),
         spacesBtn: document.getElementById('spacesBtn'),
+        headerSpaceBtn: document.getElementById('headerSpaceBtn'),
         sidebarSpacesCount: document.getElementById('sidebarSpacesCount'),
         spacesView: document.getElementById('spacesView'),
         spacesListPanel: document.getElementById('spacesListPanel'),
@@ -10502,10 +10512,15 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         spaceViewerPanel: document.getElementById('spaceViewerPanel'),
         spaceBackBtn: document.getElementById('spaceBackBtn'),
         spaceViewerTitle: document.getElementById('spaceViewerTitle'),
+        spaceViewerOwnerBadge: document.getElementById('spaceViewerOwnerBadge'),
         spaceViewerEngineBadge: document.getElementById('spaceViewerEngineBadge'),
+        spaceRecreateBtn: document.getElementById('spaceRecreateBtn'),
         spaceDeleteCurrentBtn: document.getElementById('spaceDeleteCurrentBtn'),
         spaceSandboxIframe: document.getElementById('spaceSandboxIframe'),
         newSpaceModal: document.getElementById('newSpaceModal'),
+        spaceOwnerSelectWrap: document.getElementById('spaceOwnerSelectWrap'),
+        spaceOwnerSelect: document.getElementById('spaceOwnerSelect'),
+        spacePromptLabel: document.getElementById('spacePromptLabel'),
         spacePromptInput: document.getElementById('spacePromptInput'),
         spaceEngineSelect: document.getElementById('spaceEngineSelect'),
         spaceGenStatus: document.getElementById('spaceGenStatus'),
@@ -12459,6 +12474,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           el.editAgentBtn.style.display = 'none';
           el.messageInput.placeholder = 'Comece uma nova conversa...';
           updateAvatarStateClasses();
+          if (typeof updateHeaderSpaceBtn === 'function') updateHeaderSpaceBtn();
           return;
         }
         const agent = getAgent(activeAgentId);
@@ -12472,6 +12488,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         el.editAgentBtn.style.display = 'inline-flex';
         el.messageInput.placeholder = `Mensagem para ${displayName}...`;
         updateAvatarStateClasses();
+        if (typeof updateHeaderSpaceBtn === 'function') updateHeaderSpaceBtn();
       }
 
       function renderAgentsBar() {
@@ -23678,22 +23695,24 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         });
       }
 
-      // === Aba Espaços (Mini Apps Interativos sob demanda) ===
-      const SPACES_STORAGE_KEY = 'dih_agents_mini_apps_v1';
+      // === Aba Espaços por Agente (Mini Apps Interativos exclusivos por agentId) ===
+      const SPACES_STORAGE_KEY = 'dih_agents_spaces_v2';
       let spacesViewOpen = false;
       let spacesList = [];
       let activeSpace = null;
+      let pendingSpaceAgentId = '';
       let unsubSpaces = null;
       let spacesListenerSyncId = '';
 
       function loadSpacesLocal() {
         try {
           const arr = JSON.parse(localStorage.getItem(SPACES_STORAGE_KEY) || '[]');
-          spacesList = Array.isArray(arr) ? arr.filter((s) => s && s.id && s.titulo) : [];
+          spacesList = Array.isArray(arr) ? arr.filter((s) => s && (s.agentId || s.id) && s.titulo) : [];
         } catch {
           spacesList = [];
         }
         updateSpacesCount();
+        updateHeaderSpaceBtn();
       }
 
       function saveSpacesLocal() {
@@ -23701,6 +23720,51 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           localStorage.setItem(SPACES_STORAGE_KEY, JSON.stringify(spacesList));
         } catch {}
         updateSpacesCount();
+        updateHeaderSpaceBtn();
+      }
+
+      function getTargetChatAgentId() {
+        return activeAgentId !== HOME_CHAT_ID ? activeAgentId : 'dih';
+      }
+
+      function getSpaceByAgentId(agentId) {
+        if (!agentId) return null;
+        return spacesList.find((s) => s.agentId === agentId || s.id === agentId) || null;
+      }
+
+      function getSpaceSuggestionForAgent(agent) {
+        const key = `${agent?.id || ''} ${agent?.name || ''} ${agent?.role || ''} ${agent?.department || ''}`.toLowerCase();
+        if (/youtube|matheus|conteudo|roteiro|video/.test(key)) {
+          return 'Ex.: painel de ideias de vídeo/Shorts com checklist de roteiro, gravação, thumbnail e publicação.';
+        }
+        if (/compra|larissa|logistica|entrega|shopee|mercado/.test(key)) {
+          return 'Ex.: comparador de preços, lista de compras desejadas e checklist de encomendas.';
+        }
+        if (/financ|rafael|custo|dinheiro|orcamento/.test(key)) {
+          return 'Ex.: racha de churrasco, controle de gastos mensais ou meta de economia com gráfico simples.';
+        }
+        if (/rh|equipe|beatriz|talento/.test(key)) {
+          return 'Ex.: quadro de acompanhamento da equipe, entrevistas e notas de avaliação.';
+        }
+        if (/tech|thiago|dev|pc|setup|codigo/.test(key)) {
+          return 'Ex.: controle de peças de PC com preços, links e status de upgrade.';
+        }
+        if (/psico|estudo|flashcard/.test(key)) {
+          return 'Ex.: revisão de flashcards interativos com frente/verso e contador de acertos.';
+        }
+        return 'Ex.: painel pessoal de tarefas, metas semanais, racha de churrasco ou flashcards interativos.';
+      }
+
+      function updateHeaderSpaceBtn() {
+        if (!el.headerSpaceBtn) return;
+        const targetId = getTargetChatAgentId();
+        const existing = getSpaceByAgentId(targetId);
+        const ag = agents.find((a) => a.id === targetId);
+        const agName = ag ? (ag.fullName || ag.name || ag.id) : 'Dih';
+        el.headerSpaceBtn.textContent = existing ? '🧩 Espaço ●' : '🧩 Espaço';
+        el.headerSpaceBtn.title = existing
+          ? `Abrir o Espaço de ${agName}: ${existing.titulo}`
+          : `Criar um Espaço exclusivo para ${agName}`;
       }
 
       function updateSpacesCount() {
@@ -23736,7 +23800,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       function buildSpaceSrcDoc(space) {
         const vars = getSpaceThemeCssVars();
         const rootDecl = Object.entries(vars).map(([k, v]) => `${k}: ${v};`).join(' ');
-        const safeId = JSON.stringify(String(space.id || ''));
+        const ownerId = String(space.agentId || space.id || '');
+        const safeAgentId = JSON.stringify(ownerId);
         const safeInitialData = JSON.stringify(space.dados && typeof space.dados === 'object' ? space.dados : {});
         const rawHtml = String(space.html_ui || '').trim();
 
@@ -23758,20 +23823,22 @@ button, input, select, textarea {
 </style>`;
 
         const bridgeScript = `<script>
-window.__SPACE_ID__ = ${safeId};
+window.__AGENT_ID__ = ${safeAgentId};
+window.__SPACE_ID__ = ${safeAgentId};
 window.__SPACE_DATA__ = ${safeInitialData};
 window.dihSpaceSave = function(novosDados) {
   window.__SPACE_DATA__ = novosDados;
   window.parent.postMessage({
     tipo: 'SALVAR_DADOS_MINI_APP',
-    appId: window.__SPACE_ID__,
+    agentId: window.__AGENT_ID__,
+    appId: window.__AGENT_ID__,
     novosDados: novosDados
   }, '*');
 };
 window.addEventListener('message', function(ev) {
   const d = ev && ev.data;
   if (!d || typeof d !== 'object') return;
-  if (d.tipo === 'CARREGAR_DADOS_MINI_APP' && d.appId === window.__SPACE_ID__) {
+  if (d.tipo === 'CARREGAR_DADOS_MINI_APP' && (!d.agentId || d.agentId === window.__AGENT_ID__)) {
     window.__SPACE_DATA__ = d.dados || {};
     window.dispatchEvent(new CustomEvent('dih:dados-carregados', { detail: window.__SPACE_DATA__ }));
   } else if (d.tipo === 'ATUALIZAR_TEMA_MINI_APP' && d.vars) {
@@ -23781,7 +23848,7 @@ window.addEventListener('message', function(ev) {
   }
 });
 window.addEventListener('DOMContentLoaded', function() {
-  window.parent.postMessage({ tipo: 'SOLICITAR_DADOS_MINI_APP', appId: window.__SPACE_ID__ }, '*');
+  window.parent.postMessage({ tipo: 'SOLICITAR_DADOS_MINI_APP', agentId: window.__AGENT_ID__ }, '*');
 });
 <\/script>`;
 
@@ -23821,9 +23888,11 @@ window.addEventListener('DOMContentLoaded', function() {
         el.spaceGenStatus.textContent = text || '';
       }
 
-      async function generateMiniApp({ prompt, engine }) {
+      async function generateMiniApp({ prompt, engine, agent }) {
+        const agName = agent ? (agent.fullName || agent.name || agent.id) : 'Dih';
+        const agRole = agent?.role || agent?.department || 'Assistente geral';
         const systemLines = [
-          'Você gera mini apps interativos em HTML/CSS/JS puro para o app Dih Agents (aba Espaços).',
+          `Você gera um mini app interativo exclusivo para o Espaço do agente "${agName}" (${agRole}) no app Dih Agents.`,
           'Responda APENAS com um JSON válido, sem texto fora do JSON, com estas chaves exatas:',
           '{"titulo":"Nome curto","descricao":"Descrição em 1 frase","html_ui":"HTML+JS completo sem estilos globais destrutivos","dados_iniciais":{}}',
           'Regras obrigatórias para html_ui:',
@@ -23837,7 +23906,7 @@ window.addEventListener('DOMContentLoaded', function() {
           systemLines.push('/no_think');
         }
         const sysPrompt = systemLines.join('\n');
-        const userMsg = `Crie um mini app interativo para: ${prompt}`;
+        const userMsg = `Crie o Espaço interativo de ${agName} (${agRole}) para: ${prompt}`;
 
         if (engine === 'gemini') {
           const geminiKey = (
@@ -23909,7 +23978,7 @@ window.addEventListener('DOMContentLoaded', function() {
               ]
             })
           });
-        } catch (netErr) {
+        } catch {
           throw new Error(`LM Studio offline ou bloqueado por CORS em ${localBase}. Alterne o seletor acima para "Gemini (nuvem)" e tente novamente.`);
         }
         if (!res.ok) {
@@ -23922,33 +23991,36 @@ window.addEventListener('DOMContentLoaded', function() {
       }
 
       async function saveSpaceRecord(record) {
-        const idx = spacesList.findIndex((s) => s.id === record.id);
-        if (idx >= 0) spacesList[idx] = { ...spacesList[idx], ...record };
-        else spacesList.unshift(record);
+        const ownerId = String(record.agentId || record.id || '').trim();
+        if (!ownerId) return;
+        const normalized = { ...record, id: ownerId, agentId: ownerId };
+        const idx = spacesList.findIndex((s) => s.agentId === ownerId || s.id === ownerId);
+        if (idx >= 0) spacesList[idx] = { ...spacesList[idx], ...normalized };
+        else spacesList.unshift(normalized);
         saveSpacesLocal();
-        renderSpacesGrid();
+        if (spacesViewOpen && !activeSpace) renderSpacesGrid();
 
         if (syncId && initFirebase() && navigator.onLine) {
           try {
             await db.collection(FIRESTORE_COLLECTION)
               .doc(syncId)
-              .collection('mini_apps')
-              .doc(record.id)
-              .set(record, { merge: true });
+              .collection('agents_spaces')
+              .doc(ownerId)
+              .set(normalized, { merge: true });
           } catch (err) {
-            console.warn('[Espaços] Falha ao sincronizar com Firestore:', err?.message || err);
+            console.warn('[Espaços] Falha ao sincronizar com Firestore (agents_spaces):', err?.message || err);
           }
         }
       }
 
-      async function deleteSpaceById(spaceId) {
-        const target = spacesList.find((s) => s.id === spaceId);
+      async function deleteSpaceByAgentId(agentId) {
+        const target = getSpaceByAgentId(agentId);
         if (!target) return;
-        if (!window.confirm(`Excluir o Espaço "${target.titulo}"?`)) return;
+        if (!window.confirm(`Excluir o Espaço "${target.titulo}" de ${target.agentName || agentId}?`)) return;
 
-        spacesList = spacesList.filter((s) => s.id !== spaceId);
+        spacesList = spacesList.filter((s) => s.agentId !== agentId && s.id !== agentId);
         saveSpacesLocal();
-        if (activeSpace && activeSpace.id === spaceId) {
+        if (activeSpace && (activeSpace.agentId === agentId || activeSpace.id === agentId)) {
           closeActiveSpaceViewer();
         }
         renderSpacesGrid();
@@ -23957,11 +24029,11 @@ window.addEventListener('DOMContentLoaded', function() {
           try {
             await db.collection(FIRESTORE_COLLECTION)
               .doc(syncId)
-              .collection('mini_apps')
-              .doc(spaceId)
+              .collection('agents_spaces')
+              .doc(agentId)
               .delete();
           } catch (err) {
-            console.warn('[Espaços] Falha ao excluir no Firestore:', err?.message || err);
+            console.warn('[Espaços] Falha ao excluir no Firestore (agents_spaces):', err?.message || err);
           }
         }
         showToast(`Espaço "${target.titulo}" excluído.`);
@@ -23976,18 +24048,38 @@ window.addEventListener('DOMContentLoaded', function() {
           empty.style.gridColumn = '1 / -1';
           const title = document.createElement('p');
           title.className = 'space-card-title';
-          title.textContent = 'Nenhum Espaço criado ainda';
+          title.textContent = 'Nenhum Espaço de agente criado ainda';
           const desc = document.createElement('p');
           desc.className = 'space-card-desc';
-          desc.textContent = 'Clique em "+ Novo Espaço" para gerar um mini app interativo sob demanda (ex.: racha de churrasco, flashcards de estudo, controle de peças de PC).';
+          desc.textContent = 'Abra o chat de qualquer agente e clique em "🧩 Espaço" no topo, ou clique em "+ Novo Espaço" acima para criar um mini app vinculado a um agente.';
           empty.append(title, desc);
           el.spacesGrid.appendChild(empty);
           return;
         }
 
         spacesList.forEach((sp) => {
+          const ownerId = sp.agentId || sp.id;
+          const ag = agents.find((a) => a.id === ownerId);
+          const ownerName = ag ? (ag.fullName || ag.name || ag.id) : (sp.agentName || ownerId);
+
           const card = document.createElement('div');
           card.className = 'space-card';
+
+          // Owner agent chip with avatar/icon
+          const ownerRow = document.createElement('div');
+          ownerRow.style.cssText = 'display:flex; align-items:center; gap:8px; min-width:0;';
+          const avWrap = document.createElement('div');
+          avWrap.className = 'agent-avatar';
+          avWrap.style.cssText = 'width:26px; height:26px; font-size:12px; flex-shrink:0;';
+          if (ag && typeof renderAvatarInto === 'function') {
+            renderAvatarInto(avWrap, ag, ag.corHex || ag.color || '#7c5cff');
+          } else {
+            avWrap.textContent = (ownerName || 'A').charAt(0).toUpperCase();
+          }
+          const ownerLabel = document.createElement('span');
+          ownerLabel.style.cssText = 'font-size:12px; font-weight:600; color:var(--text-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+          ownerLabel.textContent = ownerName;
+          ownerRow.append(avWrap, ownerLabel);
 
           const h = document.createElement('h3');
           h.className = 'space-card-title';
@@ -24003,7 +24095,7 @@ window.addEventListener('DOMContentLoaded', function() {
           badge.className = 'space-engine-badge';
           badge.textContent = sp.motor || 'Dih Agents';
           const dateSpan = document.createElement('span');
-          const ts = Number(sp.updatedAt || sp.createdAt || 0);
+          const ts = Number(sp.atualizadoEm || sp.updatedAt || sp.createdAt || 0);
           dateSpan.textContent = ts > 0
             ? new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
             : '';
@@ -24015,37 +24107,55 @@ window.addEventListener('DOMContentLoaded', function() {
           openBtn.type = 'button';
           openBtn.className = 'btn btn-primary btn-sm';
           openBtn.textContent = 'Abrir';
-          openBtn.addEventListener('click', () => openSpaceInViewer(sp.id));
+          openBtn.addEventListener('click', () => openAgentSpace(ownerId));
           const delBtn = document.createElement('button');
           delBtn.type = 'button';
           delBtn.className = 'btn btn-danger btn-sm';
           delBtn.textContent = 'Excluir';
-          delBtn.addEventListener('click', () => deleteSpaceById(sp.id));
+          delBtn.addEventListener('click', () => deleteSpaceByAgentId(ownerId));
           actions.append(openBtn, delBtn);
 
-          card.append(h, desc, meta, actions);
+          card.append(ownerRow, h, desc, meta, actions);
           el.spacesGrid.appendChild(card);
         });
       }
 
       function sendDataToSpaceIframe(space) {
         if (!space || !el.spaceSandboxIframe?.contentWindow) return;
+        const ownerId = space.agentId || space.id;
         el.spaceSandboxIframe.contentWindow.postMessage({
           tipo: 'CARREGAR_DADOS_MINI_APP',
-          appId: space.id,
+          agentId: ownerId,
+          appId: ownerId,
           dados: space.dados && typeof space.dados === 'object' ? space.dados : {}
         }, '*');
       }
 
-      function openSpaceInViewer(spaceId) {
-        const sp = spacesList.find((s) => s.id === spaceId);
-        if (!sp || !el.spaceSandboxIframe) return;
+      function openAgentSpace(agentId) {
+        const sp = getSpaceByAgentId(agentId);
+        if (!sp) {
+          openNewSpaceModalForAgent(agentId, true);
+          return;
+        }
+        if (typeof closeOfficeView === 'function') closeOfficeView();
+        if (typeof closeIdeasView === 'function') closeIdeasView();
+        spacesViewOpen = true;
         activeSpace = sp;
+        if (el.spacesView) el.spacesView.classList.add('open');
+        if (el.chatArea) el.chatArea.style.display = 'none';
+        if (el.composerWrap) el.composerWrap.style.display = 'none';
+        if (el.spacesBtn) el.spacesBtn.classList.add('active-view');
+        if (isMobileViewport()) closeSidebar();
         if (el.spacesListPanel) el.spacesListPanel.style.display = 'none';
         if (el.spaceViewerPanel) el.spaceViewerPanel.classList.add('open');
+
+        const ag = agents.find((a) => a.id === agentId);
+        const ownerName = ag ? (ag.fullName || ag.name || ag.id) : (sp.agentName || agentId);
         if (el.spaceViewerTitle) el.spaceViewerTitle.textContent = sp.titulo || 'Espaço';
+        if (el.spaceViewerOwnerBadge) el.spaceViewerOwnerBadge.textContent = ownerName;
         if (el.spaceViewerEngineBadge) el.spaceViewerEngineBadge.textContent = sp.motor || 'Mini App';
-        el.spaceSandboxIframe.srcdoc = buildSpaceSrcDoc(sp);
+        if (el.spaceSandboxIframe) el.spaceSandboxIframe.srcdoc = buildSpaceSrcDoc(sp);
+        startSpacesListener();
       }
 
       function closeActiveSpaceViewer() {
@@ -24079,6 +24189,42 @@ window.addEventListener('DOMContentLoaded', function() {
         if (el.spacesBtn) el.spacesBtn.classList.remove('active-view');
       }
 
+      function openNewSpaceModalForAgent(agentId = '', lockAgent = false) {
+        const defaultId = agentId || getTargetChatAgentId();
+        pendingSpaceAgentId = lockAgent ? defaultId : '';
+
+        if (el.spaceOwnerSelect) {
+          el.spaceOwnerSelect.innerHTML = '';
+          const activeAgentsList = agents.filter((a) => a && a.id);
+          activeAgentsList.forEach((a) => {
+            const opt = document.createElement('option');
+            opt.value = a.id;
+            opt.textContent = a.fullName || a.name || a.id;
+            el.spaceOwnerSelect.appendChild(opt);
+          });
+          if (activeAgentsList.some((a) => a.id === defaultId)) {
+            el.spaceOwnerSelect.value = defaultId;
+          }
+        }
+        if (el.spaceOwnerSelectWrap) {
+          el.spaceOwnerSelectWrap.style.display = lockAgent ? 'none' : '';
+        }
+
+        const selectedAgent = agents.find((a) => a.id === defaultId) || getAgent('dih');
+        const selName = selectedAgent ? (selectedAgent.fullName || selectedAgent.name || selectedAgent.id) : 'Dih';
+        const existing = getSpaceByAgentId(selectedAgent?.id || defaultId);
+        if (el.spacePromptLabel) {
+          el.spacePromptLabel.textContent = `O que o Espaço de ${selName} deve fazer?`;
+        }
+        if (el.spacePromptInput) {
+          el.spacePromptInput.placeholder = getSpaceSuggestionForAgent(selectedAgent);
+          el.spacePromptInput.value = existing?.promptOriginal || '';
+        }
+        setSpaceGenStatus('', '');
+        openModal('newSpaceModal');
+        if (el.spacePromptInput) el.spacePromptInput.focus();
+      }
+
       function startSpacesListener() {
         if (!syncId || !initFirebase()) return;
         if (unsubSpaces && spacesListenerSyncId === syncId) return;
@@ -24089,20 +24235,21 @@ window.addEventListener('DOMContentLoaded', function() {
         spacesListenerSyncId = syncId;
         unsubSpaces = db.collection(FIRESTORE_COLLECTION)
           .doc(syncId)
-          .collection('mini_apps')
+          .collection('agents_spaces')
           .onSnapshot(
             (snap) => {
               const items = [];
               snap.forEach((doc) => {
                 const d = doc.data() || {};
                 if (!d.titulo && !d.html_ui) return;
-                items.push({ id: doc.id, ...d });
+                const ownerId = d.agentId || doc.id;
+                items.push({ id: ownerId, agentId: ownerId, ...d });
               });
-              items.sort((a, b) => (Number(b.updatedAt || b.createdAt) || 0) - (Number(a.updatedAt || a.createdAt) || 0));
+              items.sort((a, b) => (Number(b.atualizadoEm || b.updatedAt || b.createdAt) || 0) - (Number(a.atualizadoEm || a.updatedAt || a.createdAt) || 0));
               spacesList = items;
               saveSpacesLocal();
               if (activeSpace) {
-                const fresh = spacesList.find((s) => s.id === activeSpace.id);
+                const fresh = getSpaceByAgentId(activeSpace.agentId || activeSpace.id);
                 if (fresh) activeSpace = fresh;
               }
               if (spacesViewOpen && !activeSpace) renderSpacesGrid();
@@ -24116,25 +24263,43 @@ window.addEventListener('DOMContentLoaded', function() {
         if (!el.spaceSandboxIframe || event.source !== el.spaceSandboxIframe.contentWindow) return;
         const msg = event.data;
         if (!msg || typeof msg !== 'object') return;
+        const ownerId = String(msg.agentId || msg.appId || activeSpace?.agentId || '').trim();
         if (msg.tipo === 'SOLICITAR_DADOS_MINI_APP') {
-          const sp = spacesList.find((s) => s.id === msg.appId) || activeSpace;
+          const sp = getSpaceByAgentId(ownerId) || activeSpace;
           if (sp) sendDataToSpaceIframe(sp);
-        } else if (msg.tipo === 'SALVAR_DADOS_MINI_APP' && msg.appId) {
-          const sp = spacesList.find((s) => s.id === msg.appId);
+        } else if (msg.tipo === 'SALVAR_DADOS_MINI_APP' && ownerId) {
+          const sp = getSpaceByAgentId(ownerId);
           if (!sp) return;
           const updated = {
             ...sp,
+            agentId: ownerId,
             dados: (msg.novosDados && typeof msg.novosDados === 'object') ? msg.novosDados : {},
-            updatedAt: Date.now()
+            atualizadoEm: Date.now()
           };
-          if (activeSpace && activeSpace.id === sp.id) activeSpace = updated;
+          if (activeSpace && activeSpace.agentId === ownerId) activeSpace = updated;
           await saveSpaceRecord(updated);
         }
       });
 
+      if (el.spaceOwnerSelect) {
+        el.spaceOwnerSelect.addEventListener('change', () => {
+          const ag = agents.find((a) => a.id === el.spaceOwnerSelect.value);
+          const selName = ag ? (ag.fullName || ag.name || ag.id) : 'Agente';
+          if (el.spacePromptLabel) el.spacePromptLabel.textContent = `O que o Espaço de ${selName} deve fazer?`;
+          if (el.spacePromptInput) el.spacePromptInput.placeholder = getSpaceSuggestionForAgent(ag);
+        });
+      }
+
       if (el.spaceSandboxIframe) {
         el.spaceSandboxIframe.addEventListener('load', () => {
           if (activeSpace) sendDataToSpaceIframe(activeSpace);
+        });
+      }
+
+      if (el.headerSpaceBtn) {
+        el.headerSpaceBtn.addEventListener('click', () => {
+          const targetId = getTargetChatAgentId();
+          openAgentSpace(targetId);
         });
       }
 
@@ -24146,20 +24311,31 @@ window.addEventListener('DOMContentLoaded', function() {
       }
 
       if (el.spaceBackBtn) {
-        el.spaceBackBtn.addEventListener('click', closeActiveSpaceViewer);
+        el.spaceBackBtn.addEventListener('click', () => {
+          const ownerId = activeSpace?.agentId || '';
+          closeSpacesView();
+          if (ownerId && agents.some((a) => a.id === ownerId) && activeAgentId !== ownerId) {
+            selectAgent(ownerId);
+          }
+        });
+      }
+
+      if (el.spaceRecreateBtn) {
+        el.spaceRecreateBtn.addEventListener('click', () => {
+          const ownerId = activeSpace?.agentId || getTargetChatAgentId();
+          openNewSpaceModalForAgent(ownerId, true);
+        });
       }
 
       if (el.spaceDeleteCurrentBtn) {
         el.spaceDeleteCurrentBtn.addEventListener('click', () => {
-          if (activeSpace) deleteSpaceById(activeSpace.id);
+          if (activeSpace) deleteSpaceByAgentId(activeSpace.agentId || activeSpace.id);
         });
       }
 
       if (el.newSpaceBtn) {
         el.newSpaceBtn.addEventListener('click', () => {
-          setSpaceGenStatus('', '');
-          openModal('newSpaceModal');
-          if (el.spacePromptInput) el.spacePromptInput.focus();
+          openNewSpaceModalForAgent(getTargetChatAgentId(), false);
         });
       }
 
@@ -24167,6 +24343,10 @@ window.addEventListener('DOMContentLoaded', function() {
         el.spaceGenerateBtn.addEventListener('click', async () => {
           const prompt = String(el.spacePromptInput?.value || '').trim();
           const engine = String(el.spaceEngineSelect?.value || 'local');
+          const ownerId = pendingSpaceAgentId || el.spaceOwnerSelect?.value || getTargetChatAgentId();
+          const ownerAgent = agents.find((a) => a.id === ownerId) || getAgent('dih');
+          const ownerName = ownerAgent ? (ownerAgent.fullName || ownerAgent.name || ownerAgent.id) : 'Dih';
+
           if (!prompt) {
             setSpaceGenStatus('error', 'Descreva o que esse Espaço deve fazer antes de gerar.');
             return;
@@ -24174,29 +24354,28 @@ window.addEventListener('DOMContentLoaded', function() {
           el.spaceGenerateBtn.disabled = true;
           const prevLabel = el.spaceGenerateBtn.textContent;
           el.spaceGenerateBtn.textContent = '⏳ Gerando...';
-          setSpaceGenStatus('loading', engine === 'gemini' ? 'Gerando Espaço com Gemini (nuvem)...' : 'Gerando Espaço com LM Studio Local...');
+          setSpaceGenStatus('loading', engine === 'gemini' ? `Gerando Espaço de ${ownerName} com Gemini (nuvem)...` : `Gerando Espaço de ${ownerName} com LM Studio Local...`);
           try {
-            const generated = await generateMiniApp({ prompt, engine });
+            const generated = await generateMiniApp({ prompt, engine, agent: ownerAgent });
             const now = Date.now();
-            const spaceId = `space_${now}_${Math.random().toString(36).slice(2, 7)}`;
             const record = {
-              id: spaceId,
+              id: ownerId,
+              agentId: ownerId,
+              agentName: ownerName,
               titulo: generated.titulo,
               descricao: generated.descricao,
               html_ui: generated.html_ui,
               dados: generated.dados_iniciais || {},
               motor: generated.motor,
               promptOriginal: prompt,
-              createdAt: now,
-              updatedAt: now,
+              atualizadoEm: now,
               clientId: 'web-pwa'
             };
             await saveSpaceRecord(record);
-            if (el.spacePromptInput) el.spacePromptInput.value = '';
             setSpaceGenStatus('', '');
             if (el.newSpaceModal) el.newSpaceModal.classList.remove('open');
-            showToast(`🧩 Espaço "${record.titulo}" criado!`);
-            openSpaceInViewer(record.id);
+            showToast(`🧩 Espaço de ${ownerName} salvo!`);
+            openAgentSpace(ownerId);
           } catch (err) {
             setSpaceGenStatus('error', err?.message || 'Não foi possível gerar o Espaço.');
           } finally {
