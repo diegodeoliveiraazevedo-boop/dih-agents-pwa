@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-os-theme="default">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
@@ -4516,8 +4516,13 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.appearance) || 'null');
           if (raw && typeof raw === 'object') {
             appearancePrefs = { ...appearancePrefs, ...raw };
+            appearancePrefs.osThemeMode = raw.osThemeMode === 'adaptive' ? 'adaptive' : 'default';
+          } else {
+            appearancePrefs.osThemeMode = 'default';
           }
-        } catch {}
+        } catch {
+          appearancePrefs.osThemeMode = 'default';
+        }
       }
 
       function saveAppearancePrefsLocal() {
