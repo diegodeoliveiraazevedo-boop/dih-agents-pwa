@@ -1362,10 +1362,20 @@
                 <button type="button" class="btn btn-primary btn-sm" id="checkUpdatesBtn" style="padding:9px 13px;">🔄 Verificar atualizações</button>
                 <button type="button" class="btn btn-sm update-apply-btn" id="applyUpdateBtn" disabled>⬆️ Atualizar agora</button>
               </div>
+              <div class="update-preview-card" id="updatePreviewCard" hidden>
+                <div class="update-preview-head">
+                  <span class="update-preview-badge" id="updatePreviewBadge">Nova versão disponível</span>
+                  <span class="update-preview-date" id="updatePreviewDate"></span>
+                </div>
+                <div class="update-preview-title" id="updatePreviewTitle"></div>
+                <div class="update-preview-impact" id="updatePreviewImpact"></div>
+                <ul class="update-preview-list" id="updatePreviewList"></ul>
+              </div>
             </div>
 
             <div class="settings-section-title" style="margin-bottom:10px;">
               <span>Histórico de atualizações</span>
+              <span class="helper-text" id="changelogSourceHint" style="font-size:11px;"></span>
             </div>
             <div class="changelog-timeline" id="changelogTimeline"></div>
           </div>
@@ -11182,35 +11192,148 @@
         }
       }
 
-      async function fetchLatestCommitTimestamp() {
-        if (!navigator.onLine) return;
+      const GITHUB_COMMITS_LIST_API = 'https://api.github.com/repos/diegodeoliveiraazevedo-boop/dih-agents-pwa/commits?per_page=30';
+      const COMMITS_CACHE_STORAGE_KEY = 'dih_agents_commits_cache_v1';
+      let cachedChangelogEntries = [];
+      let cachedGithubCommits = [];
+      let pendingUpdateInfo = null;
+
+      function parseCommitMessageParts(fullMsg) {
+        const lines = String(fullMsg || '').replace(/\r\n/g, '\n').split('\n');
+        const title = (lines.shift() || '').trim();
+        const details = lines.map((l) => l.replace(/^[-*•]\s*/, '').trim()).filter(Boolean);
+        return { title, details };
+      }
+
+      function classifyCommitType(message = '') {
+        const msg = String(message || '').trim();
+        if (/BREAKING\s*CHANGE|^[a-z]+(\([^)]+\))?!:/i.test(msg)) {
+          return { key: 'major', label: 'major', isLarge: true };
+        }
+        const prefixMatch = msg.match(/^([a-z]+)(?:\([^)]+\))?:/i);
+        const prefix = prefixMatch ? prefixMatch[1].toLowerCase() : '';
+        if (prefix === 'feat' || prefix === 'release') {
+          return { key: 'minor', label: prefix === 'release' ? 'release' : 'minor', isLarge: false };
+        }
+        if (prefix === 'fix' || prefix === 'hotfix') {
+          return { key: 'fix', label: 'fix', isLarge: false };
+        }
+        if (prefix === 'style' || prefix === 'ui') {
+          return { key: 'style', label: 'style', isLarge: false };
+        }
+        if (prefix === 'chore' || prefix === 'docs' || prefix === 'ci' || prefix === 'refactor' || prefix === 'perf') {
+          return { key: 'chore', label: prefix, isLarge: false };
+        }
+        return { key: 'patch', label: 'patch', isLarge: false };
+      }
+
+      function parseSemverParts(ver) {
+        const m = String(ver || '').match(/(\d+)\.(\d+)\.(\d+)/);
+        if (!m) return null;
+        return [Number(m[1]), Number(m[2]), Number(m[3])];
+      }
+
+      function compareSemverDiff(fromVer, toVer) {
+        const a = parseSemverParts(fromVer);
+        const b = parseSemverParts(toVer);
+        if (!a || !b) return 'none';
+        if (b[0] > a[0]) return 'major';
+        if (b[0] === a[0] && b[1] > a[1]) return 'minor';
+        if (b[0] === a[0] && b[1] === a[1] && b[2] > a[2]) return 'patch';
+        return 'none';
+      }
+
+      function computeUpdateImpact({ currentVersion, remoteVersion, newCommits = [], changelogEntry = null }) {
+        const semverDiff = remoteVersion ? compareSemverDiff(currentVersion, remoteVersion) : 'none';
+        const hasFlag = Boolean(changelogEntry && changelogEntry.requiresRelogin === true);
+        const hasBreaking = newCommits.some((c) => classifyCommitType(c.fullMessage || c.title).key === 'major');
+        const manyCommits = newCommits.length > 3;
+        const requiresRelogin = hasFlag || semverDiff === 'major' || semverDiff === 'minor' || hasBreaking || manyCommits;
+
+        let impactLabel = 'Pequena (aplica rápido, mantém você logado)';
+        if (requiresRelogin) {
+          const reasons = [];
+          if (hasFlag) reasons.push('crítica');
+          if (semverDiff === 'major' || semverDiff === 'minor') reasons.push(`versão ${semverDiff}`);
+          if (hasBreaking) reasons.push('breaking change');
+          if (manyCommits) reasons.push(`${newCommits.length} commits`);
+          impactLabel = `Grande / Crítica (${reasons.join(' • ') || 'estrutural'}) — reinicia e volta para a tela de login`;
+        }
+        return { requiresRelogin, semverDiff, impactLabel };
+      }
+
+      function normalizeGithubCommit(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+        const shaFull = String(raw.sha || '').trim();
+        const sha = shaFull.slice(0, 7);
+        const iso = raw?.commit?.committer?.date || raw?.commit?.author?.date || '';
+        const fullMessage = String(raw?.commit?.message || '').trim();
+        const { title, details } = parseCommitMessageParts(fullMessage);
+        const typeInfo = classifyCommitType(fullMessage);
+        return {
+          sha,
+          iso,
+          title: title || 'Atualização do repositório',
+          details,
+          fullMessage,
+          typeKey: typeInfo.key,
+          typeLabel: typeInfo.label,
+          url: raw.html_url || ''
+        };
+      }
+
+      async function fetchGithubCommitsList() {
+        if (!navigator.onLine) return cachedGithubCommits;
         try {
-          const res = await fetch(GITHUB_COMMIT_API, {
+          const res = await fetch(GITHUB_COMMITS_LIST_API, {
             cache: 'no-store',
             headers: { Accept: 'application/vnd.github+json' }
           });
-          if (!res.ok) return;
+          if (!res.ok) return cachedGithubCommits;
           const data = await res.json();
-          const commitIso = data?.commit?.committer?.date || data?.commit?.author?.date;
-          const sha = typeof data?.sha === 'string' ? data.sha.slice(0, 7) : '';
-          if (commitIso && !Number.isNaN(new Date(commitIso).getTime())) {
-            lastUpdateIso = commitIso;
-            lastCommitHash = sha;
+          if (!Array.isArray(data)) return cachedGithubCommits;
+          const normalized = data.map(normalizeGithubCommit).filter(Boolean);
+          if (normalized.length > 0) {
+            cachedGithubCommits = normalized;
             try {
-              localStorage.setItem(LAST_COMMIT_STORAGE_KEY, JSON.stringify({ iso: commitIso, sha }));
+              localStorage.setItem(COMMITS_CACHE_STORAGE_KEY, JSON.stringify(normalized));
+            } catch {}
+          }
+          return cachedGithubCommits;
+        } catch {
+          return cachedGithubCommits;
+        }
+      }
+
+      async function fetchLatestCommitTimestamp() {
+        const list = await fetchGithubCommitsList();
+        if (list.length > 0) {
+          const latest = list[0];
+          // Só inicializa lastCommitHash se ainda não houver referência instalada salva
+          if (!lastCommitHash && latest.sha && latest.iso) {
+            lastUpdateIso = latest.iso;
+            lastCommitHash = latest.sha;
+            try {
+              localStorage.setItem(LAST_COMMIT_STORAGE_KEY, JSON.stringify({ iso: latest.iso, sha: latest.sha }));
             } catch {}
             renderUpdatedAtLabels();
           }
-        } catch {}
+          renderChangelogTimeline(cachedChangelogEntries, cachedGithubCommits);
+          return latest;
+        }
+        return null;
       }
+
       let swRegistration = null;
       let waitingWorker = null;
 
       function formatBuildDate(isoDate) {
         if (!isoDate) return '';
-        const parts = String(isoDate).split('-');
+        const str = String(isoDate);
+        if (str.includes('T')) return formatBrasiliaDateTime(str, { short: false });
+        const parts = str.split('-');
         if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
-        return String(isoDate);
+        return str;
       }
 
       function setUpdateStatus(mode, text) {
@@ -11222,10 +11345,84 @@
         el.updateStatusText.textContent = text;
       }
 
-      function renderChangelogTimeline(entries) {
+      function hideUpdatePreviewCard() {
+        const card = document.getElementById('updatePreviewCard');
+        if (card) card.hidden = true;
+      }
+
+      function renderUpdatePreviewCard(info) {
+        const card = document.getElementById('updatePreviewCard');
+        if (!card || !info) return;
+        const badge = document.getElementById('updatePreviewBadge');
+        const dateEl = document.getElementById('updatePreviewDate');
+        const titleEl = document.getElementById('updatePreviewTitle');
+        const impactEl = document.getElementById('updatePreviewImpact');
+        const listEl = document.getElementById('updatePreviewList');
+
+        if (badge) {
+          badge.textContent = info.remoteVersion && info.remoteVersion !== currentAppVersion
+            ? `Nova versão disponível (${info.remoteVersion})`
+            : 'Atualização disponível';
+        }
+        if (dateEl) {
+          const dt = info.remoteIso ? formatBrasiliaDateTime(info.remoteIso, { short: false }) : '';
+          dateEl.textContent = dt ? (info.remoteSha ? `${dt} • ${info.remoteSha}` : dt) : (info.remoteSha || '');
+        }
+        if (titleEl) {
+          if (info.changelogEntry?.title && info.remoteVersion && info.remoteVersion !== currentAppVersion) {
+            titleEl.textContent = info.changelogEntry.title;
+          } else if (info.newCommits && info.newCommits.length > 0) {
+            titleEl.textContent = info.newCommits.length === 1
+              ? info.newCommits[0].title
+              : `${info.newCommits.length} novas atualizações prontas para instalar`;
+          } else {
+            titleEl.textContent = 'Nova versão pronta para instalar';
+          }
+        }
+        if (impactEl) {
+          impactEl.textContent = info.impactLabel || '';
+          impactEl.className = `update-preview-impact${info.requiresRelogin ? ' is-major' : ''}`;
+        }
+        if (listEl) {
+          listEl.innerHTML = '';
+          const bullets = [];
+          if (Array.isArray(info.newCommits) && info.newCommits.length > 0) {
+            info.newCommits.slice(0, 6).forEach((c) => {
+              const dt = c.iso ? formatBrasiliaDateTime(c.iso, { short: true }) : '';
+              bullets.push(`[${c.typeLabel}] ${c.sha ? c.sha + ' • ' : ''}${c.title}${dt ? ` (${dt})` : ''}`);
+            });
+          }
+          if (bullets.length === 0 && Array.isArray(info.changelogEntry?.changes)) {
+            info.changelogEntry.changes.slice(0, 5).forEach((ch) => {
+              if (ch?.text) bullets.push(ch.text);
+            });
+          }
+          if (bullets.length === 0) {
+            bullets.push('Melhorias e arquivos atualizados prontos no Service Worker.');
+          }
+          bullets.forEach((txt) => {
+            const li = document.createElement('li');
+            li.textContent = txt;
+            listEl.appendChild(li);
+          });
+        }
+        card.hidden = false;
+      }
+
+      function renderChangelogTimeline(entries = cachedChangelogEntries, commits = cachedGithubCommits) {
         if (!el.changelogTimeline) return;
+        const changelogList = Array.isArray(entries) ? entries : [];
+        const commitList = Array.isArray(commits) ? commits : [];
         el.changelogTimeline.innerHTML = '';
-        if (!Array.isArray(entries) || entries.length === 0) {
+
+        const hintEl = document.getElementById('changelogSourceHint');
+        if (hintEl) {
+          hintEl.textContent = commitList.length > 0
+            ? `${commitList.length} commit(s) + releases`
+            : (changelogList.length > 0 ? 'Modo offline (changelog.json)' : '');
+        }
+
+        if (commitList.length === 0 && changelogList.length === 0) {
           el.changelogTimeline.innerHTML = '<div class="helper-text">Nenhum histórico de alterações disponível offline.</div>';
           return;
         }
@@ -11236,57 +11433,151 @@
           correcao: 'Correção'
         };
 
-        entries.forEach((entry) => {
-          const card = document.createElement('details');
-          card.className = 'changelog-entry';
+        // 1. Renderiza todos os commits recentes (pequenos e grandes) com data e hora exatas (America/Sao_Paulo)
+        if (commitList.length > 0) {
+          commitList.forEach((c) => {
+            const card = document.createElement('details');
+            card.className = 'changelog-entry changelog-entry-commit';
 
-          const summary = document.createElement('summary');
-          summary.className = 'changelog-entry-summary';
+            const summary = document.createElement('summary');
+            summary.className = 'changelog-entry-summary';
 
-          const left = document.createElement('div');
-          left.className = 'changelog-summary-left';
+            const left = document.createElement('div');
+            left.className = 'changelog-summary-left';
 
-          const header = document.createElement('div');
-          header.className = 'changelog-entry-header';
-          const verPill = document.createElement('span');
-          verPill.className = 'changelog-ver-pill';
-          verPill.textContent = entry.version || '';
-          const dateSpan = document.createElement('span');
-          dateSpan.className = 'changelog-entry-date';
-          dateSpan.textContent = formatBuildDate(entry.date);
-          header.append(verPill, dateSpan);
+            const header = document.createElement('div');
+            header.className = 'changelog-entry-header';
 
-          const title = document.createElement('h4');
-          title.className = 'changelog-entry-title';
-          title.textContent = entry.title || '';
+            const verPill = document.createElement('span');
+            verPill.className = 'changelog-ver-pill';
+            verPill.textContent = `${currentAppVersion || APP_FALLBACK_VERSION} • ${c.sha}`;
 
-          left.append(header, title);
+            const typePill = document.createElement('span');
+            typePill.className = `change-badge commit-type-${c.typeKey}`;
+            typePill.textContent = c.typeLabel;
 
-          const arrow = document.createElement('span');
-          arrow.className = 'changelog-summary-arrow';
-          arrow.setAttribute('aria-hidden', 'true');
-          arrow.textContent = '▾';
+            const dateSpan = document.createElement('span');
+            dateSpan.className = 'changelog-entry-date';
+            dateSpan.textContent = c.iso ? formatBrasiliaDateTime(c.iso, { short: false }) : '';
 
-          summary.append(left, arrow);
+            header.append(verPill, typePill, dateSpan);
+            if (lastCommitHash && c.sha === lastCommitHash) {
+              const curPill = document.createElement('span');
+              curPill.className = 'change-badge commit-current-pill';
+              curPill.textContent = 'Instalado';
+              header.appendChild(curPill);
+            }
 
-          const list = document.createElement('ul');
-          list.className = 'changelog-items';
-          (Array.isArray(entry.changes) ? entry.changes : []).forEach((ch) => {
-            const li = document.createElement('li');
-            li.className = 'changelog-item';
-            const typeKey = ['novidade', 'melhoria', 'correcao'].includes(ch.type) ? ch.type : 'melhoria';
-            const badge = document.createElement('span');
-            badge.className = `change-badge ${typeKey}`;
-            badge.textContent = badgeLabels[typeKey];
-            const txt = document.createElement('span');
-            txt.textContent = ch.text || '';
-            li.append(badge, txt);
-            list.appendChild(li);
+            const title = document.createElement('h4');
+            title.className = 'changelog-entry-title';
+            title.textContent = c.title || 'Atualização';
+
+            left.append(header, title);
+
+            const arrow = document.createElement('span');
+            arrow.className = 'changelog-summary-arrow';
+            arrow.setAttribute('aria-hidden', 'true');
+            arrow.textContent = '▾';
+
+            summary.append(left, arrow);
+
+            const list = document.createElement('ul');
+            list.className = 'changelog-items';
+            const detailItems = (Array.isArray(c.details) && c.details.length > 0)
+              ? c.details
+              : [c.title || 'Atualização aplicada no repositório.'];
+            detailItems.forEach((dTxt) => {
+              const li = document.createElement('li');
+              li.className = 'changelog-item';
+              const txt = document.createElement('span');
+              txt.textContent = dTxt;
+              li.appendChild(txt);
+              list.appendChild(li);
+            });
+            if (c.url) {
+              const li = document.createElement('li');
+              li.className = 'changelog-item';
+              const link = document.createElement('a');
+              link.href = c.url;
+              link.target = '_blank';
+              link.rel = 'noopener noreferrer';
+              link.className = 'changelog-commit-link';
+              link.textContent = `Ver commit ${c.sha} no GitHub ↗`;
+              li.appendChild(link);
+              list.appendChild(li);
+            }
+
+            card.append(summary, list);
+            el.changelogTimeline.appendChild(card);
           });
+        }
 
-          card.append(summary, list);
-          el.changelogTimeline.appendChild(card);
-        });
+        // 2. Renderiza releases consolidadas do changelog.json (fallback offline e resumo de versões maiores)
+        if (changelogList.length > 0) {
+          if (commitList.length > 0) {
+            const sep = document.createElement('div');
+            sep.className = 'changelog-section-sep';
+            sep.textContent = 'Releases principais (changelog.json)';
+            el.changelogTimeline.appendChild(sep);
+          }
+          changelogList.forEach((entry) => {
+            const card = document.createElement('details');
+            card.className = 'changelog-entry';
+
+            const summary = document.createElement('summary');
+            summary.className = 'changelog-entry-summary';
+
+            const left = document.createElement('div');
+            left.className = 'changelog-summary-left';
+
+            const header = document.createElement('div');
+            header.className = 'changelog-entry-header';
+            const verPill = document.createElement('span');
+            verPill.className = 'changelog-ver-pill';
+            verPill.textContent = entry.version || '';
+            const dateSpan = document.createElement('span');
+            dateSpan.className = 'changelog-entry-date';
+            dateSpan.textContent = formatBuildDate(entry.updatedAt || entry.date);
+            header.append(verPill, dateSpan);
+            if (entry.requiresRelogin) {
+              const crit = document.createElement('span');
+              crit.className = 'change-badge commit-type-major';
+              crit.textContent = 'relogin';
+              header.appendChild(crit);
+            }
+
+            const title = document.createElement('h4');
+            title.className = 'changelog-entry-title';
+            title.textContent = entry.title || '';
+
+            left.append(header, title);
+
+            const arrow = document.createElement('span');
+            arrow.className = 'changelog-summary-arrow';
+            arrow.setAttribute('aria-hidden', 'true');
+            arrow.textContent = '▾';
+
+            summary.append(left, arrow);
+
+            const list = document.createElement('ul');
+            list.className = 'changelog-items';
+            (Array.isArray(entry.changes) ? entry.changes : []).forEach((ch) => {
+              const li = document.createElement('li');
+              li.className = 'changelog-item';
+              const typeKey = ['novidade', 'melhoria', 'correcao'].includes(ch.type) ? ch.type : 'melhoria';
+              const badge = document.createElement('span');
+              badge.className = `change-badge ${typeKey}`;
+              badge.textContent = badgeLabels[typeKey];
+              const txt = document.createElement('span');
+              txt.textContent = ch.text || '';
+              li.append(badge, txt);
+              list.appendChild(li);
+            });
+
+            card.append(summary, list);
+            el.changelogTimeline.appendChild(card);
+          });
+        }
       }
 
       async function loadChangelogData({ noStore = false } = {}) {
@@ -11303,11 +11594,16 @@
             lastCommitHash = cachedCommit.sha || '';
           }
         } catch {}
+        try {
+          const cachedList = JSON.parse(localStorage.getItem(COMMITS_CACHE_STORAGE_KEY) || '[]');
+          if (Array.isArray(cachedList)) cachedGithubCommits = cachedList;
+        } catch {}
         renderUpdatedAtLabels();
 
         try {
           const data = await loadChangelogData();
           currentAppVersion = data.version || APP_FALLBACK_VERSION;
+          cachedChangelogEntries = Array.isArray(data.changelog) ? data.changelog : [];
           if (data.updatedAt && !lastCommitHash) {
             lastUpdateIso = data.updatedAt;
           }
@@ -11316,13 +11612,14 @@
           const loginVerEl = document.getElementById('loginVersionLabel');
           if (loginVerEl) loginVerEl.textContent = `Dih Agents ${currentAppVersion}`;
           renderUpdatedAtLabels();
-          renderChangelogTimeline(data.changelog || []);
+          renderChangelogTimeline(cachedChangelogEntries, cachedGithubCommits);
         } catch (err) {
           console.warn('Não foi possível carregar changelog.json:', err);
           if (el.footerVersionLabel) el.footerVersionLabel.textContent = `Dih Agents ${APP_FALLBACK_VERSION}`;
           const loginVerEl = document.getElementById('loginVersionLabel');
           if (loginVerEl) loginVerEl.textContent = `Dih Agents ${APP_FALLBACK_VERSION}`;
           renderUpdatedAtLabels();
+          renderChangelogTimeline(cachedChangelogEntries, cachedGithubCommits);
         }
 
         fetchLatestCommitTimestamp();
@@ -11337,20 +11634,26 @@
         if (el.tabUpdateDot) el.tabUpdateDot.classList.toggle('visible', Boolean(hasUpdate));
       }
 
-      function markUpdateAvailable(worker = null, newVersion = null) {
+      function markUpdateAvailable(worker = null, newVersion = null, infoOverride = null) {
         const candidate = worker || (swRegistration && swRegistration.waiting) || waitingWorker;
         if (candidate) waitingWorker = candidate;
-        const hasWaiting = Boolean(waitingWorker);
-        setUpdateStatus('syncing', newVersion ? `Nova versão disponível (${newVersion})` : 'Nova versão disponível');
+        if (infoOverride) pendingUpdateInfo = infoOverride;
+        const canApply = Boolean(waitingWorker || pendingUpdateInfo);
+        setUpdateStatus('syncing', newVersion ? `Nova versão disponível (${newVersion})` : 'Atualização disponível');
         if (el.applyUpdateBtn) {
-          el.applyUpdateBtn.disabled = !hasWaiting;
-          el.applyUpdateBtn.classList.toggle('is-ready', hasWaiting);
+          el.applyUpdateBtn.disabled = !canApply;
+          el.applyUpdateBtn.classList.toggle('is-ready', canApply);
+        }
+        if (pendingUpdateInfo) {
+          renderUpdatePreviewCard(pendingUpdateInfo);
         }
         updateIndicatorDots(true);
       }
 
       function clearUpdateAvailable() {
         waitingWorker = null;
+        pendingUpdateInfo = null;
+        hideUpdatePreviewCard();
         setUpdateStatus('synced', 'App atualizado');
         if (el.applyUpdateBtn) {
           el.applyUpdateBtn.disabled = true;
@@ -11394,36 +11697,73 @@
         setUpdateStatus('syncing', 'Verificando...');
 
         try {
-          let foundUpdate = false;
+          let hasWaitingSw = false;
           let remoteVersion = null;
+          let remoteEntry = null;
+          let newCommits = [];
 
           if (swRegistration) {
-            await swRegistration.update();
-            if (swRegistration.waiting && navigator.serviceWorker.controller) {
-              foundUpdate = true;
-              markUpdateAvailable(swRegistration.waiting);
-            } else if (swRegistration.installing) {
-              watchInstallingWorker(swRegistration.installing);
-            }
+            try {
+              await swRegistration.update();
+              if (swRegistration.waiting && navigator.serviceWorker.controller) {
+                hasWaitingSw = true;
+                waitingWorker = swRegistration.waiting;
+              } else if (swRegistration.installing) {
+                watchInstallingWorker(swRegistration.installing);
+              }
+            } catch {}
           }
 
+          // Consulta changelog.json remoto (sem cache)
           try {
-            fetchLatestCommitTimestamp();
             const remoteData = await loadChangelogData({ noStore: true });
             remoteVersion = remoteData.version || null;
-            renderChangelogTimeline(remoteData.changelog || []);
-            if (remoteVersion && remoteVersion !== currentAppVersion) {
-              foundUpdate = true;
-              markUpdateAvailable(swRegistration?.waiting || waitingWorker, remoteVersion);
-            }
+            cachedChangelogEntries = Array.isArray(remoteData.changelog) ? remoteData.changelog : cachedChangelogEntries;
+            remoteEntry = cachedChangelogEntries[0] || null;
           } catch {}
 
-          if (foundUpdate || waitingWorker) {
-            markUpdateAvailable(swRegistration?.waiting || waitingWorker, remoteVersion);
-            showToast('Nova versão disponível! Clique em "Atualizar agora".');
+          // Consulta commits recentes do GitHub (sem cache) — NÃO sobrescreve lastCommitHash instalado
+          const commits = await fetchGithubCommitsList();
+          const latestCommit = commits.length > 0 ? commits[0] : null;
+          if (latestCommit && lastCommitHash && latestCommit.sha !== lastCommitHash) {
+            const idx = commits.findIndex((c) => c.sha === lastCommitHash);
+            newCommits = idx > 0 ? commits.slice(0, idx) : commits.slice(0, 5);
+          } else if (latestCommit && !lastCommitHash) {
+            lastCommitHash = latestCommit.sha;
+            lastUpdateIso = latestCommit.iso;
+            try {
+              localStorage.setItem(LAST_COMMIT_STORAGE_KEY, JSON.stringify({ iso: latestCommit.iso, sha: latestCommit.sha }));
+            } catch {}
+            renderUpdatedAtLabels();
+          }
+
+          renderChangelogTimeline(cachedChangelogEntries, commits);
+
+          const hasNewerVersion = Boolean(remoteVersion && remoteVersion !== currentAppVersion);
+          const hasNewerCommit = newCommits.length > 0;
+          const foundUpdate = hasWaitingSw || hasNewerVersion || hasNewerCommit;
+
+          if (foundUpdate) {
+            const impact = computeUpdateImpact({
+              currentVersion: currentAppVersion,
+              remoteVersion,
+              newCommits,
+              changelogEntry: remoteEntry
+            });
+            const info = {
+              remoteVersion: remoteVersion || currentAppVersion,
+              remoteSha: latestCommit?.sha || lastCommitHash || '',
+              remoteIso: latestCommit?.iso || remoteEntry?.updatedAt || lastUpdateIso || '',
+              newCommits,
+              changelogEntry: remoteEntry,
+              ...impact
+            };
+            markUpdateAvailable(swRegistration?.waiting || waitingWorker, hasNewerVersion ? remoteVersion : null, info);
+            showToast('Atualização disponível! Revise os detalhes e clique em "Atualizar agora".');
           } else {
             clearUpdateAvailable();
-            showToast(`App atualizado (${currentAppVersion}).`);
+            renderUpdatedAtLabels();
+            showToast(`App atualizado (${currentAppVersion}${lastCommitHash ? ' • ' + lastCommitHash : ''}).`);
           }
         } catch (err) {
           setUpdateStatus('error', 'Falha ao verificar');
@@ -11438,20 +11778,61 @@
         el.checkUpdatesBtn.addEventListener('click', checkForAppUpdates);
       }
       if (el.applyUpdateBtn) {
-        el.applyUpdateBtn.addEventListener('click', () => {
+        el.applyUpdateBtn.addEventListener('click', async () => {
           const targetWorker = waitingWorker || (swRegistration && swRegistration.waiting);
-          if (!targetWorker) {
+          const info = pendingUpdateInfo;
+          if (!targetWorker && !info) {
             showToast('Nenhuma atualização pronta para instalar.');
             return;
           }
+
           userRequestedUpdate = true;
-          try {
-            sessionStorage.setItem('dih_reopen_settings_tab', 'atualizacoes');
-          } catch {}
           el.applyUpdateBtn.disabled = true;
           el.applyUpdateBtn.classList.remove('is-ready');
           el.applyUpdateBtn.textContent = '⏳ Atualizando...';
-          targetWorker.postMessage({ type: 'SKIP_WAITING' });
+
+          // Salva o novo commit/versão atual no localStorage
+          if (info && info.remoteSha) {
+            lastCommitHash = info.remoteSha;
+            lastUpdateIso = info.remoteIso || new Date().toISOString();
+            try {
+              localStorage.setItem(LAST_COMMIT_STORAGE_KEY, JSON.stringify({ iso: lastUpdateIso, sha: lastCommitHash }));
+            } catch {}
+          }
+
+          // Limpa caches antigos do Service Worker (preservando cache temporário de compartilhamento)
+          if ('caches' in window) {
+            try {
+              const keys = await caches.keys();
+              await Promise.all(
+                keys
+                  .filter((k) => k !== 'dih-share-target-temp')
+                  .map((k) => caches.delete(k))
+              );
+            } catch {}
+          }
+
+          // Regra de reinício para o login em atualizações grandes/críticas
+          if (info && info.requiresRelogin) {
+            try {
+              localStorage.removeItem(STORAGE_KEYS.loggedIn);
+              sessionStorage.removeItem('dih_reopen_settings_tab');
+            } catch {}
+            isLoggedIn = false;
+          } else {
+            try {
+              sessionStorage.setItem('dih_reopen_settings_tab', 'atualizacoes');
+            } catch {}
+          }
+
+          if (targetWorker) {
+            targetWorker.postMessage({ type: 'SKIP_WAITING' });
+            setTimeout(() => {
+              window.location.reload();
+            }, 1800);
+          } else {
+            window.location.reload();
+          }
         });
       }
 

@@ -25,7 +25,7 @@
 | **Avatares DiceBear & TTS** | `~11580–11700` / `~18558–19250` | `getDefaultAvatarUrl()`, `getAgentAvatarUrl()`, `speakText()`, `generateDailyAudioBriefing()` (`#audioBriefingBtn`, `#audioBriefingPlayer`), Kokoro-FastAPI / Gemini TTS |
 | **Tools (Function Calling) & Prompt Base** | `~14050–16350` | `DIH_TOOLS`, `TOOLS_REQUIRING_APPROVAL`, `requestToolApprovalCard()`, `executeDihTool()`, `list_purchases`, `upsert_purchase`, `[PESQUISA WEB HÍBRIDA]`, `queue_web_research`, `consultar_brasil_api`, `gerenciar_estacao_escritorio` |
 | **Envio de Mensagens & TokenOptimizer** | `~4820–7660` | `sendMessage()`, `MAX_TOOL_CALL_ROUNDS` (`20`), `API_REQUEST_TIMEOUT_MS` (`45s`), `LOCAL_API_TIMEOUT_MS`/`LOCAL_TOOL_EXEC_TIMEOUT_MS` (`600s`), `isLocalProviderActive()`, `createToolLoopDetector()`, `fetchWithTimeout()`, `withTimeout()`, `AbortController` por agente |
-| **Atualizações (SW manual)** | `~15940–16100` | `checkForUpdatesSilently()`, `checkForAppUpdates()`, `markUpdateAvailable()`, `dih_reopen_settings_tab` |
+| **Atualizações (SW manual + Commits GitHub)** | `~11195–11675` | `fetchGithubCommitsList()`, `classifyCommitType()`, `computeUpdateImpact()` (`requiresRelogin`), `renderUpdatePreviewCard()`, `checkForUpdatesSilently()`, `checkForAppUpdates()`, `markUpdateAvailable()`, `#updatePreviewCard`, `dih_agents_commits_cache_v1`, `dih_reopen_settings_tab` |
 | **Compras (`dih_sync` migrado)** | `~25300+` | Módulo fixo **Compras & Entregas** / `purchases` / 17Track removido; migração única automática `migratePurchasesToSpaceOnce()` para o Espaço **Compras & Recompras** do agente `dih`. |
 | **Escritório 2D/3D (Three.js + BFS)** | `~19460–21750` | `getAgent3dAppearance()`, `buildStation3d()`, `findNavPathBFS()`, `animateOffice3d()`, `renderOffice3dScene()`, `renderOfficeView()`, `gerenciar_estacao_escritorio` (`dih_sync/{syncId}/office_layout/stations`) |
 | **Ideias & Aprovação Hierárquica** | `~21400–22800` | `upsertIdea()`, `resolveIdeaApproval()`, limites diários (`idea_quotas`) |
@@ -56,7 +56,7 @@
 - Não sugerir uso de Claude Code, terminal manual ou outras IDEs externas.
 
 ### 2. Regras Técnicas Obrigatórias ao alterar código
-- Sempre que modificar arquivos estáticos (`index.html`, `styles.css`, `dih-tools.js`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v95'`).
+- Sempre que modificar arquivos estáticos (`index.html`, `styles.css`, `dih-tools.js`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v96'`).
 - Preservar o funcionamento do **TokenOptimizer** universal (`token-optimizer.js`: limite de **12 mensagens** e orçamento de **12.000 caracteres** para provedores em nuvem/pagos; modo livre via `bypass: true` ou margem de **80%** do `context_length` real reportado em `/models` para IA local/OpenAI-compatível, sempre preservando `systemInstruction`, `functionCall`/`functionResponse` e `tool_calls`).
 - Manter a sincronização em tempo real no **Firebase Firestore** (coleção `dih_sync`, subcoleções `agents`, `agents_spaces`, `departments`, `global_memory`, `routines`, `histories`, `push_subscriptions`, `hr_logs`, `settings/permissions`, `devices` e `model_profiles`) e o backup/recuperação automática do `Sync ID` via Google Drive (`Dih Agents - Anexos/sync-id.json`).
 - Seções de `#settingsModal` (`Modelos`, `Permissões` e `Dispositivos`): `Modelos` inclui **Histórico / Perfis salvos na conta** (`dih_sync/{syncId}/model_profiles/{profileId}` com cache offline `dih_model_profiles_cache`, indicador `"Com chave"` / `"Sem chave"` e auto-save ao atualizar modelos); `Permissões` controla em tempo real `shouldRequireToolApproval()` (integrado a `TOOLS_REQUIRING_APPROVAL` em `executeDihTool()`); `Dispositivos` registra cada aparelho em `dih_sync/{syncId}/devices/{deviceId}` com nome amigável, SO, versão do `sw.js` e `lastSeenAt`.
@@ -64,7 +64,7 @@
 - Nunca simular ou inventar dados pessoais, compras ou códigos de rastreio.
 
 ### 3. Fluxo de Documentação
-- Ao finalizar releases ou mudanças relevantes, manter `changelog.json` (versão atual: `v1.3.0`) e este `PROJECT_MAP.md` atualizados.
+- Ao finalizar releases ou mudanças relevantes, manter `changelog.json` (versão atual: `v1.3.0`, com campo opcional `requiresRelogin: true` para forçar volta à tela de login em atualizações críticas) e este `PROJECT_MAP.md` atualizados.
 
 ## Governança de Agentes (Contrato de Cargo & `hr_logs`)
 - **Esquema de Contrato de Cargo (`dih_sync/{syncId}/agents/{agentId}`):**

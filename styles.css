@@ -9553,6 +9553,131 @@
       text-align: center;
     }
 
+    /* === Card de Prévia & Histórico Completo de Atualizações === */
+    .update-preview-card {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--surface, #1C1C1C);
+      border: 1px solid var(--border-accent, #9C8663);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .update-preview-card[hidden] {
+      display: none !important;
+    }
+
+    .update-preview-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .update-preview-badge {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent, #C9AE82);
+      background: rgba(201, 174, 130, 0.14);
+      border: 1px solid var(--border-accent, #9C8663);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .update-preview-date {
+      font-size: 11px;
+      color: var(--fg-muted, var(--text-muted, #8C8C8C));
+    }
+
+    .update-preview-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--fg, var(--text, #FFFFFF));
+      line-height: 1.35;
+    }
+
+    .update-preview-impact {
+      font-size: 11.5px;
+      color: #6ee7b7;
+      font-weight: 600;
+    }
+
+    .update-preview-impact.is-major {
+      color: #fbbf24;
+    }
+
+    .update-preview-list {
+      margin: 2px 0 0;
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--fg-muted, var(--text-muted, #b2b8c9));
+      line-height: 1.4;
+    }
+
+    .changelog-section-sep {
+      margin: 14px 0 8px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--fg-muted, var(--text-muted, #8C8C8C));
+    }
+
+    .change-badge.commit-type-major {
+      background: rgba(229, 57, 53, 0.18);
+      color: #fca5a5;
+      border: 1px solid rgba(229, 57, 53, 0.35);
+    }
+
+    .change-badge.commit-type-minor {
+      background: rgba(201, 174, 130, 0.16);
+      color: var(--accent, #C9AE82);
+      border: 1px solid rgba(156, 134, 99, 0.4);
+    }
+
+    .change-badge.commit-type-fix {
+      background: rgba(52, 211, 153, 0.14);
+      color: #6ee7b7;
+      border: 1px solid rgba(52, 211, 153, 0.3);
+    }
+
+    .change-badge.commit-type-style {
+      background: rgba(167, 139, 250, 0.16);
+      color: #c4b5fd;
+      border: 1px solid rgba(167, 139, 250, 0.3);
+    }
+
+    .change-badge.commit-type-chore,
+    .change-badge.commit-type-patch {
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--fg-muted, var(--text-muted, #8C8C8C));
+      border: 1px solid var(--border, #2E2E2E);
+    }
+
+    .change-badge.commit-current-pill {
+      background: rgba(52, 211, 153, 0.16);
+      color: #6ee7b7;
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+
+    .changelog-commit-link {
+      color: var(--accent, #C9AE82);
+      text-decoration: none;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .changelog-commit-link:hover {
+      text-decoration: underline;
+    }
+
+
 
 
 
