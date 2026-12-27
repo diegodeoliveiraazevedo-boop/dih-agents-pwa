@@ -38,7 +38,7 @@
 - `brainstorm-agentes.mjs` — Gera 1 ideia autônoma/execução respeitando o teto diário (`5/dia`) em `dih_sync/{syncId}/ideas`.
 - `auditoria-custos.mjs` — Estima consumo diário de chamadas/tokens e grava `metrics/cost_audit_YYYY-MM-DD`.
 - `auto-heal.mjs` — Lê `app_errors` com `status == 'pendente'`, diagnostica via `gemini-3.5-flash-lite` e envia proposta para **Ideias**.
-- `pesquisa-web.mjs` — Roteia vídeos/Shorts (YouTube e redes suportadas) para `yt-dlp` (metadados JSON + legendas VTT limpas) e URLs comuns para Obscura headless (fallback HTTP), resume de forma enxuta via `gemini-3.5-flash-lite` e grava em `dih_sync/{syncId}/web_research`.
+- `pesquisa-web.mjs` — Roteia vídeos/Shorts (YouTube e redes suportadas) para `yt-dlp` (metadados JSON + legendas VTT limpas), URLs comuns para Obscura headless (fallback HTTP), e suporta `--trends <tema>` (Hacker News Algolia + Reddit JSON dos últimos 30 dias -> `tipo: 'trends_30d'`), resume via `gemini-3.5-flash-lite` e grava em `dih_sync/{syncId}/web_research`.
 
 ## Protocolo de trabalho (Planejar → Executar → Revisar)
 1. **Planejar:** antes de editar, consulte este `PROJECT_MAP.md` e liste exatamente quais arquivos/trechos serão alterados.

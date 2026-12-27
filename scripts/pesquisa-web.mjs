@@ -431,15 +431,174 @@ async function processTask(workspaceRef, geminiApiKey, task) {
   return record;
 }
 
+async function fetchHnTrends(topic) {
+  const thirtyDaysAgoSec = Math.floor((Date.now() - 30 * 24 * 60 * 60 * 1000) / 1000);
+  const url = `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(topic)}&tags=story&numericFilters=created_at_i>${thirtyDaysAgoSec}&hitsPerPage=10`;
+  try {
+    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    if (!res.ok) {
+      console.warn(`[Trends 30d] Hacker News retornou HTTP ${res.status}`);
+      return [];
+    }
+    const json = await res.json();
+    const hits = Array.isArray(json?.hits) ? json.hits : [];
+    return hits.map((h) => ({
+      fonte: 'Hacker News',
+      titulo: String(h.title || '').trim(),
+      url: String(h.url || `https://news.ycombinator.com/item?id=${h.objectID}`),
+      pontos: Number(h.points) || 0,
+      comentarios: Number(h.num_comments) || 0,
+      data: h.created_at ? String(h.created_at).slice(0, 10) : ''
+    })).filter((i) => i.titulo);
+  } catch (err) {
+    console.warn(`[Trends 30d] Falha ao consultar Hacker News: ${err?.message || err}`);
+    return [];
+  }
+}
+
+async function fetchRedditTrends(topic) {
+  const url = `https://www.reddit.com/search.json?q=${encodeURIComponent(topic)}&sort=top&t=month&limit=10`;
+  try {
+    const res = await fetch(url, {
+      headers: {
+        'User-Agent': 'dih-agents-trends/1.0 (GitHub Actions)',
+        Accept: 'application/json'
+      }
+    });
+    if (!res.ok) {
+      console.warn(`[Trends 30d] Reddit retornou HTTP ${res.status} (pode haver rate-limit)`);
+      return [];
+    }
+    const json = await res.json();
+    const children = Array.isArray(json?.data?.children) ? json.data.children : [];
+    return children.map((c) => {
+      const d = c?.data || {};
+      return {
+        fonte: d.subreddit_name_prefixed || 'Reddit',
+        titulo: String(d.title || '').trim(),
+        url: d.permalink ? `https://www.reddit.com${d.permalink}` : String(d.url || ''),
+        pontos: Number(d.score) || 0,
+        comentarios: Number(d.num_comments) || 0,
+        data: d.created_utc ? new Date(d.created_utc * 1000).toISOString().slice(0, 10) : ''
+      };
+    }).filter((i) => i.titulo);
+  } catch (err) {
+    console.warn(`[Trends 30d] Falha ao consultar Reddit: ${err?.message || err}`);
+    return [];
+  }
+}
+
+async function runTrendsResearch(workspaceRef, geminiApiKey, topic) {
+  const cleanTopic = String(topic || '').trim();
+  if (!cleanTopic) throw new Error('Informe um tema para --trends <tema>.');
+
+  console.log(`[Trends 30d] Buscando tendências dos últimos 30 dias para: "${cleanTopic}"`);
+  const [hnItems, redditItems] = await Promise.all([
+    fetchHnTrends(cleanTopic),
+    fetchRedditTrends(cleanTopic)
+  ]);
+
+  const combined = [...hnItems, ...redditItems]
+    .sort((a, b) => (b.pontos + b.comentarios * 2) - (a.pontos + a.comentarios * 2))
+    .slice(0, 14);
+
+  if (combined.length === 0) {
+    throw new Error(`Nenhuma discussão encontrada nos últimos 30 dias (HN/Reddit) para "${cleanTopic}".`);
+  }
+
+  const contextLines = combined.map((i, idx) =>
+    `${idx + 1}. [${i.fonte}] ${i.titulo} (${i.pontos} pts, ${i.comentarios} com., ${i.data}) — ${i.url}`
+  ).join('\n');
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
+  const prompt = [
+    'Você é o analista de tendências (últimos 30 dias) do Dih Agents PWA.',
+    `Tema analisado: "${cleanTopic}"`,
+    'Com base EXCLUSIVAMENTE nas discussões reais abaixo (Hacker News / Reddit), gere um resumo ENXUTO em português do Brasil (máx. ~1500 caracteres).',
+    'Não invente notícias nem links fora da lista.',
+    '',
+    'Formato obrigatório:',
+    `**Tendências (30 dias) — ${cleanTopic}**`,
+    '**Panorama:** <2 frases objetivas>',
+    '**Principais discussões:**',
+    '- <até 5 bullets curtos e diretos>',
+    '**Links mais relevantes:**',
+    '- <até 5 links exatamente como listados>',
+    '',
+    '--- FONTES ---',
+    contextLines
+  ].join('\n');
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.2,
+        maxOutputTokens: 700
+      }
+    })
+  });
+  if (!res.ok) {
+    const errTxt = await res.text().catch(() => '');
+    throw new Error(`Erro na API Gemini (${res.status}): ${errTxt.slice(0, 300)}`);
+  }
+  const data = await res.json();
+  const rawSummary = (data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('\n').trim();
+  const resumo = rawSummary.length > MAX_SUMMARY_CHARS
+    ? `${rawSummary.slice(0, MAX_SUMMARY_CHARS).trim()}...`
+    : rawSummary;
+
+  const now = Date.now();
+  const docId = `trends_${now}_${Math.random().toString(36).slice(2, 7)}`;
+  const record = {
+    id: docId,
+    tipo: 'trends_30d',
+    tema: cleanTopic,
+    url: `trends://${encodeURIComponent(cleanTopic)}`,
+    prompt: `Tendências dos últimos 30 dias sobre: ${cleanTopic}`,
+    status: 'concluido',
+    engine: 'trends-30d',
+    model: GEMINI_MODEL,
+    fontesCount: combined.length,
+    fontes: combined.slice(0, 8),
+    summaryChars: resumo.length,
+    resumo,
+    completedAt: now,
+    updatedAt: now,
+    createdAt: now,
+    clientId: 'github-actions-trends'
+  };
+
+  await workspaceRef.collection(SUBCOLLECTION).doc(docId).set(record, { merge: true });
+  console.log(`[Trends 30d] Concluído: ${docId} | Fontes: ${combined.length} | Resumo: ${resumo.length} chars`);
+  return record;
+}
+
+function parseTrendsTopicArg(argv) {
+  const idx = argv.indexOf('--trends');
+  if (idx >= 0 && argv[idx + 1]) {
+    return argv.slice(idx + 1).join(' ').trim();
+  }
+  return (process.env.TRENDS_TOPIC || '').trim();
+}
+
 async function main() {
   const geminiApiKey = getEnv('GEMINI_API_KEY', true);
   const { db, projectId } = initAdmin();
   const workspaceRef = db.collection(COLLECTION).doc(DEFAULT_SYNC_ID);
 
+  const trendsTopic = parseTrendsTopicArg(process.argv.slice(2));
   const directUrl = (process.env.RESEARCH_URL || '').trim();
   const directPrompt = (process.env.RESEARCH_PROMPT || '').trim();
 
   console.log(`[Pesquisa Web] Projeto: ${projectId} | Workspace: ${DEFAULT_SYNC_ID} | Modelo: ${GEMINI_MODEL}`);
+
+  if (trendsTopic) {
+    await runTrendsResearch(workspaceRef, geminiApiKey, trendsTopic);
+    return;
+  }
 
   if (directUrl) {
     const taskId = `research_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
