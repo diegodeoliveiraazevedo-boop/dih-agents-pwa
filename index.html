@@ -9,6 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Dih Agents" />
   <meta name="description" content="Dih Agents — Central mobile-first de agentes de IA com roteamento inteligente via Gemini API." />
+  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self';" />
   <title>Dih Agents</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
@@ -3303,7 +3304,12 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           voiceConfig = { ...DEFAULT_VOICE_CONFIG, agentVoices: {} };
         }
         try {
-          const savedDrive = JSON.parse(localStorage.getItem(STORAGE_KEYS.driveToken) || 'null');
+          const legacyDrive = localStorage.getItem(STORAGE_KEYS.driveToken);
+          if (legacyDrive && !sessionStorage.getItem(STORAGE_KEYS.driveToken)) {
+            sessionStorage.setItem(STORAGE_KEYS.driveToken, legacyDrive);
+          }
+          if (legacyDrive) localStorage.removeItem(STORAGE_KEYS.driveToken);
+          const savedDrive = JSON.parse(sessionStorage.getItem(STORAGE_KEYS.driveToken) || 'null');
           if (savedDrive && typeof savedDrive.token === 'string' && typeof savedDrive.expiresAt === 'number') {
             driveAccessToken = savedDrive.token;
             driveTokenExpiry = savedDrive.expiresAt;
@@ -3484,17 +3490,19 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         driveAccessToken = token;
         driveTokenExpiry = Date.now() + (Number(expiresInSeconds || 3500) * 1000);
         driveTokenWarned = false;
-        localStorage.setItem(STORAGE_KEYS.driveToken, JSON.stringify({
+        sessionStorage.setItem(STORAGE_KEYS.driveToken, JSON.stringify({
           token: driveAccessToken,
           expiresAt: driveTokenExpiry
         }));
+        try { localStorage.removeItem(STORAGE_KEYS.driveToken); } catch {}
       }
 
       function disconnectGoogleDrive() {
         const tokenToRevoke = driveAccessToken;
         driveAccessToken = '';
         driveTokenExpiry = 0;
-        localStorage.removeItem(STORAGE_KEYS.driveToken);
+        try { sessionStorage.removeItem(STORAGE_KEYS.driveToken); } catch {}
+        try { localStorage.removeItem(STORAGE_KEYS.driveToken); } catch {}
         clearDriveImageCache();
         if (tokenToRevoke && window.google?.accounts?.oauth2?.revoke) {
           try {
@@ -4373,9 +4381,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       function updateAppCodePreview(t = theme) {
         const box = document.getElementById('appCodePreviewBox');
         if (!box || !t) return;
-        const bg = t.bg || '#0f1016';
-        const fg = t.text || '#f3f4f8';
-        const acc = t.accent || '#7c5cff';
+        const hexRe = /^#[0-9a-f]{6}$/i;
+        const bg = hexRe.test(String(t.bg || '').trim()) ? String(t.bg).trim() : '#0f1016';
+        const fg = hexRe.test(String(t.text || '').trim()) ? String(t.text).trim() : '#f3f4f8';
+        const acc = hexRe.test(String(t.accent || '').trim()) ? String(t.accent).trim() : '#7c5cff';
         box.style.background = bg;
         box.style.color = fg;
         box.style.borderColor = acc;
@@ -5056,7 +5065,9 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         try {
           let models = [];
           if (providerId === 'gemini') {
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+            const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+              headers: { 'x-goog-api-key': key.trim() }
+            });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
               throw new Error(data?.error?.message || `Erro HTTP ${res.status}`);
@@ -6564,11 +6575,14 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
           while (modelIdx < modelChain.length) {
             const activeModel = modelChain[modelIdx];
-            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent`;
 
             let res = await fetchWithTimeout(endpoint, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey.trim()
+              },
               body: JSON.stringify(body)
             }, API_REQUEST_TIMEOUT_MS, signal);
 
@@ -6579,7 +6593,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               delete body.generationConfig.thinkingConfig;
               res = await fetchWithTimeout(endpoint, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                  'Content-Type': 'application/json',
+                  'x-goog-api-key': apiKey.trim()
+                },
                 body: JSON.stringify(body)
               }, API_REQUEST_TIMEOUT_MS, signal);
               data = await res.json().catch(() => ({}));
@@ -7261,7 +7278,20 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         return blocks.join('\n');
       }
 
-      const TOOLS_REQUIRING_APPROVAL = new Set(['trigger_webhook', 'update_agent', 'upsert_purchase']);
+      const TOOLS_REQUIRING_APPROVAL = new Set([
+        'trigger_webhook',
+        'update_agent',
+        'upsert_purchase',
+        'create_agent',
+        'terminate_agent',
+        'delete_agent',
+        'create_department',
+        'create_room',
+        'update_department',
+        'delete_department',
+        'queue_web_research',
+        'gerenciar_estacao_escritorio'
+      ]);
 
       function formatToolApprovalSummary(toolName, args = {}) {
         try {
@@ -7283,6 +7313,23 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             const payloadStr = args.payload !== undefined ? JSON.stringify(args.payload, null, 2) : '{}';
             const compactPayload = payloadStr.length > 260 ? payloadStr.slice(0, 260) + '…' : payloadStr;
             return `Integração: ${target}${ev}\nPayload: ${compactPayload}`;
+          }
+          if (toolName === 'queue_web_research') {
+            return `URL: ${String(args.url || '(não informada)').trim()}\nObjetivo: ${String(args.prompt || '').trim().slice(0, 200)}`;
+          }
+          if (toolName === 'delete_agent' || toolName === 'terminate_agent') {
+            const rawId = String(args.agentId || args.id || '').trim();
+            const resolved = rawId ? resolveAgentByIdOrName(rawId) : null;
+            const targetLabel = resolved ? `${getAgentDisplayTitle(resolved)} (${resolved.id})` : (rawId || '(não informado)');
+            const reason = args.reason ? `\nMotivo: ${String(args.reason).trim().slice(0, 160)}` : '';
+            return `Agente: ${targetLabel}${reason}`;
+          }
+          if (toolName === 'create_agent') {
+            const label = String(args.fullName || args.nome || '(novo agente)').trim();
+            const role = String(args.role || '').trim();
+            const dept = String(args.departamento || args.department || '').trim();
+            const reason = args.hiredReason ? `\nMotivo: ${String(args.hiredReason).trim().slice(0, 140)}` : '';
+            return `Novo agente: ${label}${role ? ' — ' + role : ''}${dept ? ' [' + dept + ']' : ''}${reason}`;
           }
           if (toolName === 'update_agent') {
             const rawId = String(args.agentId || args.id || args.name || '').trim();
@@ -10578,8 +10625,15 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           const webhookUrl = (appId === 'instagram' && /^https?:\/\//i.test(cfg.value2 || ''))
             ? cfg.value2.trim()
             : (cfg.value1 || '').trim();
-          if (!/^https?:\/\//i.test(webhookUrl)) {
+          let parsedUrl;
+          try {
+            parsedUrl = new URL(webhookUrl);
+          } catch {
             throw new Error(`Configure uma URL de webhook válida (https://...) para ${appId}.`);
+          }
+          const isLocalHost = ['localhost', '127.0.0.1', '[::1]'].includes(parsedUrl.hostname);
+          if (parsedUrl.protocol !== 'https:' && !(parsedUrl.protocol === 'http:' && isLocalHost)) {
+            throw new Error(`Por segurança, o webhook de ${appId} deve usar HTTPS (HTTP é permitido apenas em localhost).`);
           }
           const headers = { 'Content-Type': 'application/json' };
           if ((appId === 'whatsapp' || appId === 'automation') && cfg.value2 && cfg.value2.trim()) {
@@ -11640,10 +11694,13 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               let lastTtsError = '';
               for (let i = 0; i < ttsModels.length; i++) {
                 const ttsModel = ttsModels[i];
-                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(ttsModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(ttsModel)}:generateContent`;
                 const res = await fetch(endpoint, {
                   method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-goog-api-key': geminiKey
+                  },
                   body: JSON.stringify(ttsPayload),
                   signal: abortController.signal
                 });
@@ -15322,7 +15379,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           // [[Wiki-links]]
           s = s.replace(/\[\[([^\]\n]+)\]\]/g, (_, label) => {
             const clean = label.trim();
-            return `<button type="button" class="idea-wikilink" data-idea-link="${clean}">[[${clean}]]</button>`;
+            const attrClean = clean.replace(/["'<>]/g, '');
+            return `<button type="button" class="idea-wikilink" data-idea-link="${attrClean}">[[${clean}]]</button>`;
           });
           // Markdown links [label](https://...)
           s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
@@ -16811,8 +16869,8 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         const vars = getSpaceThemeCssVars();
         const rootDecl = Object.entries(vars).map(([k, v]) => `${k}: ${v};`).join(' ');
         const ownerId = String(space.agentId || space.id || '');
-        const safeAgentId = JSON.stringify(ownerId);
-        const safeInitialData = JSON.stringify(space.dados && typeof space.dados === 'object' ? space.dados : {});
+        const safeAgentId = JSON.stringify(ownerId).replace(/</g, '\\u003c');
+        const safeInitialData = JSON.stringify(space.dados && typeof space.dados === 'object' ? space.dados : {}).replace(/</g, '\\u003c');
         const rawHtml = String(space.html_ui || '').trim();
 
         const injectedStyle = `<style>
@@ -16930,10 +16988,13 @@ window.addEventListener('DOMContentLoaded', function() {
           const activeGeminiModel = (activeProvider === 'gemini' && model && model.includes('flash-lite'))
             ? model
             : 'gemini-3.5-flash-lite';
-          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeGeminiModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeGeminiModel)}:generateContent`;
           const res = await fetch(endpoint, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': geminiKey
+            },
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: sysPrompt }] },
               contents: [{ role: 'user', parts: [{ text: userMsg }] }],
@@ -17415,20 +17476,37 @@ window.addEventListener('DOMContentLoaded', function() {
         if (!el.spaceSandboxIframe || event.source !== el.spaceSandboxIframe.contentWindow) return;
         const msg = event.data;
         if (!msg || typeof msg !== 'object') return;
-        const ownerId = String(msg.agentId || msg.appId || activeSpace?.agentId || '').trim();
+        const activeOwnerId = String(activeSpace?.agentId || '').trim();
+        const msgOwnerId = String(msg.agentId || msg.appId || '').trim();
         if (msg.tipo === 'SOLICITAR_DADOS_MINI_APP') {
-          const sp = getSpaceByAgentId(ownerId) || activeSpace;
+          const sp = activeOwnerId ? getSpaceByAgentId(activeOwnerId) || activeSpace : null;
           if (sp) sendDataToSpaceIframe(sp);
-        } else if (msg.tipo === 'SALVAR_DADOS_MINI_APP' && ownerId) {
-          const sp = getSpaceByAgentId(ownerId);
+        } else if (msg.tipo === 'SALVAR_DADOS_MINI_APP' && activeOwnerId) {
+          if (msgOwnerId && msgOwnerId !== activeOwnerId) {
+            console.warn('[Spaces] Ignorado SALVAR_DADOS_MINI_APP com agentId divergente:', msgOwnerId);
+            return;
+          }
+          const sp = getSpaceByAgentId(activeOwnerId);
           if (!sp) return;
+          const nextDados = (msg.novosDados && typeof msg.novosDados === 'object') ? msg.novosDados : {};
+          let serializedLen = 0;
+          try {
+            serializedLen = JSON.stringify(nextDados).length;
+          } catch {
+            console.warn('[Spaces] Dados inválidos ignorados em SALVAR_DADOS_MINI_APP.');
+            return;
+          }
+          if (serializedLen > 200000) {
+            console.warn(`[Spaces] Payload de dados excedeu 200KB (${serializedLen} chars). Gravação bloqueada.`);
+            return;
+          }
           const updated = {
             ...sp,
-            agentId: ownerId,
-            dados: (msg.novosDados && typeof msg.novosDados === 'object') ? msg.novosDados : {},
+            agentId: activeOwnerId,
+            dados: nextDados,
             atualizadoEm: Date.now()
           };
-          if (activeSpace && activeSpace.agentId === ownerId) activeSpace = updated;
+          if (activeSpace && activeSpace.agentId === activeOwnerId) activeSpace = updated;
           await saveSpaceRecord(updated);
         }
       });
@@ -17602,7 +17680,7 @@ window.addEventListener('DOMContentLoaded', function() {
             logsContainer.appendChild(card);
           });
         } catch (err) {
-          logsContainer.innerHTML = `<div class="helper-text" style="margin:0;">Falha ao carregar hr_logs: ${err?.message || err}</div>`;
+          logsContainer.innerHTML = `<div class="helper-text" style="margin:0;">Falha ao carregar hr_logs: ${escapeHtml(err?.message || err)}</div>`;
         }
       }
 
@@ -17955,7 +18033,23 @@ window.addEventListener('DOMContentLoaded', function() {
           let rawText = String(params.get('share_text') || '').trim();
           let rawUrl = String(params.get('share_url') || '').trim();
 
-          if (!isSharedFlag && !rawTitle && !rawText && !rawUrl) return;
+          if (!isSharedFlag && !rawTitle && !rawText && !rawUrl) {
+            if ('caches' in window) {
+              try {
+                const cacheNames = await caches.keys();
+                if (cacheNames.includes('dih-share-target-temp')) {
+                  const cache = await caches.open('dih-share-target-temp');
+                  const metaRes = await cache.match('./__share_target__/meta.json');
+                  const meta = metaRes ? await metaRes.json().catch(() => null) : null;
+                  const createdAt = Number(meta?.createdAt || 0);
+                  if (!createdAt || (Date.now() - createdAt) > 30 * 60 * 1000) {
+                    await caches.delete('dih-share-target-temp');
+                  }
+                }
+              } catch {}
+            }
+            return;
+          }
 
           // Limpa imediatamente os parâmetros da URL para não reaparecerem no reload
           try {

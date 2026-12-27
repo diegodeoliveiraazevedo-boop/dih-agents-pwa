@@ -7,6 +7,15 @@ const webpush = require('web-push');
 
 const COLLECTION = 'dih_sync';
 
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+
+function redactSecrets(input) {
+  return String(input || '')
+    .replace(/AIza[0-9A-Za-z_-]{20,}/g, '[REDACTED_API_KEY]')
+    .replace(/Bearer\s+[0-9A-Za-z._~+/=-]+/gi, 'Bearer [REDACTED]')
+    .replace(/([?&]key=)[^&\s]+/gi, '$1[REDACTED]');
+}
+
 function getEnv(name, required = true) {
   const val = (process.env[name] || '').trim();
   if (required && !val) {
@@ -82,7 +91,7 @@ async function sendPushToWorkspace(workspaceRef, pushEnabled, title, body, url =
         if (err && (err.statusCode === 404 || err.statusCode === 410)) {
           await doc.ref.delete().catch(() => {});
         } else {
-          console.warn('Falha ao enviar push:', err.message || err);
+          console.warn('Falha ao enviar push:', redactSecrets(err?.message || err));
         }
       }
     })
@@ -142,7 +151,8 @@ async function main() {
         console.log(`[${syncId}] Rotina "${routineName}" ignorada: agente "${agentId}" está arquivado.`);
         continue;
       }
-      const modelName = String(routine.model || 'gemini-2.5-flash').trim();
+      const rawModel = String(routine.model || DEFAULT_MODEL).trim();
+      const modelName = /^[a-zA-Z0-9._-]+$/.test(rawModel) ? rawModel : DEFAULT_MODEL;
 
       // Load exclusive agent memory / learned insights
       let agentMemoryText = '';
@@ -234,12 +244,13 @@ async function main() {
         await sendPushToWorkspace(wsRef, pushEnabled, `Dih Agents • ${routineName}`, reply);
         executed++;
       } catch (err) {
-        console.error(`[${syncId}] Erro na rotina ${routineName}:`, err.message || err);
+        const safeErr = redactSecrets(err?.message || err);
+        console.error(`[${syncId}] Erro na rotina ${routineName}:`, safeErr);
         await rDoc.ref.set(
           {
             lastRunAt: nowMs,
             lastStatus: 'error',
-            lastError: String(err.message || err).slice(0, 500)
+            lastError: safeErr.slice(0, 500)
           },
           { merge: true }
         );
@@ -251,6 +262,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('Erro fatal no runner:', err);
+  console.error('Erro fatal no runner:', redactSecrets(err?.message || err));
   process.exit(1);
 });

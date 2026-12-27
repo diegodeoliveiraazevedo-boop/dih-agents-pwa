@@ -1,5 +1,6 @@
-const CACHE_NAME = 'dih-agents-v77';
+const CACHE_NAME = 'dih-agents-v78';
 const SHARE_CACHE_NAME = 'dih-share-target-temp';
+const SHARE_TTL_MS = 30 * 60 * 1000;
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -23,15 +24,37 @@ self.addEventListener('install', (event) => {
   );
 });
 
+async function pruneExpiredShareCache() {
+  try {
+    const cache = await caches.open(SHARE_CACHE_NAME);
+    const metaRes = await cache.match('./__share_target__/meta.json');
+    if (!metaRes) {
+      const keys = await cache.keys();
+      if (keys.length > 0) await caches.delete(SHARE_CACHE_NAME);
+      return;
+    }
+    const meta = await metaRes.json().catch(() => null);
+    const createdAt = Number(meta?.createdAt || 0);
+    if (!createdAt || (Date.now() - createdAt) > SHARE_TTL_MS) {
+      await caches.delete(SHARE_CACHE_NAME);
+    }
+  } catch {
+    // ignore cleanup errors
+  }
+}
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME && key !== SHARE_CACHE_NAME)
-          .map((key) => caches.delete(key))
-      )
-    )
+    Promise.all([
+      caches.keys().then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME && key !== SHARE_CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
+      ),
+      pruneExpiredShareCache()
+    ])
   );
   self.clients.claim();
 });
@@ -83,7 +106,7 @@ async function handleShareTargetPost(request) {
 
     await cache.put(
       './__share_target__/meta.json',
-      new Response(JSON.stringify({ title, text, url, files: filesMeta }), {
+      new Response(JSON.stringify({ title, text, url, files: filesMeta, createdAt: Date.now() }), {
         headers: { 'Content-Type': 'application/json' }
       })
     );
@@ -109,6 +132,19 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (request.method !== 'GET') return;
+
+  // Never persist share_target payloads in the static cache
+  const isShareQuery =
+    url.searchParams.has('share_text') ||
+    url.searchParams.has('share_url') ||
+    url.searchParams.has('share_title') ||
+    url.searchParams.has('shared');
+  if (isShareQuery) {
+    event.respondWith(
+      fetch(request).catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(request).then((cached) => {
