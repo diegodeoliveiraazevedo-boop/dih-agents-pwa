@@ -8393,11 +8393,57 @@
       color: #60a5fa;
     }
 
-    /* === Simplificação visual mobile (estilo ChatGPT / Gemini / WhatsApp) === */
+    /* === Simplificação visual unificada (mobile, tablet e desktop) === */
     .header-more-btn,
-    .composer-plus-btn,
-    .msg-more-wrap {
+    .composer-plus-btn {
       display: none;
+    }
+
+    /* Ações de mensagem limpas em todas as resoluções (até 3 ícones + ⋮) */
+    .msg-footer {
+      flex-wrap: nowrap !important;
+      gap: 4px;
+      align-items: center;
+      overflow: visible;
+    }
+    .msg-footer .msg-secondary-action {
+      display: none !important;
+    }
+    .msg-footer-assistant .msg-icon-btn .btn-lbl {
+      display: none;
+    }
+    .msg-footer-assistant .msg-icon-btn {
+      padding: 5px 8px;
+      font-size: 13px;
+      min-height: 28px;
+      border-radius: 8px;
+    }
+    .msg-more-wrap {
+      display: inline-flex;
+      align-items: center;
+      position: relative;
+    }
+    .msg-more-btn {
+      padding: 3px 8px !important;
+      font-size: 15px !important;
+      line-height: 1;
+      min-height: 26px;
+      border-radius: 8px;
+      opacity: 0.78;
+    }
+
+    @media (hover: hover) and (min-width: 521px) {
+      .msg-footer .msg-icon-btn,
+      .msg-footer .msg-more-btn {
+        opacity: 0.45;
+        transition: opacity 0.16s ease, background 0.16s ease;
+      }
+      .msg-row:hover .msg-footer .msg-icon-btn,
+      .msg-row:hover .msg-footer .msg-more-btn,
+      .msg-row:focus-within .msg-footer .msg-icon-btn,
+      .msg-row:focus-within .msg-footer .msg-more-btn {
+        opacity: 1;
+      }
     }
 
     .compact-popover,
@@ -8430,9 +8476,6 @@
       bottom: calc(100% + 8px);
       left: 0;
       z-index: 9999;
-    }
-    .msg-more-wrap {
-      position: relative;
     }
     .msg-more-menu {
       position: absolute;
@@ -8551,38 +8594,6 @@
         height: 16px;
         font-size: 9.5px;
         padding: 0 4px;
-      }
-
-      /* 2. Ações de mensagem limpas (até 3 ícones + ⋮) */
-      .msg-footer {
-        flex-wrap: nowrap !important;
-        gap: 4px;
-        align-items: center;
-        overflow: visible;
-      }
-      .msg-footer .msg-secondary-action {
-        display: none !important;
-      }
-      .msg-footer-assistant .msg-icon-btn .btn-lbl {
-        display: none;
-      }
-      .msg-footer-assistant .msg-icon-btn {
-        padding: 5px 8px;
-        font-size: 13px;
-        min-height: 28px;
-        border-radius: 8px;
-      }
-      .msg-more-wrap {
-        display: inline-flex;
-        align-items: center;
-      }
-      .msg-more-btn {
-        padding: 3px 8px !important;
-        font-size: 15px !important;
-        line-height: 1;
-        min-height: 26px;
-        border-radius: 8px;
-        opacity: 0.78;
       }
 
       /* 3. Sidebar limpa (sem contadores nem prancheta repetida, ícones discretos) */
