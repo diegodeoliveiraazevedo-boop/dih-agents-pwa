@@ -27,7 +27,7 @@
 | **Ideias & Aprovação Hierárquica** | `~21400–22800` | `upsertIdea()`, `resolveIdeaApproval()`, limites diários (`idea_quotas`) |
 | **Auto-Heal (erros & layout)** | `~22920–23085` | `reportAppError()` (`22985`), `checkOfficeFiltersLayout()` |
 | **Pesquisa Web Híbrida (Obscura)** | `~23086–25610` | `enqueueWebResearchTask()`, `startWebResearchListener()`, `deliverWebResearchResultToChat()`, `handleIncomingShareTarget()` (`share_target`, `pendingSharePayload`, `#shareTargetSheetModal`) |
-| **Espaços por Agente (Mini Apps)** | `~23697–25397` | `#headerSpaceBtn`, `#spacesView`, `#newSpaceModal`, `openAgentSpace()`, `generateMiniApp()`, `buildSpaceSrcDoc()`, `buildComprasRecomprasSpaceHtml()`, `migratePurchasesToSpaceOnce()`, `startSpacesListener()` (`dih_sync/{syncId}/agents_spaces/{agentId}`) |
+| **Espaços por Agente (Mini Apps)** | `~23697–25600` | `#headerSpaceBtn`, `#createSpaceFromChatBtn`, `#comprasSummaryCard`, `#spacesView`, `#newSpaceModal`, `openAgentSpace()`, `openSpaceModalFromCurrentChat()`, `refreshComprasSummaryCard()`, `generateMiniApp()`, `buildSpaceSrcDoc()`, `buildComprasRecomprasSpaceHtml()`, `migratePurchasesToSpaceOnce()`, `startSpacesListener()` (`dih_sync/{syncId}/agents_spaces/{agentId}`) |
 
 ## Workflows (`.github/workflows/`)
 - `run-routines.yml` — Rotinas agendadas (cron `*/30 * * * *`): executa `run-routines.mjs`, `brainstorm-agentes.mjs`, `auditoria-custos.mjs` e `auto-heal.mjs`.
@@ -52,7 +52,7 @@
 - Não sugerir uso de Claude Code, terminal manual ou outras IDEs externas.
 
 ### 2. Regras Técnicas Obrigatórias ao alterar código
-- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v70'`).
+- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v71'`).
 - Preservar o funcionamento do **TokenOptimizer** universal (`token-optimizer.js`: limite de **12 mensagens** e orçamento de **12.000 caracteres**, preservando `systemInstruction`, `functionCall`/`functionResponse` e `tool_calls`).
 - Manter a sincronização em tempo real no **Firebase Firestore** (coleção `dih_sync`, subcoleções `agents`, `agents_spaces`, `departments`, `global_memory`, `routines`, `histories`, `push_subscriptions` e `hr_logs`).
 - Não alterar nem quebrar o script `scripts/run-routines.mjs` (GitHub Actions + Gemini + Web Push; bloco `purchases`/17Track migrado para o Espaço **Compras & Recompras** do `dih`).

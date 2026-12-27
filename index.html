@@ -7987,6 +7987,90 @@
       border-top: 1px solid rgba(255, 255, 255, 0.1);
       flex-shrink: 0;
     }
+    /* Card de Resumo em Tempo Real — Compras & Recompras */
+    .compras-summary-card {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 14px;
+      margin: 0 0 10px;
+      border-radius: 16px;
+      background: #0d0f17;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
+      flex-shrink: 0;
+    }
+    .csc-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .csc-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+    .csc-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    .csc-status {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .csc-ask-btn {
+      background: rgba(124, 92, 255, 0.18);
+      border-color: rgba(124, 92, 255, 0.45);
+      color: #ede9fe;
+      white-space: nowrap;
+    }
+    .csc-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 520px) {
+      .csc-metrics {
+        grid-template-columns: 1fr;
+      }
+    }
+    .csc-metric {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: #141722;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .csc-metric.warn {
+      border-color: rgba(245, 158, 11, 0.38);
+      background: rgba(245, 158, 11, 0.08);
+    }
+    .csc-metric.info {
+      border-color: rgba(96, 165, 250, 0.38);
+      background: rgba(59, 130, 246, 0.08);
+    }
+    .csc-metric-label {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .csc-metric-value {
+      font-size: 17px;
+      font-weight: 800;
+      color: #f8fafc;
+      letter-spacing: -0.02em;
+    }
+    .csc-metric.warn .csc-metric-value {
+      color: #fbbf24;
+    }
+    .csc-metric.info .csc-metric-value {
+      color: #60a5fa;
+    }
   </style>
 </head>
 <body>
@@ -8125,6 +8209,7 @@
           </button>
           <button class="btn btn-sm" id="audioBriefingBtn" type="button" title="Gerar boletim diário em áudio (estilo podcast rápido)" aria-label="Resumo em áudio" style="padding:6px 10px; font-size:12px; white-space:nowrap;">🎧 Resumo</button>
           <button class="btn btn-sm" id="headerSpaceBtn" type="button" title="Abrir ou criar o Espaço deste agente" aria-label="Espaço do agente" style="padding:6px 10px; font-size:12px; white-space:nowrap;">🧩 Espaço</button>
+          <button class="btn btn-sm" id="createSpaceFromChatBtn" type="button" title="Transformar esta conversa em um Espaço dedicado" aria-label="Criar Espaço desta conversa" style="padding:6px 10px; font-size:12px; white-space:nowrap;">⊞ Criar Espaço</button>
           <button class="icon-btn" id="headerRoleContractBtn" type="button" title="Contrato de Cargo deste agente" aria-label="Contrato de Cargo">
             <span aria-hidden="true" style="font-size:15px;">📋</span>
           </button>
@@ -8302,6 +8387,29 @@
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               <button type="button" class="btn btn-sm" id="spaceRecreateBtn">↻ Recriar Espaço</button>
               <button type="button" class="btn btn-danger btn-sm" id="spaceDeleteCurrentBtn">Excluir Espaço</button>
+            </div>
+          </div>
+          <div class="compras-summary-card" id="comprasSummaryCard" style="display:none;" aria-label="Resumo em tempo real de Compras e Recompras">
+            <div class="csc-head">
+              <div class="csc-title-wrap">
+                <span class="csc-title">📊 Resumo em Tempo Real — Compras &amp; Recompras</span>
+                <span class="csc-status" id="cscSyncStatus">Tempo real</span>
+              </div>
+              <button type="button" class="btn btn-sm csc-ask-btn" id="comprasAskDihBtn">Perguntar ao Dih</button>
+            </div>
+            <div class="csc-metrics">
+              <div class="csc-metric">
+                <span class="csc-metric-label">Gasto total registrado</span>
+                <strong class="csc-metric-value" id="cscTotalSpent">R$ 0,00</strong>
+              </div>
+              <div class="csc-metric warn">
+                <span class="csc-metric-label">Recompra próxima (≤ 15d)</span>
+                <strong class="csc-metric-value" id="cscRepurchaseCount">0</strong>
+              </div>
+              <div class="csc-metric info">
+                <span class="csc-metric-label">Em trânsito</span>
+                <strong class="csc-metric-value" id="cscTransitCount">0</strong>
+              </div>
             </div>
           </div>
           <iframe id="spaceSandboxIframe" class="space-iframe" sandbox="allow-scripts" title="Espaço Interativo"></iframe>
@@ -25327,6 +25435,7 @@ window.addEventListener('DOMContentLoaded', function() {
         if (el.spaceViewerOwnerBadge) el.spaceViewerOwnerBadge.textContent = ownerName;
         if (el.spaceViewerEngineBadge) el.spaceViewerEngineBadge.textContent = sp.motor || 'Mini App';
         if (el.spaceSandboxIframe) el.spaceSandboxIframe.srcdoc = buildSpaceSrcDoc(sp);
+        updateComprasSummaryCardForSpace(sp);
         startSpacesListener();
       }
 
@@ -25335,7 +25444,145 @@ window.addEventListener('DOMContentLoaded', function() {
         if (el.spaceViewerPanel) el.spaceViewerPanel.classList.remove('open');
         if (el.spacesListPanel) el.spacesListPanel.style.display = '';
         if (el.spaceSandboxIframe) el.spaceSandboxIframe.srcdoc = '';
+        const card = document.getElementById('comprasSummaryCard');
+        if (card) card.style.display = 'none';
       }
+
+      function isComprasSpace(space) {
+        if (!space) return false;
+        const ownerId = String(space.agentId || space.id || '').toLowerCase();
+        const title = String(space.titulo || '').toLowerCase();
+        return ownerId === 'dih' || title.includes('compras') || title.includes('recompras');
+      }
+
+      async function refreshComprasSummaryCard() {
+        const card = document.getElementById('comprasSummaryCard');
+        if (!card) return;
+        const totalEl = document.getElementById('cscTotalSpent');
+        const repEl = document.getElementById('cscRepurchaseCount');
+        const transitEl = document.getElementById('cscTransitCount');
+        const statusEl = document.getElementById('cscSyncStatus');
+        const fmtBrl = (n) => (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+        if (!syncId || !initFirebase() || !navigator.onLine) {
+          if (totalEl) totalEl.textContent = fmtBrl(0);
+          if (repEl) repEl.textContent = '0';
+          if (transitEl) transitEl.textContent = '0';
+          if (statusEl) statusEl.textContent = 'Offline / sem Firestore';
+          return;
+        }
+
+        if (statusEl) statusEl.textContent = 'Atualizando…';
+        try {
+          const snap = await withTimeout(
+            db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('purchases').get(),
+            FIRESTORE_WRITE_TIMEOUT_MS,
+            'resumo purchases'
+          );
+
+          const today = new Date();
+          today.setHours(12, 0, 0, 0);
+          let totalSpent = 0;
+          let repurchaseCount = 0;
+          let transitCount = 0;
+
+          snap.forEach((doc) => {
+            const d = doc.data() || {};
+            const itemName = String(d.item || d.name || d.produto || '').trim();
+            const storeName = String(d.store || d.brand || d.loja || '').trim();
+            const isJunk = (s) => !s || /^[\s{}[\]"':,.;-]+$/.test(s) || s === '{"';
+            if (isJunk(itemName) && isJunk(storeName)) return;
+
+            const rawPrice = d.price !== undefined && d.price !== null && d.price !== ''
+              ? Number(d.price)
+              : (d.actualPrice !== undefined && d.actualPrice !== null && d.actualPrice !== '' ? Number(d.actualPrice) : 0);
+            if (Number.isFinite(rawPrice) && rawPrice > 0) totalSpent += rawPrice;
+
+            const status = String(d.status || '').trim().toLowerCase();
+            if (status === 'em_transito') transitCount++;
+
+            let daysLeft = null;
+            if (d.lastPurchaseDate && Number(d.avgDurationDays) > 0) {
+              const start = new Date(`${String(d.lastPurchaseDate).trim()}T12:00:00`);
+              if (!isNaN(start.getTime())) {
+                const end = new Date(start.getTime() + Number(d.avgDurationDays) * 86400000);
+                daysLeft = Math.ceil((end.getTime() - today.getTime()) / 86400000);
+              }
+            }
+            if (status === 'recomprar' || status.includes('recomprar') || (daysLeft !== null && daysLeft <= 15)) {
+              repurchaseCount++;
+            }
+          });
+
+          if (totalEl) totalEl.textContent = fmtBrl(totalSpent);
+          if (repEl) repEl.textContent = String(repurchaseCount);
+          if (transitEl) transitEl.textContent = String(transitCount);
+          if (statusEl) statusEl.textContent = `Tempo real • ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+        } catch (err) {
+          console.warn('[Compras Summary Card] Falha ao ler purchases:', err?.message || err);
+          if (statusEl) statusEl.textContent = 'Erro ao atualizar';
+        }
+      }
+
+      function updateComprasSummaryCardForSpace(space) {
+        const card = document.getElementById('comprasSummaryCard');
+        if (!card) return;
+        if (isComprasSpace(space)) {
+          card.style.display = 'flex';
+          refreshComprasSummaryCard();
+        } else {
+          card.style.display = 'none';
+        }
+      }
+
+      function openSpaceModalFromCurrentChat() {
+        const targetId = getTargetChatAgentId();
+        const hist = Array.isArray(getHistory(activeAgentId)) ? getHistory(activeAgentId) : [];
+        const recent = hist
+          .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && m.text)
+          .slice(-8);
+
+        let contextSnippet = '';
+        let suggestedName = '';
+        if (recent.length > 0) {
+          const firstUser = recent.find((m) => m.role === 'user' && String(m.text || '').trim());
+          if (firstUser) {
+            const cleaned = String(firstUser.text).replace(/\s+/g, ' ').trim();
+            suggestedName = cleaned.length > 48 ? cleaned.slice(0, 48).trim() + '…' : cleaned;
+          }
+          const lines = recent.map((m) => {
+            const who = m.role === 'user' ? 'Usuário' : (m.agentName || 'Agente');
+            const body = String(m.text || '').replace(/\s+/g, ' ').trim().slice(0, 220);
+            return `${who}: ${body}`;
+          });
+          contextSnippet = lines.join('\n').slice(0, 1400);
+        }
+
+        openNewSpaceModalForAgent(targetId, false);
+        if (el.spacePromptInput) {
+          const header = suggestedName
+            ? `Transforme esta conversa em um Espaço interativo sobre: "${suggestedName}".\n\n`
+            : 'Transforme esta conversa em um Espaço interativo.\n\n';
+          el.spacePromptInput.value = contextSnippet
+            ? `${header}Contexto recente da conversa:\n${contextSnippet}`
+            : (el.spacePromptInput.value || '');
+        }
+      }
+
+      document.getElementById('comprasAskDihBtn')?.addEventListener('click', () => {
+        closeSpacesView();
+        if (activeAgentId !== 'dih' && activeAgentId !== HOME_CHAT_ID) {
+          selectAgent('dih');
+        }
+        if (el.messageInput) {
+          el.messageInput.value = 'Analise meus itens do Espaço de Compras & Recompras usando list_purchases e me diga o que priorizar agora.';
+          autoResize();
+          updateSendButton();
+          try { el.messageInput.focus(); } catch {}
+        }
+      });
+
+      document.getElementById('createSpaceFromChatBtn')?.addEventListener('click', openSpaceModalFromCurrentChat);
 
       function openSpacesView() {
         if (typeof closeOfficeView === 'function') closeOfficeView();
