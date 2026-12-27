@@ -9677,6 +9677,60 @@
       text-decoration: underline;
     }
 
+    /* === Desbloqueio por Biometria (WebAuthn) === */
+    .login-biometric-btn {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border-accent, #9C8663);
+      background: rgba(201, 174, 130, 0.14);
+      color: var(--accent, #C9AE82);
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+
+    .login-biometric-btn:hover {
+      background: rgba(201, 174, 130, 0.22);
+      border-color: var(--accent, #C9AE82);
+    }
+
+    .login-biometric-btn:active {
+      transform: scale(0.985);
+    }
+
+    .login-biometric-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .login-biometric-btn[hidden] {
+      display: none !important;
+    }
+
+    .login-biometric-msg {
+      margin-top: 2px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(229, 57, 53, 0.12);
+      border: 1px solid rgba(229, 57, 53, 0.32);
+      color: #fca5a5;
+      font-size: 12px;
+      line-height: 1.4;
+      text-align: center;
+    }
+
+    .login-biometric-msg[hidden] {
+      display: none !important;
+    }
+
+
 
 
 

@@ -28,6 +28,13 @@
       <p class="login-sub">Sua central de agentes de IA sincronizada em tempo real.</p>
 
       <div class="login-actions">
+        <button type="button" class="login-biometric-btn" id="loginBiometricBtn" hidden>
+          <span aria-hidden="true" style="display:inline-flex; align-items:center;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>
+          </span>
+          <span>Entrar com biometria</span>
+        </button>
+
         <button type="button" class="login-google-btn" id="loginGoogleBtn">
           <span class="login-google-icon" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
@@ -36,6 +43,7 @@
         </button>
 
         <button type="button" class="login-secondary-toggle" id="loginToggleSyncBtn">Entrar apenas com Sync ID</button>
+        <div class="login-biometric-msg" id="loginBiometricError" role="alert" hidden></div>
       </div>
 
       <div class="login-sync-panel" id="loginSyncPanel">
@@ -717,6 +725,19 @@
                       <button type="button" class="app-seg-btn" id="permPurchaseAskBtn" data-perm-purchase="ask">Sempre perguntar</button>
                       <button type="button" class="app-seg-btn active" id="permPurchaseAutoBtn" data-perm-purchase="auto">Permitir automático</button>
                     </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="setting-group-label" style="margin-top:16px;">SEGURANÇA DO APARELHO</div>
+              <div class="setting-group-list">
+                <div class="setting-row">
+                  <div class="voice-row-info">
+                    <span class="voice-row-title">Bloqueio por biometria (digital / rosto / íris)</span>
+                    <span class="voice-row-desc" id="biometricSettingDesc">Use WebAuthn para desbloquear o app neste aparelho sem redigitar o Sync ID.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <button type="button" class="btn btn-sm" id="biometricToggleBtn" style="padding:7px 12px; white-space:nowrap;">Ativar</button>
                   </div>
                 </div>
               </div>
@@ -12337,6 +12358,7 @@
         el.appShell.classList.add('locked');
         el.loginScreen.classList.add('open');
         if (el.loginSyncIdInput) el.loginSyncIdInput.value = syncId;
+        if (typeof updateBiometricUI === 'function') updateBiometricUI();
       }
 
       function completeLogin() {
@@ -12392,6 +12414,249 @@
         }
         completeLogin();
       });
+
+      // === Desbloqueio por Biometria via WebAuthn (PublicKeyCredential) ===
+      const BIOMETRIC_CRED_STORAGE_KEY = 'dih_biometric_credential_id_v1';
+      let biometricSupportCache = null;
+
+      function arrayBufferToBase64(buffer) {
+        const bytes = new Uint8Array(buffer);
+        let binary = '';
+        for (let i = 0; i < bytes.byteLength; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary);
+      }
+
+      function base64ToArrayBuffer(b64) {
+        const binary = atob(String(b64 || ''));
+        const len = binary.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return bytes.buffer;
+      }
+
+      function getSavedBiometricCredentialId() {
+        try {
+          return String(localStorage.getItem(BIOMETRIC_CRED_STORAGE_KEY) || '').trim();
+        } catch {
+          return '';
+        }
+      }
+
+      function saveBiometricCredentialId(b64Id) {
+        try {
+          localStorage.setItem(BIOMETRIC_CRED_STORAGE_KEY, String(b64Id || '').trim());
+        } catch {}
+      }
+
+      function clearBiometricCredentialId() {
+        try {
+          localStorage.removeItem(BIOMETRIC_CRED_STORAGE_KEY);
+        } catch {}
+      }
+
+      async function isBiometricSupported() {
+        if (biometricSupportCache !== null) return biometricSupportCache;
+        try {
+          if (!window.isSecureContext || !window.PublicKeyCredential || !navigator.credentials) {
+            biometricSupportCache = false;
+            return false;
+          }
+          const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+          biometricSupportCache = Boolean(available);
+          return biometricSupportCache;
+        } catch {
+          biometricSupportCache = false;
+          return false;
+        }
+      }
+
+      function setLoginBiometricMessage(msg = '') {
+        const errEl = document.getElementById('loginBiometricError');
+        if (!errEl) return;
+        const clean = String(msg || '').trim();
+        errEl.textContent = clean;
+        errEl.hidden = !clean;
+      }
+
+      function formatBiometricError(err) {
+        if (!window.isSecureContext) {
+          return 'Biometria requer conexão segura (HTTPS ou localhost). Use Entrar com Google ou Sync ID.';
+        }
+        const name = String(err?.name || '');
+        if (name === 'NotAllowedError' || name === 'AbortError') {
+          return 'Verificação biométrica cancelada ou tempo esgotado. Você pode tentar novamente ou usar Google / Sync ID.';
+        }
+        if (name === 'SecurityError') {
+          return 'Domínio não autorizado para WebAuthn (HTTPS obrigatório).';
+        }
+        if (name === 'NotSupportedError') {
+          return 'Este aparelho ou navegador não suporta biometria local (WebAuthn).';
+        }
+        return err?.message || 'Não foi possível concluir a verificação biométrica.';
+      }
+
+      async function updateBiometricUI() {
+        const supported = await isBiometricSupported();
+        const savedId = getSavedBiometricCredentialId();
+        const loginBtn = document.getElementById('loginBiometricBtn');
+        const toggleBtn = document.getElementById('biometricToggleBtn');
+        const descEl = document.getElementById('biometricSettingDesc');
+
+        if (loginBtn) {
+          loginBtn.hidden = !(supported && savedId);
+        }
+        if (!supported) {
+          if (toggleBtn) {
+            toggleBtn.disabled = true;
+            toggleBtn.textContent = 'Indisponível';
+          }
+          if (descEl) {
+            descEl.textContent = !window.isSecureContext
+              ? 'Requer HTTPS (ou localhost) para funcionar neste aparelho.'
+              : 'Este aparelho ou navegador não oferece biometria local via WebAuthn.';
+          }
+          return;
+        }
+
+        if (toggleBtn) {
+          toggleBtn.disabled = false;
+          toggleBtn.textContent = savedId ? 'Desativar' : 'Ativar';
+          toggleBtn.classList.toggle('btn-danger', Boolean(savedId));
+          toggleBtn.classList.toggle('btn-primary', !savedId);
+        }
+        if (descEl) {
+          descEl.textContent = savedId
+            ? 'Ativo neste aparelho. Use digital, rosto, íris ou Windows Hello na tela de login.'
+            : 'Desativado. Ative para desbloquear o app usando biometria local deste aparelho.';
+        }
+      }
+
+      async function registerBiometricCredential() {
+        const supported = await isBiometricSupported();
+        if (!supported) {
+          showToast(!window.isSecureContext
+            ? 'Biometria requer HTTPS (ou localhost).'
+            : 'Este aparelho não suporta biometria local.');
+          return;
+        }
+        const toggleBtn = document.getElementById('biometricToggleBtn');
+        if (toggleBtn) toggleBtn.disabled = true;
+
+        try {
+          const challenge = new Uint8Array(32);
+          crypto.getRandomValues(challenge);
+          const userSeed = new TextEncoder().encode(syncId || 'dih-agents-local-user');
+          const rpId = window.location.hostname;
+
+          const cred = await navigator.credentials.create({
+            publicKey: {
+              challenge,
+              rp: {
+                name: 'Dih Agents',
+                id: rpId
+              },
+              user: {
+                id: userSeed.slice(0, 64),
+                name: syncId || 'dih-user',
+                displayName: 'Dih Agents'
+              },
+              pubKeyCredParams: [
+                { type: 'public-key', alg: -7 },
+                { type: 'public-key', alg: -257 }
+              ],
+              authenticatorSelection: {
+                authenticatorAttachment: 'platform',
+                userVerification: 'required'
+              },
+              timeout: 60000,
+              attestation: 'none'
+            }
+          });
+
+          if (!cred || !cred.rawId) {
+            throw new Error('Credencial biométrica não foi criada.');
+          }
+          saveBiometricCredentialId(arrayBufferToBase64(cred.rawId));
+          setLoginBiometricMessage('');
+          showToast('✓ Biometria ativada com sucesso neste aparelho!');
+        } catch (err) {
+          console.warn('[WebAuthn] Falha ao ativar biometria:', err);
+          showToast(formatBiometricError(err));
+        } finally {
+          updateBiometricUI();
+        }
+      }
+
+      async function unlockWithBiometrics() {
+        setLoginBiometricMessage('');
+        const supported = await isBiometricSupported();
+        const savedId = getSavedBiometricCredentialId();
+        if (!supported) {
+          const msg = !window.isSecureContext
+            ? 'Biometria requer HTTPS. Use Entrar com Google ou Sync ID.'
+            : 'Este aparelho não suporta biometria local. Use Entrar com Google ou Sync ID.';
+          setLoginBiometricMessage(msg);
+          showToast(msg);
+          return;
+        }
+        if (!savedId) {
+          const msg = 'Nenhuma biometria cadastrada neste aparelho. Entre com Google ou Sync ID e ative em Configurações → Permissões.';
+          setLoginBiometricMessage(msg);
+          return;
+        }
+
+        const loginBtn = document.getElementById('loginBiometricBtn');
+        if (loginBtn) loginBtn.disabled = true;
+
+        try {
+          const challenge = new Uint8Array(32);
+          crypto.getRandomValues(challenge);
+          const assertion = await navigator.credentials.get({
+            publicKey: {
+              challenge,
+              allowCredentials: [{
+                id: base64ToArrayBuffer(savedId),
+                type: 'public-key',
+                transports: ['internal']
+              }],
+              userVerification: 'required',
+              timeout: 60000
+            }
+          });
+
+          if (!assertion) {
+            throw new Error('Verificação biométrica não concluída.');
+          }
+          setLoginBiometricMessage('');
+          showToast('✓ Desbloqueado com biometria!');
+          completeLogin();
+        } catch (err) {
+          console.warn('[WebAuthn] Falha ao desbloquear:', err);
+          const msg = formatBiometricError(err);
+          setLoginBiometricMessage(msg);
+          showToast(msg);
+        } finally {
+          if (loginBtn) loginBtn.disabled = false;
+        }
+      }
+
+      document.getElementById('biometricToggleBtn')?.addEventListener('click', () => {
+        if (getSavedBiometricCredentialId()) {
+          clearBiometricCredentialId();
+          setLoginBiometricMessage('');
+          updateBiometricUI();
+          showToast('Bloqueio por biometria desativado neste aparelho.');
+        } else {
+          registerBiometricCredential();
+        }
+      });
+
+      document.getElementById('loginBiometricBtn')?.addEventListener('click', unlockWithBiometrics);
+      updateBiometricUI();
 
       el.loginSyncIdInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
