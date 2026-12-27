@@ -7567,6 +7567,154 @@
       opacity: 0.45;
       cursor: default;
     }
+    /* Central de Triagem "Precisa de você" */
+    .needs-you-header-btn {
+      position: relative;
+    }
+    .needs-you-badge {
+      position: absolute;
+      top: -3px;
+      right: -3px;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      border: 1.5px solid var(--bg, #0f1016);
+      pointer-events: none;
+    }
+    .needs-you-sidebar-badge {
+      background: rgba(239, 68, 68, 0.2) !important;
+      color: #fca5a5 !important;
+      border-color: rgba(239, 68, 68, 0.45) !important;
+    }
+    .needs-you-filters {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      flex-shrink: 0;
+    }
+    .needs-you-filter-btn {
+      min-height: 34px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong, rgba(255,255,255,0.14));
+      background: var(--bg-surface, #181a24);
+      color: var(--text-muted, #b8bdd0);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .needs-you-filter-btn.active {
+      background: var(--accent, #7c5cff);
+      border-color: transparent;
+      color: #fff;
+    }
+    .needs-you-list {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding-right: 2px;
+      flex: 1 1 auto;
+    }
+    .needs-you-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .needs-you-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text, #f4f4f8);
+    }
+    .needs-you-card {
+      background: var(--bg-surface, #181a24);
+      border: 1px solid var(--border, rgba(255,255,255,0.1));
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .needs-you-card-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text, #f4f4f8);
+    }
+    .needs-you-card-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--text-muted, #b8bdd0);
+    }
+    .needs-you-card-body {
+      font-size: 12px;
+      line-height: 1.42;
+      color: var(--text-muted, #b8bdd0);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .needs-you-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+    .needs-you-actions .btn {
+      min-height: 36px;
+      padding: 7px 14px;
+    }
+    .needs-you-pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border, rgba(255,255,255,0.12));
+    }
+    .needs-you-pill.warn {
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.14);
+    }
+    .needs-you-pill.crit {
+      color: #f87171;
+      border-color: rgba(248, 113, 113, 0.45);
+      background: rgba(248, 113, 113, 0.14);
+    }
+    .needs-you-pill.info {
+      color: #60a5fa;
+      border-color: rgba(96, 165, 250, 0.4);
+      background: rgba(96, 165, 250, 0.12);
+    }
+    .needs-you-empty {
+      text-align: center;
+      padding: 32px 16px;
+      font-size: 13.5px;
+      color: var(--text-muted, #b8bdd0);
+      background: var(--bg-surface, #181a24);
+      border: 1px dashed var(--border-strong, rgba(255,255,255,0.14));
+      border-radius: 14px;
+    }
   </style>
 </head>
 <body>
@@ -7632,6 +7780,13 @@
           </span>
           <span class="chip-count" id="sidebarOfficeCount" style="display:none;">0</span>
         </button>
+        <button class="sidebar-footer-btn" id="needsYouSidebarBtn" type="button" title="Precisa de você (aprovações, pesquisas e recompras)" aria-label="Precisa de você">
+          <span class="left-group">
+            <span aria-hidden="true">🔔</span>
+            <span>Precisa de você</span>
+          </span>
+          <span class="chip-count needs-you-sidebar-badge" id="needsYouSidebarBadge" style="display:none;">0</span>
+        </button>
         <button class="sidebar-footer-btn" id="ideasBtn" type="button" title="Ideias e Rascunhos" aria-label="Ideias">
           <span class="left-group">
             <span aria-hidden="true">💡</span>
@@ -7692,6 +7847,10 @@
           </div>
         </div>
         <div class="topbar-actions">
+          <button class="icon-btn needs-you-header-btn" id="needsYouHeaderBtn" type="button" title="Precisa de você (aprovações, pesquisas e recompras)" aria-label="Precisa de você">
+            <span aria-hidden="true">🔔</span>
+            <span class="needs-you-badge" id="needsYouHeaderBadge" style="display:none;">0</span>
+          </button>
           <button class="btn btn-sm" id="audioBriefingBtn" type="button" title="Gerar boletim diário em áudio (estilo podcast rápido)" aria-label="Resumo em áudio" style="padding:6px 10px; font-size:12px; white-space:nowrap;">🎧 Resumo</button>
           <button class="btn btn-sm" id="headerSpaceBtn" type="button" title="Abrir ou criar o Espaço deste agente" aria-label="Espaço do agente" style="padding:6px 10px; font-size:12px; white-space:nowrap;">🧩 Espaço</button>
           <button class="icon-btn" id="editAgentBtn" title="Editar agente atual" aria-label="Editar agente" style="display:none;">
@@ -8993,6 +9152,23 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           <div class="obscura-tasks-list" id="obscuraTasksList"></div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Central de Triagem "Precisa de você" Modal -->
+  <div class="modal-backdrop" id="needsYouModal" role="dialog" aria-modal="true" aria-labelledby="needsYouModalTitle">
+    <div class="modal" style="max-width:640px; display:flex; flex-direction:column; max-height:calc(100dvh - 32px);">
+      <div class="modal-header" style="flex-shrink:0;">
+        <h2 class="modal-title" id="needsYouModalTitle">🔔 Precisa de você</h2>
+        <button class="icon-btn" type="button" data-close="needsYouModal" aria-label="Fechar Precisa de você">✕</button>
+      </div>
+      <div class="needs-you-filters" role="tablist" aria-label="Filtros de triagem">
+        <button type="button" class="needs-you-filter-btn active" data-needs-you-filter="todos">Todos (0)</button>
+        <button type="button" class="needs-you-filter-btn" data-needs-you-filter="ideias">Ideias (0)</button>
+        <button type="button" class="needs-you-filter-btn" data-needs-you-filter="pesquisas">Pesquisas (0)</button>
+        <button type="button" class="needs-you-filter-btn" data-needs-you-filter="recompras">Recompras (0)</button>
+      </div>
+      <div class="needs-you-list" id="needsYouList"></div>
     </div>
   </div>
 
@@ -22945,6 +23121,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
           el.sidebarIdeasCount.textContent = String(activeCount);
           el.sidebarIdeasCount.style.display = activeCount > 0 ? 'inline-flex' : 'none';
         }
+        try { if (typeof updateNeedsYouBadges === 'function') updateNeedsYouBadges(); } catch {}
         if (el.ideasActiveBadge) {
           el.ideasActiveBadge.textContent = activeCount === 1 ? '1 ativa' : `${activeCount} ativas`;
         }
@@ -24016,6 +24193,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               }
 
               renderObscuraTasksList();
+              try { if (typeof updateNeedsYouBadges === 'function') updateNeedsYouBadges(); } catch {}
             },
             (err) => console.warn('[Obscura Listener] Erro:', err)
           );
@@ -24370,6 +24548,7 @@ window.addEventListener('DOMContentLoaded', function() {
         if (idx >= 0) spacesList[idx] = { ...spacesList[idx], ...normalized };
         else spacesList.unshift(normalized);
         saveSpacesLocal();
+        try { if (typeof updateNeedsYouBadges === 'function') updateNeedsYouBadges(); } catch {}
         if (spacesViewOpen && !activeSpace) renderSpacesGrid();
 
         if (syncId && initFirebase() && navigator.onLine) {
@@ -24392,6 +24571,7 @@ window.addEventListener('DOMContentLoaded', function() {
 
         spacesList = spacesList.filter((s) => s.agentId !== agentId && s.id !== agentId);
         saveSpacesLocal();
+        try { if (typeof updateNeedsYouBadges === 'function') updateNeedsYouBadges(); } catch {}
         if (activeSpace && (activeSpace.agentId === agentId || activeSpace.id === agentId)) {
           closeActiveSpaceViewer();
         }
@@ -24620,6 +24800,7 @@ window.addEventListener('DOMContentLoaded', function() {
               items.sort((a, b) => (Number(b.atualizadoEm || b.updatedAt || b.createdAt) || 0) - (Number(a.atualizadoEm || a.updatedAt || a.createdAt) || 0));
               spacesList = items;
               saveSpacesLocal();
+        try { if (typeof updateNeedsYouBadges === 'function') updateNeedsYouBadges(); } catch {}
               if (activeSpace) {
                 const fresh = getSpaceByAgentId(activeSpace.agentId || activeSpace.id);
                 if (fresh) activeSpace = fresh;
@@ -25617,6 +25798,349 @@ window.addEventListener('DOMContentLoaded', function() {
         }
       }
 
+      // === Central de Triagem "Precisa de você" (Ideias, Pesquisas e Recompras) ===
+      const SEEN_RESEARCH_KEY = 'dih_seen_web_research_v1';
+      let needsYouFilter = 'todos';
+
+      function loadSeenWebResearchIds() {
+        try {
+          const arr = JSON.parse(localStorage.getItem(SEEN_RESEARCH_KEY) || '[]');
+          return new Set(Array.isArray(arr) ? arr.slice(-250) : []);
+        } catch {
+          return new Set();
+        }
+      }
+
+      const seenWebResearchIds = loadSeenWebResearchIds();
+
+      function saveSeenWebResearchIds() {
+        try {
+          localStorage.setItem(SEEN_RESEARCH_KEY, JSON.stringify(Array.from(seenWebResearchIds).slice(-250)));
+        } catch {}
+      }
+
+      function getPendingIdeasForTriage() {
+        if (!Array.isArray(ideas)) return [];
+        return ideas
+          .filter((i) => i && i.status === 'aguardando_voce')
+          .sort((a, b) => (Number(b.updatedAt || b.createdAt) || 0) - (Number(a.updatedAt || a.createdAt) || 0));
+      }
+
+      function getPendingWebResearchForTriage() {
+        if (!Array.isArray(webResearchTasks)) return [];
+        const cutoff = Date.now() - 48 * 60 * 60 * 1000;
+        return webResearchTasks
+          .filter((t) => {
+            if (!t || t.status !== 'concluido') return false;
+            if (seenWebResearchIds.has(t.id)) return false;
+            const ts = Number(t.updatedAt || t.createdAt) || 0;
+            return ts >= cutoff || t.reviewed === false;
+          })
+          .sort((a, b) => (Number(b.updatedAt || b.createdAt) || 0) - (Number(a.updatedAt || a.createdAt) || 0));
+      }
+
+      function getPendingRepurchasesForTriage() {
+        let items = [];
+        try {
+          const sp = typeof getSpaceByAgentId === 'function' ? getSpaceByAgentId('dih') : null;
+          if (sp && sp.dados && Array.isArray(sp.dados.items)) {
+            items = sp.dados.items;
+          } else {
+            const raw = JSON.parse(localStorage.getItem('dih_space_compras_recompras_v1') || 'null');
+            if (raw && Array.isArray(raw.items)) items = raw.items;
+          }
+        } catch {}
+
+        const today = new Date();
+        today.setHours(12, 0, 0, 0);
+        const results = [];
+        items.forEach((it) => {
+          if (!it || it.status === 'Não vou comprar') return;
+          let daysLeft = null;
+          let endDate = '';
+          if (it.lastPurchaseDate && Number(it.avgDurationDays) > 0) {
+            const start = new Date(`${it.lastPurchaseDate}T12:00:00`);
+            if (!isNaN(start.getTime())) {
+              const end = new Date(start.getTime() + Number(it.avgDurationDays) * 86400000);
+              daysLeft = Math.ceil((end.getTime() - today.getTime()) / 86400000);
+              endDate = end.toLocaleDateString('pt-BR');
+            }
+          }
+          const isExplicitRepurchase = it.status === 'Acabou / Recomprar';
+          const isExpiring = daysLeft !== null && daysLeft <= 15;
+          if (isExplicitRepurchase || isExpiring) {
+            results.push({ item: it, daysLeft, endDate, isExplicitRepurchase });
+          }
+        });
+
+        results.sort((a, b) => {
+          const da = a.daysLeft !== null ? a.daysLeft : -999;
+          const db = b.daysLeft !== null ? b.daysLeft : -999;
+          return da - db;
+        });
+        return results;
+      }
+
+      function getWebResearchOriginLabel(t) {
+        const engine = String(t?.engine || t?.tipo || '').toLowerCase();
+        if (engine.includes('trends')) return 'trends_30d';
+        if (engine.includes('yt-dlp') || engine.includes('ytdlp') || engine.includes('youtube')) return 'yt-dlp';
+        return 'Obscura';
+      }
+
+      function updateNeedsYouBadges() {
+        const ideasCount = getPendingIdeasForTriage().length;
+        const researchCount = getPendingWebResearchForTriage().length;
+        const repurchaseCount = getPendingRepurchasesForTriage().length;
+        const total = ideasCount + researchCount + repurchaseCount;
+
+        const hBadge = document.getElementById('needsYouHeaderBadge');
+        const sBadge = document.getElementById('needsYouSidebarBadge');
+        [hBadge, sBadge].forEach((b) => {
+          if (!b) return;
+          b.textContent = total > 99 ? '99+' : String(total);
+          b.style.display = total > 0 ? 'inline-flex' : 'none';
+        });
+
+        const modal = document.getElementById('needsYouModal');
+        if (modal && modal.classList.contains('open')) {
+          renderNeedsYouModal();
+        }
+      }
+
+      function renderNeedsYouModal() {
+        const listEl = document.getElementById('needsYouList');
+        if (!listEl) return;
+
+        const pendingIdeas = getPendingIdeasForTriage();
+        const pendingResearch = getPendingWebResearchForTriage();
+        const pendingRepurchases = getPendingRepurchasesForTriage();
+        const total = pendingIdeas.length + pendingResearch.length + pendingRepurchases.length;
+
+        const filterLabels = {
+          todos: `Todos (${total})`,
+          ideias: `Ideias (${pendingIdeas.length})`,
+          pesquisas: `Pesquisas (${pendingResearch.length})`,
+          recompras: `Recompras (${pendingRepurchases.length})`
+        };
+        document.querySelectorAll('[data-needs-you-filter]').forEach((btn) => {
+          const key = btn.getAttribute('data-needs-you-filter');
+          btn.classList.toggle('active', key === needsYouFilter);
+          if (filterLabels[key]) btn.textContent = filterLabels[key];
+        });
+
+        listEl.innerHTML = '';
+
+        const showIdeas = (needsYouFilter === 'todos' || needsYouFilter === 'ideias') && pendingIdeas.length > 0;
+        const showResearch = (needsYouFilter === 'todos' || needsYouFilter === 'pesquisas') && pendingResearch.length > 0;
+        const showRepurchases = (needsYouFilter === 'todos' || needsYouFilter === 'recompras') && pendingRepurchases.length > 0;
+
+        if (!showIdeas && !showResearch && !showRepurchases) {
+          const empty = document.createElement('div');
+          empty.className = 'needs-you-empty';
+          empty.textContent = 'Tudo em dia — nada precisando de você agora.';
+          listEl.appendChild(empty);
+          return;
+        }
+
+        if (showIdeas) {
+          const sec = document.createElement('div');
+          sec.className = 'needs-you-section';
+          const head = document.createElement('div');
+          head.className = 'needs-you-section-head';
+          head.innerHTML = `<span>💡 Aprovações de Ideias (${pendingIdeas.length})</span>`;
+          sec.appendChild(head);
+
+          pendingIdeas.forEach((idea) => {
+            const card = document.createElement('div');
+            card.className = 'needs-you-card';
+            const title = document.createElement('div');
+            title.className = 'needs-you-card-title';
+            title.textContent = idea.title || 'Ideia sem título';
+
+            const meta = document.createElement('div');
+            meta.className = 'needs-you-card-meta';
+            meta.textContent = `${idea.autor || 'Equipe'} • ${idea.category || 'Geral'} • Impacto: ${idea.impacto || 'médio'}`;
+
+            const body = document.createElement('div');
+            body.className = 'needs-you-card-body';
+            const rawText = String(idea.decisaoDih || idea.text || '').trim();
+            body.textContent = rawText.length > 220 ? rawText.slice(0, 220) + '…' : rawText;
+
+            const actions = document.createElement('div');
+            actions.className = 'needs-you-actions';
+
+            const rejectBtn = document.createElement('button');
+            rejectBtn.type = 'button';
+            rejectBtn.className = 'btn btn-sm btn-danger-ghost';
+            rejectBtn.textContent = 'Descartar';
+            rejectBtn.addEventListener('click', async () => {
+              rejectBtn.disabled = true;
+              await resolveIdeaApproval(idea.id, false);
+              updateNeedsYouBadges();
+            });
+
+            const approveBtn = document.createElement('button');
+            approveBtn.type = 'button';
+            approveBtn.className = 'btn btn-sm btn-primary';
+            approveBtn.textContent = 'Aprovar';
+            approveBtn.addEventListener('click', async () => {
+              approveBtn.disabled = true;
+              await resolveIdeaApproval(idea.id, true);
+              updateNeedsYouBadges();
+            });
+
+            actions.append(rejectBtn, approveBtn);
+            card.append(title, meta, body, actions);
+            sec.appendChild(card);
+          });
+          listEl.appendChild(sec);
+        }
+
+        if (showResearch) {
+          const sec = document.createElement('div');
+          sec.className = 'needs-you-section';
+          const head = document.createElement('div');
+          head.className = 'needs-you-section-head';
+          const lbl = document.createElement('span');
+          lbl.textContent = `🔎 Pesquisas Web / Obscura (${pendingResearch.length})`;
+          const markAllBtn = document.createElement('button');
+          markAllBtn.type = 'button';
+          markAllBtn.className = 'btn btn-sm';
+          markAllBtn.textContent = 'Marcar pesquisas como vistas';
+          markAllBtn.addEventListener('click', () => {
+            pendingResearch.forEach((t) => seenWebResearchIds.add(t.id));
+            saveSeenWebResearchIds();
+            updateNeedsYouBadges();
+            showToast('Pesquisas marcadas como vistas.');
+          });
+          head.append(lbl, markAllBtn);
+          sec.appendChild(head);
+
+          pendingResearch.forEach((t) => {
+            const card = document.createElement('div');
+            card.className = 'needs-you-card';
+            const title = document.createElement('div');
+            title.className = 'needs-you-card-title';
+            title.textContent = t.titulo || t.prompt || t.url || 'Pesquisa concluída';
+
+            const meta = document.createElement('div');
+            meta.className = 'needs-you-card-meta';
+            const originBadge = document.createElement('span');
+            originBadge.className = 'needs-you-pill info';
+            originBadge.textContent = getWebResearchOriginLabel(t);
+            const dateSpan = document.createElement('span');
+            const ts = Number(t.updatedAt || t.createdAt) || 0;
+            dateSpan.textContent = ts ? new Date(ts).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+            meta.append(originBadge, dateSpan);
+
+            const body = document.createElement('div');
+            body.className = 'needs-you-card-body';
+            const resText = String(t.resumo || '').trim();
+            body.textContent = resText.length > 240 ? resText.slice(0, 240) + '…' : resText;
+
+            const actions = document.createElement('div');
+            actions.className = 'needs-you-actions';
+
+            const seenBtn = document.createElement('button');
+            seenBtn.type = 'button';
+            seenBtn.className = 'btn btn-sm';
+            seenBtn.textContent = 'Marcar como visto';
+            seenBtn.addEventListener('click', () => {
+              seenWebResearchIds.add(t.id);
+              saveSeenWebResearchIds();
+              updateNeedsYouBadges();
+            });
+
+            const openChatBtn = document.createElement('button');
+            openChatBtn.type = 'button';
+            openChatBtn.className = 'btn btn-sm btn-primary';
+            openChatBtn.textContent = 'Abrir no chat';
+            openChatBtn.addEventListener('click', () => {
+              const snippet = `[Pesquisa ${getWebResearchOriginLabel(t)}: ${t.titulo || t.url || 'resultado'}]\n${resText.slice(0, 1200)}`;
+              if (el.messageInput) {
+                el.messageInput.value = snippet;
+                autoResize();
+                updateSendButton();
+              }
+              seenWebResearchIds.add(t.id);
+              saveSeenWebResearchIds();
+              closeModal('needsYouModal');
+              updateNeedsYouBadges();
+              if (el.messageInput) try { el.messageInput.focus(); } catch {}
+            });
+
+            actions.append(seenBtn, openChatBtn);
+            card.append(title, meta, body, actions);
+            sec.appendChild(card);
+          });
+          listEl.appendChild(sec);
+        }
+
+        if (showRepurchases) {
+          const sec = document.createElement('div');
+          sec.className = 'needs-you-section';
+          const head = document.createElement('div');
+          head.className = 'needs-you-section-head';
+          head.innerHTML = `<span>⏰ Alertas de Recompra (${pendingRepurchases.length})</span>`;
+          sec.appendChild(head);
+
+          pendingRepurchases.forEach(({ item, daysLeft, endDate }) => {
+            const card = document.createElement('div');
+            card.className = 'needs-you-card';
+            const title = document.createElement('div');
+            title.className = 'needs-you-card-title';
+            title.textContent = item.name || 'Item';
+
+            const meta = document.createElement('div');
+            meta.className = 'needs-you-card-meta';
+            const pill = document.createElement('span');
+            const isOverdue = daysLeft !== null && daysLeft <= 0;
+            const isExplicit = item.status === 'Acabou / Recomprar';
+            if (isOverdue || isExplicit) {
+              pill.className = 'needs-you-pill crit';
+              pill.textContent = 'Hora de recomprar';
+            } else {
+              pill.className = 'needs-you-pill warn';
+              pill.textContent = `Perto de acabar • ${daysLeft} dias`;
+            }
+            const infoSpan = document.createElement('span');
+            infoSpan.textContent = [item.brand, item.category, endDate ? `até ${endDate}` : ''].filter(Boolean).join(' • ');
+            meta.append(pill, infoSpan);
+
+            const actions = document.createElement('div');
+            actions.className = 'needs-you-actions';
+            const openSpaceBtn = document.createElement('button');
+            openSpaceBtn.type = 'button';
+            openSpaceBtn.className = 'btn btn-sm btn-primary';
+            openSpaceBtn.textContent = 'Abrir Espaço';
+            openSpaceBtn.addEventListener('click', () => {
+              closeModal('needsYouModal');
+              if (typeof openAgentSpace === 'function') openAgentSpace('dih');
+            });
+            actions.appendChild(openSpaceBtn);
+            card.append(title, meta, actions);
+            sec.appendChild(card);
+          });
+          listEl.appendChild(sec);
+        }
+      }
+
+      function openNeedsYouModal() {
+        closeSidebar();
+        renderNeedsYouModal();
+        openModal('needsYouModal');
+      }
+
+      document.getElementById('needsYouHeaderBtn')?.addEventListener('click', openNeedsYouModal);
+      document.getElementById('needsYouSidebarBtn')?.addEventListener('click', openNeedsYouModal);
+      document.querySelectorAll('[data-needs-you-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          needsYouFilter = btn.getAttribute('data-needs-you-filter') || 'todos';
+          renderNeedsYouModal();
+        });
+      });
+
       // Initialize app
       loadState();
       loadSpacesLocal();
@@ -25627,6 +26151,7 @@ window.addEventListener('DOMContentLoaded', function() {
       updateDriveUI();
       updateOfficeCount();
       updateIdeasCount();
+      updateNeedsYouBadges();
       startWebResearchListener();
       startSpacesListener();
       startOfficeLayoutListener();
