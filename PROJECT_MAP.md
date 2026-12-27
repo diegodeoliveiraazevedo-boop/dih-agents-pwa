@@ -5,8 +5,10 @@
 ## Raiz do repositório
 | Arquivo | Função |
 | --- | --- |
-| `index.html` | App PWA completo (HTML, CSS de temas, Firebase/Firestore, Chat, Configurações, Escritório 2D/3D, Ideias, Compras, Auto-Heal, Obscura). Versão atual: `v1.2.0`. |
-| `sw.js` | Service Worker (cache offline, atualização manual via `SKIP_WAITING` e interceptação `POST /share-target` com Cache API `dih-share-target-temp`). |
+| `index.html` | App PWA (~19k linhas; HTML, Firebase/Firestore, Chat, Configurações, Escritório 2D/3D, Ideias, Auto-Heal, Obscura, Espaços). Versão atual: `v1.2.0`. |
+| `styles.css` | Estilos completos e temas (Escuro / Claro / One UI Fluid AI / modais / mobile-first), extraídos do `index.html`. |
+| `dih-tools.js` | Definições declarativas puras (`window.DIH_TOOLS_DECLARATIONS` e `window.ROLE_CONTRACT_TEMPLATES`), carregadas antes do script principal. |
+| `sw.js` | Service Worker (cache offline incluindo `styles.css` e `dih-tools.js`, atualização manual via `SKIP_WAITING` e interceptação `POST /share-target` com Cache API `dih-share-target-temp`). |
 | `token-optimizer.js` | Otimizador universal de payload (limite de histórico, orçamento `maxChars`, limpeza de mídias/anexos antigos e truncamento inteligente). |
 | `changelog.json` | Versão semântica e histórico exibido em **Configurações → Atualizações**. |
 | `manifest.json` / `icon.svg` | Metadados, ícone e `share_target` (`POST multipart/form-data` para textos, links, imagens, áudios, vídeos e PDFs). |
@@ -14,7 +16,7 @@
 ## Seções principais em `index.html`
 | Área | Âncora / Linhas aproximadas | Símbolos principais |
 | --- | --- | --- |
-| **CSS & Temas (Escuro / Claro / One UI Fluid AI)** | `~1–5800` | `:root[data-theme="fluid"]`, `.office-filters`, `.office-3d-label-avatar`, `.update-apply-btn`, `.obscura-task-card` |
+| **CSS & Temas (Escuro / Claro / One UI Fluid AI)** | `styles.css` | `:root[data-theme="fluid"]`, `.office-filters`, `.office-3d-label-avatar`, `.update-apply-btn`, `.obscura-task-card`, `.rc-*`, `.compras-summary-card`, `.needs-you-*`, `.share-sheet-*`, `.tool-approval-*` |
 | **UI Principal & Escritório** | `~7380–7710` | `#settingsBtn`, `#officeView`, `#ideasView`, `#webSearchToggle`, `#obscuraResearchBtn`, `#needsYouHeaderBtn`, `#needsYouSidebarBtn` |
 | **Modais** | `~7746–9100` | `#settingsModal`, `#needsYouModal` (Central de Triagem: Ideias, Pesquisas Obscura/yt-dlp/trends_30d e Recompras), `#ideaEditorModal`, `#obscuraResearchModal` |
 | **Estado, Firestore & Sync (`dih_sync`)** | `~8740–11050` | `STORAGE_KEYS`, `initFirebase()`, `pushHistoryToCloud()`, `db.collection('dih_sync')` |
@@ -52,7 +54,7 @@
 - Não sugerir uso de Claude Code, terminal manual ou outras IDEs externas.
 
 ### 2. Regras Técnicas Obrigatórias ao alterar código
-- Sempre que modificar arquivos estáticos (`index.html`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v71'`).
+- Sempre que modificar arquivos estáticos (`index.html`, `styles.css`, `dih-tools.js`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v72'`).
 - Preservar o funcionamento do **TokenOptimizer** universal (`token-optimizer.js`: limite de **12 mensagens** e orçamento de **12.000 caracteres**, preservando `systemInstruction`, `functionCall`/`functionResponse` e `tool_calls`).
 - Manter a sincronização em tempo real no **Firebase Firestore** (coleção `dih_sync`, subcoleções `agents`, `agents_spaces`, `departments`, `global_memory`, `routines`, `histories`, `push_subscriptions` e `hr_logs`).
 - Não alterar nem quebrar o script `scripts/run-routines.mjs` (GitHub Actions + Gemini + Web Push; bloco `purchases`/17Track migrado para o Espaço **Compras & Recompras** do `dih`).

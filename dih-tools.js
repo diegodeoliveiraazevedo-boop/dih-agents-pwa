@@ -1,0 +1,425 @@
+// Dih Agents PWA — Definições declarativas puras (extraídas do index.html)
+// Carregado antes do script principal e incluído em STATIC_ASSETS do sw.js.
+
+window.DIH_TOOLS_DECLARATIONS = [
+  {
+    name: 'create_department',
+    description: 'Cria um novo departamento ou sala 3D no Firestore (coleção departments) para organizar agentes na barra lateral e no Escritório 2D/3D.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        name: { type: 'STRING', description: 'Nome do departamento ou sala (ex: RH, Marketing, Sala de Entrevistas, Tech).' },
+        description: { type: 'STRING', description: 'Descrição curta da função do departamento ou sala.' },
+        colorHex: { type: 'STRING', description: 'Cor hexadecimal #RRGGBB (ex: #C5A059, #10b981).' },
+        type: { type: 'STRING', description: 'Tipo da sala no Escritório 3D: "sala_exclusiva", "sala_reuniao" (mesa de reunião com cadeiras) ou "equipe" (padrão).' }
+      },
+      required: ['name']
+    }
+  },
+  {
+    name: 'create_room',
+    description: 'Cria uma nova sala física no Escritório 3D e departamento no Firestore (atalho para create_department). Use quando o usuário pedir para criar uma sala (ex: sala de entrevistas, sala para o RH, sala de reuniões).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        name: { type: 'STRING', description: 'Nome da sala (ex: Sala de Entrevistas, Sala do RH, Marketing).' },
+        description: { type: 'STRING', description: 'Descrição curta da finalidade da sala.' },
+        colorHex: { type: 'STRING', description: 'Cor hexadecimal #RRGGBB para divisórias, placa e piso da sala.' },
+        type: { type: 'STRING', description: 'Tipo da sala: "sala_exclusiva", "sala_reuniao" ou "equipe".' }
+      },
+      required: ['name']
+    }
+  },
+  {
+    name: 'update_department',
+    description: 'Renomeia ou atualiza um departamento/sala existente no Firestore e atualiza os agentes vinculados a ele.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        currentName: { type: 'STRING', description: 'Nome atual ou ID do departamento/sala.' },
+        newName: { type: 'STRING', description: 'Novo nome do departamento/sala.' },
+        description: { type: 'STRING', description: 'Nova descrição opcional.' },
+        colorHex: { type: 'STRING', description: 'Nova cor hexadecimal #RRGGBB opcional.' },
+        type: { type: 'STRING', description: 'Novo tipo opcional: "sala_exclusiva", "sala_reuniao" ou "equipe".' }
+      },
+      required: ['currentName']
+    }
+  },
+  {
+    name: 'delete_department',
+    description: 'Remove um departamento do Firestore e desvincula os agentes dele (sem apagar os agentes).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        departmentId: { type: 'STRING', description: 'ID ou nome do departamento a remover.' }
+      },
+      required: ['departmentId']
+    }
+  },
+  {
+    name: 'create_agent',
+    description: 'Cria um novo agente ou subagente real no Firestore (coleção agents) com identidade própria e Contrato de Cargo mínimo obrigatório, checando duplicidade de função no mesmo departamento e registrando contratação em hr_logs.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        fullName: { type: 'STRING', description: 'Nome próprio realista da pessoa (ex: Lucas Mendes).' },
+        gender: { type: 'STRING', description: 'Gênero do agente para seleção automática de voz TTS: "female" ou "male".' },
+        age: { type: 'NUMBER', description: 'Idade realista do agente (ex: 31).' },
+        personality: { type: 'STRING', description: 'Traços de personalidade, tom de voz, manias/jeito de falar e estilo de trabalho.' },
+        nome: { type: 'STRING', description: 'Apelido curto ou nome de exibição opcional.' },
+        role: { type: 'STRING', description: 'Cargo ou especialidade (ex: Analista Financeiro Sênior).' },
+        departamento: { type: 'STRING', description: 'Nome do departamento (ex: Finanças, RH, Operações).' },
+        parentAgentId: { type: 'STRING', description: 'ID do agente superior se for um subagente (opcional).' },
+        systemPrompt: { type: 'STRING', description: 'Instrução de sistema detalhada do agente.' },
+        mission: { type: 'STRING', description: 'Missão principal do cargo (obrigatório no Contrato de Cargo).' },
+        responsibilities: {
+          type: 'ARRAY',
+          items: { type: 'STRING' },
+          description: 'Lista de responsabilidades claras do agente (obrigatório no Contrato de Cargo).'
+        },
+        outOfScope: {
+          type: 'ARRAY',
+          items: { type: 'STRING' },
+          description: 'O que está fora do escopo deste agente (obrigatório no Contrato de Cargo).'
+        },
+        triggers: {
+          type: 'ARRAY',
+          items: { type: 'STRING' },
+          description: 'Gatilhos/palavras-chave de quando o Dih deve delegar para este agente (obrigatório no Contrato de Cargo).'
+        },
+        handoffTo: { type: 'STRING', description: 'ID ou nome do agente para quem deve repassar demandas fora do escopo (opcional).' },
+        hiredReason: { type: 'STRING', description: 'Motivo da contratação (obrigatório para registro em hr_logs).' },
+        force: { type: 'BOOLEAN', description: 'Use true apenas se o usuário confirmar explicitamente criar mesmo havendo cargo parecido no departamento.' },
+        corHex: { type: 'STRING', description: 'Cor hexadecimal #RRGGBB do agente.' },
+        avatarUrl: { type: 'STRING', description: 'URL de avatar opcional (se omitida, gera automaticamente via DiceBear).' },
+        ferramentas: {
+          type: 'ARRAY',
+          items: { type: 'STRING' },
+          description: 'Ferramentas/integrações permitidas (ex: gmail, calendar, drive, web, webhook).'
+        }
+      },
+      required: ['fullName', 'gender', 'age', 'personality', 'role', 'departamento', 'systemPrompt', 'mission', 'responsibilities', 'outOfScope', 'triggers', 'hiredReason']
+    }
+  },
+  {
+    name: 'update_agent',
+    description: 'Edita qualquer campo de um agente ou subagente existente (incluindo Contrato de Cargo: mission, responsibilities, outOfScope, triggers, handoffTo, ou status: ativo/active/paused/arquivado) e registra a alteração em hr_logs.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        agentId: { type: 'STRING', description: 'ID ou nome do agente/subagente a editar.' },
+        fullName: { type: 'STRING', description: 'Novo nome próprio.' },
+        gender: { type: 'STRING', description: 'Gênero para seleção automática de voz TTS: "female" ou "male".' },
+        age: { type: 'NUMBER', description: 'Nova idade.' },
+        personality: { type: 'STRING', description: 'Nova personalidade/tom de voz.' },
+        name: { type: 'STRING', description: 'Novo apelido/nome de exibição.' },
+        role: { type: 'STRING', description: 'Novo cargo.' },
+        department: { type: 'STRING', description: 'Novo departamento.' },
+        parentAgentId: { type: 'STRING', description: 'ID do agente pai (use string vazia para tornar agente principal).' },
+        systemPrompt: { type: 'STRING', description: 'Novo system prompt.' },
+        mission: { type: 'STRING', description: 'Nova missão do cargo.' },
+        responsibilities: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Novas responsabilidades.' },
+        outOfScope: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Novo escopo negado (fora de escopo).' },
+        triggers: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Novos gatilhos de delegação.' },
+        handoffTo: { type: 'STRING', description: 'ID/nome do agente de repasse.' },
+        reason: { type: 'STRING', description: 'Motivo da alteração para hr_logs.' },
+        lessonsLearned: { type: 'STRING', description: 'Lições aprendidas opcionais para hr_logs.' },
+        colorHex: { type: 'STRING', description: 'Nova cor hexadecimal #RRGGBB.' },
+        avatarUrl: { type: 'STRING', description: 'Nova URL de imagem de avatar para o agente.' },
+        status: { type: 'STRING', description: 'Use "ativo", "active", "paused" ou "arquivado".' }
+      },
+      required: ['agentId']
+    }
+  },
+  {
+    name: 'terminate_agent',
+    description: 'Demite/arquiva um agente (soft delete: status "arquivado", preservando histórico e memória), registra em hr_logs com motivo e lições aprendidas, e remove o agente da delegação ativa.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        agentId: { type: 'STRING', description: 'ID ou nome do agente/subagente a arquivar.' },
+        reason: { type: 'STRING', description: 'Motivo do desligamento/arquivamento.' },
+        lessonsLearned: { type: 'STRING', description: 'Lições aprendidas para governança em hr_logs.' },
+        replacedBy: { type: 'STRING', description: 'ID ou nome do agente substituto (opcional).' }
+      },
+      required: ['agentId', 'reason']
+    }
+  },
+  {
+    name: 'delete_agent',
+    description: 'Remove definitivamente um agente ou subagente do Firestore e da barra lateral MEUS AGENTES (bloqueia apenas a exclusão do Dih). Prefira terminate_agent para preservar histórico e memória.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        agentId: { type: 'STRING', description: 'ID ou nome do agente/subagente a excluir.' }
+      },
+      required: ['agentId']
+    }
+  },
+  {
+    name: 'save_memory',
+    description: 'Salva uma memória permanente no Firestore: global_memory (escopo "global") ou agents/{agentId}/memory (escopo "agente").',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        escopo: { type: 'STRING', description: 'Use "global" para contexto global/perfil do Diego ou "agente" para memória exclusiva.' },
+        agentId: { type: 'STRING', description: 'ID do agente quando escopo for "agente".' },
+        fato: { type: 'STRING', description: 'Fato, preferência ou instrução permanente a ser memorizada.' },
+        key: { type: 'STRING', description: 'Chave curta opcional.' }
+      },
+      required: ['escopo', 'fato']
+    }
+  },
+  {
+    name: 'save_agent_learning',
+    description: 'Registra um aprendizado contínuo (erro corrigido, feedback, preferência do Diego ou padrão útil) em agents/{agentId}/memory e learnedInsights.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        agentId: { type: 'STRING', description: 'ID ou nome do agente (opcional: usa o agente atual).' },
+        tipo: { type: 'STRING', description: 'erro_corrigido, preferencia, padrao ou feedback.' },
+        aprendizado: { type: 'STRING', description: 'Descrição clara do que foi aprendido para aplicar nas próximas conversas.' }
+      },
+      required: ['aprendizado']
+    }
+  },
+  {
+    name: 'delegate_parallel',
+    description: 'Aciona 2 ou mais agentes simultaneamente em paralelo via Promise.all, salvando status (trabalhando/concluido) e respostas no Firestore.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        tasks: {
+          type: 'ARRAY',
+          description: 'Lista de tarefas paralelas.',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              agentId: { type: 'STRING', description: 'ID ou nome do agente destino.' },
+              prompt: { type: 'STRING', description: 'Tarefa clara enviada ao agente.' }
+            },
+            required: ['agentId', 'prompt']
+          }
+        }
+      },
+      required: ['tasks']
+    }
+  },
+  {
+    name: 'list_purchases',
+    description: 'Lista os itens do Espaço de Compras & Recompras (dih_sync/{syncId}/purchases), com filtros opcionais por status e cálculo de dias restantes para recompra.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        status: { type: 'STRING', description: 'Filtro opcional: pendente, em_transito, entregue, recomprar ou todos.' },
+        apenasRecompraProxima: { type: 'BOOLEAN', description: 'Se true, retorna apenas itens com status recomprar ou com duração restante <= 15 dias.' }
+      }
+    }
+  },
+  {
+    name: 'upsert_purchase',
+    description: 'Adiciona um novo item ou atualiza um item existente no Espaço de Compras & Recompras (dih_sync/{syncId}/purchases).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        id: { type: 'STRING', description: 'ID do documento no Firestore se estiver atualizando um item existente (se omitido, cria um novo ou atualiza se houver correspondência exata por item).' },
+        item: { type: 'STRING', description: 'Nome do produto/pedido.' },
+        store: { type: 'STRING', description: 'Loja ou plataforma.' },
+        price: { type: 'NUMBER', description: 'Valor pago ou estimado.' },
+        status: { type: 'STRING', description: 'Ex.: pendente, em_transito, entregue, recomprar.' },
+        lastPurchaseDate: { type: 'STRING', description: 'Data da última compra no formato ISO YYYY-MM-DD.' },
+        avgDurationDays: { type: 'NUMBER', description: 'Duração média estimada em dias (para alertas de recompra).' },
+        trackingCode: { type: 'STRING', description: 'Código de rastreio (usado pelo 17Track no run-routines.mjs).' },
+        orderUrl: { type: 'STRING', description: 'Link do pedido ou produto.' },
+        notes: { type: 'STRING', description: 'Observações curtas.' }
+      },
+      required: ['item']
+    }
+  },
+  {
+    name: 'trigger_webhook',
+    description: 'Dispara um payload JSON via POST para um webhook externo (n8n, Discord, Zapier, WhatsApp, Instagram) cadastrado em Apps & Integrações.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        nomeIntegracao: { type: 'STRING', description: 'Nome ou ID da integração (automation, n8n, discord, zapier, whatsapp, instagram).' },
+        event: { type: 'STRING', description: 'Nome do evento opcional.' },
+        payload: { type: 'OBJECT', description: 'Dados JSON enviados no POST.' }
+      },
+      required: ['nomeIntegracao', 'payload']
+    }
+  },
+  {
+    name: 'queue_web_research',
+    description: 'Enfileira uma pesquisa web profunda no Firestore (dih_sync/{syncId}/web_research, status "pendente") para o navegador headless Obscura no GitHub Actions (web-research.yml). Use quando houver URL específica (https://...), leitura de documentação completa, repositório do GitHub, página de produto ou site dinâmico.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        url: { type: 'STRING', description: 'URL completa iniciada por http:// ou https://.' },
+        prompt: { type: 'STRING', description: 'Objetivo ou pergunta para orientar o resumo estruturado da página.' },
+        agentId: { type: 'STRING', description: 'ID opcional do agente responsável que receberá o resumo no chat.' }
+      },
+      required: ['url', 'prompt']
+    }
+  },
+  {
+    name: 'consultar_brasil_api',
+    description: 'Consulta dados públicos reais do Brasil via BrasilAPI (sem chave): CEP, CNPJ, feriados nacionais, DDD e bancos.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        tipo: {
+          type: 'STRING',
+          enum: ['cep', 'cnpj', 'feriados', 'ddd', 'bancos'],
+          description: 'Tipo de consulta pública desejada.'
+        },
+        valor: {
+          type: 'STRING',
+          description: 'CEP (somente dígitos), CNPJ (somente dígitos), ano para feriados (ex: "2026"), código DDD (ex: "11") ou código do banco (opcional/string vazia para listar os principais).'
+        }
+      },
+      required: ['tipo', 'valor']
+    }
+  },
+  {
+    name: 'gerenciar_estacao_escritorio',
+    description: 'Adiciona, move ou remove uma estação de trabalho no escritório virtual 2D/3D por comando de texto, validando limites e sobreposição e sincronizando o layout no Firestore.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        acao: {
+          type: 'STRING',
+          enum: ['adicionar', 'mover', 'remover'],
+          description: 'Ação desejada na estação de trabalho.'
+        },
+        agentId: {
+          type: 'STRING',
+          description: 'ID ou nome do agente dono da estação (ou departamento).'
+        },
+        x: {
+          type: 'NUMBER',
+          description: 'Coordenada X opcional no grid do escritório.'
+        },
+        y: {
+          type: 'NUMBER',
+          description: 'Coordenada Y/Z opcional no grid do escritório.'
+        },
+        rotacao: {
+          type: 'NUMBER',
+          description: 'Ângulo em graus opcional (0, 90, 180 ou 270).'
+        }
+      },
+      required: ['acao', 'agentId']
+    }
+  }
+];
+
+window.ROLE_CONTRACT_TEMPLATES = [
+  {
+    id: 'revisor_compras',
+    title: 'Revisor de Compras',
+    subtitle: 'Custo-benefício & recompra',
+    accent: '#f59e0b',
+    mission: 'Revisar intenções de compra, prazos de entrega e ciclos de recompra para evitar gastos desnecessários.',
+    responsibilities: [
+      'Consultar o Espaço de Compras & Recompras via list_purchases antes de opinar',
+      'Alertar sobre itens próximos de acabar (<= 15 dias) ou vencidos',
+      'Comparar custo-benefício, preço histórico e necessidade real',
+      'Atualizar itens no Firestore via upsert_purchase quando solicitado e aprovado'
+    ],
+    outOfScope: [
+      'Efetuar pagamentos ou fechar pedidos automaticamente',
+      'Inventar preços, lojas ou códigos de rastreio não informados'
+    ],
+    triggers: [
+      'Quando o usuário perguntar se vale a pena comprar algo',
+      'Quando um produto recorrente estiver acabando',
+      'Ao revisar orçamento de compras pendentes'
+    ],
+    handoffTo: 'dih'
+  },
+  {
+    id: 'triador_links',
+    title: 'Triador de Links',
+    subtitle: 'Classificação & resumo rápido',
+    accent: '#3b82f6',
+    mission: 'Receber links, vídeos e textos compartilhados, extrair o essencial e encaminhar para o destino certo.',
+    responsibilities: [
+      'Resumir pontos-chave de links, artigos e vídeos em até 5 tópicos objetivos',
+      'Classificar conteúdo entre ação imediata, leitura profunda (Obscura) ou Ideia',
+      'Sinalizar itens que exigem decisão na Central "Precisa de você"'
+    ],
+    outOfScope: [
+      'Executar ações externas ou disparar webhooks sem aprovação explícita',
+      'Alterar configurações técnicas ou contratos de outros agentes'
+    ],
+    triggers: [
+      'Ao receber conteúdo via Web Share Target',
+      'Quando o usuário colar links do YouTube, Instagram ou artigos'
+    ],
+    handoffTo: 'dih'
+  },
+  {
+    id: 'analista_gastos',
+    title: 'Analista de Gastos',
+    subtitle: 'Orçamento & economia',
+    accent: '#10b981',
+    mission: 'Acompanhar gastos, metas de economia e prioridades financeiras com base apenas em dados reais.',
+    responsibilities: [
+      'Consolidar total gasto, estimado para comprar e total economizado',
+      'Identificar desvios, duplicidades e oportunidades de redução de custo',
+      'Sugerir priorização (Alta / Média / Baixa) para próximas compras'
+    ],
+    outOfScope: [
+      'Dar recomendação jurídica ou tributária formal',
+      'Simular extratos, saldos ou valores não fornecidos pelo usuário'
+    ],
+    triggers: [
+      'Ao pedir fechamento financeiro ou resumo de gastos',
+      'Antes de aprovar compras de impacto médio ou alto'
+    ],
+    handoffTo: 'dih'
+  },
+  {
+    id: 'pesquisador_web',
+    title: 'Pesquisador Web',
+    subtitle: 'Obscura, yt-dlp & trends',
+    accent: '#8b5cf6',
+    mission: 'Realizar pesquisas profundas e atualizadas, entregando sínteses curtas, verificáveis e com fontes.',
+    responsibilities: [
+      'Usar queue_web_research (Obscura/yt-dlp) para URLs completas e vídeos',
+      'Consolidar tendências recentes e comparar alternativas técnicas',
+      'Entregar resumo compacto com título, principais pontos e links de origem'
+    ],
+    outOfScope: [
+      'Despejar páginas brutas longas no histórico do chat',
+      'Inventar citações, links ou dados sem fonte verificada'
+    ],
+    triggers: [
+      'Quando o pedido exigir leitura de documentação, repositório ou site dinâmico',
+      'Ao investigar tendências dos últimos 30 dias'
+    ],
+    handoffTo: 'dih'
+  },
+  {
+    id: 'generalista',
+    title: 'Generalista / Assistente',
+    subtitle: 'Organização & execução',
+    accent: '#6366f1',
+    mission: 'Apoiar o usuário nas demandas diárias de forma clara, direta e bem organizada.',
+    responsibilities: [
+      'Responder dúvidas gerais com objetividade e passos acionáveis',
+      'Organizar listas, checklists e rascunhos de decisão',
+      'Registrar preferências e aprendizados relevantes na memória do agente'
+    ],
+    outOfScope: [
+      'Assumir escopo exclusivo de um especialista ativo quando houver melhor opção',
+      'Executar ações destrutivas ou externas sem aprovação'
+    ],
+    triggers: [
+      'Em pedidos amplos, dúvidas rápidas ou organização geral',
+      'Quando nenhum especialista específico for indicado'
+    ],
+    handoffTo: 'dih'
+  }
+];
