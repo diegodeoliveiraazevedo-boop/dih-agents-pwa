@@ -24,7 +24,7 @@
 | **Estado, Firestore & Sync (`dih_sync`)** | `~8740–11050` | `STORAGE_KEYS`, `initFirebase()`, `pushHistoryToCloud()`, `db.collection('dih_sync')` |
 | **Avatares DiceBear & TTS** | `~11580–11700` / `~18558–19250` | `getDefaultAvatarUrl()`, `getAgentAvatarUrl()`, `speakText()`, `generateDailyAudioBriefing()` (`#audioBriefingBtn`, `#audioBriefingPlayer`), Kokoro-FastAPI / Gemini TTS |
 | **Tools (Function Calling) & Prompt Base** | `~14050–16350` | `DIH_TOOLS`, `TOOLS_REQUIRING_APPROVAL`, `requestToolApprovalCard()`, `executeDihTool()`, `list_purchases`, `upsert_purchase`, `[PESQUISA WEB HÍBRIDA]`, `queue_web_research`, `consultar_brasil_api`, `gerenciar_estacao_escritorio` |
-| **Envio de Mensagens & TokenOptimizer** | `~15017+` | `sendMessage()`, `MAX_TOOL_CALL_ROUNDS` (`5`), `API_REQUEST_TIMEOUT_MS` (`45s`), `fetchWithTimeout()`, `withTimeout()`, `AbortController` por agente |
+| **Envio de Mensagens & TokenOptimizer** | `~4820–7660` | `sendMessage()`, `MAX_TOOL_CALL_ROUNDS` (`20`), `API_REQUEST_TIMEOUT_MS` (`45s`), `LOCAL_API_TIMEOUT_MS`/`LOCAL_TOOL_EXEC_TIMEOUT_MS` (`600s`), `isLocalProviderActive()`, `createToolLoopDetector()`, `fetchWithTimeout()`, `withTimeout()`, `AbortController` por agente |
 | **Atualizações (SW manual)** | `~15940–16100` | `checkForUpdatesSilently()`, `checkForAppUpdates()`, `markUpdateAvailable()`, `dih_reopen_settings_tab` |
 | **Compras (`dih_sync` migrado)** | `~25300+` | Módulo fixo **Compras & Entregas** / `purchases` / 17Track removido; migração única automática `migratePurchasesToSpaceOnce()` para o Espaço **Compras & Recompras** do agente `dih`. |
 | **Escritório 2D/3D (Three.js + BFS)** | `~19460–21750` | `getAgent3dAppearance()`, `buildStation3d()`, `findNavPathBFS()`, `animateOffice3d()`, `renderOffice3dScene()`, `renderOfficeView()`, `gerenciar_estacao_escritorio` (`dih_sync/{syncId}/office_layout/stations`) |
@@ -56,8 +56,8 @@
 - Não sugerir uso de Claude Code, terminal manual ou outras IDEs externas.
 
 ### 2. Regras Técnicas Obrigatórias ao alterar código
-- Sempre que modificar arquivos estáticos (`index.html`, `styles.css`, `dih-tools.js`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v89'`).
-- Preservar o funcionamento do **TokenOptimizer** universal (`token-optimizer.js`: limite de **12 mensagens** e orçamento de **12.000 caracteres**, preservando `systemInstruction`, `functionCall`/`functionResponse` e `tool_calls`).
+- Sempre que modificar arquivos estáticos (`index.html`, `styles.css`, `dih-tools.js`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v90'`).
+- Preservar o funcionamento do **TokenOptimizer** universal (`token-optimizer.js`: limite de **12 mensagens** e orçamento de **12.000 caracteres** para provedores em nuvem/pagos; modo livre via `bypass: true` ou margem de **80%** do `context_length` real reportado em `/models` para IA local/OpenAI-compatível, sempre preservando `systemInstruction`, `functionCall`/`functionResponse` e `tool_calls`).
 - Manter a sincronização em tempo real no **Firebase Firestore** (coleção `dih_sync`, subcoleções `agents`, `agents_spaces`, `departments`, `global_memory`, `routines`, `histories`, `push_subscriptions`, `hr_logs`, `settings/permissions` e `devices`).
 - Seções de `#settingsModal` (`Permissões` e `Dispositivos`): `Permissões` controla em tempo real `shouldRequireToolApproval()` (integrado a `TOOLS_REQUIRING_APPROVAL` em `executeDihTool()`); `Dispositivos` registra cada aparelho em `dih_sync/{syncId}/devices/{deviceId}` com nome amigável, SO, versão do `sw.js` e `lastSeenAt`.
 - Não alterar nem quebrar o script `scripts/run-routines.mjs` (GitHub Actions + Gemini + Web Push; bloco `purchases`/17Track migrado para o Espaço **Compras & Recompras** do `dih`).

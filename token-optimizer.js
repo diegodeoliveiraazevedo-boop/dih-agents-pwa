@@ -155,8 +155,11 @@
      * - Mantém mídia pesada apenas na mensagem atual/última com mídia.
      * - Faz truncamento inteligente em textos grandes da mensagem atual.
      */
-    optimizeMessages(messages, systemPrompt = '', provider = 'local/openai') {
+    optimizeMessages(messages, systemPrompt = '', provider = 'local/openai', options = {}) {
       const list = Array.isArray(messages) ? messages : [];
+      const bypass = Boolean(options && options.bypass);
+      const ctxLength = Number(options && options.contextLength) || 0;
+
       const systemMsgs = [];
       const dialogMsgs = [];
 
@@ -172,6 +175,38 @@
       const charsBefore =
         dialogMsgs.reduce((acc, m) => acc + this.measureOpenAIMessageChars(m), 0);
 
+      // Modo livre (IA local sem limite de contexto informado): não corta mensagens nem trunca texto
+      if (bypass) {
+        const tokensBefore = this.estimateTokens(systemPrompt) + Math.ceil(charsBefore / 4);
+        return {
+          systemPrompt,
+          messages: list,
+          metrics: {
+            provedor: provider,
+            bypassed: true,
+            mensagensOriginais: list.length,
+            mensagensEnviadas: list.length,
+            charsAntes: charsBefore,
+            charsDepois: charsBefore,
+            midiasAntigasRemovidas: 0,
+            maxHistory: null,
+            maxChars: null,
+            tokensBefore,
+            tokensAfter: tokensBefore,
+            tokensSaved: 0,
+            savedPercent: 0
+          }
+        };
+      }
+
+      // Se contextLength real foi informado (ex.: IA local via /models), usa 80% de margem de segurança (~4 chars/token)
+      const effectiveMaxChars = ctxLength > 0
+        ? Math.floor(ctxLength * 0.8 * 4)
+        : (Number(options && options.maxChars) || this.maxChars);
+      const effectiveMaxHistory = ctxLength > 0
+        ? (options.maxHistory ?? Infinity)
+        : (Number(options && options.maxHistory) || this.maxHistory);
+
       // Identifica a última mensagem que contém mídia pesada
       let lastMediaIdx = -1;
       for (let i = dialogMsgs.length - 1; i >= 0; i--) {
@@ -184,8 +219,10 @@
 
       let midiasAntigasRemovidas = 0;
 
-      // Janela deslizante maxHistory preservando mensagens com tool/tool_calls
-      const startIdx = Math.max(0, dialogMsgs.length - this.maxHistory);
+      // Janela deslizante preservando mensagens com tool/tool_calls
+      const startIdx = Number.isFinite(effectiveMaxHistory)
+        ? Math.max(0, dialogMsgs.length - effectiveMaxHistory)
+        : 0;
       const windowed = dialogMsgs.slice(startIdx).map((m, localIdx) => {
         const globalIdx = startIdx + localIdx;
         const isCurrent = globalIdx === dialogMsgs.length - 1;
@@ -197,15 +234,15 @@
           ...m,
           content: this.minifyOpenAIContent(m.content, {
             stripMedia: shouldStripMedia,
-            truncateLimit: isCurrent ? this.maxChars : 0,
+            truncateLimit: isCurrent ? effectiveMaxChars : 0,
             onMediaStripped: () => { midiasAntigasRemovidas++; }
           })
         };
       });
 
-      // Aplica orçamento maxChars removendo mensagens mais antigas (sem tocar em tool/tool_calls nem na atual)
+      // Aplica orçamento effectiveMaxChars removendo mensagens mais antigas (sem tocar em tool/tool_calls nem na atual)
       const calcDialogChars = (arr) => arr.reduce((acc, m) => acc + this.measureOpenAIMessageChars(m), 0);
-      while (windowed.length > 1 && calcDialogChars(windowed) > this.maxChars) {
+      while (windowed.length > 1 && calcDialogChars(windowed) > effectiveMaxChars) {
         const removableIdx = windowed.findIndex((m, idx) => {
           if (idx === windowed.length - 1) return false; // Sempre mantém a mensagem atual
           const isToolMsg = m.role === 'tool' || (Array.isArray(m.tool_calls) && m.tool_calls.length > 0);
@@ -224,13 +261,14 @@
 
       const metrics = {
         provedor: provider,
+        bypassed: false,
         mensagensOriginais: list.length,
         mensagensEnviadas: finalMessages.length,
         charsAntes: charsBefore,
         charsDepois: charsAfter,
         midiasAntigasRemovidas,
-        maxHistory: this.maxHistory,
-        maxChars: this.maxChars,
+        maxHistory: Number.isFinite(effectiveMaxHistory) ? effectiveMaxHistory : null,
+        maxChars: effectiveMaxChars,
         tokensBefore,
         tokensAfter,
         tokensSaved: saved,

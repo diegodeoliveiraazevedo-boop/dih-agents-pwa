@@ -4819,10 +4819,59 @@
       }
 
       const API_REQUEST_TIMEOUT_MS = 45000;
-      const LOCAL_API_TIMEOUT_MS = 180000;
+      const LOCAL_API_TIMEOUT_MS = 600000; // 10 min para modelos locais (30B+)
       const FIRESTORE_WRITE_TIMEOUT_MS = 10000;
       const TOOL_EXEC_TIMEOUT_MS = 20000;
-      const MAX_TOOL_CALL_ROUNDS = 5;
+      const LOCAL_TOOL_EXEC_TIMEOUT_MS = 600000; // 10 min para tools/subagentes em IA local
+      const MAX_TOOL_CALL_ROUNDS = 20;
+
+      function isLocalProviderActive(endpointBaseOverride = '') {
+        if (activeProvider === 'custom') return true;
+        const effectiveBase = String(endpointBaseOverride || baseUrl || PROVIDER_META[activeProvider]?.baseUrl || '').trim();
+        return /localhost|127\.0\.0\.1|192\.168\.|10\.\d+\.\d+\.|\.ts\.net/i.test(effectiveBase);
+      }
+
+      function createToolLoopDetector() {
+        let lastRoundCallsKey = '';
+        let lastCallSig = '';
+        let lastErrorSig = '';
+        const normalizeArgs = (args) => {
+          try {
+            if (!args || typeof args !== 'object') return String(args || '');
+            const sorted = {};
+            Object.keys(args).sort().forEach((k) => { sorted[k] = args[k]; });
+            return JSON.stringify(sorted);
+          } catch {
+            return String(args || '');
+          }
+        };
+        return {
+          checkRound(calls) {
+            if (!Array.isArray(calls) || calls.length === 0) return false;
+            const roundKey = calls.map((c) => `${c.name}::${normalizeArgs(c.args)}`).join('||');
+            const isRepeat = roundKey && roundKey === lastRoundCallsKey;
+            lastRoundCallsKey = roundKey;
+            return isRepeat;
+          },
+          checkCall(fnName, fnArgs) {
+            const sig = `${fnName}::${normalizeArgs(fnArgs)}`;
+            const isRepeat = sig === lastCallSig;
+            lastCallSig = sig;
+            return { repeated: isRepeat, signature: sig };
+          },
+          checkError(fnName, errorMsg) {
+            const cleanErr = String(errorMsg || '').trim();
+            if (!cleanErr) {
+              lastErrorSig = '';
+              return { repeated: false, signature: '' };
+            }
+            const sig = `${fnName}::${cleanErr}`;
+            const isRepeat = sig === lastErrorSig;
+            lastErrorSig = sig;
+            return { repeated: isRepeat, signature: sig };
+          }
+        };
+      }
 
       function withTimeout(promise, ms, label = 'operação') {
         let timer = null;
@@ -5541,13 +5590,19 @@
         }
 
         const isHeavyModel = /(?:^|[-_/])(2[4-9]|3[0-9]|4[0-9]|7[0-9]|1\d\d)b(?:$|[-_/\s])/i.test(String(modelId || ''));
-        const timeoutMs = isLocalOrCustom
-          ? ((isHeavyModel || reasoningDefaultOn) ? 300000 : LOCAL_API_TIMEOUT_MS)
-          : API_REQUEST_TIMEOUT_MS;
+        const timeoutMs = isLocalOrCustom ? LOCAL_API_TIMEOUT_MS : API_REQUEST_TIMEOUT_MS;
 
-        let maxTokens = rProfile ? rProfile.maxTokens : null;
-        if (meta?.max_completion_tokens && meta.max_completion_tokens > 0) {
-          maxTokens = maxTokens ? Math.min(maxTokens, meta.max_completion_tokens) : meta.max_completion_tokens;
+        let maxTokens = null;
+        if (isLocalOrCustom) {
+          // Modo livre para IA local: não envia max_tokens baixo/fixo; só respeita limite reportado pelo servidor
+          if (meta?.max_completion_tokens && meta.max_completion_tokens > 0) {
+            maxTokens = meta.max_completion_tokens;
+          }
+        } else {
+          maxTokens = rProfile ? rProfile.maxTokens : null;
+          if (meta?.max_completion_tokens && meta.max_completion_tokens > 0) {
+            maxTokens = maxTokens ? Math.min(maxTokens, meta.max_completion_tokens) : meta.max_completion_tokens;
+          }
         }
 
         return {
@@ -6985,6 +7040,8 @@
           instrucaoExtra: Boolean(rProfile && rProfile.instruction && !jsonMode)
         });
         const maxLoops = (enableTools && !jsonMode && !useWebSearch) ? MAX_TOOL_CALL_ROUNDS : 1;
+        const loopDetector = createToolLoopDetector();
+        let forceNoToolsNext = false;
 
         for (let step = 0; step < maxLoops; step++) {
           const generationConfig = {
@@ -7008,7 +7065,7 @@
             body.generationConfig.responseMimeType = 'application/json';
           } else if (useWebSearch) {
             body.tools = [{ google_search: {} }];
-          } else if (enableTools && isContextSkillEnabled('toolsGuide')) {
+          } else if (enableTools && !forceNoToolsNext && isContextSkillEnabled('toolsGuide')) {
             body.tools = [{ functionDeclarations: DIH_TOOLS_DECLARATIONS }];
           }
 
@@ -7145,7 +7202,27 @@
 
           const functionCalls = parts.filter((p) => p.functionCall && p.functionCall.name);
           if (functionCalls.length > 0 && enableTools && !jsonMode && !useWebSearch && step < maxLoops - 1) {
+            const roundRepeated = loopDetector.checkRound(functionCalls.map((p) => ({ name: p.functionCall.name, args: p.functionCall.args || {} })));
             workingContents.push({ role: 'model', parts });
+            if (roundRepeated) {
+              console.warn('[Anti-Loop Gemini] Chamada de ferramenta idêntica repetida 2x seguidas. Encerrando loop.');
+              forceNoToolsNext = true;
+              const loopResponses = functionCalls.map((p) => ({
+                functionResponse: {
+                  name: p.functionCall.name,
+                  response: {
+                    result: {
+                      ok: false,
+                      loopDetected: true,
+                      error: `LOOP_DETECTADO: você chamou "${p.functionCall.name}" com os mesmos argumentos 2 vezes seguidas. Não repita esta chamada; responda ao usuário agora usando os dados já coletados.`
+                    }
+                  }
+                }
+              }));
+              workingContents.push({ role: 'user', parts: loopResponses });
+              continue;
+            }
+            let repeatedErrorDetected = false;
             const toolResponses = await Promise.all(
               functionCalls.map(async (p) => {
                 const fc = p.functionCall;
@@ -7160,6 +7237,19 @@
                   console.warn(`[Dih Tool] Falha/timeout em "${fc.name}":`, toolErr?.message || toolErr);
                   result = { ok: false, error: toolErr?.message || `Erro ao executar ${fc.name}.` };
                 }
+                if (result && result.ok === false && result.error) {
+                  const errCheck = loopDetector.checkError(fc.name, result.error);
+                  if (errCheck.repeated) {
+                    repeatedErrorDetected = true;
+                    result = {
+                      ...result,
+                      loopDetected: true,
+                      error: `LOOP_DETECTADO: erro repetido 2x em "${fc.name}" (${result.error}). Interrompa novas tentativas e responda ao usuário com o que já foi coletado.`
+                    };
+                  }
+                } else {
+                  loopDetector.checkError(fc.name, '');
+                }
                 return {
                   functionResponse: {
                     name: fc.name,
@@ -7168,6 +7258,10 @@
                 };
               })
             );
+            if (repeatedErrorDetected) {
+              console.warn('[Anti-Loop Gemini] Mesmo erro retornado 2x seguidas. Forçando resposta final.');
+              forceNoToolsNext = true;
+            }
             workingContents.push({ role: 'user', parts: toolResponses });
             continue;
           }
@@ -7246,12 +7340,6 @@
         const requestTimeoutMs = adaptive.timeoutMs;
         const effectiveTemp = rProfile ? rProfile.temperature : temperature;
         let effectiveMaxTokens = adaptive.maxTokens;
-        if (isLocalOrCustom && (jsonMode || adaptive.isHeavyModel || adaptive.reasoningDefaultOn)) {
-          const minForReasoning = 2048;
-          const serverCap = adaptive.meta?.max_completion_tokens || 0;
-          const bumped = effectiveMaxTokens ? Math.max(effectiveMaxTokens, minForReasoning) : minForReasoning;
-          effectiveMaxTokens = serverCap > 0 ? Math.min(bumped, serverCap) : bumped;
-        }
         if (jsonMode && adaptive.reasoningDefaultOn && !adaptive.reasoningMandatory && !adaptive.reasoningEffort) {
           adaptive.reasoningEffort = 'low';
         }
@@ -7273,10 +7361,18 @@
 
         let messages = convertContentsToOpenAIMessages(effectiveSystemPrompt, contents);
         if (tokenOptimizer && typeof tokenOptimizer.optimizeMessages === 'function') {
-          const opt = tokenOptimizer.optimizeMessages(messages, effectiveSystemPrompt, 'local/openai');
+          const optOptions = isLocalOrCustom
+            ? {
+                bypass: !(adaptive.meta?.context_length > 0),
+                contextLength: adaptive.meta?.context_length || 0
+              }
+            : {};
+          const opt = tokenOptimizer.optimizeMessages(messages, effectiveSystemPrompt, isLocalOrCustom ? 'local' : 'cloud/openai', optOptions);
           messages = opt.messages;
           console.log('[TokenOptimizer ativo]', {
             provedor: opt.metrics.provedor,
+            modoLivre: Boolean(opt.metrics.bypassed),
+            contextLength: adaptive.meta?.context_length || null,
             mensagensOriginais: opt.metrics.mensagensOriginais,
             mensagensEnviadas: opt.metrics.mensagensEnviadas,
             charsAntes: opt.metrics.charsAntes,
@@ -7288,6 +7384,9 @@
         const tools = (enableTools && adaptive.supportsTools) ? toOpenAIToolsFormat() : null;
         const useSseStream = isLocalOrCustom && !tools;
         const maxLoops = (enableTools && adaptive.supportsTools) ? MAX_TOOL_CALL_ROUNDS : 1;
+        const effectiveToolTimeoutMs = isLocalOrCustom ? LOCAL_TOOL_EXEC_TIMEOUT_MS : TOOL_EXEC_TIMEOUT_MS;
+        const loopDetector = createToolLoopDetector();
+        let forceNoToolsNext = false;
 
         console.info('[Adaptação do modelo]', {
           provedor: effectiveLabel,
@@ -7395,7 +7494,7 @@
           if (adaptive.reasoningEffort) {
             payload.reasoning_effort = adaptive.reasoningEffort;
           }
-          if (tools && step < maxLoops - 1) {
+          if (tools && !forceNoToolsNext && step < maxLoops - 1) {
             payload.tools = tools;
           }
           if (useSseStream) {
@@ -7469,30 +7568,77 @@
           const toolCalls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
 
           if (toolCalls.length > 0 && enableTools && step < maxLoops - 1) {
+            const parsedCalls = toolCalls.map((tc) => {
+              const fnName = tc?.function?.name || '';
+              let fnArgs = {};
+              try { fnArgs = JSON.parse(tc?.function?.arguments || '{}'); } catch {}
+              return { tc, fnName, fnArgs };
+            });
+            const roundRepeated = loopDetector.checkRound(parsedCalls.map((c) => ({ name: c.fnName, args: c.fnArgs })));
             messages.push(message);
-            const toolResults = await Promise.all(
-              toolCalls.map(async (tc) => {
-                const fnName = tc?.function?.name || '';
-                let fnArgs = {};
-                try { fnArgs = JSON.parse(tc?.function?.arguments || '{}'); } catch {}
-                updateTypingLabel(`⚙️ Executando ${fnName}...`);
-                let result;
-                try {
-                  const execPromise = executeDihTool(fnName, fnArgs, { agentId, signal });
-                  result = shouldRequireToolApproval(fnName)
-                    ? await execPromise
-                    : await withTimeout(execPromise, TOOL_EXEC_TIMEOUT_MS, `ferramenta ${fnName}`);
-                } catch (toolErr) {
-                  console.warn(`[Dih Tool] Falha/timeout em "${fnName}":`, toolErr?.message || toolErr);
-                  result = { ok: false, error: toolErr?.message || `Erro ao executar ${fnName}.` };
-                }
-                return {
+            if (roundRepeated) {
+              console.warn('[Anti-Loop OpenAI/Local] Chamada de ferramenta idêntica repetida 2x seguidas. Encerrando loop.');
+              forceNoToolsNext = true;
+              parsedCalls.forEach(({ tc, fnName }) => {
+                messages.push({
                   role: 'tool',
                   tool_call_id: tc.id,
-                  content: JSON.stringify(result)
-                };
-              })
-            );
+                  content: JSON.stringify({
+                    ok: false,
+                    loopDetected: true,
+                    error: `LOOP_DETECTADO: você chamou "${fnName}" com os mesmos argumentos 2 vezes seguidas. Não repita esta chamada; responda ao usuário agora usando os dados já coletados.`
+                  })
+                });
+              });
+              continue;
+            }
+
+            let repeatedErrorDetected = false;
+            const runOneTool = async ({ tc, fnName, fnArgs }) => {
+              updateTypingLabel(`⚙️ Executando ${fnName}...`);
+              let result;
+              try {
+                const execPromise = executeDihTool(fnName, fnArgs, { agentId, signal });
+                result = shouldRequireToolApproval(fnName)
+                  ? await execPromise
+                  : await withTimeout(execPromise, effectiveToolTimeoutMs, `ferramenta ${fnName}`);
+              } catch (toolErr) {
+                console.warn(`[Dih Tool] Falha/timeout em "${fnName}":`, toolErr?.message || toolErr);
+                result = { ok: false, error: toolErr?.message || `Erro ao executar ${fnName}.` };
+              }
+              if (result && result.ok === false && result.error) {
+                const errCheck = loopDetector.checkError(fnName, result.error);
+                if (errCheck.repeated) {
+                  repeatedErrorDetected = true;
+                  result = {
+                    ...result,
+                    loopDetected: true,
+                    error: `LOOP_DETECTADO: erro repetido 2x em "${fnName}" (${result.error}). Interrompa novas tentativas e responda ao usuário com o que já foi coletado.`
+                  };
+                }
+              } else {
+                loopDetector.checkError(fnName, '');
+              }
+              return {
+                role: 'tool',
+                tool_call_id: tc.id,
+                content: JSON.stringify(result)
+              };
+            };
+
+            const toolResults = [];
+            if (isLocalOrCustom) {
+              for (const item of parsedCalls) {
+                toolResults.push(await runOneTool(item));
+              }
+            } else {
+              const parallelRes = await Promise.all(parsedCalls.map(runOneTool));
+              toolResults.push(...parallelRes);
+            }
+            if (repeatedErrorDetected) {
+              console.warn('[Anti-Loop OpenAI/Local] Mesmo erro retornado 2x seguidas. Forçando resposta final.');
+              forceNoToolsNext = true;
+            }
             toolResults.forEach((tr) => messages.push(tr));
             continue;
           }
@@ -8856,51 +9002,72 @@
             }
           };
 
+          const useSequentialQueue = isLocalProviderActive();
           await persistRun('trabalhando');
-          updateTypingLabel(`⚡ Executando ${stateTasks.length} agentes em paralelo...`);
-
-          const results = await Promise.all(
-            stateTasks.map(async (task) => {
-              const target = agents.find((a) => a.id === task.agentId);
-              if (!target) {
-                task.status = 'erro';
-                task.error = `Agente "${task.agentId}" não encontrado.`;
-                return task;
-              }
-              if (!isAgentActive(target)) {
-                task.status = 'erro';
-                task.error = `Agente "${target.fullName || target.name}" não está ativo (status: ${target.status || 'inativo'}) e foi ignorado na delegação.`;
-                return task;
-              }
-              try {
-                const enrichedPrompt = await buildEnrichedSystemPrompt(target, { includeDihToolsGuide: false });
-                const reply = await callAI({
-                  systemPrompt: enrichedPrompt,
-                  contents: [{ role: 'user', parts: [{ text: task.prompt }] }],
-                  enableTools: false
-                });
-                task.status = 'concluido';
-                task.response = reply;
-
-                // Record task and answer in the target agent's history
-                if (!Array.isArray(histories[target.id])) histories[target.id] = [];
-                histories[target.id].push(
-                  { role: 'user', text: task.prompt, ts: Date.now(), forwardedFrom: 'Dih (Paralelo)' },
-                  { role: 'assistant', text: reply, ts: Date.now(), agentName: target.name }
-                );
-                saveHistories(target.id);
-              } catch (err) {
-                task.status = 'erro';
-                task.error = err.message || 'Falha ao executar agente.';
-              }
-              await persistRun('trabalhando');
-              return task;
-            })
+          updateTypingLabel(
+            useSequentialQueue
+              ? `⏳ Fila sequencial (IA local): ${stateTasks.length} agente(s)...`
+              : `⚡ Executando ${stateTasks.length} agentes em paralelo...`
           );
+
+          const runDelegatedTask = async (task, idx) => {
+            if (useSequentialQueue) {
+              updateTypingLabel(`🤖 [${idx + 1}/${stateTasks.length}] Executando ${task.agentName} (fila local)...`);
+            }
+            const target = agents.find((a) => a.id === task.agentId);
+            if (!target) {
+              task.status = 'erro';
+              task.error = `Agente "${task.agentId}" não encontrado.`;
+              return task;
+            }
+            if (!isAgentActive(target)) {
+              task.status = 'erro';
+              task.error = `Agente "${target.fullName || target.name}" não está ativo (status: ${target.status || 'inativo'}) e foi ignorado na delegação.`;
+              return task;
+            }
+            try {
+              const enrichedPrompt = await buildEnrichedSystemPrompt(target, { includeDihToolsGuide: false });
+              const reply = await callAI({
+                systemPrompt: enrichedPrompt,
+                contents: [{ role: 'user', parts: [{ text: task.prompt }] }],
+                enableTools: false
+              });
+              task.status = 'concluido';
+              task.response = reply;
+
+              // Record task and answer in the target agent's history
+              if (!Array.isArray(histories[target.id])) histories[target.id] = [];
+              histories[target.id].push(
+                { role: 'user', text: task.prompt, ts: Date.now(), forwardedFrom: useSequentialQueue ? 'Dih (Fila Local)' : 'Dih (Paralelo)' },
+                { role: 'assistant', text: reply, ts: Date.now(), agentName: target.name }
+              );
+              saveHistories(target.id);
+            } catch (err) {
+              task.status = 'erro';
+              task.error = err.message || 'Falha ao executar agente.';
+            }
+            await persistRun('trabalhando');
+            return task;
+          };
+
+          const results = [];
+          if (useSequentialQueue) {
+            for (let i = 0; i < stateTasks.length; i++) {
+              results.push(await runDelegatedTask(stateTasks[i], i));
+            }
+          } else {
+            const parallelResults = await Promise.all(stateTasks.map((t, i) => runDelegatedTask(t, i)));
+            results.push(...parallelResults);
+          }
 
           await persistRun('concluido');
           renderAgentsBar();
-          showToast(`${results.filter((r) => r.status === 'concluido').length}/${results.length} agentes concluíram em paralelo!`);
+          const doneCount = results.filter((r) => r.status === 'concluido').length;
+          showToast(
+            useSequentialQueue
+              ? `${doneCount}/${results.length} agentes concluíram na fila local!`
+              : `${doneCount}/${results.length} agentes concluíram em paralelo!`
+          );
           return {
             ok: true,
             runId,
@@ -9342,7 +9509,7 @@
           try {
             const res = await withTimeout(
               DihApps.triggerWebhook(intId, payload),
-              TOOL_EXEC_TIMEOUT_MS,
+              isLocalProviderActive() ? LOCAL_TOOL_EXEC_TIMEOUT_MS : TOOL_EXEC_TIMEOUT_MS,
               'trigger_webhook'
             );
             showToast(`Webhook "${intId}" enviado (HTTP ${res.status})`);
@@ -17982,19 +18149,18 @@ window.addEventListener('DOMContentLoaded', function() {
 
         let res;
         try {
-          res = await fetch(`${localBase}/chat/completions`, {
+          res = await fetchWithTimeout(`${localBase}/chat/completions`, {
             method: 'POST',
             headers,
             body: JSON.stringify({
               model: localModel,
               temperature: 0.35,
-              max_tokens: 3072,
               messages: [
                 { role: 'system', content: sysPrompt },
                 { role: 'user', content: userMsg }
               ]
             })
-          });
+          }, LOCAL_API_TIMEOUT_MS);
         } catch {
           throw new Error(`LM Studio offline ou bloqueado por CORS em ${localBase}. Alterne o seletor acima para "Gemini (nuvem)" e tente novamente.`);
         }
@@ -18003,7 +18169,8 @@ window.addEventListener('DOMContentLoaded', function() {
           throw new Error(`LM Studio retornou HTTP ${res.status}: ${errTxt.slice(0, 180)}. Tente alternar para "Gemini (nuvem)".`);
         }
         const data = await res.json();
-        const rawText = String(data?.choices?.[0]?.message?.content || '').trim();
+        const msg = data?.choices?.[0]?.message || {};
+        const rawText = String(msg.content || msg.reasoning_content || msg.reasoning || '').trim();
         return { ...extractSpaceJson(rawText), motor: `LM Studio (${localModel})` };
       }
 
