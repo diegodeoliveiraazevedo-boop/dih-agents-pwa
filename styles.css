@@ -9051,4 +9051,379 @@
       white-space: nowrap;
     }
 
+    /* === Split-View Right Panel — Espaços por Agente === */
+    .space-split-toggle-btn {
+      transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+    }
+
+    .space-split-toggle-btn.active {
+      color: var(--accent, #C9AE82);
+      border-color: var(--border-accent, #9C8663);
+      background: rgba(201, 174, 130, 0.12);
+    }
+
+    .chat-split-body {
+      flex: 1;
+      min-height: 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: row;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .chat-split-main {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .space-split-backdrop {
+      display: none;
+    }
+
+    .space-split-panel {
+      display: flex;
+      flex-direction: column;
+      width: 360px;
+      min-width: 340px;
+      max-width: 380px;
+      height: 100%;
+      flex-shrink: 0;
+      background: var(--bg-elevated, #141414);
+      border-left: 1px solid var(--border, #2E2E2E);
+      z-index: 20;
+      overflow: hidden;
+      transition: width 0.2s ease, max-width 0.2s ease, transform 0.22s ease;
+    }
+
+    .space-split-panel[hidden] {
+      display: none !important;
+    }
+
+    .space-split-panel.expanded {
+      width: min(52vw, 680px);
+      max-width: 680px;
+    }
+
+    .space-split-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border, #2E2E2E);
+      background: var(--bg-elevated, #141414);
+      flex-shrink: 0;
+      min-height: 58px;
+    }
+
+    .space-split-back-btn {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border, #2E2E2E);
+      background: var(--surface, #1C1C1C);
+      color: var(--fg, var(--text, #FFFFFF));
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .space-split-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .space-split-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: var(--surface, #1C1C1C);
+      border: 1px solid var(--border, #2E2E2E);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .space-split-meta {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .space-split-title {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--fg, var(--text, #FFFFFF));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .space-split-subtitle {
+      font-size: 11.5px;
+      color: var(--fg-muted, var(--text-muted, #8C8C8C));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .space-split-header-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .space-split-action-btn {
+      width: 30px;
+      height: 30px;
+      font-size: 14px;
+    }
+
+    .space-split-expand-btn[aria-pressed="true"] {
+      color: var(--accent, #C9AE82);
+      border-color: var(--border-accent, #9C8663);
+    }
+
+    .space-split-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 12px;
+    }
+
+    .space-split-content {
+      display: flex;
+      flex-direction: column;
+      flex: 1 0 auto;
+      min-height: 280px;
+    }
+
+    .space-split-empty {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 10px;
+      padding: 28px 18px;
+      border-radius: var(--radius-md, 14px);
+      background: var(--surface, #1C1C1C);
+      border: 1px dashed var(--border, #2E2E2E);
+    }
+
+    .space-split-empty[hidden] {
+      display: none !important;
+    }
+
+    .space-split-empty-icon {
+      font-size: 28px;
+      opacity: 0.9;
+    }
+
+    .space-split-empty-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--fg, var(--text, #FFFFFF));
+    }
+
+    .space-split-empty-desc {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--fg-muted, var(--text-muted, #8C8C8C));
+      max-width: 260px;
+    }
+
+    .space-split-create-btn {
+      margin-top: 4px;
+      padding: 8px 14px;
+      font-weight: 600;
+    }
+
+    .space-split-app-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      min-height: 360px;
+    }
+
+    .space-split-app-wrap[hidden] {
+      display: none !important;
+    }
+
+    .space-split-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .space-split-engine-chip {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--accent, #C9AE82);
+      border: 1px solid var(--border-accent, #9C8663);
+      background: rgba(201, 174, 130, 0.1);
+      padding: 3px 8px;
+      border-radius: 999px;
+      max-width: 170px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .space-split-toolbar-btns {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .space-split-tool-btn {
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+
+    .space-split-iframe {
+      width: 100%;
+      flex: 1;
+      min-height: 340px;
+      border: 1px solid var(--border, #2E2E2E);
+      border-radius: var(--radius-md, 12px);
+      background: var(--bg, #000000);
+    }
+
+    .space-split-activity {
+      border-top: 1px solid var(--border, #2E2E2E);
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .space-split-activity-head {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--fg-muted, var(--text-muted, #8C8C8C));
+    }
+
+    .space-split-activity-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .space-split-activity-item {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface, #1C1C1C);
+      border: 1px solid var(--border, #2E2E2E);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .space-split-activity-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--accent, #C9AE82);
+      font-weight: 600;
+    }
+
+    .space-split-activity-time {
+      font-size: 10px;
+      color: var(--fg-muted, var(--text-muted, #8C8C8C));
+      font-weight: 500;
+    }
+
+    .space-split-activity-text {
+      font-size: 11.5px;
+      line-height: 1.38;
+      color: var(--fg, var(--text, #FFFFFF));
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      opacity: 0.88;
+    }
+
+    .space-split-activity-empty {
+      font-size: 11.5px;
+      color: var(--fg-muted, var(--text-muted, #8C8C8C));
+      padding: 4px 2px;
+    }
+
+    /* Mobile Drawer (<= 959px, Galaxy S22 / Tablets em retrato) */
+    @media (max-width: 959px) {
+      .space-split-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.58);
+        backdrop-filter: blur(2px);
+        z-index: 59;
+      }
+
+      .space-split-backdrop[hidden] {
+        display: none !important;
+      }
+
+      .space-split-panel {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: min(100vw, 420px);
+        min-width: 0;
+        max-width: 100vw;
+        z-index: 60;
+        box-shadow: -12px 0 36px rgba(0, 0, 0, 0.55);
+      }
+
+      .space-split-panel.expanded {
+        width: min(100vw, 420px);
+        max-width: 100vw;
+      }
+
+      .space-split-back-btn {
+        display: inline-flex;
+      }
+
+      .space-split-icon {
+        display: none;
+      }
+
+      .space-split-expand-btn {
+        display: none !important;
+      }
+    }
+
+
 

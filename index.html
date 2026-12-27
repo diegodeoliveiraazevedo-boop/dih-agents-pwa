@@ -161,6 +161,9 @@
             <span aria-hidden="true">🔔</span>
             <span class="needs-you-badge" id="needsYouHeaderBadge" style="display:none;">0</span>
           </button>
+          <button class="icon-btn space-split-toggle-btn" id="spaceSplitToggleBtn" type="button" title="Abrir/recolher painel lateral do Espaço" aria-label="Painel do Espaço" aria-expanded="false">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+          </button>
           <button class="icon-btn header-more-btn" id="headerMoreBtn" type="button" title="Mais ações" aria-label="Mais ações" aria-expanded="false">⋮</button>
           <div class="compact-popover header-more-menu" id="headerMoreMenu" role="menu" hidden>
             <button type="button" class="compact-popover-item" data-proxy-click="headerSpaceBtn" role="menuitem">🧩 Espaço</button>
@@ -191,6 +194,9 @@
         <button id="bannerSettingsBtn" type="button">Configurar</button>
       </div>
 
+      <!-- Split-View Body (Chat + Espaço do Agente) -->
+      <div class="chat-split-body" id="chatSplitBody">
+        <div class="chat-split-main" id="chatSplitMain">
       <!-- Messages Area -->
       <main class="chat-area" id="chatArea" aria-live="polite"></main>
 
@@ -461,6 +467,58 @@
           </form>
         </div>
       </footer>
+        </div>
+
+        <!-- Mobile Backdrop for Split-View Drawer -->
+        <div class="space-split-backdrop" id="spaceSplitBackdrop" hidden></div>
+
+        <!-- Split-View Right Panel — Espaço do Agente -->
+        <aside class="space-split-panel" id="spaceSplitPanel" aria-label="Espaço do agente" hidden>
+          <div class="space-split-header">
+            <button type="button" class="space-split-back-btn" id="spaceSplitBackBtn" aria-label="Voltar para a conversa">← Conversa</button>
+            <div class="space-split-title-group">
+              <div class="space-split-icon" aria-hidden="true">🧩</div>
+              <div class="space-split-meta">
+                <h2 class="space-split-title" id="spaceSplitTitle">Espaço do Dih</h2>
+                <div class="space-split-subtitle" id="spaceSplitSubtitle">Mini-app</div>
+              </div>
+            </div>
+            <div class="space-split-header-actions">
+              <button type="button" class="icon-btn space-split-action-btn space-split-expand-btn" id="spaceSplitExpandBtn" title="Expandir/recolher largura do painel" aria-label="Expandir painel" aria-pressed="false">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+              </button>
+              <button type="button" class="icon-btn space-split-action-btn" id="spaceSplitCloseBtn" title="Fechar painel do Espaço" aria-label="Fechar painel">✕</button>
+            </div>
+          </div>
+
+          <div class="space-split-scroll" id="spaceSplitScroll">
+            <div class="space-split-content" id="spaceSplitContent">
+              <div class="space-split-empty" id="spaceSplitEmpty">
+                <div class="space-split-empty-icon" aria-hidden="true">🧩</div>
+                <div class="space-split-empty-title" id="spaceSplitEmptyTitle">Nenhum Espaço criado</div>
+                <p class="space-split-empty-desc" id="spaceSplitEmptyDesc">Crie um mini-app interativo exclusivo para este agente acompanhar dados ao lado da conversa.</p>
+                <button type="button" class="btn btn-primary btn-sm space-split-create-btn" id="spaceSplitCreateBtn">+ Criar Espaço</button>
+              </div>
+
+              <div class="space-split-app-wrap" id="spaceSplitAppWrap" hidden>
+                <div class="space-split-toolbar">
+                  <span class="space-split-engine-chip" id="spaceSplitEngineChip">Mini-app</span>
+                  <div class="space-split-toolbar-btns">
+                    <button type="button" class="btn btn-sm space-split-tool-btn" id="spaceSplitRecreateBtn" title="Recriar ou editar o Espaço">↻ Recriar</button>
+                    <button type="button" class="btn btn-sm space-split-tool-btn" id="spaceSplitFullscreenBtn" title="Abrir em tela cheia">↗ Tela cheia</button>
+                  </div>
+                </div>
+                <iframe id="spaceSplitIframe" class="space-split-iframe" sandbox="allow-scripts" title="Espaço do Agente"></iframe>
+              </div>
+            </div>
+
+            <section class="space-split-activity" id="spaceSplitActivitySection" aria-label="Atividades recentes">
+              <div class="space-split-activity-head">ATIVIDADES RECENTES</div>
+              <div class="space-split-activity-list" id="spaceSplitActivityList"></div>
+            </section>
+          </div>
+        </aside>
+      </div>
 
       <!-- Drag & Drop Overlay (PC) -->
       <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
@@ -4552,6 +4610,9 @@
         if (typeof updateAppCodePreview === 'function') {
           updateAppCodePreview(t);
         }
+        if (typeof syncSpaceSplitTheme === 'function') {
+          syncSpaceSplitTheme();
+        }
       }
 
       function syncThemeControls(t) {
@@ -6395,6 +6456,7 @@
         renderChat();
         syncTypingForActiveAgent();
         updateSendButton();
+        if (typeof renderSpaceSplitPanel === 'function') renderSpaceSplitPanel(id);
         el.messageInput.focus();
       }
 
@@ -15863,6 +15925,7 @@
       function openOfficeView() {
         if (typeof closeIdeasView === 'function') closeIdeasView();
         if (typeof closeSpacesView === 'function') closeSpacesView();
+        if (typeof setSpaceSplitVisibleForView === 'function') setSpaceSplitVisibleForView(false);
         officeViewOpen = true;
         officeViewMode = getDefaultOfficeViewMode();
         if (el.officeView) el.officeView.classList.add('open');
@@ -17273,6 +17336,7 @@
       function openIdeasView() {
         if (typeof closeOfficeView === 'function') closeOfficeView();
         if (typeof closeSpacesView === 'function') closeSpacesView();
+        if (typeof setSpaceSplitVisibleForView === 'function') setSpaceSplitVisibleForView(false);
         ideasViewOpen = true;
         if (el.ideasView) el.ideasView.classList.add('open');
         if (el.chatArea) el.chatArea.style.display = 'none';
@@ -18184,6 +18248,7 @@ window.addEventListener('DOMContentLoaded', function() {
         saveSpacesLocal();
         try { if (typeof updateNeedsYouBadges === 'function') updateNeedsYouBadges(); } catch {}
         if (spacesViewOpen && !activeSpace) renderSpacesGrid();
+        if (typeof renderSpaceSplitPanel === 'function') renderSpaceSplitPanel(getTargetChatAgentId());
 
         if (syncId && initFirebase() && navigator.onLine) {
           try {
@@ -18210,6 +18275,7 @@ window.addEventListener('DOMContentLoaded', function() {
           closeActiveSpaceViewer();
         }
         renderSpacesGrid();
+        if (typeof renderSpaceSplitPanel === 'function') renderSpaceSplitPanel(getTargetChatAgentId());
 
         if (syncId && initFirebase() && navigator.onLine) {
           try {
@@ -18493,6 +18559,7 @@ window.addEventListener('DOMContentLoaded', function() {
       function openSpacesView() {
         if (typeof closeOfficeView === 'function') closeOfficeView();
         if (typeof closeIdeasView === 'function') closeIdeasView();
+        if (typeof setSpaceSplitVisibleForView === 'function') setSpaceSplitVisibleForView(false);
         spacesViewOpen = true;
         if (el.spacesView) el.spacesView.classList.add('open');
         if (el.chatArea) el.chatArea.style.display = 'none';
@@ -18579,21 +18646,30 @@ window.addEventListener('DOMContentLoaded', function() {
                 if (fresh) activeSpace = fresh;
               }
               if (spacesViewOpen && !activeSpace) renderSpacesGrid();
+              if (typeof renderSpaceSplitPanel === 'function') renderSpaceSplitPanel(getTargetChatAgentId());
             },
             (err) => console.warn('[Espaços Listener] Erro:', err)
           );
       }
 
-      // Bridge postMessage between sandboxed iframe and PWA (never exposes API keys)
+      // Bridge postMessage between sandboxed iframe(s) and PWA (never exposes API keys)
       window.addEventListener('message', async (event) => {
-        if (!el.spaceSandboxIframe || event.source !== el.spaceSandboxIframe.contentWindow) return;
+        const splitIframe = document.getElementById('spaceSplitIframe');
+        const fromFull = Boolean(el.spaceSandboxIframe && event.source === el.spaceSandboxIframe.contentWindow);
+        const fromSplit = Boolean(splitIframe && event.source === splitIframe.contentWindow);
+        if (!fromFull && !fromSplit) return;
         const msg = event.data;
         if (!msg || typeof msg !== 'object') return;
-        const activeOwnerId = String(activeSpace?.agentId || '').trim();
+        const activeOwnerId = fromFull
+          ? String(activeSpace?.agentId || '').trim()
+          : String(getTargetChatAgentId() || '').trim();
         const msgOwnerId = String(msg.agentId || msg.appId || '').trim();
         if (msg.tipo === 'SOLICITAR_DADOS_MINI_APP') {
-          const sp = activeOwnerId ? getSpaceByAgentId(activeOwnerId) || activeSpace : null;
-          if (sp) sendDataToSpaceIframe(sp);
+          const sp = activeOwnerId ? (getSpaceByAgentId(activeOwnerId) || (fromFull ? activeSpace : null)) : null;
+          if (sp) {
+            if (fromFull) sendDataToSpaceIframe(sp);
+            else if (typeof sendDataToSpaceSplitIframe === 'function') sendDataToSpaceSplitIframe(sp);
+          }
         } else if (msg.tipo === 'SALVAR_DADOS_MINI_APP' && activeOwnerId) {
           if (msgOwnerId && msgOwnerId !== activeOwnerId) {
             console.warn('[Spaces] Ignorado SALVAR_DADOS_MINI_APP com agentId divergente:', msgOwnerId);
@@ -18727,6 +18803,304 @@ window.addEventListener('DOMContentLoaded', function() {
           }
         });
       }
+
+      // === Painel Lateral Split-View — Espaços por Agente ===
+      const SPACE_SPLIT_STORAGE_KEY = 'dih_space_split_open_v1';
+      const SPACE_SPLIT_EXPANDED_KEY = 'dih_space_split_expanded_v1';
+      let spaceSplitOpen = false;
+      let spaceSplitExpanded = false;
+      let lastSplitIframeSignature = '';
+
+      function isSplitMobileViewport() {
+        return window.innerWidth <= 959;
+      }
+
+      function getSpaceSplitElements() {
+        return {
+          toggleBtn: document.getElementById('spaceSplitToggleBtn'),
+          panel: document.getElementById('spaceSplitPanel'),
+          backdrop: document.getElementById('spaceSplitBackdrop'),
+          backBtn: document.getElementById('spaceSplitBackBtn'),
+          expandBtn: document.getElementById('spaceSplitExpandBtn'),
+          closeBtn: document.getElementById('spaceSplitCloseBtn'),
+          title: document.getElementById('spaceSplitTitle'),
+          subtitle: document.getElementById('spaceSplitSubtitle'),
+          empty: document.getElementById('spaceSplitEmpty'),
+          emptyTitle: document.getElementById('spaceSplitEmptyTitle'),
+          emptyDesc: document.getElementById('spaceSplitEmptyDesc'),
+          createBtn: document.getElementById('spaceSplitCreateBtn'),
+          appWrap: document.getElementById('spaceSplitAppWrap'),
+          engineChip: document.getElementById('spaceSplitEngineChip'),
+          recreateBtn: document.getElementById('spaceSplitRecreateBtn'),
+          fullscreenBtn: document.getElementById('spaceSplitFullscreenBtn'),
+          iframe: document.getElementById('spaceSplitIframe'),
+          activityList: document.getElementById('spaceSplitActivityList')
+        };
+      }
+
+      function sendDataToSpaceSplitIframe(space) {
+        const ui = getSpaceSplitElements();
+        if (!space || !ui.iframe?.contentWindow) return;
+        const ownerId = space.agentId || space.id;
+        ui.iframe.contentWindow.postMessage({
+          tipo: 'CARREGAR_DADOS_MINI_APP',
+          agentId: ownerId,
+          appId: ownerId,
+          dados: space.dados && typeof space.dados === 'object' ? space.dados : {}
+        }, '*');
+      }
+
+      function syncSpaceSplitTheme() {
+        const vars = getSpaceThemeCssVars();
+        const ui = getSpaceSplitElements();
+        const payload = { tipo: 'ATUALIZAR_TEMA_MINI_APP', vars };
+        try {
+          if (ui.iframe?.contentWindow) ui.iframe.contentWindow.postMessage(payload, '*');
+        } catch {}
+        try {
+          if (el.spaceSandboxIframe?.contentWindow) el.spaceSandboxIframe.contentWindow.postMessage(payload, '*');
+        } catch {}
+      }
+
+      function formatSplitActivityTime(ts) {
+        const n = Number(ts) || 0;
+        if (!n) return '';
+        try {
+          const d = new Date(n);
+          const now = new Date();
+          const sameDay = d.toDateString() === now.toDateString();
+          return sameDay
+            ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+            : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+        } catch {
+          return '';
+        }
+      }
+
+      function renderSpaceSplitActivities(agentId, space) {
+        const ui = getSpaceSplitElements();
+        if (!ui.activityList) return;
+        const items = [];
+
+        if (space && (space.atualizadoEm || space.updatedAt)) {
+          items.push({
+            label: 'Espaço atualizado',
+            time: space.atualizadoEm || space.updatedAt,
+            text: space.titulo || 'Mini-app salvo'
+          });
+        }
+
+        const hist = (typeof histories === 'object' && histories && Array.isArray(histories[agentId]))
+          ? histories[agentId]
+          : [];
+        hist
+          .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && m.text)
+          .slice(-4)
+          .reverse()
+          .forEach((m) => {
+            const cleanText = String(m.text || '').replace(/\s+/g, ' ').trim();
+            if (!cleanText) return;
+            items.push({
+              label: m.role === 'user' ? 'Você' : (m.agentName || 'Agente'),
+              time: m.ts || 0,
+              text: cleanText.length > 120 ? cleanText.slice(0, 120) + '…' : cleanText
+            });
+          });
+
+        ui.activityList.innerHTML = '';
+        if (items.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'space-split-activity-empty';
+          empty.textContent = 'Nenhuma atividade recente registrada para este agente.';
+          ui.activityList.appendChild(empty);
+          return;
+        }
+
+        items.slice(0, 5).forEach((it) => {
+          const card = document.createElement('div');
+          card.className = 'space-split-activity-item';
+          const top = document.createElement('div');
+          top.className = 'space-split-activity-top';
+          const lbl = document.createElement('span');
+          lbl.textContent = it.label;
+          const time = document.createElement('span');
+          time.className = 'space-split-activity-time';
+          time.textContent = formatSplitActivityTime(it.time);
+          top.appendChild(lbl);
+          top.appendChild(time);
+
+          const body = document.createElement('div');
+          body.className = 'space-split-activity-text';
+          body.textContent = it.text;
+
+          card.appendChild(top);
+          card.appendChild(body);
+          ui.activityList.appendChild(card);
+        });
+      }
+
+      function renderSpaceSplitPanel(agentIdOverride = '') {
+        const ui = getSpaceSplitElements();
+        if (!ui.panel) return;
+        const targetId = String(agentIdOverride || getTargetChatAgentId() || 'dih').trim();
+        const ag = agents.find((a) => a.id === targetId) || getAgent(targetId);
+        const agName = ag ? (ag.name || ag.fullName || ag.id) : 'Dih';
+        const sp = getSpaceByAgentId(targetId);
+
+        if (ui.title) ui.title.textContent = `Espaço do ${agName}`;
+        if (ui.subtitle) {
+          ui.subtitle.textContent = sp
+            ? `Mini-app • ${sp.titulo}`
+            : 'Nenhum mini-app vinculado';
+        }
+
+        if (!sp) {
+          if (ui.empty) ui.empty.hidden = false;
+          if (ui.appWrap) ui.appWrap.hidden = true;
+          if (ui.emptyTitle) ui.emptyTitle.textContent = `${agName} ainda não tem um Espaço`;
+          if (ui.emptyDesc) ui.emptyDesc.textContent = `Crie um mini-app interativo exclusivo para ${agName} acompanhar ao lado da conversa.`;
+          if (ui.iframe && ui.iframe.srcdoc) ui.iframe.srcdoc = '';
+          lastSplitIframeSignature = '';
+        } else {
+          if (ui.empty) ui.empty.hidden = true;
+          if (ui.appWrap) ui.appWrap.hidden = false;
+          if (ui.engineChip) ui.engineChip.textContent = sp.motor || 'Mini-app';
+          const sig = `${targetId}::${sp.atualizadoEm || 0}::${String(sp.html_ui || '').length}`;
+          if (spaceSplitOpen && ui.iframe && sig !== lastSplitIframeSignature) {
+            ui.iframe.srcdoc = buildSpaceSrcDoc(sp);
+            lastSplitIframeSignature = sig;
+          } else if (spaceSplitOpen && ui.iframe?.contentWindow) {
+            sendDataToSpaceSplitIframe(sp);
+            syncSpaceSplitTheme();
+          }
+        }
+
+        renderSpaceSplitActivities(targetId, sp);
+      }
+
+      function applySpaceSplitVisibility(visible) {
+        const ui = getSpaceSplitElements();
+        if (!ui.panel) return;
+        const show = Boolean(visible);
+        ui.panel.hidden = !show;
+        ui.panel.classList.toggle('open', show);
+        ui.panel.classList.toggle('expanded', show && spaceSplitExpanded && !isSplitMobileViewport());
+        if (ui.backdrop) ui.backdrop.hidden = !(show && isSplitMobileViewport());
+        if (ui.toggleBtn) {
+          ui.toggleBtn.classList.toggle('active', show);
+          ui.toggleBtn.setAttribute('aria-expanded', show ? 'true' : 'false');
+        }
+        if (ui.expandBtn) {
+          ui.expandBtn.setAttribute('aria-pressed', spaceSplitExpanded ? 'true' : 'false');
+        }
+      }
+
+      function setSpaceSplitVisibleForView(isChatView) {
+        if (!isChatView) {
+          applySpaceSplitVisibility(false);
+          return;
+        }
+        if (spaceSplitOpen) {
+          applySpaceSplitVisibility(true);
+          renderSpaceSplitPanel(getTargetChatAgentId());
+        }
+      }
+
+      function openSpaceSplitPanel(persist = true) {
+        spaceSplitOpen = true;
+        if (persist && !isSplitMobileViewport()) {
+          try { localStorage.setItem(SPACE_SPLIT_STORAGE_KEY, '1'); } catch {}
+        }
+        if (typeof closeOfficeView === 'function') closeOfficeView();
+        if (typeof closeIdeasView === 'function') closeIdeasView();
+        if (typeof closeSpacesView === 'function') closeSpacesView();
+        applySpaceSplitVisibility(true);
+        startSpacesListener();
+        renderSpaceSplitPanel(getTargetChatAgentId());
+      }
+
+      function closeSpaceSplitPanel(persist = true) {
+        spaceSplitOpen = false;
+        if (persist && !isSplitMobileViewport()) {
+          try { localStorage.setItem(SPACE_SPLIT_STORAGE_KEY, '0'); } catch {}
+        }
+        applySpaceSplitVisibility(false);
+      }
+
+      function toggleSpaceSplitPanel() {
+        if (spaceSplitOpen) closeSpaceSplitPanel(true);
+        else openSpaceSplitPanel(true);
+      }
+
+      function initSpaceSplitPanel() {
+        const ui = getSpaceSplitElements();
+        if (!ui.panel) return;
+
+        try {
+          spaceSplitExpanded = localStorage.getItem(SPACE_SPLIT_EXPANDED_KEY) === '1';
+        } catch {
+          spaceSplitExpanded = false;
+        }
+
+        if (isSplitMobileViewport()) {
+          spaceSplitOpen = false;
+        } else {
+          try {
+            spaceSplitOpen = localStorage.getItem(SPACE_SPLIT_STORAGE_KEY) === '1';
+          } catch {
+            spaceSplitOpen = false;
+          }
+        }
+
+        applySpaceSplitVisibility(spaceSplitOpen);
+        renderSpaceSplitPanel(getTargetChatAgentId());
+
+        if (ui.iframe) {
+          ui.iframe.addEventListener('load', () => {
+            const sp = getSpaceByAgentId(getTargetChatAgentId());
+            if (sp) {
+              sendDataToSpaceSplitIframe(sp);
+              syncSpaceSplitTheme();
+            }
+          });
+        }
+        if (ui.toggleBtn) ui.toggleBtn.addEventListener('click', toggleSpaceSplitPanel);
+        if (ui.closeBtn) ui.closeBtn.addEventListener('click', () => closeSpaceSplitPanel(true));
+        if (ui.backBtn) ui.backBtn.addEventListener('click', () => closeSpaceSplitPanel(true));
+        if (ui.backdrop) ui.backdrop.addEventListener('click', () => closeSpaceSplitPanel(true));
+        if (ui.expandBtn) {
+          ui.expandBtn.addEventListener('click', () => {
+            spaceSplitExpanded = !spaceSplitExpanded;
+            try { localStorage.setItem(SPACE_SPLIT_EXPANDED_KEY, spaceSplitExpanded ? '1' : '0'); } catch {}
+            applySpaceSplitVisibility(spaceSplitOpen);
+          });
+        }
+        if (ui.createBtn) {
+          ui.createBtn.addEventListener('click', () => {
+            openNewSpaceModalForAgent(getTargetChatAgentId(), true);
+          });
+        }
+        if (ui.recreateBtn) {
+          ui.recreateBtn.addEventListener('click', () => {
+            openNewSpaceModalForAgent(getTargetChatAgentId(), true);
+          });
+        }
+        if (ui.fullscreenBtn) {
+          ui.fullscreenBtn.addEventListener('click', () => {
+            const targetId = getTargetChatAgentId();
+            if (isSplitMobileViewport()) closeSpaceSplitPanel(false);
+            openAgentSpace(targetId);
+          });
+        }
+
+        window.addEventListener('resize', () => {
+          if (spaceSplitOpen && !officeViewOpen && !ideasViewOpen && !spacesViewOpen) {
+            applySpaceSplitVisibility(true);
+          }
+        });
+      }
+
+      initSpaceSplitPanel();
 
       // === Governança de RH: Arquivados & Histórico (hr_logs) ===
       async function openHrGovernanceModal() {
