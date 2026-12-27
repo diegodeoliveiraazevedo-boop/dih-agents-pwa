@@ -841,11 +841,11 @@
 
             <div class="setting-group models-section model-history-section">
               <div class="model-history-header">
-                <span class="setting-group-label models-section-label" style="margin:0;">Histórico / Perfis salvos</span>
-                <button type="button" class="btn btn-sm model-history-save-btn" id="saveModelProfileBtn" title="Salvar combinação atual de provedor, endpoint, modelos e chave neste aparelho">Salvar no histórico</button>
+                <span class="setting-group-label models-section-label" style="margin:0;">Histórico / Perfis salvos na conta</span>
+                <button type="button" class="btn btn-sm model-history-save-btn" id="saveModelProfileBtn" title="Salvar combinação atual de provedor, endpoint, modelos e chave na sua conta (PC, S22 e S9)">Salvar perfil na conta</button>
               </div>
-              <p class="models-section-desc">Alterne rapidamente entre servidores salvos (Magnitude, LM Studio, Ollama, Gemini). Salvo apenas no <code>localStorage</code> deste aparelho.</p>
-              <div class="setting-group-list models-card" id="modelProfilesHistoryList" aria-label="Perfis de modelos salvos"></div>
+              <p class="models-section-desc">Alterne rapidamente entre servidores salvos (Magnitude, LM Studio, Ollama, Gemini). Sincronizado na sua conta via Firestore (<code>dih_sync</code>) com cache offline.</p>
+              <div class="setting-group-list models-card" id="modelProfilesHistoryList" aria-label="Perfis de modelos salvos na conta"></div>
             </div>
           </div>
 
@@ -4475,6 +4475,9 @@
         if (typeof registerCurrentDevice === 'function') {
           registerCurrentDevice();
         }
+        if (typeof startModelProfilesListener === 'function') {
+          startModelProfilesListener();
+        }
         unsubDevices = rootDoc.collection('devices').onSnapshot(
           (snap) => {
             const list = [];
@@ -5640,14 +5643,27 @@
         }
       }
 
-      // === Histórico / Perfis Salvos de Modelos (estritamente localStorage, nunca Firestore) ===
-      const MODEL_PROFILES_HISTORY_KEY = 'dih_model_profiles_history';
+      // === Histórico / Perfis Salvos de Modelos (Firestore dih_sync/{syncId}/model_profiles + cache localStorage) ===
+      const MODEL_PROFILES_CACHE_KEY = 'dih_model_profiles_cache';
+      const MODEL_PROFILES_LEGACY_KEY = 'dih_model_profiles_history';
       const MODEL_PROFILES_MAX_ITEMS = 20;
+      let unsubModelProfiles = null;
+      let modelProfilesListenerSyncId = '';
 
       function loadModelProfilesHistory() {
         try {
-          const raw = JSON.parse(localStorage.getItem(MODEL_PROFILES_HISTORY_KEY) || '[]');
-          return Array.isArray(raw) ? raw.filter((p) => p && typeof p === 'object' && p.id) : [];
+          const raw = JSON.parse(localStorage.getItem(MODEL_PROFILES_CACHE_KEY) || 'null');
+          if (Array.isArray(raw)) {
+            return raw.filter((p) => p && typeof p === 'object' && p.id);
+          }
+          // Migração única do cache local antigo caso o novo cache ainda não exista
+          const legacy = JSON.parse(localStorage.getItem(MODEL_PROFILES_LEGACY_KEY) || '[]');
+          if (Array.isArray(legacy) && legacy.length > 0) {
+            const valid = legacy.filter((p) => p && typeof p === 'object' && p.id);
+            saveModelProfilesHistoryList(valid);
+            return valid;
+          }
+          return [];
         } catch {
           return [];
         }
@@ -5655,19 +5671,14 @@
 
       function saveModelProfilesHistoryList(list) {
         try {
-          localStorage.setItem(MODEL_PROFILES_HISTORY_KEY, JSON.stringify(Array.isArray(list) ? list : []));
+          localStorage.setItem(MODEL_PROFILES_CACHE_KEY, JSON.stringify(Array.isArray(list) ? list : []));
         } catch (err) {
-          console.warn('[ModelProfilesHistory] Falha ao salvar no localStorage:', err?.message || err);
+          console.warn('[ModelProfiles] Falha ao salvar cache local:', err?.message || err);
         }
       }
 
-      function maskModelProfileApiKey(rawKey) {
-        const k = String(rawKey || '').trim();
-        if (!k) return '';
-        if (k.length <= 6) return '••••••';
-        const tail = k.slice(-4);
-        const prefix = k.startsWith('sk-') ? 'sk-…' : (k.startsWith('AIza') ? 'AIza…' : '••••');
-        return `${prefix}${tail}`;
+      function formatModelProfileKeyBadge(rawKey) {
+        return String(rawKey || '').trim() ? '•••• Com chave' : 'Sem chave';
       }
 
       function formatReasoningShort(level) {
@@ -5758,7 +5769,49 @@
         );
       }
 
-      function saveModelProfileToHistory({ auto = false, label = '' } = {}) {
+      async function persistModelProfileToCloud(profile) {
+        if (!profile || !profile.id || !syncId || !initFirebase() || !navigator.onLine) return false;
+        try {
+          await db.collection(FIRESTORE_COLLECTION)
+            .doc(syncId)
+            .collection('model_profiles')
+            .doc(String(profile.id))
+            .set({ ...profile, savedAt: Number(profile.savedAt) || Date.now() }, { merge: true });
+          return true;
+        } catch (err) {
+          console.warn('[ModelProfiles] Falha ao sincronizar perfil no Firestore:', err?.message || err);
+          return false;
+        }
+      }
+
+      function startModelProfilesListener() {
+        if (!syncId || !initFirebase()) return;
+        if (unsubModelProfiles && modelProfilesListenerSyncId === syncId) return;
+        if (unsubModelProfiles) {
+          try { unsubModelProfiles(); } catch {}
+          unsubModelProfiles = null;
+        }
+        modelProfilesListenerSyncId = syncId;
+        unsubModelProfiles = db.collection(FIRESTORE_COLLECTION)
+          .doc(syncId)
+          .collection('model_profiles')
+          .onSnapshot(
+            (snap) => {
+              const remote = [];
+              snap.forEach((doc) => {
+                const d = doc.data() || {};
+                const id = d.id !== undefined ? d.id : doc.id;
+                remote.push({ ...d, id });
+              });
+              remote.sort((a, b) => (Number(b.savedAt) || 0) - (Number(a.savedAt) || 0));
+              saveModelProfilesHistoryList(remote.slice(0, MODEL_PROFILES_MAX_ITEMS));
+              renderModelProfilesHistory();
+            },
+            (err) => console.warn('[ModelProfiles Listener] Erro:', err?.message || err)
+          );
+      }
+
+      async function saveModelProfileToHistory({ auto = false, label = '' } = {}) {
         const snap = captureCurrentModelProfileSnapshot(label);
         const list = loadModelProfilesHistory();
         const existingIdx = list.findIndex((item) => isSameModelProfile(item, snap));
@@ -5769,14 +5822,20 @@
           list.unshift(existing);
           saveModelProfilesHistoryList(list);
           renderModelProfilesHistory();
-          if (!auto) showToast('Perfil já estava salvo (atualizado no topo).');
+          const synced = await persistModelProfileToCloud(existing);
+          if (!auto) {
+            showToast(synced ? 'Perfil já salvo (atualizado na conta).' : 'Perfil já salvo (atualizado no cache local).');
+          }
           return existing;
         }
         list.unshift(snap);
         const trimmed = list.slice(0, MODEL_PROFILES_MAX_ITEMS);
         saveModelProfilesHistoryList(trimmed);
         renderModelProfilesHistory();
-        if (!auto) showToast(`Perfil salvo: ${snap.label}`);
+        const synced = await persistModelProfileToCloud(snap);
+        if (!auto) {
+          showToast(synced ? `✓ Perfil salvo na conta: ${snap.label}` : `Perfil salvo offline: ${snap.label}`);
+        }
         return snap;
       }
 
@@ -5823,12 +5882,27 @@
         showToast(`✓ Perfil aplicado: ${found.label}`);
       }
 
-      function removeModelProfileFromHistory(profileId) {
+      async function removeModelProfileFromHistory(profileId) {
+        const idStr = String(profileId);
         const list = loadModelProfilesHistory();
-        const next = list.filter((p) => String(p.id) !== String(profileId));
+        const next = list.filter((p) => String(p.id) !== idStr);
         saveModelProfilesHistoryList(next);
         renderModelProfilesHistory();
-        showToast('Perfil removido do histórico local.');
+
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await db.collection(FIRESTORE_COLLECTION)
+              .doc(syncId)
+              .collection('model_profiles')
+              .doc(idStr)
+              .delete();
+            showToast('Perfil removido da conta e do cache local.');
+            return;
+          } catch (err) {
+            console.warn('[ModelProfiles] Falha ao remover do Firestore:', err?.message || err);
+          }
+        }
+        showToast('Perfil removido do cache local.');
       }
 
       function renderModelProfilesHistory() {
@@ -5840,7 +5914,7 @@
         if (list.length === 0) {
           const empty = document.createElement('div');
           empty.className = 'model-history-empty';
-          empty.textContent = 'Nenhum perfil salvo ainda.';
+          empty.textContent = 'Nenhum perfil salvo na conta ainda.';
           container.appendChild(empty);
           return;
         }
@@ -5875,10 +5949,7 @@
           if (orchLbl || execLbl) {
             subParts.push([orchLbl, execLbl].filter(Boolean).join(' / '));
           }
-          const masked = maskModelProfileApiKey(profile.apiKey);
-          if (masked) {
-            subParts.push(`🔑 ${masked}`);
-          }
+          subParts.push(formatModelProfileKeyBadge(profile.apiKey));
 
           const sub = document.createElement('div');
           sub.className = 'model-history-sub';
@@ -5901,7 +5972,7 @@
           delBtn.type = 'button';
           delBtn.className = 'icon-btn model-history-del-btn';
           delBtn.textContent = '×';
-          delBtn.title = 'Remover do histórico local';
+          delBtn.title = 'Remover perfil da conta e do cache local';
           delBtn.setAttribute('aria-label', `Remover perfil ${title.textContent}`);
           delBtn.addEventListener('click', () => removeModelProfileFromHistory(profile.id));
 
@@ -21154,6 +21225,7 @@ window.addEventListener('DOMContentLoaded', function() {
       startWebResearchListener();
       startSpacesListener();
       startOfficeLayoutListener();
+      startModelProfilesListener();
       if (isLoggedIn) {
         completeLogin();
       } else {
