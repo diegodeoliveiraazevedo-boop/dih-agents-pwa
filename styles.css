@@ -8054,3 +8054,155 @@
     .csc-metric.info .csc-metric-value {
       color: #60a5fa;
     }
+
+    /* === Mobile-first fixes — Galaxy S22 (~360px) === */
+    @media (max-width: 520px) {
+      .topbar {
+        gap: 6px;
+        padding-left: max(8px, var(--safe-left));
+        padding-right: max(8px, var(--safe-right));
+      }
+      .topbar .brand-group {
+        flex: 1 1 auto;
+        min-width: 0;
+        gap: 7px;
+        overflow: hidden;
+      }
+      .topbar .agent-info {
+        min-width: 0;
+        flex: 1 1 auto;
+        overflow: hidden;
+      }
+      .topbar .agent-name {
+        font-size: 13.5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .topbar .agent-role {
+        font-size: 11px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .topbar .agent-avatar {
+        width: 32px;
+        height: 32px;
+        flex-shrink: 0;
+      }
+      .topbar-actions {
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 52%;
+        gap: 4px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+        padding: 3px 2px;
+      }
+      .topbar-actions::-webkit-scrollbar {
+        display: none;
+      }
+      .topbar-actions .topbar-btn-label {
+        display: none;
+      }
+      .topbar-actions .topbar-pill-btn {
+        width: 32px !important;
+        min-width: 32px !important;
+        height: 32px !important;
+        padding: 0 !important;
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        font-size: 14px !important;
+        border-radius: 10px;
+      }
+      .topbar-actions .icon-btn {
+        width: 32px;
+        min-width: 32px;
+        height: 32px;
+        flex-shrink: 0;
+        font-size: 14px;
+        border-radius: 10px;
+      }
+      .topbar-actions .needs-you-header-btn {
+        overflow: visible;
+      }
+      .topbar-actions .needs-you-badge {
+        top: -2px;
+        right: -2px;
+        min-width: 15px;
+        height: 15px;
+        font-size: 9px;
+        padding: 0 3px;
+      }
+
+      /* Barra de ações das mensagens em linha única com rolagem horizontal limpa */
+      .msg-footer {
+        flex-wrap: nowrap !important;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+        gap: 4px;
+        max-width: 100%;
+        padding-bottom: 2px;
+      }
+      .msg-footer::-webkit-scrollbar {
+        display: none;
+      }
+      .msg-footer .copy-btn {
+        flex-shrink: 0;
+        white-space: nowrap;
+        padding: 4px 7px;
+        font-size: 11px;
+      }
+      .msg-footer .msg-time,
+      .msg-footer .msg-edited-tag {
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .composer-wrap {
+        padding-left: max(8px, var(--safe-left));
+        padding-right: max(8px, var(--safe-right));
+      }
+      .composer {
+        gap: 3px;
+        padding: 6px 7px;
+      }
+      .composer .attach-btn,
+      .composer .composer-tool-btn {
+        width: 30px;
+        min-width: 30px;
+        height: 30px;
+        padding: 0;
+        font-size: 15px;
+      }
+      .composer .composer-tool-btn.web-toggle .web-label {
+        display: none !important;
+      }
+      .composer .composer-tool-btn.web-toggle {
+        width: 30px;
+        min-width: 30px;
+        padding: 0;
+      }
+      .composer .send-btn {
+        width: 34px;
+        min-width: 34px;
+        height: 34px;
+        border-radius: 11px;
+      }
+      .composer textarea {
+        min-height: 36px;
+        line-height: 1.45;
+        padding: 8px 4px;
+        font-size: 15px;
+        overflow-y: auto;
+        vertical-align: middle;
+      }
+    }
