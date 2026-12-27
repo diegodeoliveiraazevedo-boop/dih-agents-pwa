@@ -14412,7 +14412,12 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               '\nSe o usuário pedir para mover um agente para uma sala/departamento, use update_agent atualizando o campo department daquele agente.' +
               '\nAo criar um agente ou subagente, SEMPRE defina fullName (nome próprio realista), gender ("female" ou "male", para seleção automática de voz TTS), age (idade), personality (tom/jeito de falar), role (cargo), department e systemPrompt.' +
               '\nSempre que receber feedback, correção ou descobrir um padrão útil/preferência do Diego, registre com save_agent_learning ou save_memory.' +
-              '\nUse delegate_parallel para acionar 2+ agentes em paralelo e trigger_webhook para automações externas.'
+              '\nUse delegate_parallel para acionar 2+ agentes em paralelo e trigger_webhook para automações externas.' +
+              '\n\n[Protocolo de Trabalho — Superpowers (Planejar → Executar → Revisar)]:' +
+              '\nEm tarefas complexas ou multi-agente, siga sempre 3 etapas:' +
+              '\n1. Planejar: divida o objetivo em etapas curtas, defina quais agentes/ferramentas serão usados (ex.: delegate_parallel, queue_web_research com Obscura/yt-dlp, save_memory) e verifique se falta alguma informação antes de agir.' +
+              '\n2. Executar: acione as ferramentas ou delegue as tarefas aos especialistas de forma objetiva.' +
+              '\n3. Revisar: confira o retorno recebido, verifique inconsistências ou falhas e entregue uma resposta final limpa e direta (sem enrolação).'
             );
           } else {
             blocks.push(
