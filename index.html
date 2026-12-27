@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-  <meta name="theme-color" content="#7c5cff" />
+  <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -471,24 +471,125 @@
     </div>
   </div>
 
-  <!-- Settings Modal (3 Tabs + Fixed Footer) -->
+  <!-- Settings Modal (2 Columns PC >= 720px / List Drill-down Mobile <= 719px) -->
   <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
-    <div class="modal modal-settings">
-      <div class="modal-header">
-        <h2 class="modal-title" id="settingsModalTitle">⚙️ Configurações</h2>
-        <button class="icon-btn" type="button" data-close="settingsModal" aria-label="Fechar">✕</button>
-      </div>
+    <div class="modal modal-settings" id="settingsModalCard" data-mobile-view="list">
+      <aside class="settings-nav-pane" aria-label="Categorias de configurações">
+        <div class="settings-nav-mobile-header">
+          <h2 class="modal-title" id="settingsModalTitle" style="margin:0; font-size:16px;">Configurações</h2>
+          <button class="icon-btn" type="button" data-close="settingsModal" aria-label="Fechar">✕</button>
+        </div>
+        <div class="settings-nav-title-desktop">Configurações</div>
 
-      <form id="settingsForm" class="settings-form-shell">
-        <div class="settings-tabs-body">
-          <div class="settings-acc-list" role="region" aria-label="Seções de configurações">
-          <!-- Accordion 1: Modelos (Orquestrador, Executor & Chaves de API) -->
-          <div class="settings-acc-item" data-settings-acc="api" style="order:1;">
-            <button type="button" class="settings-acc-trigger settings-tab-btn" data-settings-tab="api" aria-expanded="false" aria-controls="settingsTab-api">
-              <span class="settings-acc-title-wrap">Modelos</span>
-              <span class="settings-acc-arrow" aria-hidden="true">▾</span>
-            </button>
-          <div class="settings-tab-panel" id="settingsTab-api" role="region">
+        <nav class="settings-nav-list" role="tablist" aria-label="Seções de configurações">
+          <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="general">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span class="settings-nav-label">Geral</span>
+            <span class="settings-nav-chevron" aria-hidden="true">›</span>
+          </button>
+
+          <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="api">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+            <span class="settings-nav-label">Modelos</span>
+            <span class="settings-nav-chevron" aria-hidden="true">›</span>
+          </button>
+
+          <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="usage">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+            <span class="settings-nav-label">Uso &amp; Cotas</span>
+            <span class="settings-nav-chevron" aria-hidden="true">›</span>
+          </button>
+
+          <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="context">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+            <span class="settings-nav-label">Contexto / Tokens</span>
+            <span class="settings-nav-chevron" aria-hidden="true">›</span>
+          </button>
+
+          <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="theme">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+            <span class="settings-nav-label">Aparência</span>
+            <span class="settings-nav-chevron" aria-hidden="true">›</span>
+          </button>
+
+          <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="voice">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+            <span class="settings-nav-label">Voz &amp; Áudio</span>
+            <span class="settings-nav-chevron" aria-hidden="true">›</span>
+          </button>
+
+          <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="sync">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/></svg>
+            <span class="settings-nav-label">Sincronização &amp; Drive</span>
+            <span class="settings-nav-chevron" aria-hidden="true">›</span>
+          </button>
+
+          <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="updates">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+            <span class="settings-nav-label">Atualizações<span class="update-nav-dot" id="tabUpdateDot" title="Nova versão disponível" aria-label="Nova versão disponível"></span></span>
+            <span class="settings-nav-chevron" aria-hidden="true">›</span>
+          </button>
+        </nav>
+
+        <div class="settings-nav-footer">
+          <button type="button" class="settings-nav-action danger" id="resetDefaultsBtn" title="Restaurar agentes padrão">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            <span>Restaurar agentes</span>
+          </button>
+          <button type="button" class="settings-nav-action" id="settingsLogoutBtn" title="Sair / Bloquear">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span>Sair</span>
+          </button>
+        </div>
+      </aside>
+
+      <div class="settings-content-pane">
+        <div class="settings-content-header">
+          <div class="settings-content-header-left">
+            <button type="button" class="settings-back-btn" id="settingsBackBtn" aria-label="Voltar para Configurações">← Configurações</button>
+            <h3 class="settings-section-heading" id="settingsSectionTitle">Aparência</h3>
+          </div>
+          <button class="icon-btn" type="button" data-close="settingsModal" aria-label="Fechar">✕</button>
+        </div>
+
+        <form id="settingsForm" class="settings-form-shell">
+          <div class="settings-tabs-body">
+            <!-- Geral -->
+            <div class="settings-tab-panel" id="settingsTab-general" role="tabpanel">
+              <div class="setting-group-label">CONVERSA &amp; COMPORTAMENTO</div>
+              <div class="setting-group-list">
+                <div class="setting-row">
+                  <div class="voice-row-info">
+                    <span class="voice-row-title">Salvar automaticamente</span>
+                    <span class="voice-row-desc">Todas as alterações nas Configurações são aplicadas e salvas na hora.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <span class="os-theme-badge" style="margin-top:0;">Ativo</span>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="voice-row-info">
+                    <span class="voice-row-title">Atalhos rápidos</span>
+                    <span class="voice-row-desc">Acesse Modelos, Aparência, Voz &amp; Áudio ou Sincronização no menu lateral.</span>
+                  </div>
+                </div>
+              </div>
+              <div class="setting-group-label" style="margin-top:16px;">APLICATIVO</div>
+              <div class="setting-group-list">
+                <div class="setting-row">
+                  <div class="voice-row-info">
+                    <span class="voice-row-title">Versão do Dih Agents</span>
+                    <span class="voice-row-desc">Verifique novidades e atualizações manuais na seção Atualizações.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <button type="button" class="btn btn-sm" id="generalGoUpdatesBtn">Ver atualizações</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Modelos (Orquestrador, Executor & Chaves de API) -->
+            <div class="settings-tab-panel" id="settingsTab-api" role="tabpanel">
             <div class="models-header">
               <h3 class="models-title">Modelos</h3>
               <p class="models-subtitle">Configure a seleção de modelo, o roteamento do orquestrador e as chaves de API.</p>
@@ -590,15 +691,9 @@
               </div>
             </details>
           </div>
-          </div>
 
-          <!-- Accordion: Uso (Cotas & Consumo) -->
-          <div class="settings-acc-item" data-settings-acc="usage" style="order:2;">
-            <button type="button" class="settings-acc-trigger settings-tab-btn" data-settings-tab="usage" aria-expanded="false" aria-controls="settingsTab-usage">
-              <span class="settings-acc-title-wrap">Uso</span>
-              <span class="settings-acc-arrow" aria-hidden="true">▾</span>
-            </button>
-          <div class="settings-tab-panel" id="settingsTab-usage" role="region">
+          <!-- Uso (Cotas & Consumo) -->
+          <div class="settings-tab-panel" id="settingsTab-usage" role="tabpanel">
             <div class="usage-header">
               <div class="usage-title-row">
                 <h3 class="usage-title">Uso</h3>
@@ -725,15 +820,9 @@
               </div>
             </div>
           </div>
-          </div>
 
-          <!-- Accordion: Contexto / Tokens -->
-          <div class="settings-acc-item" data-settings-acc="context" style="order:3;">
-            <button type="button" class="settings-acc-trigger settings-tab-btn" data-settings-tab="context" aria-expanded="false" aria-controls="settingsTab-context">
-              <span class="settings-acc-title-wrap">Contexto / Tokens</span>
-              <span class="settings-acc-arrow" aria-hidden="true">▾</span>
-            </button>
-          <div class="settings-tab-panel" id="settingsTab-context" role="region">
+          <!-- Contexto / Tokens -->
+          <div class="settings-tab-panel" id="settingsTab-context" role="tabpanel">
             <div class="models-header">
               <h3 class="models-title">Contexto / Tokens</h3>
               <p class="models-subtitle">Acompanhe o uso estimado de tokens das instruções, ferramentas e integrações antes de enviar cada mensagem.</p>
@@ -790,15 +879,9 @@
               </div>
             </div>
           </div>
-          </div>
 
-          <!-- Accordion: Aparência (Antigravity-inspired One UI Appearance Panel) -->
-          <div class="settings-acc-item" data-settings-acc="theme" style="order:4;">
-            <button type="button" class="settings-acc-trigger settings-tab-btn" data-settings-tab="theme" aria-expanded="false" aria-controls="settingsTab-theme">
-              <span class="settings-acc-title-wrap">Aparência</span>
-              <span class="settings-acc-arrow" aria-hidden="true">▾</span>
-            </button>
-          <div class="settings-tab-panel" id="settingsTab-theme" role="region">
+          <!-- Aparência -->
+          <div class="settings-tab-panel" id="settingsTab-theme" role="tabpanel">
             <div class="models-header">
               <h3 class="models-title">Aparência</h3>
               <p class="models-subtitle">Configure o tema visual e as preferências de exibição do agente.</p>
@@ -1019,15 +1102,9 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               </div>
             </details>
           </div>
-          </div>
 
-          <!-- Accordion: Sincronização & Drive -->
-          <div class="settings-acc-item" data-settings-acc="sync" style="order:6;">
-            <button type="button" class="settings-acc-trigger settings-tab-btn" data-settings-tab="sync" aria-expanded="false" aria-controls="settingsTab-sync">
-              <span class="settings-acc-title-wrap">Sincronização &amp; Drive</span>
-              <span class="settings-acc-arrow" aria-hidden="true">▾</span>
-            </button>
-          <div class="settings-tab-panel" id="settingsTab-sync" role="region">
+          <!-- Sincronização & Drive -->
+          <div class="settings-tab-panel" id="settingsTab-sync" role="tabpanel">
             <div class="settings-section">
               <div class="settings-section-title">
                 <span>Sincronização em Tempo Real</span>
@@ -1078,15 +1155,9 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               <span class="helper-text" style="display:block; margin-top:8px;">Transfira agentes, históricos, tema e configurações entre PC, Galaxy S22 e Galaxy S9. Por segurança, a chave da API só é incluída se você marcar a opção acima.</span>
             </div>
           </div>
-          </div>
 
-          <!-- Accordion: Voz (Antigravity-inspired Modo de voz & Ditado) -->
-          <div class="settings-acc-item" data-settings-acc="voice" style="order:5;">
-            <button type="button" class="settings-acc-trigger settings-tab-btn" data-settings-tab="voice" aria-expanded="false" aria-controls="settingsTab-voice">
-              <span class="settings-acc-title-wrap">Voz</span>
-              <span class="settings-acc-arrow" aria-hidden="true">▾</span>
-            </button>
-          <div class="settings-tab-panel" id="settingsTab-voice" role="region">
+          <!-- Voz & Áudio -->
+          <div class="settings-tab-panel" id="settingsTab-voice" role="tabpanel">
             <div class="models-header">
               <h3 class="models-title">Voz</h3>
               <p class="models-subtitle">Configure o modo de voz e as preferências de ditado por voz.</p>
@@ -1207,15 +1278,9 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
               </div>
             </details>
           </div>
-          </div>
 
-          <!-- Accordion: Atualizações -->
-          <div class="settings-acc-item" data-settings-acc="updates" style="order:7;">
-            <button type="button" class="settings-acc-trigger settings-tab-btn" data-settings-tab="updates" aria-expanded="false" aria-controls="settingsTab-updates">
-              <span class="settings-acc-title-wrap">Atualizações<span class="update-nav-dot" id="tabUpdateDot" title="Nova versão disponível" aria-label="Nova versão disponível"></span></span>
-              <span class="settings-acc-arrow" aria-hidden="true">▾</span>
-            </button>
-          <div class="settings-tab-panel" id="settingsTab-updates" role="region">
+          <!-- Atualizações -->
+          <div class="settings-tab-panel" id="settingsTab-updates" role="tabpanel">
             <div class="update-hero-card">
               <div class="update-hero-top">
                 <div>
@@ -1238,21 +1303,14 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
             </div>
             <div class="changelog-timeline" id="changelogTimeline"></div>
           </div>
-          </div>
-          </div>
         </div>
 
-        <div class="modal-footer-fixed">
-          <div class="modal-actions split">
-            <button type="button" class="btn btn-danger" id="resetDefaultsBtn" title="Restaurar agentes padrão">Restaurar agentes</button>
-            <div style="display:flex; gap:8px;">
-              <button type="button" class="btn" data-close="settingsModal">Cancelar</button>
-              <button type="submit" class="btn btn-primary">Salvar</button>
-            </div>
-          </div>
-          <div class="footer-version-tag" id="footerVersionLabel">Dih Agents v1.3.0</div>
+        <div class="settings-autosave-footer">
+          <span class="settings-autosave-status" id="settingsAutosaveStatus">✓ Salvo automaticamente</span>
+          <span class="footer-version-tag" id="footerVersionLabel" style="margin:0;">Dih Agents v1.3.0</span>
         </div>
       </form>
+      </div>
     </div>
   </div>
 
@@ -1915,10 +1973,10 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
       const THEME_PRESETS = {
         dark: {
           base: 'dark',
-          accent: '#7c5cff',
-          bg: '#0f1016',
-          surface: '#161822',
-          text: '#f3f4f8'
+          accent: '#C9AE82',
+          bg: '#000000',
+          surface: '#1C1C1C',
+          text: '#FFFFFF'
         },
         oled: {
           base: 'dark',
@@ -3112,6 +3170,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         confirmForwardBtn: document.getElementById('confirmForwardBtn'),
         settingsTabBtns: Array.from(document.querySelectorAll('[data-settings-tab]')),
         settingsTabPanels: {
+          general: document.getElementById('settingsTab-general'),
           api: document.getElementById('settingsTab-api'),
           usage: document.getElementById('settingsTab-usage'),
           context: document.getElementById('settingsTab-context'),
@@ -8999,7 +9058,14 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         syncSettingsControls();
         syncVoiceControls();
         updateDriveUI();
-        switchSettingsTab(null);
+        const isNarrowSettings = window.innerWidth <= 719;
+        if (isNarrowSettings) {
+          const card = document.getElementById('settingsModalCard');
+          if (card) card.dataset.mobileView = 'list';
+          switchSettingsTab(null);
+        } else {
+          switchSettingsTab('general');
+        }
         if (isMobileViewport()) closeSidebar();
         openModal('settingsModal');
       }
@@ -9459,8 +9525,14 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         if (file) importBackupFile(file);
       });
 
-      el.settingsForm.addEventListener('submit', (e) => {
-        e.preventDefault();
+      let settingsAutoSaveTimer = null;
+
+      function setSettingsAutosaveLabel(text) {
+        const st = document.getElementById('settingsAutosaveStatus');
+        if (st) st.textContent = text;
+      }
+
+      function saveSettingsNow({ close = false, silent = true } = {}) {
         const chosenProvider = PROVIDER_META[el.providerSelect.value] ? el.providerSelect.value : 'gemini';
         const meta = PROVIDER_META[chosenProvider];
         const newKey = el.apiKeyInput.value.trim();
@@ -9482,13 +9554,49 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         saveProvidersConfig();
         saveTheme();
         voiceConfig = readVoiceConfigFromForm();
-        saveVoiceConfig(true);
+        saveVoiceConfig(!silent);
         syncVoiceCardUI();
-
         updateApiIndicators();
-        closeModal('settingsModal');
-        showToast(`Salvo • ${meta.label}: ${model}`);
+        setSettingsAutosaveLabel('✓ Salvo automaticamente');
+        if (close) closeModal('settingsModal');
+        if (!silent) showToast(`Salvo • ${meta.label}: ${model}`);
+      }
+
+      function scheduleSettingsAutoSave() {
+        setSettingsAutosaveLabel('Salvando...');
+        if (settingsAutoSaveTimer) clearTimeout(settingsAutoSaveTimer);
+        settingsAutoSaveTimer = setTimeout(() => {
+          settingsAutoSaveTimer = null;
+          saveSettingsNow({ close: false, silent: true });
+        }, 250);
+      }
+
+      el.settingsForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (settingsAutoSaveTimer) {
+          clearTimeout(settingsAutoSaveTimer);
+          settingsAutoSaveTimer = null;
+        }
+        saveSettingsNow({ close: false, silent: true });
       });
+
+      el.settingsForm.addEventListener('change', () => {
+        scheduleSettingsAutoSave();
+      });
+
+      el.settingsForm.addEventListener('input', (e) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+          scheduleSettingsAutoSave();
+        }
+      });
+
+      const settingsLogoutBtn = document.getElementById('settingsLogoutBtn');
+      if (settingsLogoutBtn && el.logoutBtn) {
+        settingsLogoutBtn.addEventListener('click', () => {
+          closeModal('settingsModal');
+          el.logoutBtn.click();
+        });
+      }
 
       el.resetDefaultsBtn.addEventListener('click', () => {
         if (confirm('Restaurar a lista de agentes padrão? Agentes personalizados serão removidos (suas configurações de API serão mantidas).')) {
@@ -10087,26 +10195,37 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         setSyncStatus('offline');
       });
 
-      // Accordion Settings navigation
-      function switchSettingsTab(tabKey, { toggle = false } = {}) {
-        const hasKey = tabKey && Boolean(el.settingsTabPanels[tabKey]);
-        let nextKey = hasKey ? tabKey : null;
-        if (toggle && nextKey) {
-          const currentItem = el.settingsTabPanels[nextKey]?.closest('.settings-acc-item');
-          if (currentItem && currentItem.classList.contains('open')) {
-            nextKey = null;
-          }
-        }
+      const SETTINGS_SECTION_TITLES = {
+        general: 'Geral',
+        api: 'Modelos',
+        usage: 'Uso & Cotas',
+        context: 'Contexto / Tokens',
+        theme: 'Aparência',
+        voice: 'Voz & Áudio',
+        sync: 'Sincronização & Drive',
+        updates: 'Atualizações'
+      };
+
+      // 2-Column / Mobile Drill-down Settings navigation
+      function switchSettingsTab(tabKey) {
+        const card = document.getElementById('settingsModalCard');
+        const heading = document.getElementById('settingsSectionTitle');
+        const nextKey = (tabKey && el.settingsTabPanels[tabKey]) ? tabKey : null;
+
         el.settingsTabBtns.forEach((btn) => {
           const active = Boolean(nextKey) && btn.getAttribute('data-settings-tab') === nextKey;
           btn.classList.toggle('active', active);
-          btn.setAttribute('aria-expanded', String(active));
-          const accItem = btn.closest('.settings-acc-item');
-          if (accItem) accItem.classList.toggle('open', active);
+          btn.setAttribute('aria-selected', String(active));
         });
         Object.entries(el.settingsTabPanels).forEach(([k, panel]) => {
           if (panel) panel.classList.toggle('active', Boolean(nextKey) && k === nextKey);
         });
+        if (heading && nextKey) {
+          heading.textContent = SETTINGS_SECTION_TITLES[nextKey] || 'Configurações';
+        }
+        if (card) {
+          card.dataset.mobileView = nextKey ? 'detail' : 'list';
+        }
         if (nextKey === 'usage') {
           renderUsageTab();
         } else if (nextKey === 'context') {
@@ -10123,6 +10242,20 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
         } else if (nextKey === 'api') {
           renderOrchestratorUI();
         }
+      }
+
+      const settingsBackBtn = document.getElementById('settingsBackBtn');
+      if (settingsBackBtn) {
+        settingsBackBtn.addEventListener('click', () => {
+          switchSettingsTab(null);
+        });
+      }
+
+      const generalGoUpdatesBtn = document.getElementById('generalGoUpdatesBtn');
+      if (generalGoUpdatesBtn) {
+        generalGoUpdatesBtn.addEventListener('click', () => {
+          switchSettingsTab('updates');
+        });
       }
 
       // Wire Antigravity-inspired Aparência controls
@@ -10398,7 +10531,7 @@ await sendPrompt(agent, { tokensMax: 12000 });</code></pre>
 
       el.settingsTabBtns.forEach((btn) => {
         btn.addEventListener('click', () => {
-          switchSettingsTab(btn.getAttribute('data-settings-tab'), { toggle: true });
+          switchSettingsTab(btn.getAttribute('data-settings-tab'));
         });
       });
 
