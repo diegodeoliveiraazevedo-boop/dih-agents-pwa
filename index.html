@@ -500,27 +500,27 @@
             <span class="settings-nav-chevron" aria-hidden="true">›</span>
           </button>
 
-          <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="context">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
-            <span class="settings-nav-label">Contexto / Tokens</span>
-            <span class="settings-nav-chevron" aria-hidden="true">›</span>
-          </button>
-
-          <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="theme">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
-            <span class="settings-nav-label">Aparência</span>
+          <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="permissions">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span class="settings-nav-label">Permissões</span>
             <span class="settings-nav-chevron" aria-hidden="true">›</span>
           </button>
 
           <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="voice">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-            <span class="settings-nav-label">Voz &amp; Áudio</span>
+            <span class="settings-nav-label">Voz &amp; Avatar</span>
             <span class="settings-nav-chevron" aria-hidden="true">›</span>
           </button>
 
           <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="sync">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/></svg>
-            <span class="settings-nav-label">Sincronização &amp; Drive</span>
+            <span class="settings-nav-label">Sincronização &amp; Dados</span>
+            <span class="settings-nav-chevron" aria-hidden="true">›</span>
+          </button>
+
+          <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="devices">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="14" height="10" rx="2"/><path d="M6 17h6"/><rect x="16" y="7" width="6" height="12" rx="1.5"/></svg>
+            <span class="settings-nav-label">Dispositivos</span>
             <span class="settings-nav-chevron" aria-hidden="true">›</span>
           </button>
 
@@ -547,7 +547,7 @@
         <div class="settings-content-header">
           <div class="settings-content-header-left">
             <button type="button" class="settings-back-btn" id="settingsBackBtn" aria-label="Voltar para Configurações">← Configurações</button>
-            <h3 class="settings-section-heading" id="settingsSectionTitle">Aparência</h3>
+            <h3 class="settings-section-heading" id="settingsSectionTitle">Geral</h3>
           </div>
           <button class="icon-btn" type="button" data-close="settingsModal" aria-label="Fechar">✕</button>
         </div>
@@ -569,8 +569,20 @@
                 </div>
                 <div class="setting-row">
                   <div class="voice-row-info">
-                    <span class="voice-row-title">Atalhos rápidos</span>
-                    <span class="voice-row-desc">Acesse Modelos, Aparência, Voz &amp; Áudio ou Sincronização no menu lateral.</span>
+                    <span class="voice-row-title">Aparência &amp; Estilo do sistema</span>
+                    <span class="voice-row-desc">Alternar entre Padrão (AMOLED Champagne) e Adaptativo por SO, Claro/Escuro, fonte e contraste.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <button type="button" class="btn btn-sm" id="generalGoThemeBtn">Abrir Aparência</button>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="voice-row-info">
+                    <span class="voice-row-title">Contexto / Tokens</span>
+                    <span class="voice-row-desc">Monitore o orçamento de tokens das instruções, ferramentas e integrações ativas.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <button type="button" class="btn btn-sm" id="generalGoContextBtn">Ver tokens</button>
                   </div>
                 </div>
               </div>
@@ -583,6 +595,83 @@
                   </div>
                   <div class="voice-row-control">
                     <button type="button" class="btn btn-sm" id="generalGoUpdatesBtn">Ver atualizações</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Permissões -->
+            <div class="settings-tab-panel" id="settingsTab-permissions" role="tabpanel">
+              <div class="setting-group-label">AÇÕES CRÍTICAS</div>
+              <div class="setting-group-list">
+                <div class="setting-row">
+                  <div class="voice-row-info">
+                    <span class="voice-row-title">Disparar webhooks (trigger_webhook)</span>
+                    <span class="voice-row-desc">Exige aprovação explícita antes de enviar dados para integrações externas.</span>
+                  </div>
+                  <div class="voice-row-control perm-toggle-wrap">
+                    <span class="perm-toggle-label">Sempre perguntar</span>
+                    <label class="usage-switch" aria-label="Sempre perguntar antes de disparar webhooks">
+                      <input type="checkbox" id="permWebhookToggle" checked />
+                      <span class="usage-slider"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="voice-row-info">
+                    <span class="voice-row-title">Atualizar / editar agentes</span>
+                    <span class="voice-row-desc">Pede confirmação antes de alterar cargo, prompt ou contrato via update_agent.</span>
+                  </div>
+                  <div class="voice-row-control perm-toggle-wrap">
+                    <span class="perm-toggle-label">Sempre perguntar</span>
+                    <label class="usage-switch" aria-label="Sempre perguntar antes de atualizar agentes">
+                      <input type="checkbox" id="permUpdateAgentToggle" checked />
+                      <span class="usage-slider"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="voice-row-info">
+                    <span class="voice-row-title">Criar ou arquivar agentes</span>
+                    <span class="voice-row-desc">Controla create_agent, terminate_agent e delete_agent.</span>
+                  </div>
+                  <div class="voice-row-control perm-toggle-wrap">
+                    <span class="perm-toggle-label">Sempre perguntar</span>
+                    <label class="usage-switch" aria-label="Sempre perguntar antes de criar ou arquivar agentes">
+                      <input type="checkbox" id="permCreateArchiveToggle" checked />
+                      <span class="usage-slider"></span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="setting-group-label" style="margin-top:16px;">OPERAÇÕES E ROTINAS</div>
+              <div class="setting-group-list">
+                <div class="setting-row">
+                  <div class="voice-row-info">
+                    <span class="voice-row-title">Registrar compras (upsert_purchase)</span>
+                    <span class="voice-row-desc">Escolha se o agente pede confirmação ou registra automaticamente no Espaço de Compras.</span>
+                  </div>
+                  <div class="voice-row-control">
+                    <div class="app-seg" role="group" aria-label="Permissão para registrar compras">
+                      <button type="button" class="app-seg-btn" id="permPurchaseAskBtn" data-perm-purchase="ask">Sempre perguntar</button>
+                      <button type="button" class="app-seg-btn active" id="permPurchaseAutoBtn" data-perm-purchase="auto">Permitir automático</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dispositivos -->
+            <div class="settings-tab-panel" id="settingsTab-devices" role="tabpanel">
+              <div class="setting-group-label">APARELHOS SINCRONIZADOS</div>
+              <div class="setting-group-list" id="devicesListContainer">
+                <div class="setting-row">
+                  <div class="voice-row-info">
+                    <span class="voice-row-title">Carregando dispositivos...</span>
+                    <span class="voice-row-desc">Conecte seu Sync ID para acompanhar todos os aparelhos sincronizados.</span>
                   </div>
                 </div>
               </div>
@@ -1777,7 +1866,9 @@
         usage: 'dih_agents_usage_v1',
         orchestrator: 'dih_agents_orchestrator_v1',
         context: 'dih_agents_context_v1',
-        appearance: 'dih_agents_appearance_v1'
+        appearance: 'dih_agents_appearance_v1',
+        permissions: 'dih_agents_permissions_v1',
+        deviceId: 'dih_agents_device_id_v1'
       };
 
       const FIREBASE_CONFIG = {
@@ -2941,6 +3032,8 @@
       let ideasViewOpen = false;
       const GEMINI_VOICE_OPTIONS = ['Kore', 'Puck', 'Charon', 'Fenrir', 'Aoede', 'Zephyr', 'Orus', 'Leda'];
       let unsubVoice = null;
+      let unsubPermissions = null;
+      let unsubDevices = null;
       const DEFAULT_KOKORO_BASE_URL = 'http://localhost:8880/v1';
       let kokoroVoices = [];
       let kokoroVoicesLoadedOnce = false;
@@ -3149,9 +3242,11 @@
           general: document.getElementById('settingsTab-general'),
           api: document.getElementById('settingsTab-api'),
           usage: document.getElementById('settingsTab-usage'),
+          permissions: document.getElementById('settingsTab-permissions'),
           context: document.getElementById('settingsTab-context'),
           theme: document.getElementById('settingsTab-theme'),
           sync: document.getElementById('settingsTab-sync'),
+          devices: document.getElementById('settingsTab-devices'),
           voice: document.getElementById('settingsTab-voice'),
           updates: document.getElementById('settingsTab-updates')
         },
@@ -3502,6 +3597,14 @@
         if (unsubVoice) {
           unsubVoice();
           unsubVoice = null;
+        }
+        if (unsubPermissions) {
+          unsubPermissions();
+          unsubPermissions = null;
+        }
+        if (unsubDevices) {
+          unsubDevices();
+          unsubDevices = null;
         }
         if (unsubAppearance) {
           unsubAppearance();
@@ -4278,6 +4381,44 @@
             }
           },
           (err) => console.warn('Erro no listener Firestore (voice):', err)
+        );
+
+        unsubPermissions = rootDoc.collection('settings').doc('permissions').onSnapshot(
+          (doc) => {
+            if (!doc.exists) return;
+            const d = doc.data() || {};
+            const remoteUpdated = Number(d.updatedAt) || 0;
+            if (typeof permissionsConfig === 'object' && remoteUpdated >= (Number(permissionsConfig.updatedAt) || 0)) {
+              permissionsConfig = {
+                ...DEFAULT_PERMISSIONS_CONFIG,
+                ...permissionsConfig,
+                trigger_webhook: d.trigger_webhook === 'auto' ? 'auto' : 'ask',
+                update_agent: d.update_agent === 'auto' ? 'auto' : 'ask',
+                create_archive_agent: d.create_archive_agent === 'auto' ? 'auto' : 'ask',
+                upsert_purchase: d.upsert_purchase === 'ask' ? 'ask' : 'auto',
+                updatedAt: remoteUpdated
+              };
+              savePermissionsLocal();
+              if (typeof syncPermissionsUI === 'function') syncPermissionsUI();
+            }
+          },
+          (err) => console.warn('Erro no listener Firestore (permissions):', err)
+        );
+
+        if (typeof registerCurrentDevice === 'function') {
+          registerCurrentDevice();
+        }
+        unsubDevices = rootDoc.collection('devices').onSnapshot(
+          (snap) => {
+            const list = [];
+            snap.forEach((d) => {
+              list.push({ id: d.id, ...(d.data() || {}) });
+            });
+            list.sort((a, b) => (Number(b.lastSeenAt) || 0) - (Number(a.lastSeenAt) || 0));
+            syncedDevicesList = list;
+            if (typeof renderDevicesTab === 'function') renderDevicesTab();
+          },
+          (err) => console.warn('Erro no listener Firestore (devices):', err)
         );
 
         unsubAppearance = rootDoc.collection('usage').doc('appearance').onSnapshot(
@@ -7012,7 +7153,7 @@
                 let result;
                 try {
                   const execPromise = executeDihTool(fc.name, fc.args || {}, { agentId, signal });
-                  result = TOOLS_REQUIRING_APPROVAL.has(fc.name)
+                  result = shouldRequireToolApproval(fc.name)
                     ? await execPromise
                     : await withTimeout(execPromise, TOOL_EXEC_TIMEOUT_MS, `ferramenta ${fc.name}`);
                 } catch (toolErr) {
@@ -7338,7 +7479,7 @@
                 let result;
                 try {
                   const execPromise = executeDihTool(fnName, fnArgs, { agentId, signal });
-                  result = TOOLS_REQUIRING_APPROVAL.has(fnName)
+                  result = shouldRequireToolApproval(fnName)
                     ? await execPromise
                     : await withTimeout(execPromise, TOOL_EXEC_TIMEOUT_MS, `ferramenta ${fnName}`);
                 } catch (toolErr) {
@@ -7737,6 +7878,228 @@
         return blocks.join('\n');
       }
 
+      const DEFAULT_PERMISSIONS_CONFIG = {
+        trigger_webhook: 'ask',
+        update_agent: 'ask',
+        create_archive_agent: 'ask',
+        upsert_purchase: 'auto',
+        updatedAt: 0
+      };
+      let permissionsConfig = { ...DEFAULT_PERMISSIONS_CONFIG };
+      let syncedDevicesList = [];
+      let currentSwVersionLabel = 'v89';
+
+      function loadPermissionsConfig() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.permissions) || 'null');
+          if (raw && typeof raw === 'object') {
+            permissionsConfig = {
+              trigger_webhook: raw.trigger_webhook === 'auto' ? 'auto' : 'ask',
+              update_agent: raw.update_agent === 'auto' ? 'auto' : 'ask',
+              create_archive_agent: raw.create_archive_agent === 'auto' ? 'auto' : 'ask',
+              upsert_purchase: raw.upsert_purchase === 'ask' ? 'ask' : 'auto',
+              updatedAt: Number(raw.updatedAt) || 0
+            };
+          }
+        } catch {
+          permissionsConfig = { ...DEFAULT_PERMISSIONS_CONFIG };
+        }
+      }
+
+      function savePermissionsLocal() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.permissions, JSON.stringify(permissionsConfig));
+        } catch {}
+      }
+
+      async function persistPermissionsConfig() {
+        permissionsConfig.updatedAt = Date.now();
+        savePermissionsLocal();
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('settings').doc('permissions').set(permissionsConfig, { merge: true });
+          } catch (err) {
+            console.warn('Erro ao sincronizar permissões no Firestore:', err);
+          }
+        }
+      }
+
+      function syncPermissionsUI() {
+        const wh = document.getElementById('permWebhookToggle');
+        const upd = document.getElementById('permUpdateAgentToggle');
+        const ca = document.getElementById('permCreateArchiveToggle');
+        const purAsk = document.getElementById('permPurchaseAskBtn');
+        const purAuto = document.getElementById('permPurchaseAutoBtn');
+        if (wh) wh.checked = permissionsConfig.trigger_webhook !== 'auto';
+        if (upd) upd.checked = permissionsConfig.update_agent !== 'auto';
+        if (ca) ca.checked = permissionsConfig.create_archive_agent !== 'auto';
+        if (purAsk && purAuto) {
+          const isAsk = permissionsConfig.upsert_purchase === 'ask';
+          purAsk.classList.toggle('active', isAsk);
+          purAuto.classList.toggle('active', !isAsk);
+        }
+      }
+
+      function shouldRequireToolApproval(toolName) {
+        if (!TOOLS_REQUIRING_APPROVAL.has(toolName)) return false;
+        if (toolName === 'trigger_webhook') return permissionsConfig.trigger_webhook !== 'auto';
+        if (toolName === 'update_agent') return permissionsConfig.update_agent !== 'auto';
+        if (toolName === 'create_agent' || toolName === 'terminate_agent' || toolName === 'delete_agent') {
+          return permissionsConfig.create_archive_agent !== 'auto';
+        }
+        if (toolName === 'upsert_purchase') return permissionsConfig.upsert_purchase === 'ask';
+        return true;
+      }
+
+      function getOrCreateDeviceId() {
+        try {
+          let id = localStorage.getItem(STORAGE_KEYS.deviceId);
+          if (!id || !id.trim()) {
+            id = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+              ? crypto.randomUUID()
+              : `dev_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+            localStorage.setItem(STORAGE_KEYS.deviceId, id);
+          }
+          return id;
+        } catch {
+          return `dev_${CLIENT_ID || 'local'}`;
+        }
+      }
+
+      function detectFriendlyDeviceInfo() {
+        const ua = String(navigator.userAgent || '');
+        const uaLower = ua.toLowerCase();
+        const plat = String(navigator.userAgentData?.platform || navigator.platform || '').toLowerCase();
+        const hint = `${plat} ${uaLower}`;
+        let name = 'Navegador Web';
+        let platform = 'Web';
+        let kind = 'desktop';
+
+        if (/sm-s90[168]/i.test(ua)) {
+          name = 'Galaxy S22'; platform = 'Android'; kind = 'mobile';
+        } else if (/sm-x71[06]|sm-t87|sm-t97|sm-x91/i.test(ua)) {
+          name = 'Galaxy S9'; platform = 'Android'; kind = 'mobile';
+        } else if (hint.includes('android')) {
+          const isTablet = !uaLower.includes('mobile') || Math.min(screen.width || 0, screen.height || 0) >= 600;
+          name = isTablet ? 'Tablet Android' : 'Smartphone Android';
+          platform = 'Android'; kind = 'mobile';
+        } else if (/iphone/i.test(ua)) {
+          name = 'iPhone'; platform = 'iOS'; kind = 'mobile';
+        } else if (/ipad/i.test(ua) || (plat.includes('mac') && navigator.maxTouchPoints > 1)) {
+          name = 'iPad'; platform = 'iPadOS'; kind = 'mobile';
+        } else if (/macintosh|mac os|macintel/i.test(hint)) {
+          name = 'Mac'; platform = 'macOS'; kind = 'desktop';
+        } else if (hint.includes('windows') || plat.includes('win')) {
+          name = 'PC Windows'; platform = 'Windows'; kind = 'desktop';
+        } else if (hint.includes('linux')) {
+          name = 'PC Linux'; platform = 'Linux'; kind = 'desktop';
+        }
+        return { name, platform, kind };
+      }
+
+      async function detectCurrentSwVersionLabel() {
+        try {
+          if ('caches' in window) {
+            const keys = await caches.keys();
+            const verKey = keys
+              .filter((k) => /^dih-agents-v\d+$/i.test(k))
+              .sort((a, b) => Number(b.replace(/\D+/g, '')) - Number(a.replace(/\D+/g, '')))[0];
+            if (verKey) {
+              const match = verKey.match(/v\d+$/i);
+              if (match) currentSwVersionLabel = match[0];
+            }
+          }
+        } catch {}
+        return currentSwVersionLabel;
+      }
+
+      async function registerCurrentDevice() {
+        if (!syncId || !initFirebase() || !navigator.onLine) return;
+        const deviceId = getOrCreateDeviceId();
+        const info = detectFriendlyDeviceInfo();
+        const swVersion = await detectCurrentSwVersionLabel();
+        const payload = {
+          id: deviceId,
+          name: info.name,
+          platform: info.platform,
+          kind: info.kind,
+          swVersion,
+          lastSeenAt: Date.now()
+        };
+        try {
+          await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('devices').doc(deviceId).set(payload, { merge: true });
+        } catch (err) {
+          console.warn('Erro ao registrar dispositivo no Firestore:', err);
+        }
+      }
+
+      function formatDeviceLastSeen(ts, isCurrent) {
+        if (isCurrent) return 'Ativo agora';
+        const diffMs = Math.max(0, Date.now() - (Number(ts) || 0));
+        const mins = Math.floor(diffMs / 60000);
+        if (mins < 2) return 'Ativo agora';
+        if (mins < 60) return `Visto há ${mins} min`;
+        const hours = Math.floor(mins / 60);
+        if (hours < 24) return `Visto há ${hours}h`;
+        const days = Math.floor(hours / 24);
+        return `Visto há ${days}d`;
+      }
+
+      function renderDevicesTab() {
+        const container = document.getElementById('devicesListContainer');
+        if (!container) return;
+        const myId = getOrCreateDeviceId();
+        const localInfo = detectFriendlyDeviceInfo();
+        const items = syncedDevicesList.length > 0
+          ? syncedDevicesList
+          : [{ id: myId, name: localInfo.name, platform: localInfo.platform, kind: localInfo.kind, swVersion: currentSwVersionLabel, lastSeenAt: Date.now() }];
+
+        container.innerHTML = '';
+        items.forEach((dev) => {
+          const isCurrent = dev.id === myId;
+          const isMobile = dev.kind === 'mobile' || /android|ios|ipados/i.test(String(dev.platform || ''));
+          const row = document.createElement('div');
+          row.className = 'setting-row';
+
+          const left = document.createElement('div');
+          left.className = 'device-row-left';
+
+          const iconBox = document.createElement('span');
+          iconBox.className = 'device-icon-box';
+          iconBox.innerHTML = isMobile
+            ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>'
+            : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
+
+          const info = document.createElement('div');
+          info.className = 'voice-row-info';
+          const title = document.createElement('span');
+          title.className = 'voice-row-title';
+          title.textContent = String(dev.name || dev.platform || 'Dispositivo');
+          const desc = document.createElement('span');
+          desc.className = 'voice-row-desc';
+          desc.textContent = `sw.js ${dev.swVersion || currentSwVersionLabel} • ${formatDeviceLastSeen(dev.lastSeenAt, isCurrent)}`;
+          info.append(title, desc);
+
+          left.append(iconBox, info);
+
+          const badge = document.createElement('span');
+          badge.className = `device-badge${isCurrent ? ' current' : ''}`;
+          if (isCurrent) {
+            const dot = document.createElement('span');
+            dot.className = 'device-badge-dot';
+            badge.appendChild(dot);
+            badge.appendChild(document.createTextNode('Este aparelho'));
+          } else {
+            badge.textContent = 'Sincronizado';
+          }
+
+          row.append(left, badge);
+          container.appendChild(row);
+        });
+      }
+
+      loadPermissionsConfig();
+
       const TOOLS_REQUIRING_APPROVAL = new Set([
         'trigger_webhook',
         'update_agent',
@@ -7910,7 +8273,7 @@
         const args = rawArgs && typeof rawArgs === 'object' ? rawArgs : {};
         const currentAgentId = ctx.agentId || (activeAgentId === HOME_CHAT_ID ? 'dih' : activeAgentId);
 
-        if (TOOLS_REQUIRING_APPROVAL.has(name) && !ctx.skipApproval) {
+        if (shouldRequireToolApproval(name) && !ctx.skipApproval) {
           const approved = await requestToolApprovalCard(currentAgentId, name, args, ctx.signal || null);
           if (!approved) {
             return {
@@ -10442,10 +10805,12 @@
         general: 'Geral',
         api: 'Modelos',
         usage: 'Uso & Cotas',
+        permissions: 'Permissões',
         context: 'Contexto / Tokens',
         theme: 'Aparência',
-        voice: 'Voz & Áudio',
-        sync: 'Sincronização & Drive',
+        voice: 'Voz & Avatar',
+        sync: 'Sincronização & Dados',
+        devices: 'Dispositivos',
         updates: 'Atualizações'
       };
 
@@ -10471,6 +10836,11 @@
         }
         if (nextKey === 'usage') {
           renderUsageTab();
+        } else if (nextKey === 'permissions') {
+          syncPermissionsUI();
+        } else if (nextKey === 'devices') {
+          registerCurrentDevice();
+          renderDevicesTab();
         } else if (nextKey === 'context') {
           renderContextTab();
         } else if (nextKey === 'voice') {
@@ -10481,7 +10851,6 @@
           }
         } else if (nextKey === 'theme') {
           syncAppearanceUI();
-          updateAppCodePreview(theme);
         } else if (nextKey === 'api') {
           renderOrchestratorUI();
         }
@@ -10494,12 +10863,66 @@
         });
       }
 
+      const generalGoThemeBtn = document.getElementById('generalGoThemeBtn');
+      if (generalGoThemeBtn) {
+        generalGoThemeBtn.addEventListener('click', () => {
+          switchSettingsTab('theme');
+        });
+      }
+
+      const generalGoContextBtn = document.getElementById('generalGoContextBtn');
+      if (generalGoContextBtn) {
+        generalGoContextBtn.addEventListener('click', () => {
+          switchSettingsTab('context');
+        });
+      }
+
       const generalGoUpdatesBtn = document.getElementById('generalGoUpdatesBtn');
       if (generalGoUpdatesBtn) {
         generalGoUpdatesBtn.addEventListener('click', () => {
           switchSettingsTab('updates');
         });
       }
+
+      // Wire Permissões controls (persisted in localStorage + Firestore settings/permissions)
+      const permWebhookToggle = document.getElementById('permWebhookToggle');
+      if (permWebhookToggle) {
+        permWebhookToggle.addEventListener('change', () => {
+          permissionsConfig.trigger_webhook = permWebhookToggle.checked ? 'ask' : 'auto';
+          persistPermissionsConfig();
+        });
+      }
+      const permUpdateAgentToggle = document.getElementById('permUpdateAgentToggle');
+      if (permUpdateAgentToggle) {
+        permUpdateAgentToggle.addEventListener('change', () => {
+          permissionsConfig.update_agent = permUpdateAgentToggle.checked ? 'ask' : 'auto';
+          persistPermissionsConfig();
+        });
+      }
+      const permCreateArchiveToggle = document.getElementById('permCreateArchiveToggle');
+      if (permCreateArchiveToggle) {
+        permCreateArchiveToggle.addEventListener('change', () => {
+          permissionsConfig.create_archive_agent = permCreateArchiveToggle.checked ? 'ask' : 'auto';
+          persistPermissionsConfig();
+        });
+      }
+      const permPurchaseAskBtn = document.getElementById('permPurchaseAskBtn');
+      const permPurchaseAutoBtn = document.getElementById('permPurchaseAutoBtn');
+      if (permPurchaseAskBtn) {
+        permPurchaseAskBtn.addEventListener('click', () => {
+          permissionsConfig.upsert_purchase = 'ask';
+          syncPermissionsUI();
+          persistPermissionsConfig();
+        });
+      }
+      if (permPurchaseAutoBtn) {
+        permPurchaseAutoBtn.addEventListener('click', () => {
+          permissionsConfig.upsert_purchase = 'auto';
+          syncPermissionsUI();
+          persistPermissionsConfig();
+        });
+      }
+      syncPermissionsUI();
 
       // Wire Antigravity-inspired Aparência controls
       const convStepsStdBtn = document.getElementById('convStepsStdBtn');

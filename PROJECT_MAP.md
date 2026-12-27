@@ -56,9 +56,10 @@
 - Não sugerir uso de Claude Code, terminal manual ou outras IDEs externas.
 
 ### 2. Regras Técnicas Obrigatórias ao alterar código
-- Sempre que modificar arquivos estáticos (`index.html`, `styles.css`, `dih-tools.js`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v88'`).
+- Sempre que modificar arquivos estáticos (`index.html`, `styles.css`, `dih-tools.js`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v89'`).
 - Preservar o funcionamento do **TokenOptimizer** universal (`token-optimizer.js`: limite de **12 mensagens** e orçamento de **12.000 caracteres**, preservando `systemInstruction`, `functionCall`/`functionResponse` e `tool_calls`).
-- Manter a sincronização em tempo real no **Firebase Firestore** (coleção `dih_sync`, subcoleções `agents`, `agents_spaces`, `departments`, `global_memory`, `routines`, `histories`, `push_subscriptions` e `hr_logs`).
+- Manter a sincronização em tempo real no **Firebase Firestore** (coleção `dih_sync`, subcoleções `agents`, `agents_spaces`, `departments`, `global_memory`, `routines`, `histories`, `push_subscriptions`, `hr_logs`, `settings/permissions` e `devices`).
+- Seções de `#settingsModal` (`Permissões` e `Dispositivos`): `Permissões` controla em tempo real `shouldRequireToolApproval()` (integrado a `TOOLS_REQUIRING_APPROVAL` em `executeDihTool()`); `Dispositivos` registra cada aparelho em `dih_sync/{syncId}/devices/{deviceId}` com nome amigável, SO, versão do `sw.js` e `lastSeenAt`.
 - Não alterar nem quebrar o script `scripts/run-routines.mjs` (GitHub Actions + Gemini + Web Push; bloco `purchases`/17Track migrado para o Espaço **Compras & Recompras** do `dih`).
 - Nunca simular ou inventar dados pessoais, compras ou códigos de rastreio.
 
