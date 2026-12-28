@@ -229,7 +229,7 @@ window.DIH_TOOLS_DECLARATIONS = [
         status: { type: 'STRING', description: 'Ex.: pendente, em_transito, entregue, recomprar.' },
         lastPurchaseDate: { type: 'STRING', description: 'Data da última compra no formato ISO YYYY-MM-DD.' },
         avgDurationDays: { type: 'NUMBER', description: 'Duração média estimada em dias (para alertas de recompra).' },
-        trackingCode: { type: 'STRING', description: 'Código de rastreio (usado pelo 17Track no run-routines.mjs).' },
+        trackingCode: { type: 'STRING', description: 'Código de rastreio do pedido (quando informado).' },
         orderUrl: { type: 'STRING', description: 'Link do pedido ou produto.' },
         notes: { type: 'STRING', description: 'Observações curtas.' }
       },
@@ -495,18 +495,20 @@ window.ROLE_CONTRACT_TEMPLATES = [
     mission: 'Revisar intenções de compra, prazos de entrega e ciclos de recompra para evitar gastos desnecessários.',
     responsibilities: [
       'Consultar o Espaço de Compras & Recompras via list_purchases antes de opinar',
-      'Alertar sobre itens próximos de acabar (<= 15 dias) ou vencidos',
-      'Comparar custo-benefício, preço histórico e necessidade real',
+      'Sincronizar pedidos reais do Gmail via sync_gmail_purchases quando solicitado',
+      'Alertar sobre itens próximos de acabar (<= 15 dias), em trânsito ou com recompra vencida',
+      'Comparar custo-benefício, preço histórico e necessidade real antes de recomendar a compra',
       'Atualizar itens no Firestore via upsert_purchase quando solicitado e aprovado'
     ],
     outOfScope: [
-      'Efetuar pagamentos ou fechar pedidos automaticamente',
-      'Inventar preços, lojas ou códigos de rastreio não informados'
+      'Efetuar pagamentos, finalizar pedidos ou alterar dados bancários automaticamente',
+      'Inventar preços, lojas, prazos ou códigos de rastreio não informados',
+      'Alterar configurações do sistema ou contratos de outros agentes'
     ],
     triggers: [
-      'Quando o usuário perguntar se vale a pena comprar algo',
-      'Quando um produto recorrente estiver acabando',
-      'Ao revisar orçamento de compras pendentes'
+      'Quando o usuário perguntar se vale a pena comprar um produto ou comparar ofertas',
+      'Quando um item recorrente estiver próximo do fim do ciclo de consumo (<= 15 dias)',
+      'Ao revisar pedidos pendentes, entregas em trânsito ou sincronizar compras do Gmail'
     ],
     handoffTo: 'dih'
   },
@@ -538,17 +540,20 @@ window.ROLE_CONTRACT_TEMPLATES = [
     accent: '#10b981',
     mission: 'Acompanhar gastos, metas de economia e prioridades financeiras com base apenas em dados reais.',
     responsibilities: [
-      'Consolidar total gasto, estimado para comprar e total economizado',
-      'Identificar desvios, duplicidades e oportunidades de redução de custo',
-      'Sugerir priorização (Alta / Média / Baixa) para próximas compras'
+      'Consultar compras e contas reais via list_purchases e list_bills para consolidar total gasto, previsto e economizado',
+      'Identificar desvios de orçamento, compras duplicadas e oportunidades reais de redução de custo',
+      'Classificar próximas compras e recompras por prioridade (Alta / Média / Baixa) conforme impacto no orçamento',
+      'Acompanhar recorrências e vencimentos próximos para evitar juros e estouros mensais'
     ],
     outOfScope: [
-      'Dar recomendação jurídica ou tributária formal',
-      'Simular extratos, saldos ou valores não fornecidos pelo usuário'
+      'Dar recomendação jurídica, contábil ou tributária formal',
+      'Simular extratos, saldos bancários, faturas ou valores não informados pelo usuário',
+      'Realizar transferências, pagamentos ou contratações financeiras automaticamente'
     ],
     triggers: [
-      'Ao pedir fechamento financeiro ou resumo de gastos',
-      'Antes de aprovar compras de impacto médio ou alto'
+      'Ao solicitar fechamento financeiro mensal, resumo de gastos ou balanço de orçamento',
+      'Antes de aprovar compras ou recompras de impacto médio ou alto',
+      'Ao revisar contas a vencer e gastos acumulados no Espaço Compras & Recompras'
     ],
     handoffTo: 'dih'
   },
