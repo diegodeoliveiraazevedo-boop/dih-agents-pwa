@@ -5493,7 +5493,8 @@
         }) || null;
       }
 
-      const API_REQUEST_TIMEOUT_MS = 45000;
+      const API_REQUEST_TIMEOUT_MS = 120000; // 120s (180s com ferramentas/thinking)
+      const API_REQUEST_TIMEOUT_TOOLS_MS = 180000;
       const LOCAL_API_TIMEOUT_MS = 600000; // 10 min para modelos locais (30B+)
       const FIRESTORE_WRITE_TIMEOUT_MS = 10000;
       const TOOL_EXEC_TIMEOUT_MS = 20000;
@@ -5564,7 +5565,21 @@
         });
       }
 
-      async function fetchWithTimeout(url, options = {}, timeoutMs = API_REQUEST_TIMEOUT_MS, parentSignal = null) {
+      async function fetchWithTimeout(url, options = {}, timeoutMs = API_REQUEST_TIMEOUT_MS, parentSignal = null, retries = 1) {
+        for (let attempt = 0; ; attempt++) {
+          try {
+            return await fetchWithTimeoutOnce(url, options, timeoutMs, parentSignal);
+          } catch (err) {
+            const userAborted = parentSignal && parentSignal.aborted;
+            const retriable = err && (err.code === 'TIMEOUT' || err instanceof TypeError || /network|failed to fetch/i.test(String(err.message || '')));
+            if (userAborted || !retriable || attempt >= retries || (timeoutMs >= LOCAL_API_TIMEOUT_MS)) throw err;
+            console.warn('[Dih Agents] Falha de rede/timeout na API. Tentando novamente (1x)...');
+            await new Promise((r) => setTimeout(r, 1500));
+          }
+        }
+      }
+
+      async function fetchWithTimeoutOnce(url, options = {}, timeoutMs = API_REQUEST_TIMEOUT_MS, parentSignal = null) {
         const timeoutCtrl = new AbortController();
         let timedOut = false;
         const timer = setTimeout(() => {
@@ -8163,7 +8178,7 @@
                 'x-goog-api-key': apiKey.trim()
               },
               body: JSON.stringify(body)
-            }, API_REQUEST_TIMEOUT_MS, signal);
+            }, (body.tools || body.generationConfig?.thinkingConfig) ? API_REQUEST_TIMEOUT_TOOLS_MS : API_REQUEST_TIMEOUT_MS, signal);
 
             data = await res.json().catch(() => ({}));
             // Retry without thinkingConfig if this specific Gemini model rejects it with HTTP 400
@@ -8177,7 +8192,7 @@
                   'x-goog-api-key': apiKey.trim()
                 },
                 body: JSON.stringify(body)
-              }, API_REQUEST_TIMEOUT_MS, signal);
+              }, (body.tools || body.generationConfig?.thinkingConfig) ? API_REQUEST_TIMEOUT_TOOLS_MS : API_REQUEST_TIMEOUT_MS, signal);
               data = await res.json().catch(() => ({}));
             }
             if (res.ok) {
