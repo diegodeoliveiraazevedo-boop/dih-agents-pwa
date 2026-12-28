@@ -601,26 +601,22 @@
     </div>
   </div>
 
-  <!-- Navegação inferior fixa (Mobile / PWA AMOLED) -->
+  <!-- Navegação inferior fixa (Mobile / PWA AMOLED — somente ícones estilo Muse) -->
   <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navegação principal">
-    <button type="button" class="mbn-item active" data-mbn-tab="chat" id="mbnChatBtn">
+    <button type="button" class="mbn-item active" data-mbn-tab="chat" id="mbnChatBtn" aria-label="Chat" title="Chat">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-      <span>Chat</span>
     </button>
-    <button type="button" class="mbn-item" data-mbn-tab="biblioteca" id="mbnBibliotecaBtn">
+    <button type="button" class="mbn-item" data-mbn-tab="biblioteca" id="mbnBibliotecaBtn" aria-label="Biblioteca" title="Biblioteca">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-      <span>Biblioteca</span>
     </button>
-    <button type="button" class="mbn-item" data-mbn-tab="aprovacoes" id="mbnAprovacoesBtn">
+    <button type="button" class="mbn-item" data-mbn-tab="aprovacoes" id="mbnAprovacoesBtn" aria-label="Aprovações" title="Aprovações">
       <span class="mbn-icon-wrap">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
         <span class="mbn-badge" id="mbnNeedsYouBadge" style="display:none;">0</span>
       </span>
-      <span>Aprovações</span>
     </button>
-    <button type="button" class="mbn-item" data-mbn-tab="config" id="mbnConfigBtn">
+    <button type="button" class="mbn-item" data-mbn-tab="config" id="mbnConfigBtn" aria-label="Configurações" title="Configurações">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-      <span>Config.</span>
     </button>
   </nav>
 
@@ -6506,6 +6502,47 @@
           return;
         }
 
+        const SIDEBAR_TEAM_KEY = 'dih_sidebar_team_expanded_v1';
+        const isTeamExpanded = (() => {
+          try {
+            const saved = localStorage.getItem(SIDEBAR_TEAM_KEY);
+            if (saved === '1') return true;
+            if (saved === '0') return false;
+          } catch {}
+          return window.innerWidth >= 720;
+        })();
+
+        const teamToggle = document.createElement('button');
+        teamToggle.type = 'button';
+        teamToggle.className = 'sidebar-team-toggle';
+        teamToggle.setAttribute('aria-expanded', isTeamExpanded ? 'true' : 'false');
+        const teamLbl = document.createElement('span');
+        teamLbl.textContent = `Equipe (${customAgents.length})`;
+        const teamChev = document.createElement('span');
+        teamChev.className = 'sidebar-team-chevron';
+        teamChev.textContent = isTeamExpanded ? '▾' : '▸';
+        teamToggle.append(teamLbl, teamChev);
+
+        const teamContainer = document.createElement('div');
+        teamContainer.className = 'sidebar-team-list';
+        teamContainer.hidden = !isTeamExpanded;
+
+        teamToggle.addEventListener('click', () => {
+          const nextOpen = teamContainer.hidden;
+          teamContainer.hidden = !nextOpen;
+          teamToggle.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+          teamChev.textContent = nextOpen ? '▾' : '▸';
+          try { localStorage.setItem(SIDEBAR_TEAM_KEY, nextOpen ? '1' : '0'); } catch {}
+        });
+
+        el.sidebarAgentsList.append(teamToggle, teamContainer);
+
+        const appendAgentRowInContainer = (agent) => {
+          appendAgentRow(agent);
+          const last = el.sidebarAgentsList.lastElementChild;
+          if (last && last !== teamContainer) teamContainer.appendChild(last);
+        };
+
         const grouped = new Map();
         const ungrouped = [];
         customAgents.forEach((a) => {
@@ -6519,9 +6556,9 @@
         });
 
         if (grouped.size === 0) {
-          ungrouped.forEach(appendAgentRow);
+          ungrouped.forEach(appendAgentRowInContainer);
         } else {
-          ungrouped.forEach(appendAgentRow);
+          ungrouped.forEach(appendAgentRowInContainer);
           grouped.forEach((deptAgents, deptName) => {
             const deptRecord = departments.find((d) => d.name.toLowerCase() === deptName.toLowerCase());
             const hdr = document.createElement('div');
@@ -6532,8 +6569,8 @@
             const dLbl = document.createElement('span');
             dLbl.textContent = deptName;
             hdr.append(dDot, dLbl);
-            el.sidebarAgentsList.appendChild(hdr);
-            deptAgents.forEach(appendAgentRow);
+            teamContainer.appendChild(hdr);
+            deptAgents.forEach(appendAgentRowInContainer);
           });
         }
         if (typeof updateOfficeCount === 'function') updateOfficeCount();

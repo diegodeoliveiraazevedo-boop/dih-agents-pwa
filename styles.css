@@ -310,7 +310,7 @@
       background: rgba(5, 6, 10, 0.56);
       backdrop-filter: blur(4px);
       -webkit-backdrop-filter: blur(4px);
-      z-index: 40;
+      z-index: 90;
       display: none;
     }
 
@@ -326,7 +326,7 @@
       display: flex;
       flex-direction: column;
       height: 100%;
-      z-index: 50;
+      z-index: 100;
       transition: transform 0.22s ease, width 0.22s ease, margin-left 0.22s ease;
       padding-top: var(--safe-top);
       padding-bottom: var(--safe-bottom);
@@ -339,6 +339,8 @@
         top: 0;
         left: 0;
         bottom: 0;
+        height: 100dvh;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
         transform: translateX(-100%);
         box-shadow: 12px 0 40px rgba(0, 0, 0, 0.45);
       }
@@ -10268,19 +10270,73 @@
       margin-top: 4px;
     }
 
-    /* Fixed mobile bottom navigation (AMOLED + Champagne) */
+    /* Collapsible team section in sidebar */
+    .sidebar-team-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      margin: 6px 0 4px;
+      border-radius: 10px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--fg-muted, #8C8C8C);
+      font-size: 0.74rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .sidebar-team-toggle:hover {
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--fg, #FFFFFF);
+    }
+
+    .sidebar-team-chevron {
+      font-size: 0.82rem;
+      color: var(--accent, #C9AE82);
+    }
+
+    .sidebar-team-list[hidden] {
+      display: none !important;
+    }
+
+    /* Fixed mobile bottom navigation (AMOLED + Champagne — icon-only Muse style) */
     .mobile-bottom-nav {
       display: none;
     }
 
     @media (max-width: 719px) {
+      /* 1. Cabeçalho do chat minimalista: ☰ + avatar/nome + Espaço + ⋮ */
+      #headerRole,
+      #headerBadge,
+      #needsYouHeaderBtn {
+        display: none !important;
+      }
+
+      /* 2. Sidebar limpa: apenas avatar + nome curto, sem cargo truncado */
+      .sidebar-agent-role {
+        display: none !important;
+      }
+
+      /* 3. Oculta Configurações na base da gaveta mobile (já está na barra inferior) */
+      .sidebar-footer #settingsBtn {
+        display: none !important;
+      }
+
+      .sidebar-footer {
+        padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
+      }
+
       .mobile-bottom-nav {
         position: fixed;
         left: 0;
         right: 0;
         bottom: 0;
-        z-index: 900;
-        height: 58px;
+        z-index: 40;
+        height: 52px;
         padding-bottom: env(safe-area-inset-bottom, 0px);
         background: #000000;
         border-top: 1px solid #2E2E2E;
@@ -10294,19 +10350,17 @@
         border: 0;
         color: #8C8C8C;
         display: flex;
-        flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 3px;
-        font-size: 0.68rem;
-        font-weight: 500;
-        padding: 4px 2px;
+        height: 100%;
+        padding: 0;
         cursor: pointer;
+        transition: color 0.15s ease;
       }
 
       .mbn-item svg {
-        width: 20px;
-        height: 20px;
+        width: 22px;
+        height: 22px;
       }
 
       .mbn-item.active {
@@ -10336,8 +10390,9 @@
 
       .composer-wrap,
       .spaces-view {
-        padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+        padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px));
       }
     }
+
 
 
