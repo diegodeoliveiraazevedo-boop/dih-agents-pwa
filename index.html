@@ -4648,6 +4648,9 @@
         if (typeof startRootPurchasesListener === 'function') {
           startRootPurchasesListener();
         }
+        if (typeof startGmailSettingsListener === 'function') {
+          startGmailSettingsListener();
+        }
         unsubDevices = rootDoc.collection('devices').onSnapshot(
           (snap) => {
             const list = [];
@@ -12938,6 +12941,179 @@
         return 'pendente';
       }
 
+      // === Mapeamento persistente de marcadores do Gmail por labelId imutável (dih_sync/{syncId}/settings/gmail) ===
+      const GMAIL_SETTINGS_STORAGE_KEY = 'dih_gmail_settings_v1';
+      const DEFAULT_GMAIL_SETTINGS = {
+        purchaseLabelIds: [],
+        billsLabelIds: [],
+        receiptsLabelIds: [],
+        triageLabelIds: [],
+        docsLabelIds: [],
+        updatedAt: 0
+      };
+      let gmailSettings = { ...DEFAULT_GMAIL_SETTINGS };
+      let unsubGmailSettings = null;
+      let gmailSettingsListenerSyncId = '';
+
+      function normalizeGmailLabelIdArray(arr) {
+        if (!Array.isArray(arr)) return [];
+        return Array.from(new Set(arr.map((v) => String(v || '').trim()).filter(Boolean)));
+      }
+
+      function normalizeGmailSettings(raw) {
+        const d = raw && typeof raw === 'object' ? raw : {};
+        return {
+          purchaseLabelIds: normalizeGmailLabelIdArray(d.purchaseLabelIds),
+          billsLabelIds: normalizeGmailLabelIdArray(d.billsLabelIds),
+          receiptsLabelIds: normalizeGmailLabelIdArray(d.receiptsLabelIds),
+          triageLabelIds: normalizeGmailLabelIdArray(d.triageLabelIds),
+          docsLabelIds: normalizeGmailLabelIdArray(d.docsLabelIds),
+          updatedAt: Number(d.updatedAt) || 0
+        };
+      }
+
+      function loadGmailSettingsLocal() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(GMAIL_SETTINGS_STORAGE_KEY) || 'null');
+          if (raw && typeof raw === 'object') {
+            gmailSettings = normalizeGmailSettings(raw);
+          }
+        } catch {
+          gmailSettings = { ...DEFAULT_GMAIL_SETTINGS };
+        }
+        return gmailSettings;
+      }
+
+      function saveGmailSettingsLocal() {
+        try {
+          localStorage.setItem(GMAIL_SETTINGS_STORAGE_KEY, JSON.stringify(gmailSettings));
+        } catch (err) {
+          console.warn('[GmailSettings] Falha ao salvar cache local:', err?.message || err);
+        }
+      }
+
+      async function persistGmailSettings(nextPartial = null) {
+        if (nextPartial && typeof nextPartial === 'object') {
+          gmailSettings = normalizeGmailSettings({
+            ...gmailSettings,
+            ...nextPartial,
+            updatedAt: Date.now()
+          });
+        } else {
+          gmailSettings.updatedAt = Date.now();
+        }
+        saveGmailSettingsLocal();
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await db.collection(FIRESTORE_COLLECTION)
+              .doc(syncId)
+              .collection('settings')
+              .doc('gmail')
+              .set(gmailSettings, { merge: true });
+          } catch (err) {
+            console.warn('[GmailSettings] Falha ao sincronizar dih_sync/settings/gmail:', err?.message || err);
+          }
+        }
+        return gmailSettings;
+      }
+
+      async function fetchGmailLabels() {
+        if (!isDriveTokenValid()) {
+          throw new Error('Gmail não conectado ou sessão Google expirada. Conecte em Apps & Integrações.');
+        }
+        const res = await googleApiFetch('https://gmail.googleapis.com/gmail/v1/users/me/labels');
+        const list = Array.isArray(res?.labels) ? res.labels : [];
+        return list
+          .filter((lbl) => lbl && lbl.id)
+          .map((lbl) => ({
+            id: String(lbl.id),
+            name: String(lbl.name || lbl.id),
+            type: String(lbl.type || 'user')
+          }));
+      }
+
+      function normalizeGmailLabelKey(str) {
+        return String(str || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .trim()
+          .toLowerCase();
+      }
+
+      async function autoMapGmailLabelsToSettings(labelsInput = null) {
+        const labels = Array.isArray(labelsInput) ? labelsInput : await fetchGmailLabels();
+        const buckets = {
+          purchaseLabelIds: new Set(gmailSettings.purchaseLabelIds),
+          billsLabelIds: new Set(gmailSettings.billsLabelIds),
+          receiptsLabelIds: new Set(gmailSettings.receiptsLabelIds),
+          triageLabelIds: new Set(gmailSettings.triageLabelIds),
+          docsLabelIds: new Set(gmailSettings.docsLabelIds)
+        };
+        let changed = false;
+
+        const addIfNew = (bucketKey, id) => {
+          if (!buckets[bucketKey].has(id)) {
+            buckets[bucketKey].add(id);
+            changed = true;
+          }
+        };
+
+        labels.forEach((lbl) => {
+          const fullKey = normalizeGmailLabelKey(lbl.name);
+          const leafKey = fullKey.includes('/') ? fullKey.split('/').pop() : fullKey;
+          if (['compras', 'pedidos'].includes(fullKey) || ['compras', 'pedidos'].includes(leafKey)) {
+            addIfNew('purchaseLabelIds', lbl.id);
+          } else if (['faturas', 'boletos', 'contas'].includes(fullKey) || ['faturas', 'boletos', 'contas'].includes(leafKey)) {
+            addIfNew('billsLabelIds', lbl.id);
+          } else if (['comprovantes', 'recibos'].includes(fullKey) || ['comprovantes', 'recibos'].includes(leafKey)) {
+            addIfNew('receiptsLabelIds', lbl.id);
+          } else if (['triagem', 'importante'].includes(fullKey) || ['triagem', 'importante'].includes(leafKey)) {
+            addIfNew('triageLabelIds', lbl.id);
+          } else if (['documentos', 'docs', 'contratos'].includes(fullKey) || ['documentos', 'docs', 'contratos'].includes(leafKey)) {
+            addIfNew('docsLabelIds', lbl.id);
+          }
+        });
+
+        if (changed) {
+          await persistGmailSettings({
+            purchaseLabelIds: Array.from(buckets.purchaseLabelIds),
+            billsLabelIds: Array.from(buckets.billsLabelIds),
+            receiptsLabelIds: Array.from(buckets.receiptsLabelIds),
+            triageLabelIds: Array.from(buckets.triageLabelIds),
+            docsLabelIds: Array.from(buckets.docsLabelIds)
+          });
+        }
+        return gmailSettings;
+      }
+
+      function startGmailSettingsListener() {
+        if (!syncId || !initFirebase()) return;
+        if (unsubGmailSettings && gmailSettingsListenerSyncId === syncId) return;
+        if (unsubGmailSettings) {
+          try { unsubGmailSettings(); } catch {}
+          unsubGmailSettings = null;
+        }
+        gmailSettingsListenerSyncId = syncId;
+        unsubGmailSettings = db.collection(FIRESTORE_COLLECTION)
+          .doc(syncId)
+          .collection('settings')
+          .doc('gmail')
+          .onSnapshot(
+            (doc) => {
+              if (!doc.exists) return;
+              const d = doc.data() || {};
+              const remoteUpdated = Number(d.updatedAt) || 0;
+              if (remoteUpdated >= (Number(gmailSettings.updatedAt) || 0)) {
+                gmailSettings = normalizeGmailSettings(d);
+                saveGmailSettingsLocal();
+              }
+            },
+            (err) => console.warn('[GmailSettings Listener] Erro:', err?.message || err)
+          );
+      }
+
+      loadGmailSettingsLocal();
+
       async function syncGmailPurchases({ dias = 30, maxMensagens = 50 } = {}) {
         if (!isDriveTokenValid()) {
           const msg = 'Gmail não conectado ou sessão Google expirada. Conecte em Apps & Integrações.';
@@ -12986,36 +13162,48 @@
             if (data.gmailMessageId) processedMessageIds.add(String(data.gmailMessageId).trim());
           });
 
-          // 2. Resolver IDs reais das labels Compras, Faturas e Comprovantes
+          // 2. Usar labelIds imutáveis persistidos em dih_sync/{syncId}/settings/gmail (auto-mapeia via fetchGmailLabels() se vazio)
+          let targetIds = Array.from(new Set([
+            ...(gmailSettings.purchaseLabelIds || []),
+            ...(gmailSettings.billsLabelIds || []),
+            ...(gmailSettings.receiptsLabelIds || [])
+          ].filter(Boolean)));
           const matchedLabels = [];
-          try {
-            const labelsRes = await googleApiFetch('https://gmail.googleapis.com/gmail/v1/users/me/labels');
-            const allLabels = Array.isArray(labelsRes?.labels) ? labelsRes.labels : [];
-            allLabels.forEach((lbl) => {
-              const key = normalizeLabelKey(lbl?.name);
-              const leafKey = key.includes('/') ? key.split('/').pop() : key;
-              if (targetLabelNames.includes(key) || targetLabelNames.includes(leafKey)) {
-                matchedLabels.push({ id: lbl.id, name: lbl.name });
-              }
-            });
-          } catch (lblErr) {
-            console.warn('[syncGmailPurchases] Falha ao listar labels do Gmail, usando query fallback:', lblErr?.message || lblErr);
+
+          if (targetIds.length === 0) {
+            try {
+              const allLabels = await fetchGmailLabels();
+              await autoMapGmailLabelsToSettings(allLabels);
+              targetIds = Array.from(new Set([
+                ...(gmailSettings.purchaseLabelIds || []),
+                ...(gmailSettings.billsLabelIds || []),
+                ...(gmailSettings.receiptsLabelIds || [])
+              ].filter(Boolean)));
+              targetIds.forEach((id) => {
+                const found = allLabels.find((l) => l.id === id);
+                matchedLabels.push({ id, name: found ? found.name : id });
+              });
+            } catch (lblErr) {
+              console.warn('[syncGmailPurchases] Falha ao mapear labels do Gmail, usando query fallback:', lblErr?.message || lblErr);
+            }
+          } else {
+            targetIds.forEach((id) => matchedLabels.push({ id, name: id }));
           }
 
-          // 3. Buscar mensagens recentes (por labelId quando disponíveis, ou query label:... como fallback)
+          // 3. Buscar mensagens recentes (por labelId imutável quando disponíveis, ou query label:... como fallback)
           const msgRefMap = new Map();
-          if (matchedLabels.length > 0) {
-            for (const lbl of matchedLabels) {
+          if (targetIds.length > 0) {
+            for (const labelId of targetIds) {
               try {
                 const listRes = await googleApiFetch(
-                  `https://gmail.googleapis.com/gmail/v1/users/me/messages?labelIds=${encodeURIComponent(lbl.id)}&maxResults=${safeLimit}`
+                  `https://gmail.googleapis.com/gmail/v1/users/me/messages?labelIds=${encodeURIComponent(labelId)}&maxResults=${safeLimit}`
                 );
                 const refs = Array.isArray(listRes?.messages) ? listRes.messages : [];
                 refs.forEach((r) => {
                   if (r?.id && !msgRefMap.has(r.id)) msgRefMap.set(r.id, r);
                 });
               } catch (listErr) {
-                console.warn(`[syncGmailPurchases] Falha ao buscar label "${lbl.name}":`, listErr?.message || listErr);
+                console.warn(`[syncGmailPurchases] Falha ao buscar labelId "${labelId}":`, listErr?.message || listErr);
               }
             }
           }
