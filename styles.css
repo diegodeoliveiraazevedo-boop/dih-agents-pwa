@@ -9810,9 +9810,89 @@
       background: rgba(201, 174, 130, 0.06);
     }
 
+    /* Gmail immutable labelId mapping modal */
+    .gmail-labels-alert {
+      margin: 0 0 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(229, 57, 53, 0.45);
+      background: rgba(229, 57, 53, 0.12);
+      color: #ffb4ab;
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
 
+    .gmail-labels-cat-block {
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--surface, #1C1C1C);
+      border: 1px solid var(--border, #2E2E2E);
+      margin-bottom: 10px;
+    }
 
+    .gmail-labels-cat-head {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      margin-bottom: 10px;
+    }
 
+    .gmail-labels-cat-title {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--fg, #FFFFFF);
+    }
 
+    .gmail-labels-cat-desc {
+      font-size: 0.76rem;
+      color: var(--fg-muted, #8C8C8C);
+    }
 
+    .gmail-labels-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
 
+    .gmail-label-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--bg-elevated, #141414);
+      border: 1px solid var(--border, #2E2E2E);
+      color: var(--fg, #FFFFFF);
+      font-size: 0.78rem;
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .gmail-label-check:hover {
+      border-color: var(--border-accent, #9C8663);
+    }
+
+    .gmail-label-check input[type="checkbox"] {
+      accent-color: var(--accent, #C9AE82);
+      width: 14px;
+      height: 14px;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .gmail-label-check:has(input:checked) {
+      border-color: var(--accent, #C9AE82);
+      background: rgba(201, 174, 130, 0.12);
+      color: var(--accent, #C9AE82);
+    }
+
+    .gmail-label-missing-inline {
+      margin-top: 8px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      background: rgba(229, 57, 53, 0.1);
+      border: 1px solid rgba(229, 57, 53, 0.35);
+      color: #ffb4ab;
+      font-size: 0.75rem;
+    }

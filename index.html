@@ -345,6 +345,7 @@
                 <span class="csc-status" id="cscSyncStatus">Tempo real</span>
               </div>
               <div style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm csc-ask-btn" id="comprasGmailLabelsBtn" title="Configurar marcadores (labelIds) do Gmail">🏷️ Marcadores</button>
                 <button type="button" class="btn btn-sm csc-ask-btn" id="comprasSyncGmailBtn" title="Buscar pedidos e faturas recentes no Gmail conectado">✉️ Sincronizar Gmail</button>
                 <button type="button" class="btn btn-sm csc-ask-btn" id="comprasAskDihBtn">Perguntar ao Dih</button>
               </div>
@@ -1875,6 +1876,29 @@
       </div>
       <div style="display:flex; justify-content:flex-end; margin-top:12px;">
         <button type="button" class="btn" data-close="hrGovernanceModal">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Marcadores do Gmail (labelId imutável) -->
+  <div class="modal-backdrop" id="gmailLabelsModal" role="dialog" aria-modal="true" aria-labelledby="gmailLabelsModalTitle">
+    <div class="modal" style="max-width:620px; display:flex; flex-direction:column; max-height:calc(100dvh - 32px);">
+      <div class="modal-header">
+        <h2 class="modal-title" id="gmailLabelsModalTitle">🏷️ Marcadores do Gmail (labelId)</h2>
+        <button class="icon-btn" type="button" data-close="gmailLabelsModal" aria-label="Fechar marcadores do Gmail">✕</button>
+      </div>
+      <div class="helper-text" style="margin-bottom:10px;">
+        Os marcadores são salvos pelo <strong>ID imutável</strong> da API do Gmail em <code>dih_sync/settings/gmail</code> — renomear um marcador no Gmail não quebra suas automações.
+      </div>
+      <div class="gmail-labels-alert" id="gmailLabelsMissingAlert" role="alert" hidden></div>
+      <div id="gmailLabelsStatus" class="helper-text" style="margin-bottom:8px;"></div>
+      <div id="gmailLabelsCategoriesContainer" style="overflow-y:auto; display:flex; flex-direction:column; gap:14px; flex:1; min-height:120px;"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:14px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-sm" id="refreshGmailLabelsBtn">↻ Recarregar do Gmail</button>
+        <div style="display:inline-flex; gap:8px;">
+          <button type="button" class="btn btn-sm" data-close="gmailLabelsModal">Cancelar</button>
+          <button type="button" class="btn btn-primary btn-sm" id="saveGmailLabelsBtn">Salvar marcadores</button>
+        </div>
       </div>
     </div>
   </div>
@@ -13040,7 +13064,47 @@
           .toLowerCase();
       }
 
-      async function autoMapGmailLabelsToSettings(labelsInput = null) {
+      const GMAIL_LABEL_CATEGORY_DEFS = [
+        {
+          key: 'purchaseLabelIds',
+          label: 'Compras',
+          desc: 'Pedidos, faturas e comprovantes de compras (usado em sync_gmail_purchases).',
+          fallbackNames: ['compras', 'faturas', 'comprovantes']
+        },
+        {
+          key: 'billsLabelIds',
+          label: 'Contas / Boletos',
+          desc: 'Contas a vencer, boletos e serviços recorrentes.',
+          fallbackNames: ['contas e servicos', 'faturas']
+        },
+        {
+          key: 'receiptsLabelIds',
+          label: 'Comprovantes / PDFs',
+          desc: 'Comprovantes de pagamento e anexos PDF para backup no Google Drive.',
+          fallbackNames: ['comprovantes', 'pdfs']
+        },
+        {
+          key: 'triageLabelIds',
+          label: 'Triagem',
+          desc: 'E-mails prioritários para o painel "Precisa de você".',
+          fallbackNames: ['trabalho', 'empresas', 'importante']
+        },
+        {
+          key: 'docsLabelIds',
+          label: 'Documentos',
+          desc: 'Documentos, protocolos e registros permanentes.',
+          fallbackNames: ['documentos']
+        }
+      ];
+
+      function areAllGmailLabelBucketsEmpty(cfg = gmailSettings) {
+        return GMAIL_LABEL_CATEGORY_DEFS.every((def) => !Array.isArray(cfg[def.key]) || cfg[def.key].length === 0);
+      }
+
+      async function autoMapGmailLabelsToSettings(labelsInput = null, { force = false } = {}) {
+        if (!force && gmailSettings.autoMappedOnce && !areAllGmailLabelBucketsEmpty(gmailSettings)) {
+          return gmailSettings;
+        }
         const labels = Array.isArray(labelsInput) ? labelsInput : await fetchGmailLabels();
         const buckets = {
           purchaseLabelIds: new Set(gmailSettings.purchaseLabelIds),
@@ -13051,40 +13115,223 @@
         };
         let changed = false;
 
-        const addIfNew = (bucketKey, id) => {
-          if (!buckets[bucketKey].has(id)) {
-            buckets[bucketKey].add(id);
-            changed = true;
-          }
-        };
-
-        labels.forEach((lbl) => {
-          const fullKey = normalizeGmailLabelKey(lbl.name);
-          const leafKey = fullKey.includes('/') ? fullKey.split('/').pop() : fullKey;
-          if (['compras', 'pedidos'].includes(fullKey) || ['compras', 'pedidos'].includes(leafKey)) {
-            addIfNew('purchaseLabelIds', lbl.id);
-          } else if (['faturas', 'boletos', 'contas'].includes(fullKey) || ['faturas', 'boletos', 'contas'].includes(leafKey)) {
-            addIfNew('billsLabelIds', lbl.id);
-          } else if (['comprovantes', 'recibos'].includes(fullKey) || ['comprovantes', 'recibos'].includes(leafKey)) {
-            addIfNew('receiptsLabelIds', lbl.id);
-          } else if (['triagem', 'importante'].includes(fullKey) || ['triagem', 'importante'].includes(leafKey)) {
-            addIfNew('triageLabelIds', lbl.id);
-          } else if (['documentos', 'docs', 'contratos'].includes(fullKey) || ['documentos', 'docs', 'contratos'].includes(leafKey)) {
-            addIfNew('docsLabelIds', lbl.id);
-          }
+        GMAIL_LABEL_CATEGORY_DEFS.forEach((def) => {
+          // Só preenche fallback automático quando a categoria estiver vazia (ou se force=true)
+          if (!force && buckets[def.key].size > 0) return;
+          labels.forEach((lbl) => {
+            const fullKey = normalizeGmailLabelKey(lbl.name);
+            const leafKey = fullKey.includes('/') ? fullKey.split('/').pop() : fullKey;
+            if (def.fallbackNames.includes(fullKey) || def.fallbackNames.includes(leafKey)) {
+              if (!buckets[def.key].has(lbl.id)) {
+                buckets[def.key].add(lbl.id);
+                changed = true;
+              }
+            }
+          });
         });
 
-        if (changed) {
+        if (changed || !gmailSettings.autoMappedOnce) {
           await persistGmailSettings({
             purchaseLabelIds: Array.from(buckets.purchaseLabelIds),
             billsLabelIds: Array.from(buckets.billsLabelIds),
             receiptsLabelIds: Array.from(buckets.receiptsLabelIds),
             triageLabelIds: Array.from(buckets.triageLabelIds),
-            docsLabelIds: Array.from(buckets.docsLabelIds)
+            docsLabelIds: Array.from(buckets.docsLabelIds),
+            autoMappedOnce: true
           });
         }
         return gmailSettings;
       }
+
+      /**
+       * Utilitário genérico reutilizável para buscar mensagens recentes de qualquer categoria mapeada:
+       * 'purchaseLabelIds' | 'billsLabelIds' | 'receiptsLabelIds' | 'triageLabelIds' | 'docsLabelIds'
+       */
+      async function fetchGmailMessagesByCategory(categoryKey, { maxResults = 50, labelsCache = null } = {}) {
+        if (!isDriveTokenValid()) {
+          throw new Error('Gmail não conectado ou sessão Google expirada. Conecte em Apps & Integrações.');
+        }
+        const safeMax = Math.max(1, Math.min(200, Number(maxResults) || 50));
+        let targetIds = Array.isArray(gmailSettings[categoryKey]) ? gmailSettings[categoryKey].filter(Boolean) : [];
+        let allLabels = Array.isArray(labelsCache) ? labelsCache : null;
+
+        if (targetIds.length === 0 && areAllGmailLabelBucketsEmpty(gmailSettings)) {
+          try {
+            allLabels = allLabels || await fetchGmailLabels();
+            await autoMapGmailLabelsToSettings(allLabels);
+            targetIds = Array.isArray(gmailSettings[categoryKey]) ? gmailSettings[categoryKey].filter(Boolean) : [];
+          } catch (err) {
+            console.warn('[fetchGmailMessagesByCategory] Falha no fallback automático de labels:', err?.message || err);
+          }
+        }
+
+        const missingLabelIds = [];
+        if (allLabels) {
+          const validSet = new Set(allLabels.map((l) => l.id));
+          targetIds.forEach((id) => {
+            if (!validSet.has(id)) missingLabelIds.push(id);
+          });
+        }
+
+        const msgRefMap = new Map();
+        for (const labelId of targetIds) {
+          let pageToken = '';
+          let fetchedForLabel = 0;
+          try {
+            do {
+              const pageSize = Math.min(50, Math.max(1, safeMax - fetchedForLabel));
+              const url = `https://gmail.googleapis.com/gmail/v1/users/me/messages?labelIds=${encodeURIComponent(labelId)}&maxResults=${pageSize}${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+              const listRes = await googleApiFetch(url);
+              const refs = Array.isArray(listRes?.messages) ? listRes.messages : [];
+              refs.forEach((r) => {
+                if (r?.id && !msgRefMap.has(r.id)) msgRefMap.set(r.id, r);
+              });
+              fetchedForLabel += refs.length;
+              pageToken = (fetchedForLabel < safeMax && listRes?.nextPageToken) ? String(listRes.nextPageToken) : '';
+            } while (pageToken);
+          } catch (err) {
+            console.warn(`[fetchGmailMessagesByCategory] Falha ao buscar labelId "${labelId}" em ${categoryKey}:`, err?.message || err);
+            missingLabelIds.push(labelId);
+          }
+        }
+
+        return {
+          ok: true,
+          categoryKey,
+          labelIds: targetIds,
+          missingLabelIds: Array.from(new Set(missingLabelIds)),
+          messages: Array.from(msgRefMap.values()).slice(0, safeMax)
+        };
+      }
+
+      let cachedModalGmailLabels = [];
+
+      function renderGmailLabelsModalContent(labels) {
+        const container = document.getElementById('gmailLabelsCategoriesContainer');
+        const alertEl = document.getElementById('gmailLabelsMissingAlert');
+        if (!container) return;
+
+        const validIds = new Set(labels.map((l) => l.id));
+        const missingDetails = [];
+
+        container.innerHTML = '';
+        GMAIL_LABEL_CATEGORY_DEFS.forEach((def) => {
+          const savedIds = Array.isArray(gmailSettings[def.key]) ? gmailSettings[def.key] : [];
+          const missingForCat = savedIds.filter((id) => !validIds.has(id));
+          if (missingForCat.length > 0) {
+            missingDetails.push(`${def.label}: ${missingForCat.join(', ')}`);
+          }
+
+          const section = document.createElement('div');
+          section.className = 'gmail-labels-cat-block';
+
+          const head = document.createElement('div');
+          head.className = 'gmail-labels-cat-head';
+          const title = document.createElement('div');
+          title.className = 'gmail-labels-cat-title';
+          title.textContent = def.label;
+          const desc = document.createElement('div');
+          desc.className = 'gmail-labels-cat-desc';
+          desc.textContent = def.desc;
+          head.append(title, desc);
+          section.appendChild(head);
+
+          const grid = document.createElement('div');
+          grid.className = 'gmail-labels-grid';
+
+          const userLabels = labels
+            .slice()
+            .sort((a, b) => {
+              if (a.type !== b.type) return a.type === 'user' ? -1 : 1;
+              return a.name.localeCompare(b.name, 'pt-BR');
+            });
+
+          userLabels.forEach((lbl) => {
+            const chip = document.createElement('label');
+            chip.className = 'gmail-label-check';
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.dataset.gmailCategory = def.key;
+            input.value = lbl.id;
+            input.checked = savedIds.includes(lbl.id);
+            const nameSpan = document.createElement('span');
+            nameSpan.textContent = lbl.name;
+            chip.append(input, nameSpan);
+            grid.appendChild(chip);
+          });
+
+          if (missingForCat.length > 0) {
+            const warn = document.createElement('div');
+            warn.className = 'gmail-label-missing-inline';
+            warn.textContent = `⚠ Marcador(es) removido(s) no Gmail: ${missingForCat.join(', ')}. Selecione o novo marcador acima e salve.`;
+            section.append(grid, warn);
+          } else {
+            section.appendChild(grid);
+          }
+
+          container.appendChild(section);
+        });
+
+        if (alertEl) {
+          if (missingDetails.length > 0) {
+            alertEl.textContent = `⚠ Atenção: alguns marcadores salvos não foram encontrados no Gmail (${missingDetails.join(' • ')}). Selecione os novos marcadores abaixo e clique em Salvar.`;
+            alertEl.hidden = false;
+          } else {
+            alertEl.textContent = '';
+            alertEl.hidden = true;
+          }
+        }
+      }
+
+      async function openGmailLabelsModal() {
+        const statusEl = document.getElementById('gmailLabelsStatus');
+        const container = document.getElementById('gmailLabelsCategoriesContainer');
+        const alertEl = document.getElementById('gmailLabelsMissingAlert');
+        openModal('gmailLabelsModal');
+        if (alertEl) { alertEl.hidden = true; alertEl.textContent = ''; }
+        if (!isDriveTokenValid()) {
+          if (statusEl) statusEl.textContent = 'Conecte o Google / Gmail em Apps & Integrações para carregar seus marcadores.';
+          if (container) container.innerHTML = '';
+          return;
+        }
+        if (statusEl) statusEl.textContent = 'Carregando marcadores reais do Gmail...';
+        try {
+          const labels = await fetchGmailLabels();
+          cachedModalGmailLabels = labels;
+          if (areAllGmailLabelBucketsEmpty(gmailSettings)) {
+            await autoMapGmailLabelsToSettings(labels);
+          }
+          renderGmailLabelsModalContent(labels);
+          if (statusEl) statusEl.textContent = `${labels.length} marcador(es) carregado(s) do Gmail.`;
+        } catch (err) {
+          console.warn('[GmailLabelsModal] Erro:', err);
+          if (statusEl) statusEl.textContent = `Erro ao carregar marcadores: ${err?.message || 'falha'}`;
+        }
+      }
+
+      async function saveGmailLabelsFromModal() {
+        const container = document.getElementById('gmailLabelsCategoriesContainer');
+        if (!container) return;
+        const next = {
+          purchaseLabelIds: [],
+          billsLabelIds: [],
+          receiptsLabelIds: [],
+          triageLabelIds: [],
+          docsLabelIds: [],
+          autoMappedOnce: true
+        };
+        container.querySelectorAll('input[type="checkbox"][data-gmail-category]:checked').forEach((inp) => {
+          const key = inp.dataset.gmailCategory;
+          if (Array.isArray(next[key])) next[key].push(inp.value);
+        });
+        await persistGmailSettings(next);
+        closeModal('gmailLabelsModal');
+        showToast('✓ Marcadores do Gmail salvos por labelId imutável!');
+      }
+
+      document.getElementById('comprasGmailLabelsBtn')?.addEventListener('click', openGmailLabelsModal);
+      document.getElementById('refreshGmailLabelsBtn')?.addEventListener('click', openGmailLabelsModal);
+      document.getElementById('saveGmailLabelsBtn')?.addEventListener('click', saveGmailLabelsFromModal);
 
       function startGmailSettingsListener() {
         if (!syncId || !initFirebase()) return;
@@ -13105,6 +13352,7 @@
               const remoteUpdated = Number(d.updatedAt) || 0;
               if (remoteUpdated >= (Number(gmailSettings.updatedAt) || 0)) {
                 gmailSettings = normalizeGmailSettings(d);
+                if (d.autoMappedOnce) gmailSettings.autoMappedOnce = true;
                 saveGmailSettingsLocal();
               }
             },
@@ -13136,14 +13384,7 @@
           return { ok: false, error: msg };
         }
 
-        const safeDays = Math.max(1, Math.min(90, Number(dias) || 30));
         const safeLimit = Math.max(1, Math.min(50, Number(maxMensagens) || 50));
-        const targetLabelNames = ['compras', 'faturas', 'comprovantes'];
-        const normalizeLabelKey = (str) => String(str || '')
-          .normalize('NFD')
-          .replace(/[\u0300-\u036f]/g, '')
-          .trim()
-          .toLowerCase();
 
         try {
           // 1. Ler compras existentes no Firestore ANTES de baixar o corpo dos e-mails
@@ -13162,66 +13403,26 @@
             if (data.gmailMessageId) processedMessageIds.add(String(data.gmailMessageId).trim());
           });
 
-          // 2. Usar labelIds imutáveis persistidos em dih_sync/{syncId}/settings/gmail (auto-mapeia via fetchGmailLabels() se vazio)
-          let targetIds = Array.from(new Set([
-            ...(gmailSettings.purchaseLabelIds || []),
-            ...(gmailSettings.billsLabelIds || []),
-            ...(gmailSettings.receiptsLabelIds || [])
-          ].filter(Boolean)));
-          const matchedLabels = [];
+          // 2. Buscar mensagens via utilitário genérico usando purchaseLabelIds imutáveis (+ pageToken)
+          const catRes = await fetchGmailMessagesByCategory('purchaseLabelIds', { maxResults: safeLimit });
+          const matchedLabels = (catRes.labelIds || []).map((id) => ({ id, name: id }));
+          let allMsgRefs = Array.isArray(catRes.messages) ? catRes.messages : [];
 
-          if (targetIds.length === 0) {
-            try {
-              const allLabels = await fetchGmailLabels();
-              await autoMapGmailLabelsToSettings(allLabels);
-              targetIds = Array.from(new Set([
-                ...(gmailSettings.purchaseLabelIds || []),
-                ...(gmailSettings.billsLabelIds || []),
-                ...(gmailSettings.receiptsLabelIds || [])
-              ].filter(Boolean)));
-              targetIds.forEach((id) => {
-                const found = allLabels.find((l) => l.id === id);
-                matchedLabels.push({ id, name: found ? found.name : id });
-              });
-            } catch (lblErr) {
-              console.warn('[syncGmailPurchases] Falha ao mapear labels do Gmail, usando query fallback:', lblErr?.message || lblErr);
-            }
-          } else {
-            targetIds.forEach((id) => matchedLabels.push({ id, name: id }));
+          // Aviso discreto caso algum labelId salvo tenha sido excluído no Gmail
+          if (Array.isArray(catRes.missingLabelIds) && catRes.missingLabelIds.length > 0) {
+            showToast('⚠ Um marcador do Gmail salvo não foi encontrado. Clique em "Marcadores" para selecionar o novo.');
           }
 
-          // 3. Buscar mensagens recentes (por labelId imutável quando disponíveis, ou query label:... como fallback)
-          const msgRefMap = new Map();
-          if (targetIds.length > 0) {
-            for (const labelId of targetIds) {
-              try {
-                const listRes = await googleApiFetch(
-                  `https://gmail.googleapis.com/gmail/v1/users/me/messages?labelIds=${encodeURIComponent(labelId)}&maxResults=${safeLimit}`
-                );
-                const refs = Array.isArray(listRes?.messages) ? listRes.messages : [];
-                refs.forEach((r) => {
-                  if (r?.id && !msgRefMap.has(r.id)) msgRefMap.set(r.id, r);
-                });
-              } catch (listErr) {
-                console.warn(`[syncGmailPurchases] Falha ao buscar labelId "${labelId}":`, listErr?.message || listErr);
-              }
-            }
-          }
-
-          if (msgRefMap.size === 0) {
+          if (allMsgRefs.length === 0 && (!catRes.labelIds || catRes.labelIds.length === 0)) {
             const fallbackQ = 'label:Compras OR label:Faturas OR label:Comprovantes';
             const listRes = await googleApiFetch(
               `https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${encodeURIComponent(fallbackQ)}&maxResults=${safeLimit}`
             );
-            const refs = Array.isArray(listRes?.messages) ? listRes.messages : [];
-            refs.forEach((r) => {
-              if (r?.id && !msgRefMap.has(r.id)) msgRefMap.set(r.id, r);
-            });
+            allMsgRefs = Array.isArray(listRes?.messages) ? listRes.messages.slice(0, safeLimit) : [];
           }
 
-          const allMsgRefs = Array.from(msgRefMap.values()).slice(0, safeLimit);
           if (allMsgRefs.length === 0) {
-            const msg = 'Nenhum e-mail encontrado nos marcadores Compras, Faturas ou Comprovantes.';
+            const msg = 'Nenhum e-mail encontrado nos marcadores de Compras configurados.';
             showToast(msg);
             return { ok: true, labelsUsed: matchedLabels.map((l) => l.name), emailsFound: 0, emailsScanned: 0, skippedAlreadySaved: 0, found: 0, saved: 0, updated: 0, items: [] };
           }
