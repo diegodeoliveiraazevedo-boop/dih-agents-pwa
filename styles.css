@@ -10431,6 +10431,171 @@
       background: rgba(201, 174, 130, 0.12);
     }
 
+    /* === Escritório Minimalista (Lista Vertical AMOLED + Champagne) === */
+    .office-min-view {
+      background: #000000;
+      padding: 12px 14px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    .office-min-view.open {
+      display: flex;
+    }
+
+    .office-min-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #2E2E2E;
+      flex-shrink: 0;
+    }
+
+    .office-min-header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .office-min-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #FFFFFF;
+      white-space: nowrap;
+    }
+
+    .office-min-back-btn {
+      background: #1C1C1C;
+      border: 1px solid #2E2E2E;
+      color: #FFFFFF;
+      white-space: nowrap;
+    }
+
+    @media (min-width: 720px) {
+      .office-min-back-btn {
+        display: none;
+      }
+    }
+
+    .office-min-new-btn {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .office-min-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+      max-width: 680px;
+    }
+
+    .office-min-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #141414;
+      border: 1px solid #2E2E2E;
+      color: #FFFFFF;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .office-min-row:hover {
+      border-color: #9C8663;
+      background: #1C1C1C;
+    }
+
+    .office-min-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .office-min-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      font-size: 13px;
+    }
+
+    .office-min-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .office-min-name {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #FFFFFF;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .office-min-area {
+      font-size: 0.72rem;
+      color: #C9AE82;
+      background: rgba(201, 174, 130, 0.12);
+      border: 1px solid rgba(156, 134, 99, 0.45);
+      border-radius: 999px;
+      padding: 2px 8px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .office-min-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .office-min-status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #34C759;
+    }
+
+    .office-min-status-dot.paused {
+      background: #8C8C8C;
+    }
+
+    .office-min-chev {
+      color: #8C8C8C;
+      font-size: 1.1rem;
+      line-height: 1;
+    }
+
+    .office-min-empty {
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px dashed #2E2E2E;
+      background: #141414;
+      color: #8C8C8C;
+      font-size: 0.85rem;
+      text-align: center;
+    }
+
+
 
 
 
