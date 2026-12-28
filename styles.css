@@ -971,6 +971,11 @@
       padding: 0 !important;
       display: flex !important;
       flex-direction: column !important;
+      justify-content: flex-start !important;
+      align-content: flex-start !important;
+      height: auto !important;
+      min-height: 0 !important;
+      flex: 0 0 auto !important;
       gap: 8px !important;
     }
 
@@ -978,7 +983,7 @@
     .modal.modal-settings .models-row,
     .modal.modal-settings .usage-row,
     .modal.modal-settings .setting-row {
-      padding: 11px 14px !important;
+      padding: 12px 14px !important;
       border-radius: 12px !important;
       background: var(--surface) !important;
       border: 1px solid var(--border) !important;
@@ -988,6 +993,7 @@
       gap: 12px !important;
       height: auto !important;
       min-height: 0 !important;
+      flex: 0 0 auto !important;
     }
 
     .modal.modal-settings .app-seg {
@@ -1105,18 +1111,34 @@
       .modal.modal-settings .setting-row {
         flex-direction: column !important;
         align-items: stretch !important;
-        gap: 8px !important;
+        justify-content: flex-start !important;
+        gap: 10px !important;
+        padding: 14px 14px !important;
+        height: auto !important;
+        min-height: 0 !important;
+        flex: 0 0 auto !important;
+      }
+
+      /* Fix: in column flex direction, flex-basis: 180px/160px was creating a huge vertical empty gap */
+      .modal.modal-settings .models-row-info,
+      .modal.modal-settings .voice-row-info,
+      .modal.modal-settings .usage-row-info,
+      .modal.modal-settings .setting-row-info {
+        flex: 0 0 auto !important;
         height: auto !important;
         min-height: 0 !important;
       }
 
+      .modal.modal-settings .models-dropdown-wrap,
       .modal.modal-settings .voice-row-control,
       .modal.modal-settings .models-row-control,
       .modal.modal-settings .setting-row-control {
         width: 100% !important;
+        flex: 0 0 auto !important;
         justify-content: flex-start !important;
       }
 
+      .modal.modal-settings .models-dropdown-btn,
       .modal.modal-settings .app-select {
         width: 100% !important;
       }
