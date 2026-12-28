@@ -312,60 +312,124 @@
         <div class="ideas-groups-container" id="ideasGroupsContainer"></div>
       </section>
 
-      <!-- Aba Espaços (Mini Apps Interativos) View -->
-      <section class="spaces-view" id="spacesView" aria-label="Espaços">
+      <!-- Aba Biblioteca & Agentes / Espaços View -->
+      <section class="spaces-view" id="spacesView" aria-label="Biblioteca e Agentes">
         <div class="spaces-list-panel" id="spacesListPanel">
-          <div class="spaces-header">
+          <div class="lib-hero-header">
+            <div class="lib-hero-left">
+              <div class="agent-avatar lib-hero-avatar" id="libDihAvatar">D</div>
+              <div class="lib-hero-titles">
+                <h1 class="spaces-title lib-hero-title">Dih Agents • Biblioteca &amp; Agentes</h1>
+                <p class="lib-hero-sub">Seu Muse: Dih Diretor Geral • 1 Agente Principal</p>
+              </div>
+            </div>
+            <button type="button" class="lib-needs-btn" id="libNeedsYouBtn" title="Abrir Central Precisa de você">
+              <span>Precisa de você</span>
+              <span class="lib-needs-count" id="libNeedsYouCount">0</span>
+            </button>
+          </div>
+
+          <!-- Card de aprovação explícita (espelha ação pausada em executeDihTool) -->
+          <div class="lib-approval-banner" id="libApprovalBanner" hidden role="region" aria-label="Aprovação pendente">
+            <div class="lib-approval-head">
+              <span class="lib-approval-title">🛡️ Aprovação necessária</span>
+              <span class="lib-approval-badge" id="libApprovalAgents">Dih</span>
+            </div>
+            <div class="lib-approval-desc" id="libApprovalDesc"></div>
+            <div class="lib-approval-actions">
+              <button type="button" class="btn btn-sm lib-btn-deny" id="libApprovalDenyBtn">Recusar</button>
+              <button type="button" class="btn btn-sm lib-btn-allow" id="libApprovalAllowBtn">Permitir</button>
+            </div>
+          </div>
+
+          <div class="spaces-header lib-section-head">
             <div class="spaces-title-group">
-              <h1 class="spaces-title">Espaços</h1>
+              <h2 class="lib-section-title">Meus Espaços</h2>
               <span class="spaces-count-badge" id="spacesCountBadge">0 espaços</span>
             </div>
-            <button type="button" class="btn btn-primary" id="newSpaceBtn">+ Novo Espaço</button>
+            <button type="button" class="btn btn-sm btn-primary" id="newSpaceBtn">+ Criar novo Espaço com Dih</button>
           </div>
-          <div class="spaces-grid" id="spacesGrid"></div>
+          <p class="lib-section-sub">Mini-apps criados pelo Dih e vinculados aos especialistas</p>
+
+          <div class="spaces-grid lib-spaces-grid" id="spacesGrid"></div>
+
+          <form class="lib-quick-bar" id="libQuickPromptForm">
+            <input
+              type="text"
+              class="lib-quick-input"
+              id="libQuickPromptInput"
+              placeholder='Pedir ao Dih: "Crie um espaço para..."'
+              autocomplete="off"
+            />
+            <button type="submit" class="btn btn-sm btn-primary lib-quick-submit">Criar</button>
+          </form>
         </div>
 
         <div class="space-viewer-panel" id="spaceViewerPanel">
           <div class="space-viewer-bar">
             <div class="space-viewer-left">
-              <button type="button" class="btn btn-sm" id="spaceBackBtn">← Voltar ao Chat</button>
-              <h2 class="space-viewer-title" id="spaceViewerTitle">Espaço</h2>
+              <button type="button" class="btn btn-sm" id="spaceBackBtn">← Biblioteca</button>
+              <div class="space-viewer-heading-wrap">
+                <h2 class="space-viewer-title" id="spaceViewerTitle">Dih Agents • Espaço</h2>
+                <span class="space-viewer-sub" id="spaceViewerSubtitle">Criado por Dih (Seu Muse)</span>
+              </div>
               <span class="space-engine-badge" id="spaceViewerOwnerBadge"></span>
               <span class="space-engine-badge" id="spaceViewerEngineBadge"></span>
             </div>
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               <button type="button" class="btn btn-sm" id="spaceChangeOwnerBtn" title="Mover este Espaço para outro agente ativo">⇄ Trocar agente dono</button>
-              <button type="button" class="btn btn-sm" id="spaceRecreateBtn">↻ Recriar Espaço</button>
-              <button type="button" class="btn btn-danger btn-sm" id="spaceDeleteCurrentBtn">Excluir Espaço</button>
+              <button type="button" class="btn btn-sm" id="spaceRecreateBtn">↻ Recriar</button>
+              <button type="button" class="btn btn-danger btn-sm" id="spaceDeleteCurrentBtn">Excluir</button>
             </div>
           </div>
-          <div class="compras-summary-card" id="comprasSummaryCard" style="display:none;" aria-label="Resumo em tempo real de Compras e Recompras">
+
+          <div class="compras-summary-card compras-amoled-shell" id="comprasSummaryCard" style="display:none;" aria-label="Resumo em tempo real de Compras e Recompras">
             <div class="csc-head">
               <div class="csc-title-wrap">
-                <span class="csc-title">📊 Resumo em Tempo Real — Compras &amp; Recompras</span>
-                <span class="csc-status" id="cscSyncStatus">Tempo real</span>
+                <span class="csc-title">Dih Agents • Espaço: Compras &amp; Recompras</span>
+                <span class="csc-status" id="cscSyncStatus">Criado por Dih (Seu Muse) • Atualizado via Gmail</span>
               </div>
               <div style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 <button type="button" class="btn btn-sm csc-ask-btn" id="comprasGmailLabelsBtn" title="Configurar marcadores (labelIds) do Gmail">🏷️ Marcadores</button>
-                <button type="button" class="btn btn-sm csc-ask-btn" id="comprasSyncGmailBtn" title="Buscar pedidos e faturas recentes no Gmail conectado">✉️ Sincronizar Gmail</button>
-                <button type="button" class="btn btn-sm csc-ask-btn" id="comprasAskDihBtn">Perguntar ao Dih</button>
+                <button type="button" class="btn btn-sm btn-primary csc-sync-btn" id="comprasSyncGmailBtn" title="Buscar pedidos e faturas recentes no Gmail conectado">✉️ Sincronizar Gmail</button>
+                <button type="button" class="btn btn-sm csc-ask-btn" id="comprasShareBtn" title="Exportar layout somente leitura (sem dados privados)">↗ Compartilhar</button>
               </div>
             </div>
-            <div class="csc-metrics">
+
+            <div class="csc-metrics csc-metrics-2x2">
               <div class="csc-metric">
-                <span class="csc-metric-label">Gasto total registrado</span>
+                <span class="csc-metric-label">Total Gasto</span>
                 <strong class="csc-metric-value" id="cscTotalSpent">R$ 0,00</strong>
               </div>
-              <div class="csc-metric warn">
-                <span class="csc-metric-label">Recompra próxima (≤ 15d)</span>
-                <strong class="csc-metric-value" id="cscRepurchaseCount">0</strong>
-              </div>
               <div class="csc-metric info">
-                <span class="csc-metric-label">Em trânsito</span>
+                <span class="csc-metric-label">Em Trânsito</span>
                 <strong class="csc-metric-value" id="cscTransitCount">0</strong>
               </div>
+              <div class="csc-metric pending">
+                <span class="csc-metric-label">Pendentes</span>
+                <strong class="csc-metric-value" id="cscPendingCount">0</strong>
+              </div>
+              <div class="csc-metric warn">
+                <span class="csc-metric-label">Recompra Próxima</span>
+                <strong class="csc-metric-value" id="cscRepurchaseCount">0</strong>
+              </div>
             </div>
+
+            <div class="compras-cards-list" id="comprasCardsList" aria-label="Lista de compras e entregas"></div>
+
+            <form class="compras-quick-chat" id="comprasQuickChatForm">
+              <input
+                type="text"
+                class="compras-quick-input"
+                id="comprasQuickChatInput"
+                placeholder="Conversar com Dih sobre compras ou recompras..."
+                autocomplete="off"
+              />
+              <button type="button" class="icon-btn compras-quick-mic" id="comprasQuickMicBtn" title="Falar com Dih" aria-label="Microfone">🎤</button>
+              <button type="submit" class="btn btn-sm btn-primary compras-quick-send">Enviar</button>
+            </form>
           </div>
+
           <iframe id="spaceSandboxIframe" class="space-iframe" sandbox="allow-scripts" title="Espaço Interativo"></iframe>
         </div>
       </section>
@@ -536,6 +600,29 @@
       </div>
     </div>
   </div>
+
+  <!-- Navegação inferior fixa (Mobile / PWA AMOLED) -->
+  <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navegação principal">
+    <button type="button" class="mbn-item active" data-mbn-tab="chat" id="mbnChatBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span>Chat</span>
+    </button>
+    <button type="button" class="mbn-item" data-mbn-tab="biblioteca" id="mbnBibliotecaBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span>Biblioteca</span>
+    </button>
+    <button type="button" class="mbn-item" data-mbn-tab="aprovacoes" id="mbnAprovacoesBtn">
+      <span class="mbn-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span class="mbn-badge" id="mbnNeedsYouBadge" style="display:none;">0</span>
+      </span>
+      <span>Aprovações</span>
+    </button>
+    <button type="button" class="mbn-item" data-mbn-tab="config" id="mbnConfigBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Config.</span>
+    </button>
+  </nav>
 
   <!-- Settings Modal (2 Columns PC >= 720px / List Drill-down Mobile <= 719px) -->
   <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
@@ -9064,11 +9151,18 @@
           actions.append(denyBtn, allowBtn);
           card.append(header, toolEl, summary, actions);
 
+          const libBanner = document.getElementById('libApprovalBanner');
+          const libDesc = document.getElementById('libApprovalDesc');
+          const libAgents = document.getElementById('libApprovalAgents');
+          const libDeny = document.getElementById('libApprovalDenyBtn');
+          const libAllow = document.getElementById('libApprovalAllowBtn');
+
           const finalize = (allowed, labelOverride = '') => {
             if (settled) return;
             settled = true;
             denyBtn.disabled = true;
             allowBtn.disabled = true;
+            if (libBanner) libBanner.hidden = true;
             badge.classList.remove('allowed', 'denied');
             if (allowed) {
               badge.classList.add('allowed');
@@ -9090,6 +9184,15 @@
 
           denyBtn.addEventListener('click', () => finalize(false));
           allowBtn.addEventListener('click', () => finalize(true));
+
+          if (libBanner && libDesc && libAgents && libDeny && libAllow) {
+            const ag = (Array.isArray(agents) ? agents : []).find((a) => a && a.id === agentId);
+            libAgents.textContent = ag ? (ag.fullName || ag.name || ag.id) : (agentId || 'Dih');
+            libDesc.textContent = `${toolName}\n${formatToolApprovalSummary(toolName, args)}`;
+            libDeny.onclick = () => finalize(false);
+            libAllow.onclick = () => finalize(true);
+            libBanner.hidden = false;
+          }
 
           // Mantém o card visível dentro do chat (acima do indicador de digitação, se existir)
           const typingEl = el.chatArea.querySelector('.typing-row, .typing-indicator');
@@ -21884,12 +21987,124 @@ window.addEventListener('DOMContentLoaded', function() {
         return domain === 'compras' || title.includes('compras') || title.includes('recompras') || desc.includes('recompra por tempo de uso');
       }
 
+      function formatComprasStatusBadge(rawStatus) {
+        const s = String(rawStatus || 'pendente').trim().toLowerCase();
+        if (s === 'entregue' || s === 'comprado') return { label: 'Entregue', cls: 'delivered' };
+        if (s === 'saiu_para_entrega') return { label: 'Saiu p/ entrega', cls: 'transit' };
+        if (s === 'em_transito' || s === 'postado') return { label: 'Em trânsito', cls: 'transit' };
+        if (s.includes('recomprar')) return { label: 'Recomprar', cls: 'pending' };
+        return { label: 'Pendente', cls: 'pending' };
+      }
+
+      function renderComprasCardsList(docs) {
+        const listEl = document.getElementById('comprasCardsList');
+        if (!listEl) return;
+        listEl.innerHTML = '';
+        const fmtBrl = (n) => (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+        if (!Array.isArray(docs) || docs.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'compras-card-empty';
+          empty.textContent = 'Nenhuma compra registrada em dih_sync/purchases ainda. Clique em "Sincronizar Gmail" para buscar pedidos reais.';
+          listEl.appendChild(empty);
+          return;
+        }
+
+        const today = new Date();
+        today.setHours(12, 0, 0, 0);
+
+        docs.slice(0, 40).forEach((d) => {
+          const itemName = String(d.item || d.name || d.produto || 'Item').trim();
+          const storeName = String(d.store || d.brand || d.loja || '').trim();
+          const rawPrice = d.price !== undefined && d.price !== null && d.price !== ''
+            ? Number(d.price)
+            : (d.actualPrice !== undefined && d.actualPrice !== null && d.actualPrice !== '' ? Number(d.actualPrice) : 0);
+          const priceTxt = Number.isFinite(rawPrice) && rawPrice > 0 ? fmtBrl(rawPrice) : '—';
+          const badgeInfo = formatComprasStatusBadge(d.status);
+
+          const card = document.createElement('article');
+          card.className = 'compra-item-card';
+
+          const top = document.createElement('div');
+          top.className = 'compra-item-top';
+          const titleWrap = document.createElement('div');
+          titleWrap.className = 'compra-item-title-wrap';
+          const titleEl = document.createElement('h4');
+          titleEl.className = 'compra-item-title';
+          titleEl.textContent = itemName;
+          const storeEl = document.createElement('span');
+          storeEl.className = 'compra-item-store';
+          storeEl.textContent = storeName || 'Loja não informada';
+          titleWrap.append(titleEl, storeEl);
+
+          const priceEl = document.createElement('strong');
+          priceEl.className = 'compra-item-price';
+          priceEl.textContent = priceTxt;
+          top.append(titleWrap, priceEl);
+
+          const meta = document.createElement('div');
+          meta.className = 'compra-item-meta';
+          const statusBadge = document.createElement('span');
+          statusBadge.className = `compra-status-badge ${badgeInfo.cls}`;
+          statusBadge.textContent = badgeInfo.label;
+          meta.appendChild(statusBadge);
+          if (d.lastEvent) {
+            const evEl = document.createElement('span');
+            evEl.className = 'compra-item-event';
+            evEl.textContent = String(d.lastEvent).trim();
+            meta.appendChild(evEl);
+          }
+
+          const foot = document.createElement('div');
+          foot.className = 'compra-item-foot';
+          if (d.trackingCode) {
+            const trk = document.createElement('span');
+            trk.className = 'compra-item-track';
+            trk.textContent = `Rastreio: ${String(d.trackingCode).trim()}`;
+            foot.appendChild(trk);
+          }
+          const src = document.createElement('span');
+          src.className = 'compra-item-source';
+          src.textContent = (d.source === 'gmail_oauth' || d.sourceEmailId) ? 'Sincronizado via Gmail' : 'Firestore';
+          foot.appendChild(src);
+
+          card.append(top, meta, foot);
+
+          if (d.lastPurchaseDate && Number(d.avgDurationDays) > 0) {
+            const start = new Date(`${String(d.lastPurchaseDate).trim()}T12:00:00`);
+            const avgDays = Number(d.avgDurationDays);
+            if (!isNaN(start.getTime()) && avgDays > 0) {
+              const elapsed = Math.max(0, Math.floor((today.getTime() - start.getTime()) / 86400000));
+              const pct = Math.min(100, Math.round((elapsed / avgDays) * 100));
+              const daysLeft = Math.max(0, avgDays - elapsed);
+
+              const progWrap = document.createElement('div');
+              progWrap.className = 'compra-progress-wrap';
+              const progLabel = document.createElement('div');
+              progLabel.className = 'compra-progress-label';
+              progLabel.innerHTML = `<span>Consumo estimado</span><span>${pct}% • ${daysLeft > 0 ? `${daysLeft}d rest.` : 'recomprar'}</span>`;
+              const progTrack = document.createElement('div');
+              progTrack.className = 'compra-progress-track';
+              const progFill = document.createElement('div');
+              progFill.className = `compra-progress-fill${pct >= 80 ? ' warn' : ''}`;
+              progFill.style.width = `${pct}%`;
+              progTrack.appendChild(progFill);
+              progWrap.append(progLabel, progTrack);
+              card.appendChild(progWrap);
+            }
+          }
+
+          listEl.appendChild(card);
+        });
+      }
+
       async function refreshComprasSummaryCard() {
         const card = document.getElementById('comprasSummaryCard');
         if (!card) return;
         const totalEl = document.getElementById('cscTotalSpent');
         const repEl = document.getElementById('cscRepurchaseCount');
         const transitEl = document.getElementById('cscTransitCount');
+        const pendingEl = document.getElementById('cscPendingCount');
         const statusEl = document.getElementById('cscSyncStatus');
         const fmtBrl = (n) => (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -21897,11 +22112,13 @@ window.addEventListener('DOMContentLoaded', function() {
           if (totalEl) totalEl.textContent = fmtBrl(0);
           if (repEl) repEl.textContent = '0';
           if (transitEl) transitEl.textContent = '0';
+          if (pendingEl) pendingEl.textContent = '0';
           if (statusEl) statusEl.textContent = 'Offline / sem Firestore';
+          renderComprasCardsList([]);
           return;
         }
 
-        if (statusEl) statusEl.textContent = 'Atualizando…';
+        if (statusEl) statusEl.textContent = 'Criado por Dih (Seu Muse) • Atualizando…';
         try {
           const snap = await withTimeout(
             db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('purchases').get(),
@@ -21914,13 +22131,16 @@ window.addEventListener('DOMContentLoaded', function() {
           let totalSpent = 0;
           let repurchaseCount = 0;
           let transitCount = 0;
+          let pendingCount = 0;
+          const validDocs = [];
 
           snap.forEach((doc) => {
-            const d = doc.data() || {};
+            const d = { id: doc.id, ...(doc.data() || {}) };
             const itemName = String(d.item || d.name || d.produto || '').trim();
             const storeName = String(d.store || d.brand || d.loja || '').trim();
             const isJunk = (s) => !s || /^[\s{}[\]"':,.;-]+$/.test(s) || s === '{"';
             if (isJunk(itemName) && isJunk(storeName)) return;
+            validDocs.push(d);
 
             const rawPrice = d.price !== undefined && d.price !== null && d.price !== ''
               ? Number(d.price)
@@ -21928,7 +22148,8 @@ window.addEventListener('DOMContentLoaded', function() {
             if (Number.isFinite(rawPrice) && rawPrice > 0) totalSpent += rawPrice;
 
             const status = String(d.status || '').trim().toLowerCase();
-            if (status === 'em_transito') transitCount++;
+            if (status === 'em_transito' || status === 'postado' || status === 'saiu_para_entrega') transitCount++;
+            if (status === 'pendente' || !status) pendingCount++;
 
             let daysLeft = null;
             if (d.lastPurchaseDate && Number(d.avgDurationDays) > 0) {
@@ -21943,15 +22164,140 @@ window.addEventListener('DOMContentLoaded', function() {
             }
           });
 
+          validDocs.sort((a, b) => (Number(b.updatedAt || b.createdAt) || 0) - (Number(a.updatedAt || a.createdAt) || 0));
           if (totalEl) totalEl.textContent = fmtBrl(totalSpent);
           if (repEl) repEl.textContent = String(repurchaseCount);
           if (transitEl) transitEl.textContent = String(transitCount);
-          if (statusEl) statusEl.textContent = `Tempo real • ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+          if (pendingEl) pendingEl.textContent = String(pendingCount);
+          if (statusEl) statusEl.textContent = `Criado por Dih (Seu Muse) • Atualizado via Gmail (${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })})`;
+          renderComprasCardsList(validDocs);
         } catch (err) {
           console.warn('[Compras Summary Card] Falha ao ler purchases:', err?.message || err);
           if (statusEl) statusEl.textContent = 'Erro ao atualizar';
         }
       }
+
+      async function exportReadOnlySpaceLayout(space) {
+        const sp = space || (typeof getComprasSpace === 'function' ? getComprasSpace() : null);
+        if (!sp) {
+          showToast('Nenhum Espaço selecionado para compartilhar.');
+          return;
+        }
+        // Exporta SOMENTE o layout/modelo somente leitura — zero dados privados de dih_sync/purchases
+        const safeTemplate = {
+          type: 'dih_space_template_readonly',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          titulo: String(sp.titulo || 'Espaço'),
+          descricao: String(sp.descricao || ''),
+          domain: String(sp.domain || ''),
+          motor: String(sp.motor || 'Dih Agents'),
+          html_ui: String(sp.html_ui || ''),
+          note: 'Template somente leitura sem dados pessoais do Firestore (dih_sync).'
+        };
+        const json = JSON.stringify(safeTemplate, null, 2);
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(json);
+            showToast('Template somente leitura copiado (sem dados privados)!');
+            return;
+          }
+        } catch {}
+        try {
+          const blob = new Blob([json], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `espaco-${String(sp.titulo || 'template').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-readonly.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast('Template somente leitura exportado!');
+        } catch (err) {
+          showToast('Não foi possível exportar o layout.');
+        }
+      }
+
+      function updateMobileBottomNavActive(tab) {
+        document.querySelectorAll('[data-mbn-tab]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-mbn-tab') === tab);
+        });
+      }
+
+      document.getElementById('comprasShareBtn')?.addEventListener('click', () => exportReadOnlySpaceLayout(activeSpace));
+      document.getElementById('libNeedsYouBtn')?.addEventListener('click', () => {
+        if (typeof openNeedsYouModal === 'function') openNeedsYouModal();
+      });
+      document.getElementById('libQuickPromptForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('libQuickPromptInput');
+        const txt = String(inp?.value || '').trim();
+        if (inp) inp.value = '';
+        openNewSpaceModalForAgent(getTargetChatAgentId(), false);
+        if (txt && el.spacePromptInput) {
+          el.spacePromptInput.value = txt;
+          el.spacePromptInput.focus();
+        }
+      });
+      document.getElementById('comprasQuickChatForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('comprasQuickChatInput');
+        const txt = String(inp?.value || '').trim();
+        if (!txt) return;
+        if (inp) inp.value = '';
+        closeSpacesView();
+        if (activeAgentId !== 'dih' && agents.some((a) => a.id === 'dih')) selectAgent('dih');
+        if (el.messageInput) {
+          el.messageInput.value = txt;
+          autoResize();
+          updateSendButton();
+          if (typeof sendMessage === 'function') sendMessage();
+        }
+      });
+      document.getElementById('comprasQuickMicBtn')?.addEventListener('click', () => {
+        closeSpacesView();
+        document.getElementById('micBtn')?.click();
+      });
+      document.getElementById('mbnChatBtn')?.addEventListener('click', () => {
+        closeSpacesView();
+        if (typeof closeOfficeView === 'function') closeOfficeView();
+        if (typeof closeIdeasView === 'function') closeIdeasView();
+        updateMobileBottomNavActive('chat');
+      });
+      document.getElementById('mbnBibliotecaBtn')?.addEventListener('click', () => {
+        openSpacesView();
+        updateMobileBottomNavActive('biblioteca');
+      });
+      document.getElementById('mbnAprovacoesBtn')?.addEventListener('click', () => {
+        if (typeof openNeedsYouModal === 'function') openNeedsYouModal();
+        updateMobileBottomNavActive('aprovacoes');
+      });
+      document.getElementById('mbnConfigBtn')?.addEventListener('click', () => {
+        if (typeof openSettingsModal === 'function') openSettingsModal();
+        else openModal('settingsModal');
+        updateMobileBottomNavActive('config');
+      });
+
+      // Suporte a atalhos do manifest.json (?view=biblioteca ou ?space=compras)
+      try {
+        const startParams = new URLSearchParams(window.location.search);
+        const targetView = String(startParams.get('view') || '').toLowerCase();
+        const targetSpace = String(startParams.get('space') || '').toLowerCase();
+        if (targetView === 'biblioteca') {
+          setTimeout(() => {
+            openSpacesView();
+            updateMobileBottomNavActive('biblioteca');
+          }, 350);
+        } else if (targetSpace === 'compras') {
+          setTimeout(() => {
+            const ownerId = (typeof getDomainSpaceOwnerAgentId === 'function') ? getDomainSpaceOwnerAgentId('compras') : '';
+            if (ownerId) openAgentSpace(ownerId);
+            else openSpacesView();
+            updateMobileBottomNavActive('biblioteca');
+          }, 450);
+        }
+      } catch {}
 
       function updateComprasSummaryCardForSpace(space) {
         const card = document.getElementById('comprasSummaryCard');
@@ -23918,11 +24264,14 @@ window.addEventListener('DOMContentLoaded', function() {
 
         const hBadge = document.getElementById('needsYouHeaderBadge');
         const sBadge = document.getElementById('needsYouSidebarBadge');
-        [hBadge, sBadge].forEach((b) => {
+        const mbnBadge = document.getElementById('mbnNeedsYouBadge');
+        [hBadge, sBadge, mbnBadge].forEach((b) => {
           if (!b) return;
           b.textContent = total > 99 ? '99+' : String(total);
           b.style.display = total > 0 ? 'inline-flex' : 'none';
         });
+        const libCountEl = document.getElementById('libNeedsYouCount');
+        if (libCountEl) libCountEl.textContent = total > 99 ? '99+' : String(total);
 
         const modal = document.getElementById('needsYouModal');
         if (modal && modal.classList.contains('open')) {

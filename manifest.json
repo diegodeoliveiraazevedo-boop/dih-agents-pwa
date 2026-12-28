@@ -6,8 +6,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0f1016",
-  "theme_color": "#7c5cff",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "lang": "pt-BR",
   "icons": [
     {
@@ -21,6 +21,22 @@
       "sizes": "192x192 512x512",
       "type": "image/svg+xml",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Biblioteca & Agentes",
+      "short_name": "Biblioteca",
+      "description": "Abrir a central Biblioteca & Agentes e aprovações",
+      "url": "./?view=biblioteca",
+      "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "Compras & Recompras",
+      "short_name": "Compras",
+      "description": "Abrir direto o Espaço Compras & Recompras",
+      "url": "./?space=compras",
+      "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml" }]
     }
   ],
   "share_target": {
