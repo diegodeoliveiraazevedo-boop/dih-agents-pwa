@@ -4645,6 +4645,9 @@
         if (typeof startModelProfilesListener === 'function') {
           startModelProfilesListener();
         }
+        if (typeof startRootPurchasesListener === 'function') {
+          startRootPurchasesListener();
+        }
         unsubDevices = rootDoc.collection('devices').onSnapshot(
           (snap) => {
             const list = [];
@@ -10070,6 +10073,12 @@
               `gravação em purchases/${targetId}`
             );
 
+            if (Array.isArray(rootPurchasesList)) {
+              const rIdx = rootPurchasesList.findIndex((p) => p && p.id === targetId);
+              if (rIdx >= 0) rootPurchasesList[rIdx] = { ...rootPurchasesList[rIdx], ...payload, id: targetId };
+              else rootPurchasesList.unshift({ id: targetId, ...payload });
+            }
+            if (typeof pushLiveComprasSpaceData === 'function') pushLiveComprasSpaceData();
             showToast(action === 'updated' ? `Compra "${itemName}" atualizada!` : `Compra "${itemName}" adicionada!`);
             return {
               ok: true,
@@ -13093,7 +13102,10 @@
             processed.push({ id: targetId, action: match ? 'updated' : 'created', item: itemName, store: payload.store, price: payload.price || 0, status, trackingCode: tracking });
           }
 
-          if (typeof refreshComprasSummaryCard === 'function') {
+          rootPurchasesList = existingDocs.slice();
+          if (typeof pushLiveComprasSpaceData === 'function') {
+            try { pushLiveComprasSpaceData(); } catch {}
+          } else if (typeof refreshComprasSummaryCard === 'function') {
             try { refreshComprasSummaryCard(); } catch {}
           }
           const summaryMsg = processed.length > 0
@@ -19486,12 +19498,165 @@
         };
       }
 
+      // === Sincronização em tempo real: dih_sync/{syncId}/purchases -> Espaço Compras & Recompras ===
+      let rootPurchasesList = [];
+      let unsubRootPurchases = null;
+      let rootPurchasesListenerSyncId = '';
+
+      function mapFirestorePurchaseStatusToSpace(rawStatus) {
+        const s = String(rawStatus || '').trim().toLowerCase();
+        if (s === 'em_transito' || s === 'postado' || s === 'saiu_para_entrega' || s === 'enviado' || /transito|trânsito|postad|saiu.*entrega|enviad/.test(s)) {
+          return 'Em trânsito';
+        }
+        if (s === 'entregue' || s === 'comprado' || /entreg|comprad/.test(s)) {
+          return 'Entregue / Comprado';
+        }
+        if (s === 'recomprar' || s === 'acabou' || /recompr|acabou/.test(s)) {
+          return 'Acabou / Recomprar';
+        }
+        if (s === 'nao_vou_comprar' || s === 'cancelado' || /não vou|nao vou|cancelad/.test(s)) {
+          return 'Não vou comprar';
+        }
+        if (s === 'aguardando_envio') {
+          return 'Aguardando envio';
+        }
+        return 'Quero comprar';
+      }
+
+      function mapFirestorePurchaseToSpaceItem(doc) {
+        const d = doc && typeof doc === 'object' ? doc : {};
+        const name = String(d.item || d.name || d.produto || '').trim();
+        const brand = String(d.store || d.brand || d.loja || '').trim();
+        const rawPrice = d.price !== undefined && d.price !== null && d.price !== ''
+          ? Number(d.price)
+          : (d.actualPrice !== undefined && d.actualPrice !== null && d.actualPrice !== '' ? Number(d.actualPrice) : Number(d.estimatedPrice));
+        const priceNum = Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : 0;
+        const mappedStatus = mapFirestorePurchaseStatusToSpace(d.status);
+        const notesParts = [];
+        if (d.lastEvent) notesParts.push(String(d.lastEvent).trim());
+        if (d.eta) notesParts.push(`Previsão: ${String(d.eta).trim()}`);
+        if (d.notes) notesParts.push(String(d.notes).trim());
+        const isPaidOrShipping = mappedStatus === 'Em trânsito' || mappedStatus === 'Aguardando envio' || mappedStatus === 'Entregue / Comprado';
+
+        return {
+          id: String(d.id || `pur_${Date.now()}`),
+          firestorePurchaseId: String(d.id || ''),
+          name,
+          brand,
+          category: String(d.category || 'Outros').trim(),
+          status: mappedStatus,
+          rawStatus: String(d.status || '').trim().toLowerCase(),
+          price: priceNum,
+          estimatedPrice: priceNum,
+          actualPrice: isPaidOrShipping ? priceNum : (d.actualPrice !== undefined ? Number(d.actualPrice) || 0 : null),
+          trackingCode: String(d.trackingCode || '').trim(),
+          lastPurchaseDate: String(d.lastPurchaseDate || '').trim(),
+          avgDurationDays: Number(d.avgDurationDays) || 0,
+          link: String(d.orderUrl || d.link || '').trim(),
+          notes: notesParts.join(' • '),
+          source: String(d.source || 'firestore_purchases')
+        };
+      }
+
+      function mergeSpaceItemsWithRootPurchases(spaceItems, purchasesDocs) {
+        const base = Array.isArray(spaceItems) ? spaceItems.map((it) => ({ ...it })) : [];
+        const docs = Array.isArray(purchasesDocs) ? purchasesDocs : [];
+        if (docs.length === 0) return base;
+
+        const isJunk = (s) => !s || /^[\s{}[\]"':,.;-]+$/.test(s) || s === '{"';
+
+        docs.forEach((rawDoc) => {
+          const itemName = String(rawDoc?.item || rawDoc?.name || rawDoc?.produto || '').trim();
+          const storeName = String(rawDoc?.store || rawDoc?.brand || rawDoc?.loja || '').trim();
+          if (isJunk(itemName) && isJunk(storeName)) return;
+
+          const mapped = mapFirestorePurchaseToSpaceItem(rawDoc);
+          if (!mapped.name) return;
+
+          const idx = base.findIndex((ex) => {
+            if (!ex) return false;
+            if (mapped.firestorePurchaseId && (ex.firestorePurchaseId === mapped.firestorePurchaseId || ex.id === mapped.firestorePurchaseId)) return true;
+            if (mapped.trackingCode && ex.trackingCode && String(ex.trackingCode).trim().toLowerCase() === mapped.trackingCode.toLowerCase()) return true;
+            if (String(ex.name || '').trim().toLowerCase() === mapped.name.toLowerCase()) return true;
+            return false;
+          });
+
+          if (idx >= 0) {
+            const prev = base[idx];
+            base[idx] = {
+              ...prev,
+              ...mapped,
+              category: prev.category && prev.category !== 'Outros' ? prev.category : mapped.category,
+              avgDurationDays: mapped.avgDurationDays > 0 ? mapped.avgDurationDays : (Number(prev.avgDurationDays) || 0),
+              lastPurchaseDate: mapped.lastPurchaseDate || prev.lastPurchaseDate || '',
+              link: mapped.link || prev.link || '',
+              notes: mapped.notes || prev.notes || ''
+            };
+          } else {
+            base.unshift(mapped);
+          }
+        });
+
+        return base;
+      }
+
+      function getMergedSpaceDados(space) {
+        const baseDados = (space && space.dados && typeof space.dados === 'object') ? { ...space.dados } : {};
+        if (typeof isComprasSpace === 'function' && isComprasSpace(space)) {
+          baseDados.items = mergeSpaceItemsWithRootPurchases(baseDados.items, rootPurchasesList);
+        }
+        return baseDados;
+      }
+
+      function pushLiveComprasSpaceData() {
+        const dihSpace = getSpaceByAgentId('dih') || (activeSpace && isComprasSpace(activeSpace) ? activeSpace : null);
+        if (dihSpace) {
+          if (el.spaceSandboxIframe?.contentWindow && activeSpace && isComprasSpace(activeSpace)) {
+            sendDataToSpaceIframe(activeSpace);
+          }
+          const splitIframe = document.getElementById('spaceSplitIframe');
+          if (splitIframe?.contentWindow && isComprasSpace(dihSpace) && getTargetChatAgentId() === 'dih') {
+            sendDataToSpaceSplitIframe(dihSpace);
+          }
+        }
+        if (typeof refreshComprasSummaryCard === 'function') {
+          try { refreshComprasSummaryCard(); } catch {}
+        }
+      }
+
+      function startRootPurchasesListener() {
+        if (!syncId || !initFirebase()) return;
+        if (unsubRootPurchases && rootPurchasesListenerSyncId === syncId) return;
+        if (unsubRootPurchases) {
+          try { unsubRootPurchases(); } catch {}
+          unsubRootPurchases = null;
+        }
+        rootPurchasesListenerSyncId = syncId;
+        unsubRootPurchases = db.collection(FIRESTORE_COLLECTION)
+          .doc(syncId)
+          .collection('purchases')
+          .onSnapshot(
+            (snap) => {
+              const items = [];
+              snap.forEach((doc) => {
+                items.push({ id: doc.id, ...(doc.data() || {}) });
+              });
+              items.sort((a, b) => (Number(b.updatedAt || b.createdAt) || 0) - (Number(a.updatedAt || a.createdAt) || 0));
+              rootPurchasesList = items;
+              pushLiveComprasSpaceData();
+              try { if (typeof updateNeedsYouBadges === 'function') updateNeedsYouBadges(); } catch {}
+            },
+            (err) => console.warn('[Purchases Listener] Erro:', err?.message || err)
+          );
+      }
+
       function buildSpaceSrcDoc(space) {
         const vars = getSpaceThemeCssVars();
         const rootDecl = Object.entries(vars).map(([k, v]) => `${k}: ${v};`).join(' ');
         const ownerId = String(space.agentId || space.id || '');
         const safeAgentId = JSON.stringify(ownerId).replace(/</g, '\\u003c');
-        const safeInitialData = JSON.stringify(space.dados && typeof space.dados === 'object' ? space.dados : {}).replace(/</g, '\\u003c');
+        const mergedDados = getMergedSpaceDados(space);
+        const safeInitialData = JSON.stringify(mergedDados).replace(/</g, '\\u003c');
         const rawHtml = String(space.html_ui || '').trim();
 
         const injectedStyle = `<style>
@@ -19823,7 +19988,7 @@ window.addEventListener('DOMContentLoaded', function() {
           tipo: 'CARREGAR_DADOS_MINI_APP',
           agentId: ownerId,
           appId: ownerId,
-          dados: space.dados && typeof space.dados === 'object' ? space.dados : {}
+          dados: getMergedSpaceDados(space)
         }, '*');
       }
 
@@ -20307,7 +20472,7 @@ window.addEventListener('DOMContentLoaded', function() {
           tipo: 'CARREGAR_DADOS_MINI_APP',
           agentId: ownerId,
           appId: ownerId,
-          dados: space.dados && typeof space.dados === 'object' ? space.dados : {}
+          dados: getMergedSpaceDados(space)
         }, '*');
       }
 
@@ -22447,6 +22612,7 @@ window.addEventListener('DOMContentLoaded', function() {
       startSpacesListener();
       startOfficeLayoutListener();
       startModelProfilesListener();
+      startRootPurchasesListener();
       if (isLoggedIn) {
         completeLogin();
       } else {
