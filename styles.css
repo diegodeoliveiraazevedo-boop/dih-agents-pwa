@@ -10892,6 +10892,531 @@
       line-height: 1.45;
     }
 
+    /* === Central de Conectores Unificada (estilo Muse AMOLED) === */
+    .modal.conn-modal {
+      background: #000000;
+      border: 1px solid #2E2E2E;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      max-width: 680px;
+      width: calc(100% - 16px);
+      height: min(90dvh, 780px);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .conn-main-view,
+    .conn-detail-view {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .conn-main-view[hidden],
+    .conn-detail-view[hidden],
+    .conn-sheet-backdrop[hidden],
+    .conn-custom-form[hidden],
+    .conn-editor-official[hidden],
+    .conn-empty-search[hidden] {
+      display: none !important;
+    }
+
+    .conn-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px 10px;
+      flex-shrink: 0;
+    }
+
+    .conn-header-titles {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .conn-title {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+
+    .conn-subtitle {
+      font-size: 0.75rem;
+      color: #8C8C8C;
+    }
+
+    .conn-search-wrap {
+      position: relative;
+      margin: 0 16px 10px;
+      flex-shrink: 0;
+    }
+
+    .conn-search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 16px;
+      height: 16px;
+      color: #8C8C8C;
+      pointer-events: none;
+    }
+
+    .conn-search-input {
+      width: 100%;
+      padding: 9px 12px 9px 36px;
+      border-radius: 12px;
+      border: 1px solid #2E2E2E;
+      background: #141414;
+      color: #FFFFFF;
+      font-size: 0.85rem;
+      outline: none;
+    }
+
+    .conn-search-input:focus {
+      border-color: #9C8663;
+    }
+
+    .conn-seg {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px;
+      padding: 4px;
+      margin: 0 16px 10px;
+      border-radius: 12px;
+      background: #141414;
+      border: 1px solid #2E2E2E;
+      flex-shrink: 0;
+    }
+
+    .conn-seg-btn {
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 0;
+      background: transparent;
+      color: #8C8C8C;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .conn-seg-btn.active {
+      background: rgba(201, 174, 130, 0.16);
+      color: #C9AE82;
+      box-shadow: inset 0 0 0 1px rgba(201, 174, 130, 0.45);
+    }
+
+    .conn-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 16px 14px;
+      min-height: 0;
+    }
+
+    .conn-cat-section {
+      margin-bottom: 16px;
+    }
+
+    .conn-cat-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .conn-cat-title {
+      margin: 0;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+
+    .conn-cat-more {
+      background: transparent;
+      border: 0;
+      color: #C9AE82;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+
+    .conn-featured-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    @media (min-width: 600px) {
+      .conn-featured-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    .conn-featured-card {
+      width: 100%;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: #141414;
+      border: 1px solid #2E2E2E;
+      color: #FFFFFF;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .conn-featured-card:hover {
+      border-color: #9C8663;
+      background: #1C1C1C;
+    }
+
+    .conn-featured-text {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .conn-featured-name {
+      font-size: 0.88rem;
+      color: #FFFFFF;
+    }
+
+    .conn-featured-desc {
+      font-size: 0.72rem;
+      color: #8C8C8C;
+      line-height: 1.35;
+    }
+
+    .conn-featured-status {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #C9AE82;
+      margin-top: 2px;
+    }
+
+    .conn-featured-status.active {
+      color: #34C759;
+    }
+
+    .conn-featured-icon {
+      font-size: 1.45rem;
+      flex-shrink: 0;
+    }
+
+    .conn-cat-list,
+    .conn-connected-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .conn-item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #141414;
+      border: 1px solid #2E2E2E;
+    }
+
+    .conn-item-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .conn-item-icon {
+      font-size: 1.15rem;
+      width: 28px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .conn-item-info {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .conn-item-name {
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: #FFFFFF;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .conn-item-sub {
+      font-size: 0.72rem;
+      color: #8C8C8C;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .conn-ver-btn {
+      background: #1C1C1C;
+      border: 1px solid #2E2E2E;
+      color: #C9AE82;
+      flex-shrink: 0;
+    }
+
+    .conn-connect-btn {
+      flex-shrink: 0;
+    }
+
+    .conn-add-external-btn {
+      width: 100%;
+      margin-top: 8px;
+      padding: 10px;
+      border-radius: 12px;
+      background: #141414;
+      border: 1px dashed #9C8663;
+      color: #C9AE82;
+      font-weight: 600;
+    }
+
+    .conn-empty-search,
+    .conn-empty-card {
+      padding: 18px;
+      border-radius: 12px;
+      background: #141414;
+      border: 1px dashed #2E2E2E;
+      color: #8C8C8C;
+      font-size: 0.82rem;
+      text-align: center;
+    }
+
+    .conn-editor-card,
+    .conn-custom-form {
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 14px;
+      background: #141414;
+      border: 1px solid #9C8663;
+    }
+
+    .conn-editor-official {
+      margin-bottom: 10px;
+    }
+
+    .conn-official-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      text-decoration: none;
+      border-color: #9C8663;
+      color: #C9AE82;
+      background: rgba(201, 174, 130, 0.1);
+    }
+
+    .conn-security-footer {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-top: 1px solid #2E2E2E;
+      background: #0B0B0B;
+      color: #8C8C8C;
+      font-size: 0.72rem;
+    }
+
+    /* Details & Granular Permissions View */
+    .conn-detail-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid #2E2E2E;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 4px;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .conn-detail-header > #connDetailBackBtn {
+      position: absolute;
+      left: 12px;
+      top: 12px;
+    }
+
+    .conn-detail-icon {
+      font-size: 2rem;
+      margin-top: 2px;
+    }
+
+    .conn-detail-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+
+    .conn-detail-desc {
+      margin: 0;
+      font-size: 0.78rem;
+      color: #8C8C8C;
+      max-width: 420px;
+    }
+
+    .conn-detail-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .conn-account-card {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: #141414;
+      border: 1px solid #2E2E2E;
+    }
+
+    .conn-account-id {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #FFFFFF;
+      word-break: break-all;
+    }
+
+    .conn-detail-perm-btn {
+      padding: 7px 8px;
+      border-radius: 7px;
+      border: 0;
+      background: transparent;
+      color: #8C8C8C;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .conn-detail-perm-btn.active {
+      background: rgba(201, 174, 130, 0.16);
+      color: #C9AE82;
+      box-shadow: inset 0 0 0 1px rgba(201, 174, 130, 0.45);
+    }
+
+    .conn-detail-perm-btn[data-dperm-val="deny"].active {
+      background: rgba(229, 57, 53, 0.18);
+      color: #FF8A80;
+      box-shadow: inset 0 0 0 1px rgba(229, 57, 53, 0.45);
+    }
+
+    .conn-disconnect-btn {
+      margin-top: 8px;
+      align-self: flex-start;
+    }
+
+    /* Bottom sheet de Conectar */
+    .conn-sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 30;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    @media (min-width: 720px) {
+      .conn-sheet-backdrop {
+        align-items: center;
+        padding: 16px;
+      }
+    }
+
+    .conn-sheet {
+      width: 100%;
+      max-width: 440px;
+      background: #141414;
+      border: 1px solid #2E2E2E;
+      border-radius: 20px 20px 0 0;
+      padding: 12px 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    @media (min-width: 720px) {
+      .conn-sheet {
+        border-radius: 18px;
+      }
+    }
+
+    .conn-sheet-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background: #2E2E2E;
+      margin: 0 auto 2px;
+    }
+
+    .conn-sheet-head {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .conn-sheet-icon {
+      font-size: 2rem;
+    }
+
+    .conn-sheet-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+
+    .conn-sheet-desc {
+      margin: 0;
+      font-size: 0.78rem;
+      color: #8C8C8C;
+    }
+
+    .conn-sheet-list {
+      margin: 0;
+      padding: 12px 14px 12px 26px;
+      border-radius: 12px;
+      background: #0B0B0B;
+      border: 1px solid #2E2E2E;
+      color: #D4D4D4;
+      font-size: 0.78rem;
+      line-height: 1.5;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .conn-sheet-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+
 
 
 

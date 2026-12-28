@@ -1637,36 +1637,54 @@
     </div>
   </div>
 
-  <!-- Central de Apps & Integrações Modal -->
+  <!-- Central de Conectores (Apps & Integrações — estilo Muse AMOLED) -->
   <div class="modal-backdrop" id="appsModal" role="dialog" aria-modal="true" aria-labelledby="appsModalTitle">
-    <div class="modal modal-apps">
-      <div class="modal-header" style="flex-shrink:0;">
-        <h2 class="modal-title" id="appsModalTitle">🔌 Apps &amp; Integrações (26)</h2>
-        <button class="icon-btn" type="button" data-close="appsModal" aria-label="Fechar">✕</button>
-      </div>
-
-      <div class="apps-scroll">
-        <!-- Section 1: Google APIs (OAuth unificado) -->
-        <section>
-          <div class="apps-section-header">
-            <h3 class="apps-section-title">Google APIs (OAuth unificado)</h3>
-            <button type="button" class="btn btn-primary btn-sm" id="appsGoogleConnectBtn">Conectar Google (1 clique)</button>
+    <div class="modal modal-apps conn-modal">
+      <!-- Vista principal: Lista & Catálogo -->
+      <div class="conn-main-view" id="connMainView">
+        <div class="conn-header">
+          <div class="conn-header-titles">
+            <h2 class="modal-title conn-title" id="appsModalTitle">Conectores</h2>
+            <span class="conn-subtitle" id="connCatalogCount">0 conectores</span>
           </div>
-          <div class="apps-grid" id="appsGridGoogle"></div>
-        </section>
+          <button class="icon-btn" type="button" data-close="appsModal" aria-label="Fechar">✕</button>
+        </div>
 
-        <!-- Section 2: Outras Empresas (API / Webhook) -->
-        <section>
-          <div class="apps-section-header">
-            <h3 class="apps-section-title">Outras Empresas (API / Webhook)</h3>
-            <span class="helper-text">Tokens salvos apenas no <code>localStorage</code></span>
+        <div class="conn-search-wrap">
+          <svg class="conn-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="search" id="connSearchInput" class="conn-search-input" placeholder="Pesquisar conectores..." autocomplete="off" />
+        </div>
+
+        <div class="conn-seg" role="tablist" aria-label="Filtrar conectores">
+          <button type="button" class="conn-seg-btn active" id="connTabAvailableBtn" data-conn-tab="available" role="tab" aria-selected="true">Disponíveis</button>
+          <button type="button" class="conn-seg-btn" id="connTabConnectedBtn" data-conn-tab="connected" role="tab" aria-selected="false">Conectados</button>
+        </div>
+
+        <div class="apps-scroll conn-scroll">
+          <!-- Aba Disponíveis -->
+          <div id="connAvailablePanel" role="tabpanel">
+            <div class="conn-categories" id="connCategoriesContainer"></div>
+            <div class="conn-empty-search" id="connEmptySearch" hidden>
+              <p>Nenhum conector encontrado para essa busca.</p>
+              <button type="button" class="btn btn-sm btn-primary" id="connAddFromEmptyBtn">+ Adicionar conector externo</button>
+            </div>
+            <button type="button" class="btn btn-sm conn-add-external-btn" id="connAddExternalBtn">+ Adicionar conector externo</button>
           </div>
-          <div class="apps-grid" id="appsGridThirdParty"></div>
 
-          <div class="integration-editor" id="integrationEditor">
-            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+          <!-- Aba Conectados -->
+          <div id="connConnectedPanel" role="tabpanel" hidden>
+            <div class="conn-connected-list" id="connConnectedList"></div>
+          </div>
+
+          <!-- Formulário legado/externo reutilizável -->
+          <div class="integration-editor conn-editor-card" id="integrationEditor">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
               <strong id="integrationEditorTitle" style="font-size:14px;">Configurar</strong>
               <button type="button" class="btn btn-sm" id="integrationCloseBtn">Fechar</button>
+            </div>
+            <div class="conn-editor-official" id="connEditorOfficialWrap" hidden>
+              <a class="btn btn-sm conn-official-link" id="connEditorOfficialLink" href="#" target="_blank" rel="noopener noreferrer">↗ Abrir no site oficial</a>
+              <span class="helper-text" id="connEditorOfficialHint" style="display:block; margin-top:4px;"></span>
             </div>
             <div class="field" id="intField1" style="margin-bottom:10px;">
               <label id="intLabel1" for="intInput1">Token</label>
@@ -1683,16 +1701,123 @@
             </div>
             <pre class="integration-output" id="integrationOutput"></pre>
           </div>
-        </section>
 
-        <!-- Section 3: Atalhos Rápidos -->
-        <section>
-          <div class="apps-section-header">
-            <h3 class="apps-section-title">Atalhos Rápidos</h3>
-            <span class="helper-text">Acesso direto em nova aba</span>
+          <!-- Formulário: Adicionar conector externo personalizado -->
+          <form class="conn-custom-form" id="connCustomForm" hidden>
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+              <strong style="font-size:14px;">+ Conector externo (API / Webhook)</strong>
+              <button type="button" class="btn btn-sm" id="connCustomCancelBtn">Cancelar</button>
+            </div>
+            <div class="field" style="margin-bottom:8px;">
+              <label for="connCustomName">Nome do conector</label>
+              <input type="text" id="connCustomName" placeholder="Ex.: Minha API, ERP, MacroDroid" required maxlength="48" />
+            </div>
+            <div class="field" style="margin-bottom:8px;">
+              <label for="connCustomUrl">URL / Webhook (HTTPS)</label>
+              <input type="url" id="connCustomUrl" placeholder="https://seu-webhook.exemplo.com/endpoint" required />
+            </div>
+            <div class="field" style="margin-bottom:8px;">
+              <label for="connCustomToken">Token / API Key (opcional)</label>
+              <input type="password" id="connCustomToken" placeholder="Bearer token (salvo apenas no localStorage)" autocomplete="off" />
+            </div>
+            <div class="field" style="margin-bottom:10px;">
+              <label for="connCustomCategory">Categoria</label>
+              <select id="connCustomCategory">
+                <option value="negocios">Negócios &amp; Dev</option>
+                <option value="produtividade">Produtividade</option>
+                <option value="social">Social &amp; Mensagens</option>
+                <option value="saude">Saúde &amp; Bem-estar</option>
+                <option value="dispositivo">Deste dispositivo</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm" style="width:100%;">Salvar conector localmente</button>
+          </form>
+
+          <!-- Contêineres legados ocultos para compatibilidade com chamadas antigas -->
+          <button type="button" id="appsGoogleConnectBtn" style="display:none;"></button>
+          <div id="appsGridGoogle" style="display:none;"></div>
+          <div id="appsGridThirdParty" style="display:none;"></div>
+          <div id="appsGridShortcuts" style="display:none;"></div>
+        </div>
+
+        <div class="conn-security-footer">
+          <span aria-hidden="true">🔒</span>
+          <span>Tokens ficam salvos apenas no <code>localStorage</code>. O Dih nunca executa ações externas sem aprovação.</span>
+        </div>
+      </div>
+
+      <!-- Tela de Detalhes & Permissões Granulares (ao clicar em Ver) -->
+      <div class="conn-detail-view" id="connDetailView" hidden>
+        <div class="conn-detail-header">
+          <button type="button" class="icon-btn" id="connDetailBackBtn" aria-label="Voltar">←</button>
+          <span class="conn-detail-icon" id="connDetailIcon">🔌</span>
+          <h3 class="conn-detail-title" id="connDetailName">Conector</h3>
+          <p class="conn-detail-desc" id="connDetailDesc"></p>
+        </div>
+
+        <div class="conn-detail-scroll">
+          <div class="conn-detail-block">
+            <div class="setting-group-title">Contas</div>
+            <div class="conn-account-card">
+              <div class="conn-account-id" id="connDetailAccount">Conectado</div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+                <a class="btn btn-sm conn-official-link" id="connDetailOfficialLink" href="#" target="_blank" rel="noopener noreferrer" hidden>↗ Gerenciar no site oficial</a>
+                <button type="button" class="btn btn-sm" id="connDetailGmailLabelsBtn" hidden>🏷️ Marcadores (labelId)</button>
+                <button type="button" class="btn btn-sm" id="connDetailEditBtn" hidden>Editar token/URL</button>
+              </div>
+            </div>
           </div>
-          <div class="apps-grid" id="appsGridShortcuts"></div>
-        </section>
+
+          <div class="conn-detail-block">
+            <div class="setting-group-title">Permissões de leitura</div>
+            <div class="conn-perm-seg" role="group" aria-label="Permissões de leitura">
+              <button type="button" class="conn-detail-perm-btn" data-dperm-scope="read" data-dperm-val="allow">Permitir</button>
+              <button type="button" class="conn-detail-perm-btn" data-dperm-scope="read" data-dperm-val="ask">Perguntar</button>
+              <button type="button" class="conn-detail-perm-btn" data-dperm-scope="read" data-dperm-val="deny">Negar</button>
+            </div>
+          </div>
+
+          <div class="conn-detail-block">
+            <div class="setting-group-title">Permissões de gravação</div>
+            <div class="conn-perm-seg" role="group" aria-label="Permissões de gravação">
+              <button type="button" class="conn-detail-perm-btn" data-dperm-scope="write" data-dperm-val="allow">Permitir</button>
+              <button type="button" class="conn-detail-perm-btn" data-dperm-scope="write" data-dperm-val="ask">Perguntar</button>
+              <button type="button" class="conn-detail-perm-btn" data-dperm-scope="write" data-dperm-val="deny">Negar</button>
+            </div>
+          </div>
+
+          <div class="conn-detail-block">
+            <div class="setting-group-title">Ações de plano de fundo</div>
+            <div class="conn-perm-seg" role="group" aria-label="Ações de plano de fundo">
+              <button type="button" class="conn-detail-perm-btn" data-dperm-scope="background" data-dperm-val="allow">Permitir</button>
+              <button type="button" class="conn-detail-perm-btn" data-dperm-scope="background" data-dperm-val="ask">Perguntar</button>
+              <button type="button" class="conn-detail-perm-btn" data-dperm-scope="background" data-dperm-val="deny">Negar</button>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-danger btn-sm conn-disconnect-btn" id="connDetailDisconnectBtn">Desconectar</button>
+        </div>
+      </div>
+
+      <!-- Bottom Sheet de Conectar (mobile bottom-sheet / desktop modal) -->
+      <div class="conn-sheet-backdrop" id="connIntroSheet" hidden>
+        <div class="conn-sheet" role="dialog" aria-modal="true" aria-labelledby="connSheetTitle">
+          <div class="conn-sheet-handle" aria-hidden="true"></div>
+          <div class="conn-sheet-head">
+            <span class="conn-sheet-icon" id="connSheetIcon">🔌</span>
+            <h3 class="conn-sheet-title" id="connSheetTitle">Conectar serviço</h3>
+            <p class="conn-sheet-desc" id="connSheetDesc"></p>
+          </div>
+          <ul class="conn-sheet-list">
+            <li><strong>O que o Dih pode ler:</strong> <span id="connSheetRead">Dados necessários para responder e automatizar tarefas.</span></li>
+            <li><strong>Como sincroniza:</strong> <span id="connSheetSync">Em tempo real ou sob demanda pelo chat.</span></li>
+            <li><strong>Segurança:</strong> <span id="connSheetSec">Chaves/tokens ficam salvos apenas no localStorage deste dispositivo.</span></li>
+          </ul>
+          <div class="conn-sheet-actions">
+            <button type="button" class="btn btn-sm" id="connSheetCancelBtn">Cancelar</button>
+            <button type="button" class="btn btn-primary btn-sm" id="connSheetConfirmBtn">Conectar</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -9074,8 +9199,13 @@
         return '';
       }
 
-      function getConnectorPermission(connectorKey) {
-        const val = String(connectorsPerms?.[connectorKey] || 'ask');
+      function getConnectorPermission(connectorKey, scope = 'write') {
+        const raw = connectorsPerms?.[connectorKey];
+        if (raw && typeof raw === 'object') {
+          const val = String(raw[scope] || raw.write || raw.read || 'ask');
+          return ['allow', 'ask', 'deny'].includes(val) ? val : 'ask';
+        }
+        const val = String(raw || 'ask');
         return ['allow', 'ask', 'deny'].includes(val) ? val : 'ask';
       }
 
@@ -15269,12 +15399,505 @@
       };
       window.DihApps = DihApps;
 
+      // === Central de Conectores Unificada (estilo Muse AMOLED) ===
+      const CUSTOM_CONNECTORS_KEY = 'dih_custom_connectors_v1';
+      let customConnectorsList = [];
+      let connActiveTab = 'available';
+      let connSearchQuery = '';
+      const connExpandedCats = new Set();
+      let connPendingIntroItem = null;
+      let connActiveDetailItem = null;
+
+      function loadCustomConnectorsLocal() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(CUSTOM_CONNECTORS_KEY) || '[]');
+          customConnectorsList = Array.isArray(parsed) ? parsed : [];
+        } catch {
+          customConnectorsList = [];
+        }
+      }
+      function saveCustomConnectorsLocal() {
+        try { localStorage.setItem(CUSTOM_CONNECTORS_KEY, JSON.stringify(customConnectorsList)); } catch {}
+      }
+      loadCustomConnectorsLocal();
+
+      const CONN_CATEGORIES = [
+        { id: 'destaque', title: 'Em destaque', featured: true },
+        { id: 'produtividade', title: 'Produtividade' },
+        { id: 'social', title: 'Social & Mensagens' },
+        { id: 'negocios', title: 'Negócios & Dev' },
+        { id: 'saude', title: 'Saúde & Bem-estar' },
+        { id: 'dispositivo', title: 'Deste dispositivo' }
+      ];
+
+      const CONN_BASE_CATALOG = [
+        // Em destaque
+        { id: 'gmail', cat: 'destaque', kind: 'google', icon: '✉️', name: 'Gmail', desc: 'Sincronização nativa por labelId imutável (Compras, Contas, PDFs, Triagem e Docs).', officialUrl: 'https://mail.google.com', readScope: 'E-mails dos marcadores (labelIds) que você selecionar.', syncScope: 'Via OAuth Google sob demanda ou Sincronizar Tudo.' },
+        { id: 'calendar', cat: 'destaque', kind: 'google', icon: '📅', name: 'Google Agenda', desc: 'Eventos, lembretes de contas/entregas e links do Meet.', officialUrl: 'https://calendar.google.com', readScope: 'Compromissos futuros e horários de hoje.', syncScope: 'Integrado ao chat e ao Resumo em Áudio diário.' },
+        { id: 'drive', cat: 'destaque', kind: 'google', icon: '☁️', name: 'Google Drive', desc: 'Anexos, backups de PDFs/NFs e Sync ID (Dih Agents - Anexos).', officialUrl: 'https://drive.google.com', readScope: 'Arquivos autorizados e pasta Dih Agents - Anexos.', syncScope: 'Upload direto e busca/leitura via chat.' },
+        // Produtividade
+        { id: 'sheets', cat: 'produtividade', kind: 'google', icon: '📊', name: 'Planilhas Google', desc: 'Leitura e criação de planilhas.', officialUrl: 'https://sheets.google.com' },
+        { id: 'docs', cat: 'produtividade', kind: 'google', icon: '📄', name: 'Google Docs', desc: 'Documentos e exportação de texto.', officialUrl: 'https://docs.google.com' },
+        { id: 'slides', cat: 'produtividade', kind: 'google', icon: '📽️', name: 'Apresentações', desc: 'Slides e apresentações Google.', officialUrl: 'https://slides.google.com' },
+        { id: 'notion', cat: 'produtividade', kind: 'thirdparty', icon: '📝', name: 'Notion', desc: 'Bases de conhecimento e páginas.', officialUrl: 'https://www.notion.so/profile/integrations', field1Label: 'Integration Token', field2Label: 'Database ID (opcional)' },
+        { id: 'trello', cat: 'produtividade', kind: 'thirdparty', icon: '📋', name: 'Trello', desc: 'Quadros, listas e cartões.', officialUrl: 'https://trello.com/power-ups/admin', field1Label: 'API Key', field2Label: 'Token' },
+        { id: 'linear', cat: 'produtividade', kind: 'thirdparty', icon: '◆', name: 'Linear', desc: 'Issues, ciclos e roadmaps.', officialUrl: 'https://linear.app/settings/api', field1Label: 'API Key' },
+        { id: 'outlook', cat: 'produtividade', kind: 'thirdparty', icon: '📨', name: 'Outlook Mail', desc: 'Opcional via Webhook / automação.', officialUrl: 'https://outlook.live.com', field1Label: 'Webhook URL (HTTPS)' },
+        { id: 'dropbox', cat: 'produtividade', kind: 'thirdparty', icon: '📦', name: 'Dropbox', desc: 'Armazenamento via API/Webhook.', officialUrl: 'https://www.dropbox.com/developers/apps', field1Label: 'Access Token' },
+        // Social & Mensagens
+        { id: 'whatsapp', cat: 'social', kind: 'thirdparty', icon: '💬', name: 'WhatsApp', desc: 'Webhook n8n / Make / Zapier.', officialUrl: 'https://www.make.com', officialHint: 'Também compatível com https://n8n.io e https://zapier.com', field1Label: 'Webhook URL (HTTPS)', field2Label: 'Bearer Token (opcional)' },
+        { id: 'instagram', cat: 'social', kind: 'thirdparty', icon: '📸', name: 'Instagram', desc: 'Meta Graph API / Webhook.', officialUrl: 'https://developers.facebook.com/apps/', field1Label: 'Access Token / Webhook URL', field2Label: 'Webhook URL (opcional)' },
+        { id: 'discord', cat: 'social', kind: 'thirdparty', icon: '🎮', name: 'Discord', desc: 'Notificações e bots via webhook.', officialUrl: 'https://discord.com/developers/applications', field1Label: 'Webhook URL (HTTPS)' },
+        { id: 'slack', cat: 'social', kind: 'thirdparty', icon: '💼', name: 'Slack', desc: 'Canais e alertas de equipe.', officialUrl: 'https://api.slack.com/apps', field1Label: 'Webhook URL / Bot Token' },
+        { id: 'telegram', cat: 'social', kind: 'thirdparty', icon: '✈️', name: 'Telegram', desc: 'Bot e mensagens rápidas.', officialUrl: 'https://t.me/BotFather', field1Label: 'Bot Token', field2Label: 'Chat ID (opcional)' },
+        { id: 'threads', cat: 'social', kind: 'thirdparty', icon: '🧵', name: 'Threads / Messenger', desc: 'Opcional via Webhook / Meta.', officialUrl: 'https://developers.facebook.com/apps/', field1Label: 'Webhook URL (HTTPS)' },
+        // Negócios & Dev
+        { id: 'github', cat: 'negocios', kind: 'thirdparty', icon: '🐙', name: 'GitHub', desc: 'Repositórios, commits e rotinas.', officialUrl: 'https://github.com/settings/tokens', officialHint: 'Permissão recomendada: Contents (Read and write) ou repo', field1Label: 'Personal Access Token (PAT)', field2Label: 'Usuário / Org padrão (opcional)' },
+        { id: 'spotify', cat: 'negocios', kind: 'thirdparty', icon: '🎵', name: 'Spotify', desc: 'Playlists e reprodução.', officialUrl: 'https://developer.spotify.com/dashboard', field1Label: 'Client ID / Token', field2Label: 'Client Secret (opcional)' },
+        { id: 'canva', cat: 'negocios', kind: 'thirdparty', icon: '🎨', name: 'Canva', desc: 'Artes e templates via API.', officialUrl: 'https://www.canva.com/developers/', field1Label: 'API Key / Webhook URL' },
+        { id: 'zoom', cat: 'negocios', kind: 'thirdparty', icon: '🎥', name: 'Zoom', desc: 'Reuniões e links.', officialUrl: 'https://marketplace.zoom.us/', field1Label: 'Webhook URL / Token' },
+        { id: 'payments', cat: 'negocios', kind: 'thirdparty', icon: '💳', name: 'Mercado Pago / Stripe', desc: 'Cobranças e recibos (leitura/webhook).', officialUrl: 'https://www.mercadopago.com.br/developers/panel', officialHint: 'Para Stripe: https://dashboard.stripe.com/apikeys', field1Label: 'Access Token / Webhook', field2Label: 'Chave secundária (opcional)' },
+        { id: 'vercel', cat: 'negocios', kind: 'thirdparty', icon: '▲', name: 'Cloudflare / Vercel', desc: 'Deploys e domínios.', officialUrl: 'https://vercel.com/account/tokens', field1Label: 'API Token', field2Label: 'Team / Account ID (opcional)' },
+        { id: 'openrouter', cat: 'negocios', kind: 'thirdparty', icon: '🧠', name: 'OpenAI / OpenRouter', desc: 'Modelos externos de IA.', officialUrl: 'https://openrouter.ai/keys', field1Label: 'API Key' },
+        { id: 'automation', cat: 'negocios', kind: 'thirdparty', icon: '⚡', name: 'Automação / Webhook', desc: 'n8n, Make ou Zapier.', officialUrl: 'https://n8n.io', officialHint: 'Também compatível com https://www.make.com e https://zapier.com', field1Label: 'Webhook URL (HTTPS)', field2Label: 'Bearer Token (opcional)' },
+        // Saúde & Bem-estar
+        { id: 'health_connect', cat: 'saude', kind: 'thirdparty', icon: '❤️', name: 'Health Connect', desc: 'Opcional via Webhook externo (MacroDroid/n8n/Make).', officialUrl: 'https://www.make.com', field1Label: 'Webhook URL (HTTPS)' },
+        { id: 'withings', cat: 'saude', kind: 'thirdparty', icon: '⚖️', name: 'Withings', desc: 'Opcional via Webhook externo.', officialUrl: 'https://n8n.io', field1Label: 'Webhook URL (HTTPS)' },
+        { id: 'eight_sleep', cat: 'saude', kind: 'thirdparty', icon: '😴', name: 'Eight Sleep', desc: 'Opcional via Webhook externo.', officialUrl: 'https://zapier.com', field1Label: 'Webhook URL (HTTPS)' },
+        // Deste dispositivo
+        { id: 'dev_calendar', cat: 'dispositivo', kind: 'device', icon: '🗓️', name: 'Calendário local', desc: 'Permissão local / Google Agenda.' },
+        { id: 'dev_contacts', cat: 'dispositivo', kind: 'device', icon: '👥', name: 'Contatos', desc: 'Google Contatos (People API).' },
+        { id: 'dev_notifications', cat: 'dispositivo', kind: 'device', icon: '🔔', name: 'Notificações', desc: 'Alertas Web Push deste dispositivo.' },
+        { id: 'dev_clipboard', cat: 'dispositivo', kind: 'device', icon: '📋', name: 'Área de Transferência / Compartilhamento', desc: 'Share Target nativo e cópia rápida.' },
+        { id: 'dev_messages', cat: 'dispositivo', kind: 'thirdparty', icon: '💭', name: 'Mensagens', desc: 'Opcional via Webhook externo.', officialUrl: 'https://n8n.io', field1Label: 'Webhook URL (HTTPS)' },
+        { id: 'dev_dialer', cat: 'dispositivo', kind: 'thirdparty', icon: '📞', name: 'Discador', desc: 'Opcional via Webhook externo.', officialUrl: 'https://www.make.com', field1Label: 'Webhook URL (HTTPS)' }
+      ];
+
+      function getFullConnectorsCatalog() {
+        const customMapped = customConnectorsList.map((c) => ({
+          id: c.id,
+          cat: c.cat || 'negocios',
+          kind: 'custom',
+          icon: '🔗',
+          name: c.name,
+          desc: 'Conector externo personalizado (Webhook / API).',
+          officialUrl: c.url || '',
+          field1Label: 'Webhook URL (HTTPS)',
+          field2Label: 'Bearer Token (opcional)'
+        }));
+        return [...CONN_BASE_CATALOG, ...customMapped];
+      }
+
+      function isConnectorConnected(item) {
+        if (!item) return false;
+        if (item.kind === 'google') return typeof isDriveTokenValid === 'function' && isDriveTokenValid();
+        if (item.kind === 'device') {
+          if (item.id === 'dev_notifications') return typeof Notification !== 'undefined' && Notification.permission === 'granted';
+          if (item.id === 'dev_contacts' || item.id === 'dev_calendar') return typeof isDriveTokenValid === 'function' && isDriveTokenValid();
+          return true;
+        }
+        const cfg = integrationsConfig[item.id];
+        return Boolean(cfg && ((cfg.value1 || '').trim() || (cfg.value2 || '').trim()));
+      }
+
+      function maskConnectorValue(val) {
+        const s = String(val || '').trim();
+        if (!s) return 'Configurado localmente';
+        if (/^https?:\/\//i.test(s)) {
+          try {
+            const u = new URL(s);
+            return `${u.origin}/•••`;
+          } catch {}
+        }
+        if (s.length <= 8) return '••••••••';
+        return `${s.slice(0, 4)}••••${s.slice(-3)}`;
+      }
+
+      function getGranularConnectorPerm(connId, scope = 'read') {
+        const raw = connectorsPerms?.[connId];
+        const fallback = scope === 'write' ? 'ask' : 'allow';
+        if (raw && typeof raw === 'object') {
+          return ['allow', 'ask', 'deny'].includes(raw[scope]) ? raw[scope] : fallback;
+        }
+        if (typeof raw === 'string' && ['allow', 'ask', 'deny'].includes(raw)) return raw;
+        return fallback;
+      }
+
+      function setGranularConnectorPerm(connId, scope, val) {
+        if (!connId || !['read', 'write', 'background'].includes(scope) || !['allow', 'ask', 'deny'].includes(val)) return;
+        const cur = connectorsPerms[connId];
+        const obj = (cur && typeof cur === 'object')
+          ? { ...cur }
+          : { read: (typeof cur === 'string' ? cur : 'allow'), write: (typeof cur === 'string' ? cur : 'ask'), background: 'allow' };
+        obj[scope] = val;
+        connectorsPerms[connId] = obj;
+        if (typeof persistConnectorsPerms === 'function') persistConnectorsPerms();
+      }
+
+      function openConnectorIntroSheet(item) {
+        connPendingIntroItem = item;
+        const sheet = document.getElementById('connIntroSheet');
+        if (!sheet) return;
+        document.getElementById('connSheetIcon').textContent = item.icon || '🔌';
+        document.getElementById('connSheetTitle').textContent = `Conectar ${item.name}`;
+        document.getElementById('connSheetDesc').textContent = item.desc || '';
+        document.getElementById('connSheetRead').textContent = item.readScope || `Apenas os dados de ${item.name} necessários para executar seus pedidos.`;
+        document.getElementById('connSheetSync').textContent = item.syncScope || 'Sob demanda via chat ou webhook HTTPS.';
+        document.getElementById('connSheetSec').textContent = item.kind === 'google'
+          ? 'Autorização oficial Google OAuth — você pode revogar quando quiser.'
+          : 'Tokens/chaves ficam salvos exclusivamente no localStorage deste dispositivo.';
+        sheet.hidden = false;
+      }
+
+      function openConnectorFormEditor(item) {
+        if (!item) return;
+        if (item.kind === 'google') {
+          connectGoogleDrive();
+          return;
+        }
+        if (item.kind === 'device') {
+          if (item.id === 'dev_notifications' && typeof Notification !== 'undefined') {
+            Notification.requestPermission().then(() => renderConnectorsCenter());
+            return;
+          }
+          showToast(`${item.name} está ativo neste dispositivo.`);
+          return;
+        }
+        const officialWrap = document.getElementById('connEditorOfficialWrap');
+        const officialLink = document.getElementById('connEditorOfficialLink');
+        const officialHint = document.getElementById('connEditorOfficialHint');
+        if (officialWrap && officialLink) {
+          if (item.officialUrl && /^https?:\/\//i.test(item.officialUrl)) {
+            officialLink.href = item.officialUrl;
+            officialWrap.hidden = false;
+            if (officialHint) officialHint.textContent = item.officialHint || '';
+          } else {
+            officialWrap.hidden = true;
+          }
+        }
+        const legacyApp = {
+          id: item.id,
+          name: item.name,
+          icon: item.icon || '🔌',
+          label1: item.field1Label || 'Token / Webhook URL',
+          placeholder1: 'Cole aqui...',
+          label2: item.field2Label || '',
+          placeholder2: 'Opcional...'
+        };
+        document.getElementById('connCustomForm').hidden = true;
+        if (typeof openIntegrationEditor === 'function') {
+          openIntegrationEditor(legacyApp);
+        }
+      }
+
+      function openConnectorDetailView(item) {
+        if (!item) return;
+        connActiveDetailItem = item;
+        document.getElementById('connMainView').hidden = true;
+        document.getElementById('connDetailView').hidden = false;
+        document.getElementById('connDetailIcon').textContent = item.icon || '🔌';
+        document.getElementById('connDetailName').textContent = item.name;
+        document.getElementById('connDetailDesc').textContent = item.desc || '';
+
+        const accEl = document.getElementById('connDetailAccount');
+        const cfg = integrationsConfig[item.id] || {};
+        if (item.kind === 'google') {
+          accEl.textContent = isDriveTokenValid() ? 'Conta Google conectada via OAuth 2.0' : 'Google desconectado';
+        } else if (item.kind === 'device') {
+          accEl.textContent = 'Permissão local deste navegador/dispositivo';
+        } else {
+          accEl.textContent = maskConnectorValue(cfg.value1 || cfg.value2 || '');
+        }
+
+        const offLink = document.getElementById('connDetailOfficialLink');
+        if (offLink) {
+          if (item.officialUrl && /^https?:\/\//i.test(item.officialUrl)) {
+            offLink.href = item.officialUrl;
+            offLink.hidden = false;
+          } else {
+            offLink.hidden = true;
+          }
+        }
+        const gmailBtn = document.getElementById('connDetailGmailLabelsBtn');
+        if (gmailBtn) gmailBtn.hidden = item.id !== 'gmail';
+        const editBtn = document.getElementById('connDetailEditBtn');
+        if (editBtn) editBtn.hidden = (item.kind === 'google' || item.kind === 'device');
+
+        document.querySelectorAll('.conn-detail-perm-btn').forEach((btn) => {
+          const scope = btn.getAttribute('data-dperm-scope');
+          const val = btn.getAttribute('data-dperm-val');
+          btn.classList.toggle('active', getGranularConnectorPerm(item.id, scope) === val);
+        });
+      }
+
+      function renderConnectorsCenter() {
+        const catContainer = document.getElementById('connCategoriesContainer');
+        const connList = document.getElementById('connConnectedList');
+        const countEl = document.getElementById('connCatalogCount');
+        const emptySearch = document.getElementById('connEmptySearch');
+        if (!catContainer || !connList) return;
+
+        const catalog = getFullConnectorsCatalog();
+        const connectedItems = catalog.filter(isConnectorConnected);
+        if (countEl) {
+          countEl.textContent = `${catalog.length} conectores • ${connectedItems.length} ativo(s)`;
+        }
+
+        const q = connSearchQuery.trim().toLowerCase();
+        const matches = (it) => !q || `${it.name} ${it.desc || ''} ${it.cat || ''}`.toLowerCase().includes(q);
+
+        // Aba Conectados
+        connList.innerHTML = '';
+        const filteredConn = connectedItems.filter(matches);
+        if (filteredConn.length === 0) {
+          const emp = document.createElement('div');
+          emp.className = 'conn-empty-card';
+          emp.textContent = q ? 'Nenhum conector ativo corresponde à busca.' : 'Nenhum conector ativo ainda. Escolha um serviço na aba Disponíveis.';
+          connList.appendChild(emp);
+        } else {
+          filteredConn.forEach((item) => {
+            const row = document.createElement('div');
+            row.className = 'conn-item-row';
+            row.innerHTML = `
+              <div class="conn-item-left">
+                <span class="conn-item-icon">${item.icon || '🔌'}</span>
+                <div class="conn-item-info">
+                  <span class="conn-item-name">${escapeHtml(item.name)}</span>
+                  <span class="conn-item-sub">Conectado</span>
+                </div>
+              </div>
+            `;
+            const verBtn = document.createElement('button');
+            verBtn.type = 'button';
+            verBtn.className = 'btn btn-sm conn-ver-btn';
+            verBtn.textContent = 'Ver';
+            verBtn.addEventListener('click', () => openConnectorDetailView(item));
+            row.appendChild(verBtn);
+            connList.appendChild(row);
+          });
+        }
+
+        // Aba Disponíveis
+        catContainer.innerHTML = '';
+        let totalRendered = 0;
+        CONN_CATEGORIES.forEach((cat) => {
+          const items = catalog.filter((it) => it.cat === cat.id && matches(it));
+          if (items.length === 0) return;
+          totalRendered += items.length;
+
+          const isExpanded = Boolean(q) || cat.featured || connExpandedCats.has(cat.id);
+          const visibleItems = isExpanded ? items : items.slice(0, 4);
+
+          const sec = document.createElement('div');
+          sec.className = 'conn-cat-section';
+          const hdr = document.createElement('div');
+          hdr.className = 'conn-cat-head';
+          const title = document.createElement('h3');
+          title.className = 'conn-cat-title';
+          title.textContent = cat.title;
+          hdr.appendChild(title);
+
+          if (!cat.featured && items.length > 4 && !q) {
+            const moreBtn = document.createElement('button');
+            moreBtn.type = 'button';
+            moreBtn.className = 'conn-cat-more';
+            moreBtn.textContent = isExpanded ? 'Recolher' : 'Ver tudo ›';
+            moreBtn.addEventListener('click', () => {
+              if (connExpandedCats.has(cat.id)) connExpandedCats.delete(cat.id);
+              else connExpandedCats.add(cat.id);
+              renderConnectorsCenter();
+            });
+            hdr.appendChild(moreBtn);
+          }
+          sec.appendChild(hdr);
+
+          if (cat.featured) {
+            const grid = document.createElement('div');
+            grid.className = 'conn-featured-grid';
+            visibleItems.forEach((item) => {
+              const active = isConnectorConnected(item);
+              const card = document.createElement('button');
+              card.type = 'button';
+              card.className = 'conn-featured-card';
+              card.innerHTML = `
+                <div class="conn-featured-text">
+                  <strong class="conn-featured-name">${escapeHtml(item.name)}</strong>
+                  <span class="conn-featured-desc">${escapeHtml(item.desc || '')}</span>
+                  <span class="conn-featured-status ${active ? 'active' : ''}">${active ? 'Conectado • Ver' : 'Conectar'}</span>
+                </div>
+                <span class="conn-featured-icon">${item.icon || '🔌'}</span>
+              `;
+              card.addEventListener('click', () => {
+                if (active) openConnectorDetailView(item);
+                else openConnectorIntroSheet(item);
+              });
+              grid.appendChild(card);
+            });
+            sec.appendChild(grid);
+          } else {
+            const list = document.createElement('div');
+            list.className = 'conn-cat-list';
+            visibleItems.forEach((item) => {
+              const active = isConnectorConnected(item);
+              const row = document.createElement('div');
+              row.className = 'conn-item-row';
+              row.innerHTML = `
+                <div class="conn-item-left">
+                  <span class="conn-item-icon">${item.icon || '🔌'}</span>
+                  <div class="conn-item-info">
+                    <span class="conn-item-name">${escapeHtml(item.name)}</span>
+                    <span class="conn-item-sub">${escapeHtml(item.desc || '')}</span>
+                  </div>
+                </div>
+              `;
+              const actBtn = document.createElement('button');
+              actBtn.type = 'button';
+              actBtn.className = active ? 'btn btn-sm conn-ver-btn' : 'btn btn-sm btn-primary conn-connect-btn';
+              actBtn.textContent = active ? 'Ver' : 'Conectar';
+              actBtn.addEventListener('click', () => {
+                if (active) openConnectorDetailView(item);
+                else openConnectorIntroSheet(item);
+              });
+              row.appendChild(actBtn);
+              list.appendChild(row);
+            });
+            sec.appendChild(list);
+          }
+
+          catContainer.appendChild(sec);
+        });
+
+        if (emptySearch) emptySearch.hidden = totalRendered > 0;
+      }
+
+      function switchConnMainTab(tab) {
+        connActiveTab = tab === 'connected' ? 'connected' : 'available';
+        const availBtn = document.getElementById('connTabAvailableBtn');
+        const connBtn = document.getElementById('connTabConnectedBtn');
+        const availPanel = document.getElementById('connAvailablePanel');
+        const connPanel = document.getElementById('connConnectedPanel');
+        if (availBtn) {
+          availBtn.classList.toggle('active', connActiveTab === 'available');
+          availBtn.setAttribute('aria-selected', String(connActiveTab === 'available'));
+        }
+        if (connBtn) {
+          connBtn.classList.toggle('active', connActiveTab === 'connected');
+          connBtn.setAttribute('aria-selected', String(connActiveTab === 'connected'));
+        }
+        if (availPanel) availPanel.hidden = connActiveTab !== 'available';
+        if (connPanel) connPanel.hidden = connActiveTab !== 'connected';
+        renderConnectorsCenter();
+      }
+
+      function openAppsModal() {
+        document.getElementById('connDetailView').hidden = true;
+        document.getElementById('connMainView').hidden = false;
+        document.getElementById('connCustomForm').hidden = true;
+        if (el.integrationEditor) el.integrationEditor.classList.remove('open');
+        renderConnectorsCenter();
+        openModal('appsModal');
+      }
+
+      document.getElementById('connTabAvailableBtn')?.addEventListener('click', () => switchConnMainTab('available'));
+      document.getElementById('connTabConnectedBtn')?.addEventListener('click', () => switchConnMainTab('connected'));
+      document.getElementById('connSearchInput')?.addEventListener('input', (e) => {
+        connSearchQuery = String(e.target.value || '');
+        renderConnectorsCenter();
+      });
+      document.getElementById('connSheetCancelBtn')?.addEventListener('click', () => {
+        document.getElementById('connIntroSheet').hidden = true;
+        connPendingIntroItem = null;
+      });
+      document.getElementById('connSheetConfirmBtn')?.addEventListener('click', () => {
+        const it = connPendingIntroItem;
+        document.getElementById('connIntroSheet').hidden = true;
+        connPendingIntroItem = null;
+        if (it) openConnectorFormEditor(it);
+      });
+      document.getElementById('connDetailBackBtn')?.addEventListener('click', () => {
+        document.getElementById('connDetailView').hidden = true;
+        document.getElementById('connMainView').hidden = false;
+        renderConnectorsCenter();
+      });
+      document.getElementById('connDetailGmailLabelsBtn')?.addEventListener('click', () => {
+        if (typeof openGmailLabelsModal === 'function') openGmailLabelsModal();
+      });
+      document.getElementById('connDetailEditBtn')?.addEventListener('click', () => {
+        const it = connActiveDetailItem;
+        document.getElementById('connDetailView').hidden = true;
+        document.getElementById('connMainView').hidden = false;
+        if (it) openConnectorFormEditor(it);
+      });
+      document.querySelectorAll('.conn-detail-perm-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!connActiveDetailItem) return;
+          const scope = btn.getAttribute('data-dperm-scope');
+          const val = btn.getAttribute('data-dperm-val');
+          setGranularConnectorPerm(connActiveDetailItem.id, scope, val);
+          document.querySelectorAll(`.conn-detail-perm-btn[data-dperm-scope="${scope}"]`).forEach((b) => {
+            b.classList.toggle('active', b.getAttribute('data-dperm-val') === val);
+          });
+          showToast('Permissão atualizada.');
+        });
+      });
+      document.getElementById('connDetailDisconnectBtn')?.addEventListener('click', () => {
+        const it = connActiveDetailItem;
+        if (!it) return;
+        if (it.kind === 'google') {
+          driveTokenExpiry = 0;
+          localStorage.removeItem(STORAGE_KEYS.driveToken);
+          updateDriveUI('expired');
+          showToast('Conta Google desconectada localmente.');
+        } else {
+          delete integrationsConfig[it.id];
+          saveIntegrationsConfig();
+          if (it.kind === 'custom') {
+            customConnectorsList = customConnectorsList.filter((c) => c.id !== it.id);
+            saveCustomConnectorsLocal();
+          }
+          showToast(`${it.name} removido deste dispositivo.`);
+        }
+        document.getElementById('connDetailView').hidden = true;
+        document.getElementById('connMainView').hidden = false;
+        renderConnectorsCenter();
+      });
+
+      const showCustomConnForm = () => {
+        const form = document.getElementById('connCustomForm');
+        if (form) {
+          form.hidden = false;
+          document.getElementById('connCustomName')?.focus();
+        }
+      };
+      document.getElementById('connAddExternalBtn')?.addEventListener('click', showCustomConnForm);
+      document.getElementById('connAddFromEmptyBtn')?.addEventListener('click', showCustomConnForm);
+      document.getElementById('connCustomCancelBtn')?.addEventListener('click', () => {
+        document.getElementById('connCustomForm').hidden = true;
+      });
+      document.getElementById('connCustomForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = String(document.getElementById('connCustomName')?.value || '').trim();
+        const url = String(document.getElementById('connCustomUrl')?.value || '').trim();
+        const token = String(document.getElementById('connCustomToken')?.value || '').trim();
+        const cat = String(document.getElementById('connCustomCategory')?.value || 'negocios');
+        if (!name || !url) return;
+        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || `custom_${Date.now()}`;
+        const id = `ext_${slug}`;
+        customConnectorsList = customConnectorsList.filter((c) => c.id !== id);
+        customConnectorsList.push({ id, name, url, cat });
+        saveCustomConnectorsLocal();
+        integrationsConfig[id] = { value1: url, value2: token };
+        saveIntegrationsConfig();
+        e.target.reset();
+        e.target.hidden = true;
+        showToast(`Conector "${name}" salvo localmente! Use trigger_webhook({ nomeIntegracao: "${id}" }).`);
+        renderConnectorsCenter();
+      });
+
       // Wire Apps & Integrações UI
       el.appsBtn.addEventListener('click', () => {
         if (isMobileViewport()) closeSidebar();
-        el.integrationEditor.classList.remove('open');
-        renderAppsCenter();
-        openModal('appsModal');
+        openAppsModal();
       });
 
       el.appsGoogleConnectBtn.addEventListener('click', () => {
