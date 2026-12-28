@@ -334,6 +334,7 @@
               <span class="space-engine-badge" id="spaceViewerEngineBadge"></span>
             </div>
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm" id="spaceChangeOwnerBtn" title="Mover este Espaço para outro agente ativo">⇄ Trocar agente dono</button>
               <button type="button" class="btn btn-sm" id="spaceRecreateBtn">↻ Recriar Espaço</button>
               <button type="button" class="btn btn-danger btn-sm" id="spaceDeleteCurrentBtn">Excluir Espaço</button>
             </div>
@@ -488,6 +489,7 @@
                 <div class="space-split-toolbar">
                   <span class="space-split-engine-chip" id="spaceSplitEngineChip">Mini-app</span>
                   <div class="space-split-toolbar-btns">
+                    <button type="button" class="btn btn-sm space-split-tool-btn" id="spaceSplitChangeOwnerBtn" title="Trocar agente dono deste Espaço">⇄ Trocar dono</button>
                     <button type="button" class="btn btn-sm space-split-tool-btn" id="spaceSplitRecreateBtn" title="Recriar ou editar o Espaço">↻ Recriar</button>
                     <button type="button" class="btn btn-sm space-split-tool-btn" id="spaceSplitFullscreenBtn" title="Abrir em tela cheia">↗ Tela cheia</button>
                   </div>
@@ -1912,6 +1914,27 @@
           <button type="button" class="btn btn-sm" data-close="gmailLabelsModal">Cancelar</button>
           <button type="button" class="btn btn-primary btn-sm" id="saveGmailLabelsBtn">Salvar marcadores</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Trocar agente dono do Espaço -->
+  <div class="modal-backdrop" id="changeSpaceOwnerModal" role="dialog" aria-modal="true" aria-labelledby="changeSpaceOwnerModalTitle">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <h2 class="modal-title" id="changeSpaceOwnerModalTitle">⇄ Trocar agente dono</h2>
+        <button class="icon-btn" type="button" data-close="changeSpaceOwnerModal" aria-label="Fechar">✕</button>
+      </div>
+      <div class="helper-text" id="changeSpaceOwnerDesc" style="margin-bottom:12px;">
+        Selecione o agente ativo que passará a ser o único dono deste Espaço. Os dados em coleções raiz (como <code>purchases</code>) não são alterados.
+      </div>
+      <div class="field">
+        <label for="changeSpaceOwnerSelect">Novo agente dono</label>
+        <select id="changeSpaceOwnerSelect"></select>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+        <button type="button" class="btn btn-sm" data-close="changeSpaceOwnerModal">Cancelar</button>
+        <button type="button" class="btn btn-primary btn-sm" id="confirmChangeSpaceOwnerBtn">Confirmar troca</button>
       </div>
     </div>
   </div>
@@ -8638,7 +8661,7 @@
         blocks.push(
           '\n[REGRA GLOBAL OBRIGATÓRIA — INTEGRIDADE DE DADOS]:' +
           '\nNunca simule, invente ou fabrique e-mails, compras, códigos de rastreio ou dados pessoais do usuário. ' +
-          'Para compras e recompras, os dados ficam no Espaço "Compras & Recompras" do agente Dih. '
+          'Para compras e recompras, os dados ficam em dih_sync/{syncId}/purchases e são exibidos no Espaço "Compras & Recompras" da agente especialista responsável (ex.: Larissa). '
         );
 
         if (isContextSkillEnabled('youtubeAnalysis')) {
@@ -10160,7 +10183,13 @@
         if (name === 'sync_gmail_purchases') {
           const dias = Math.max(1, Math.min(90, Number(args.dias) || 30));
           const maxMensagens = Math.max(1, Math.min(50, Number(args.maxMensagens) || 50));
-          return await syncGmailPurchases({ dias, maxMensagens });
+          const res = await syncGmailPurchases({ dias, maxMensagens });
+          const ownerId = (typeof getDomainSpaceOwnerAgentId === 'function') ? getDomainSpaceOwnerAgentId('compras') : '';
+          if (typeof pushLiveComprasSpaceData === 'function') {
+            try { pushLiveComprasSpaceData(); } catch {}
+          }
+          if (res && typeof res === 'object' && ownerId) res.spaceOwnerAgentId = ownerId;
+          return res;
         }
 
         if (name === 'list_bills') {
@@ -10201,7 +10230,14 @@
 
         if (name === 'sync_gmail_bills') {
           const maxMensagens = Math.max(1, Math.min(50, Number(args.maxMensagens) || 50));
-          return await syncGmailBills({ maxMensagens });
+          const res = await syncGmailBills({ maxMensagens });
+          if (typeof updateNeedsYouBadges === 'function') {
+            try { updateNeedsYouBadges(); } catch {}
+          }
+          if (typeof renderSpaceSplitPanel === 'function') {
+            try { renderSpaceSplitPanel(getTargetChatAgentId()); } catch {}
+          }
+          return res;
         }
 
         if (name === 'sync_gmail_receipts_drive') {
@@ -21233,15 +21269,201 @@
         return baseDados;
       }
 
+      const COMPRAS_OWNER_MIGRATION_FLAG = 'dih_compras_space_migrated_to_specialist_v1';
+      let comprasOwnerMigrationAttempted = false;
+      let pendingChangeOwnerSpaceAgentId = '';
+
+      function findComprasSpecialistAgent() {
+        const list = (Array.isArray(agents) ? agents : []).filter((a) => {
+          if (!a || !a.id || String(a.id).toLowerCase() === 'dih') return false;
+          return (typeof isAgentActive === 'function') ? isAgentActive(a) : (String(a.status || 'ativo').toLowerCase() === 'ativo');
+        });
+        const byLarissa = list.find((a) => {
+          const nm = `${a.fullName || ''} ${a.name || ''}`.toLowerCase();
+          return nm.includes('larissa');
+        });
+        if (byLarissa) return byLarissa;
+        const byRole = list.find((a) => {
+          const blob = `${a.role || ''} ${a.department || ''} ${a.mission || ''} ${a.description || ''}`.toLowerCase();
+          return /compra|log[ií]stic|suprimento|recompra|fornecedor/.test(blob);
+        });
+        return byRole || null;
+      }
+
+      function getComprasSpace() {
+        const list = Array.isArray(spacesList) ? spacesList : [];
+        return list.find((s) => s && typeof isComprasSpace === 'function' && isComprasSpace(s)) || null;
+      }
+
+      function getDomainSpaceOwnerAgentId(domain = 'compras') {
+        if (domain === 'compras') {
+          const sp = getComprasSpace();
+          if (sp && sp.agentId && String(sp.agentId).toLowerCase() !== 'dih') return sp.agentId;
+          const spec = findComprasSpecialistAgent();
+          if (spec && spec.id) return spec.id;
+          return sp ? sp.agentId : '';
+        }
+        return '';
+      }
+
+      async function moveSpaceToAgent(spaceDocOrId, targetAgentId) {
+        const oldAgentId = (typeof spaceDocOrId === 'string')
+          ? spaceDocOrId.trim()
+          : String(spaceDocOrId?.agentId || spaceDocOrId?.ownerAgentId || spaceDocOrId?.id || '').trim();
+        const nextAgentId = String(targetAgentId || '').trim();
+        if (!oldAgentId || !nextAgentId) {
+          return { ok: false, error: 'Agente de origem ou destino inválido.' };
+        }
+        if (oldAgentId === nextAgentId) {
+          return { ok: true, moved: false, oldAgentId, targetAgentId: nextAgentId };
+        }
+        const targetAgent = (Array.isArray(agents) ? agents : []).find((a) => a && a.id === nextAgentId);
+        if (!targetAgent) {
+          return { ok: false, error: `Agente destino "${nextAgentId}" não encontrado.` };
+        }
+        const nextAgentName = targetAgent.fullName || targetAgent.name || targetAgent.id;
+
+        try {
+          let sourceData = null;
+          const colRef = (syncId && initFirebase() && navigator.onLine)
+            ? db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('agents_spaces')
+            : null;
+
+          if (colRef) {
+            try {
+              const oldSnap = await withTimeout(colRef.doc(oldAgentId).get(), FIRESTORE_WRITE_TIMEOUT_MS, `leitura agents_spaces/${oldAgentId}`);
+              if (oldSnap.exists) sourceData = { id: oldSnap.id, ...(oldSnap.data() || {}) };
+            } catch (readErr) {
+              console.warn('[moveSpaceToAgent] Fallback para memória local:', readErr?.message || readErr);
+            }
+          }
+          if (!sourceData) {
+            sourceData = (typeof spaceDocOrId === 'object' && spaceDocOrId)
+              ? { ...spaceDocOrId }
+              : getSpaceByAgentId(oldAgentId);
+          }
+          if (!sourceData) {
+            return { ok: false, error: `Espaço de "${oldAgentId}" não encontrado.` };
+          }
+
+          const now = Date.now();
+          const newRecord = {
+            ...sourceData,
+            id: nextAgentId,
+            agentId: nextAgentId,
+            ownerAgentId: nextAgentId,
+            agentName: nextAgentName,
+            updatedAt: now,
+            atualizadoEm: now
+          };
+
+          if (colRef) {
+            // 1. Grava primeiro no novo dono e aguarda confirmação
+            await withTimeout(
+              colRef.doc(nextAgentId).set(newRecord, { merge: true }),
+              FIRESTORE_WRITE_TIMEOUT_MS,
+              `gravação agents_spaces/${nextAgentId}`
+            );
+            // 2. Somente após confirmar gravação, remove o vínculo antigo
+            await withTimeout(
+              colRef.doc(oldAgentId).delete(),
+              FIRESTORE_WRITE_TIMEOUT_MS,
+              `remoção agents_spaces/${oldAgentId}`
+            );
+          }
+
+          // Atualiza estado local (sem tocar em dih_sync/{syncId}/purchases)
+          spacesList = (Array.isArray(spacesList) ? spacesList : []).filter(
+            (s) => s && s.agentId !== oldAgentId && s.id !== oldAgentId && s.agentId !== nextAgentId && s.id !== nextAgentId
+          );
+          spacesList.unshift(newRecord);
+          saveSpacesLocal();
+
+          if (activeSpace && (activeSpace.agentId === oldAgentId || activeSpace.id === oldAgentId)) {
+            activeSpace = newRecord;
+            if (el.spaceViewerOwnerBadge) el.spaceViewerOwnerBadge.textContent = nextAgentName;
+          }
+          if (spacesViewOpen && !activeSpace) renderSpacesGrid();
+          if (typeof renderSpaceSplitPanel === 'function') {
+            renderSpaceSplitPanel(getTargetChatAgentId());
+          }
+          if (typeof updateComprasSummaryCardForSpace === 'function' && activeSpace) {
+            updateComprasSummaryCardForSpace(activeSpace);
+          }
+          if (typeof updateNeedsYouBadges === 'function') updateNeedsYouBadges();
+
+          return { ok: true, moved: true, oldAgentId, targetAgentId: nextAgentId, agentName: nextAgentName, space: newRecord };
+        } catch (err) {
+          console.warn('[moveSpaceToAgent] Erro:', err);
+          return { ok: false, error: err?.message || 'Falha ao mover Espaço para outro agente.' };
+        }
+      }
+
+      async function migrateComprasSpaceToSpecialistOnce() {
+        if (comprasOwnerMigrationAttempted) return;
+        try {
+          const comprasSp = getComprasSpace();
+          if (!comprasSp) return;
+          const currentOwner = String(comprasSp.agentId || comprasSp.ownerAgentId || comprasSp.id || '').trim().toLowerCase();
+          if (currentOwner !== 'dih') {
+            comprasOwnerMigrationAttempted = true;
+            try { localStorage.setItem(COMPRAS_OWNER_MIGRATION_FLAG, '1'); } catch {}
+            return;
+          }
+          const specialist = findComprasSpecialistAgent();
+          if (!specialist || !specialist.id) return;
+
+          comprasOwnerMigrationAttempted = true;
+          const res = await moveSpaceToAgent(comprasSp, specialist.id);
+          if (res && res.ok && res.moved) {
+            try { localStorage.setItem(COMPRAS_OWNER_MIGRATION_FLAG, '1'); } catch {}
+            showToast(`📦 Espaço "Compras & Recompras" movido com segurança para ${res.agentName}.`);
+          }
+        } catch (err) {
+          console.warn('[Migração Compras -> Especialista] Erro seguro:', err?.message || err);
+        }
+      }
+
+      function openChangeSpaceOwnerModal(sourceAgentId) {
+        const currentId = String(sourceAgentId || activeSpace?.agentId || getTargetChatAgentId() || '').trim();
+        const sp = getSpaceByAgentId(currentId);
+        if (!sp) {
+          showToast('Nenhum Espaço vinculado a este agente.');
+          return;
+        }
+        pendingChangeOwnerSpaceAgentId = currentId;
+        const sel = document.getElementById('changeSpaceOwnerSelect');
+        const desc = document.getElementById('changeSpaceOwnerDesc');
+        if (desc) {
+          desc.innerHTML = `Mover <strong>${escapeHtml(sp.titulo || 'Espaço')}</strong> para outro agente ativo. Os dados em coleções raiz (como <code>purchases</code>) não são alterados.`;
+        }
+        if (sel) {
+          sel.innerHTML = '';
+          const activeList = (Array.isArray(agents) ? agents : []).filter((a) => {
+            if (!a || !a.id) return false;
+            return (typeof isAgentActive === 'function') ? isAgentActive(a) : (String(a.status || 'ativo').toLowerCase() === 'ativo');
+          });
+          activeList.forEach((a) => {
+            const opt = document.createElement('option');
+            opt.value = a.id;
+            opt.textContent = `${a.fullName || a.name || a.id}${a.id === currentId ? ' (atual)' : ''}`;
+            sel.appendChild(opt);
+          });
+          sel.value = currentId;
+        }
+        openModal('changeSpaceOwnerModal');
+      }
+
       function pushLiveComprasSpaceData() {
-        const dihSpace = getSpaceByAgentId('dih') || (activeSpace && isComprasSpace(activeSpace) ? activeSpace : null);
-        if (dihSpace) {
+        const comprasSpace = getComprasSpace();
+        if (comprasSpace) {
+          const ownerId = String(comprasSpace.agentId || comprasSpace.ownerAgentId || comprasSpace.id || '').trim();
           if (el.spaceSandboxIframe?.contentWindow && activeSpace && isComprasSpace(activeSpace)) {
             sendDataToSpaceIframe(activeSpace);
           }
           const splitIframe = document.getElementById('spaceSplitIframe');
-          if (splitIframe?.contentWindow && isComprasSpace(dihSpace) && getTargetChatAgentId() === 'dih') {
-            sendDataToSpaceSplitIframe(dihSpace);
+          if (splitIframe?.contentWindow && ownerId && getTargetChatAgentId() === ownerId) {
+            sendDataToSpaceSplitIframe(comprasSpace);
           }
         }
         if (typeof refreshComprasSummaryCard === 'function') {
@@ -21656,9 +21878,10 @@ window.addEventListener('DOMContentLoaded', function() {
 
       function isComprasSpace(space) {
         if (!space) return false;
-        const ownerId = String(space.agentId || space.id || '').toLowerCase();
         const title = String(space.titulo || '').toLowerCase();
-        return ownerId === 'dih' || title.includes('compras') || title.includes('recompras');
+        const desc = String(space.descricao || '').toLowerCase();
+        const domain = String(space.domain || '').toLowerCase();
+        return domain === 'compras' || title.includes('compras') || title.includes('recompras') || desc.includes('recompra por tempo de uso');
       }
 
       async function refreshComprasSummaryCard() {
@@ -21891,7 +22114,10 @@ window.addEventListener('DOMContentLoaded', function() {
               items.sort((a, b) => (Number(b.atualizadoEm || b.updatedAt || b.createdAt) || 0) - (Number(a.atualizadoEm || a.updatedAt || a.createdAt) || 0));
               spacesList = items;
               saveSpacesLocal();
-        try { if (typeof updateNeedsYouBadges === 'function') updateNeedsYouBadges(); } catch {}
+              if (typeof migrateComprasSpaceToSpecialistOnce === 'function') {
+                migrateComprasSpaceToSpecialistOnce();
+              }
+              try { if (typeof updateNeedsYouBadges === 'function') updateNeedsYouBadges(); } catch {}
               if (activeSpace) {
                 const fresh = getSpaceByAgentId(activeSpace.agentId || activeSpace.id);
                 if (fresh) activeSpace = fresh;
@@ -21990,6 +22216,37 @@ window.addEventListener('DOMContentLoaded', function() {
         });
       }
 
+      document.getElementById('spaceChangeOwnerBtn')?.addEventListener('click', () => {
+        const ownerId = activeSpace?.agentId || getTargetChatAgentId();
+        openChangeSpaceOwnerModal(ownerId);
+      });
+
+      document.getElementById('spaceSplitChangeOwnerBtn')?.addEventListener('click', () => {
+        openChangeSpaceOwnerModal(getTargetChatAgentId());
+      });
+
+      document.getElementById('confirmChangeSpaceOwnerBtn')?.addEventListener('click', async () => {
+        const sel = document.getElementById('changeSpaceOwnerSelect');
+        const nextOwnerId = String(sel?.value || '').trim();
+        const oldOwnerId = pendingChangeOwnerSpaceAgentId;
+        if (!oldOwnerId || !nextOwnerId) return;
+        const btn = document.getElementById('confirmChangeSpaceOwnerBtn');
+        if (btn) btn.disabled = true;
+        try {
+          const res = await moveSpaceToAgent(oldOwnerId, nextOwnerId);
+          if (res && res.ok) {
+            closeModal('changeSpaceOwnerModal');
+            if (res.moved) {
+              showToast(`Espaço movido para ${res.agentName}.`);
+            }
+          } else {
+            showToast(res?.error || 'Não foi possível trocar o agente dono.');
+          }
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
+
       if (el.spaceRecreateBtn) {
         el.spaceRecreateBtn.addEventListener('click', () => {
           const ownerId = activeSpace?.agentId || getTargetChatAgentId();
@@ -22014,8 +22271,12 @@ window.addEventListener('DOMContentLoaded', function() {
           const prompt = String(el.spacePromptInput?.value || '').trim();
           const engine = String(el.spaceEngineSelect?.value || 'local');
           const ownerId = pendingSpaceAgentId || el.spaceOwnerSelect?.value || getTargetChatAgentId();
-          const ownerAgent = agents.find((a) => a.id === ownerId) || getAgent('dih');
-          const ownerName = ownerAgent ? (ownerAgent.fullName || ownerAgent.name || ownerAgent.id) : 'Dih';
+          const ownerAgent = agents.find((a) => a && a.id === ownerId);
+          if (!ownerAgent) {
+            setSpaceGenStatus('error', 'Selecione um agente válido para vincular este Espaço.');
+            return;
+          }
+          const ownerName = ownerAgent.fullName || ownerAgent.name || ownerAgent.id;
 
           if (!prompt) {
             setSpaceGenStatus('error', 'Descreva o que esse Espaço deve fazer antes de gerar.');
@@ -23481,7 +23742,13 @@ window.addEventListener('DOMContentLoaded', function() {
         });
         const migratedItems = Array.from(dedup.values());
 
-        const existingSpace = getSpaceByAgentId('dih');
+        const specialist = (typeof findComprasSpecialistAgent === 'function') ? findComprasSpecialistAgent() : null;
+        const targetOwnerId = specialist?.id || '';
+        if (!targetOwnerId) {
+          console.warn('[migratePurchasesToSpaceOnce] Nenhum especialista de Compras encontrado; migração adiada.');
+          return;
+        }
+        const existingSpace = (typeof getComprasSpace === 'function') ? getComprasSpace() : getSpaceByAgentId(targetOwnerId);
         const existingItems = Array.isArray(existingSpace?.dados?.items) ? existingSpace.dados.items : [];
         const mergedMap = new Map();
         existingItems.forEach((it) => { if (it && it.name) mergedMap.set(`${String(it.name).toLowerCase()}|${String(it.brand || '').toLowerCase()}`, it); });
@@ -23490,10 +23757,13 @@ window.addEventListener('DOMContentLoaded', function() {
           if (!mergedMap.has(k)) mergedMap.set(k, it);
         });
 
+        const targetOwnerName = specialist.fullName || specialist.name || targetOwnerId;
         const spaceRecord = {
-          id: 'dih',
-          agentId: 'dih',
-          agentName: (getAgent('dih')?.name || 'Dih'),
+          id: targetOwnerId,
+          agentId: targetOwnerId,
+          ownerAgentId: targetOwnerId,
+          domain: 'compras',
+          agentName: targetOwnerName,
           titulo: 'Compras & Recompras',
           descricao: 'Dashboard de compras, entregas, orçamento e recompra por tempo de uso (migrado do módulo antigo).',
           html_ui: buildComprasRecomprasSpaceHtml(),
@@ -23515,7 +23785,7 @@ window.addEventListener('DOMContentLoaded', function() {
           } catch {}
         }
         if (migratedItems.length > 0) {
-          showToast(`📦 ${migratedItems.length} item(ns) migrado(s) para o Espaço "Compras & Recompras" do Dih!`);
+          showToast(`📦 ${migratedItems.length} item(ns) migrado(s) para o Espaço "Compras & Recompras" de ${targetOwnerName}!`);
         }
       }
 
@@ -23563,7 +23833,7 @@ window.addEventListener('DOMContentLoaded', function() {
       function getPendingRepurchasesForTriage() {
         let items = [];
         try {
-          const sp = typeof getSpaceByAgentId === 'function' ? getSpaceByAgentId('dih') : null;
+          const sp = typeof getComprasSpace === 'function' ? getComprasSpace() : null;
           if (sp && sp.dados && Array.isArray(sp.dados.items)) {
             items = sp.dados.items;
           } else {
@@ -24088,7 +24358,11 @@ window.addEventListener('DOMContentLoaded', function() {
             openSpaceBtn.textContent = 'Abrir Espaço';
             openSpaceBtn.addEventListener('click', () => {
               closeModal('needsYouModal');
-              if (typeof openAgentSpace === 'function') openAgentSpace('dih');
+              const targetOwnerId = (typeof getDomainSpaceOwnerAgentId === 'function')
+                ? getDomainSpaceOwnerAgentId('compras')
+                : '';
+              if (targetOwnerId && typeof openAgentSpace === 'function') openAgentSpace(targetOwnerId);
+              else showToast('Nenhum agente dono configurado para o Espaço Compras & Recompras.');
             });
             actions.appendChild(openSpaceBtn);
             card.append(title, meta, actions);
