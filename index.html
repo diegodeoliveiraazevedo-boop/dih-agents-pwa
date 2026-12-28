@@ -10094,7 +10094,7 @@
 
         if (name === 'sync_gmail_purchases') {
           const dias = Math.max(1, Math.min(90, Number(args.dias) || 30));
-          const maxMensagens = Math.max(1, Math.min(20, Number(args.maxMensagens) || 15));
+          const maxMensagens = Math.max(1, Math.min(50, Number(args.maxMensagens) || 50));
           return await syncGmailPurchases({ dias, maxMensagens });
         }
 
@@ -12938,7 +12938,7 @@
         return 'pendente';
       }
 
-      async function syncGmailPurchases({ dias = 30, maxMensagens = 15 } = {}) {
+      async function syncGmailPurchases({ dias = 30, maxMensagens = 50 } = {}) {
         if (!isDriveTokenValid()) {
           const msg = 'Gmail não conectado ou sessão Google expirada. Conecte em Apps & Integrações.';
           showToast(msg);
@@ -12961,21 +12961,106 @@
         }
 
         const safeDays = Math.max(1, Math.min(90, Number(dias) || 30));
-        const safeLimit = Math.max(1, Math.min(20, Number(maxMensagens) || 15));
-        const q = `newer_than:${safeDays}d (pedido OR compra OR fatura OR "nota fiscal" OR "pagamento aprovado" OR rastreio OR enviado)`;
+        const safeLimit = Math.max(1, Math.min(50, Number(maxMensagens) || 50));
+        const targetLabelNames = ['compras', 'faturas', 'comprovantes'];
+        const normalizeLabelKey = (str) => String(str || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .trim()
+          .toLowerCase();
 
         try {
-          const listRes = await googleApiFetch(
-            `https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${encodeURIComponent(q)}&maxResults=${safeLimit}`
+          // 1. Ler compras existentes no Firestore ANTES de baixar o corpo dos e-mails
+          const colRef = db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('purchases');
+          const existingSnap = await withTimeout(
+            colRef.get(),
+            FIRESTORE_WRITE_TIMEOUT_MS,
+            'leitura de purchases para deduplicação'
           );
-          const msgRefs = Array.isArray(listRes.messages) ? listRes.messages.slice(0, safeLimit) : [];
-          if (msgRefs.length === 0) {
-            showToast('Nenhum e-mail recente de compra/pedido encontrado no Gmail.');
-            return { ok: true, emailsScanned: 0, found: 0, saved: 0, updated: 0, items: [] };
+          const existingDocs = [];
+          const processedMessageIds = new Set();
+          existingSnap.forEach((doc) => {
+            const data = { id: doc.id, ...(doc.data() || {}) };
+            existingDocs.push(data);
+            if (data.sourceEmailId) processedMessageIds.add(String(data.sourceEmailId).trim());
+            if (data.gmailMessageId) processedMessageIds.add(String(data.gmailMessageId).trim());
+          });
+
+          // 2. Resolver IDs reais das labels Compras, Faturas e Comprovantes
+          const matchedLabels = [];
+          try {
+            const labelsRes = await googleApiFetch('https://gmail.googleapis.com/gmail/v1/users/me/labels');
+            const allLabels = Array.isArray(labelsRes?.labels) ? labelsRes.labels : [];
+            allLabels.forEach((lbl) => {
+              const key = normalizeLabelKey(lbl?.name);
+              const leafKey = key.includes('/') ? key.split('/').pop() : key;
+              if (targetLabelNames.includes(key) || targetLabelNames.includes(leafKey)) {
+                matchedLabels.push({ id: lbl.id, name: lbl.name });
+              }
+            });
+          } catch (lblErr) {
+            console.warn('[syncGmailPurchases] Falha ao listar labels do Gmail, usando query fallback:', lblErr?.message || lblErr);
           }
 
+          // 3. Buscar mensagens recentes (por labelId quando disponíveis, ou query label:... como fallback)
+          const msgRefMap = new Map();
+          if (matchedLabels.length > 0) {
+            for (const lbl of matchedLabels) {
+              try {
+                const listRes = await googleApiFetch(
+                  `https://gmail.googleapis.com/gmail/v1/users/me/messages?labelIds=${encodeURIComponent(lbl.id)}&maxResults=${safeLimit}`
+                );
+                const refs = Array.isArray(listRes?.messages) ? listRes.messages : [];
+                refs.forEach((r) => {
+                  if (r?.id && !msgRefMap.has(r.id)) msgRefMap.set(r.id, r);
+                });
+              } catch (listErr) {
+                console.warn(`[syncGmailPurchases] Falha ao buscar label "${lbl.name}":`, listErr?.message || listErr);
+              }
+            }
+          }
+
+          if (msgRefMap.size === 0) {
+            const fallbackQ = 'label:Compras OR label:Faturas OR label:Comprovantes';
+            const listRes = await googleApiFetch(
+              `https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${encodeURIComponent(fallbackQ)}&maxResults=${safeLimit}`
+            );
+            const refs = Array.isArray(listRes?.messages) ? listRes.messages : [];
+            refs.forEach((r) => {
+              if (r?.id && !msgRefMap.has(r.id)) msgRefMap.set(r.id, r);
+            });
+          }
+
+          const allMsgRefs = Array.from(msgRefMap.values()).slice(0, safeLimit);
+          if (allMsgRefs.length === 0) {
+            const msg = 'Nenhum e-mail encontrado nos marcadores Compras, Faturas ou Comprovantes.';
+            showToast(msg);
+            return { ok: true, labelsUsed: matchedLabels.map((l) => l.name), emailsFound: 0, emailsScanned: 0, skippedAlreadySaved: 0, found: 0, saved: 0, updated: 0, items: [] };
+          }
+
+          // 4. Ignorar mensagens cujo messageId já está salvo em sourceEmailId / gmailMessageId
+          const newMsgRefs = allMsgRefs.filter((ref) => !processedMessageIds.has(String(ref.id).trim()));
+          const skippedAlreadySaved = allMsgRefs.length - newMsgRefs.length;
+
+          if (newMsgRefs.length === 0) {
+            const msg = `Gmail em dia: ${skippedAlreadySaved} e-mail(s) já sincronizado(s), nenhum novo.`;
+            showToast(msg);
+            return {
+              ok: true,
+              labelsUsed: matchedLabels.map((l) => l.name),
+              emailsFound: allMsgRefs.length,
+              emailsScanned: 0,
+              skippedAlreadySaved,
+              found: 0,
+              saved: 0,
+              updated: 0,
+              items: []
+            };
+          }
+
+          // 5. Ler assunto, remetente e corpo apenas dos e-mails novos
           const emails = [];
-          for (const ref of msgRefs) {
+          for (const ref of newMsgRefs) {
             if (!ref?.id) continue;
             try {
               const full = await googleApiFetch(
@@ -13001,11 +13086,21 @@
           }
 
           if (emails.length === 0) {
-            return { ok: true, emailsScanned: 0, found: 0, saved: 0, updated: 0, items: [] };
+            return {
+              ok: true,
+              labelsUsed: matchedLabels.map((l) => l.name),
+              emailsFound: allMsgRefs.length,
+              emailsScanned: 0,
+              skippedAlreadySaved,
+              found: 0,
+              saved: 0,
+              updated: 0,
+              items: []
+            };
           }
 
           const extractionPrompt = [
-            'Analise os e-mails abaixo e extraia SOMENTE compras, pedidos, faturas pagas ou avisos reais de envio/rastreio.',
+            'Analise os e-mails abaixo (vindos dos marcadores Compras, Faturas e Comprovantes) e extraia SOMENTE compras, pedidos, faturas pagas ou avisos reais de envio/rastreio.',
             'Ignore propagandas, promoções, cupons, newsletters, alertas de login e pesquisas de satisfação.',
             'Responda APENAS com um JSON válido no formato:',
             '{"purchases":[{"messageId":"id do e-mail","store":"Nome da loja","item":"Nome claro do produto/pedido","price":0,"status":"pendente|postado|em_transito|saiu_para_entrega|entregue","trackingCode":"","eta":"","lastEvent":"","lastPurchaseDate":"YYYY-MM-DD"}]}',
@@ -13035,15 +13130,6 @@
             ? parsed
             : (Array.isArray(parsed?.purchases) ? parsed.purchases : []);
 
-          const colRef = db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('purchases');
-          const existingSnap = await withTimeout(
-            colRef.get(),
-            FIRESTORE_WRITE_TIMEOUT_MS,
-            'leitura de purchases para deduplicação'
-          );
-          const existingDocs = [];
-          existingSnap.forEach((doc) => existingDocs.push({ id: doc.id, ...(doc.data() || {}) }));
-
           let saved = 0;
           let updated = 0;
           const processed = [];
@@ -13062,7 +13148,7 @@
             const lastPurchaseDate = String(p.lastPurchaseDate || '').trim();
 
             const match = existingDocs.find((ex) => {
-              if (msgId && ex.gmailMessageId && String(ex.gmailMessageId) === msgId) return true;
+              if (msgId && ((ex.sourceEmailId && String(ex.sourceEmailId) === msgId) || (ex.gmailMessageId && String(ex.gmailMessageId) === msgId))) return true;
               if (tracking && ex.trackingCode && String(ex.trackingCode).trim().toLowerCase() === tracking.toLowerCase()) return true;
               if (String(ex.item || '').trim().toLowerCase() === itemName.toLowerCase()) return true;
               return false;
@@ -13079,7 +13165,10 @@
               clientId: CLIENT_ID
             };
             if (!match) payload.createdAt = now;
-            if (msgId) payload.gmailMessageId = msgId;
+            if (msgId) {
+              payload.sourceEmailId = msgId;
+              payload.gmailMessageId = msgId;
+            }
             if (Number.isFinite(priceNum) && priceNum > 0) payload.price = priceNum;
             if (tracking) payload.trackingCode = tracking;
             if (eta) payload.eta = eta;
@@ -13099,7 +13188,7 @@
               existingDocs.push({ id: targetId, ...payload });
               saved++;
             }
-            processed.push({ id: targetId, action: match ? 'updated' : 'created', item: itemName, store: payload.store, price: payload.price || 0, status, trackingCode: tracking });
+            processed.push({ id: targetId, action: match ? 'updated' : 'created', item: itemName, store: payload.store, price: payload.price || 0, status, trackingCode: tracking, sourceEmailId: msgId });
           }
 
           rootPurchasesList = existingDocs.slice();
@@ -13109,12 +13198,15 @@
             try { refreshComprasSummaryCard(); } catch {}
           }
           const summaryMsg = processed.length > 0
-            ? `Gmail sincronizado: ${saved} novo(s), ${updated} atualizado(s) (${emails.length} e-mails lidos).`
-            : `Gmail verificado (${emails.length} e-mails): nenhuma nova compra encontrada.`;
+            ? `Gmail sincronizado: ${saved} novo(s), ${updated} atualizado(s) (${emails.length} novo(s) lido(s), ${skippedAlreadySaved} ignorado(s)).`
+            : `Gmail verificado (${emails.length} novo(s) lido(s), ${skippedAlreadySaved} já salvo(s)): nenhuma nova compra encontrada.`;
           showToast(summaryMsg);
           return {
             ok: true,
+            labelsUsed: matchedLabels.map((l) => l.name),
+            emailsFound: allMsgRefs.length,
             emailsScanned: emails.length,
+            skippedAlreadySaved,
             found: extracted.length,
             saved,
             updated,
@@ -20158,7 +20250,7 @@ window.addEventListener('DOMContentLoaded', function() {
           btn.textContent = '⏳ Sincronizando...';
         }
         try {
-          await syncGmailPurchases({ dias: 30, maxMensagens: 15 });
+          await syncGmailPurchases({ dias: 30, maxMensagens: 50 });
         } finally {
           if (btn) {
             btn.disabled = false;

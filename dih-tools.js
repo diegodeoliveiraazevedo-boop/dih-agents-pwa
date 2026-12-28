@@ -238,12 +238,12 @@ window.DIH_TOOLS_DECLARATIONS = [
   },
   {
     name: 'sync_gmail_purchases',
-    description: 'Busca e-mails recentes de pedidos, faturas, notas fiscais e rastreio no Gmail do usuário (via OAuth já conectado), extrai apenas compras reais em JSON estruturado com IA e grava/atualiza em dih_sync/{syncId}/purchases evitando duplicidade.',
+    description: 'Busca e-mails recentes nos marcadores (labels) Compras, Faturas e Comprovantes do Gmail do usuário (via OAuth já conectado), ignora mensagens já salvas (sourceEmailId), extrai apenas compras reais em JSON estruturado com IA e grava/atualiza em dih_sync/{syncId}/purchases.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        dias: { type: 'NUMBER', description: 'Quantos dias recentes buscar no Gmail (padrão: 30, máx: 90).' },
-        maxMensagens: { type: 'NUMBER', description: 'Limite máximo de e-mails analisados por chamada (padrão: 15, máx: 20).' }
+        dias: { type: 'NUMBER', description: 'Quantos dias recentes buscar no Gmail quando usar fallback por query (padrão: 30, máx: 90).' },
+        maxMensagens: { type: 'NUMBER', description: 'Limite máximo de e-mails recentes analisados por chamada (padrão: 50, máx: 50).' }
       }
     }
   },
