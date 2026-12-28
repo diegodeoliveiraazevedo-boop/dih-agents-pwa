@@ -2347,6 +2347,7 @@
   <!-- Token Optimizer (economia de tokens e janela deslizante) -->
   <script src="./token-optimizer.js"></script>
   <script src="./dih-tools.js"></script>
+  <script src="./office.js"></script>
   <script>
     (() => {
       const STORAGE_KEYS = {
@@ -10373,121 +10374,24 @@
         }
 
         if (name === 'gerenciar_estacao_escritorio') {
-          const acao = String(args.acao || '').trim().toLowerCase();
-          if (!['adicionar', 'mover', 'remover'].includes(acao)) {
-            return { ok: false, erro: `Ação "${acao}" inválida. Use: adicionar, mover ou remover.` };
-          }
           const rawAgentRef = String(args.agentId || '').trim();
-          if (!rawAgentRef) {
-            return { ok: false, erro: 'agentId é obrigatório.' };
-          }
-          const resolvedAg = resolveAgentByIdOrName(rawAgentRef);
-          const targetId = resolvedAg ? resolvedAg.id : slugifyId(rawAgentRef);
-
-          const rawRot = args.rotacao !== undefined && args.rotacao !== null && args.rotacao !== ''
-            ? Number(args.rotacao)
-            : (officeLayoutOverrides[targetId]?.rotacao ?? 0);
-          const allowedAngles = [0, 90, 180, 270];
-          const normRot = Number.isFinite(rawRot)
-            ? ((((Math.round(rawRot / 90) * 90) % 360) + 360) % 360)
-            : 0;
-          const rotacao = allowedAngles.includes(normRot) ? normRot : 0;
-
-          if (acao === 'remover') {
-            officeLayoutOverrides[targetId] = {
-              ...(officeLayoutOverrides[targetId] || {}),
-              agentId: targetId,
-              hidden: true,
-              updatedAt: Date.now()
-            };
-            await saveOfficeLayoutState();
-            refreshOfficeLayoutNow();
-            showToast(`Estação de "${resolvedAg?.name || targetId}" removida do escritório.`);
-            return { ok: true, acao, agentId: targetId, x: null, y: null, rotacao };
-          }
-
-          const bounds = (office3dState && office3dState.bounds)
-            ? office3dState.bounds
-            : { minX: -10, maxX: 10, minZ: -8, maxZ: 12 };
-          const MIN_SPACING = 1.85;
-
-          const hasExplicitCoords = Number.isFinite(Number(args.x)) && Number.isFinite(Number(args.y));
-          let tx = hasExplicitCoords ? Number(args.x) : null;
-          let ty = hasExplicitCoords ? Number(args.y) : null;
-
-          // Collect currently occupied positions (excluding targetId itself)
-          const occupied = [];
-          if (office3dState && Array.isArray(office3dState.stations)) {
-            office3dState.stations.forEach((st) => {
-              if (!st || st.agentId === targetId) return;
-              const px = Number(st.group?.position?.x);
-              const pz = Number(st.group?.position?.z);
-              if (Number.isFinite(px) && Number.isFinite(pz)) occupied.push({ id: st.agentId || st.label, x: px, z: pz });
-            });
-          }
-          Object.entries(officeLayoutOverrides).forEach(([oid, ov]) => {
-            if (oid === targetId || !ov || ov.hidden) return;
-            if (Number.isFinite(Number(ov.x)) && Number.isFinite(Number(ov.y))) {
-              occupied.push({ id: oid, x: Number(ov.x), z: Number(ov.y) });
-            }
+          const resolvedAg = rawAgentRef ? resolveAgentByIdOrName(rawAgentRef) : null;
+          const targetId = resolvedAg ? resolvedAg.id : (rawAgentRef ? slugifyId(rawAgentRef) : '');
+          const computed = window.DihOffice.computeStationAction({
+            args,
+            targetId,
+            resolvedAgentName: resolvedAg?.name || '',
+            officeLayoutOverrides,
+            office3dState
           });
-
-          const isOverlapping = (cx, cy) =>
-            occupied.some((o) => Math.hypot(o.x - cx, o.z - cy) < MIN_SPACING);
-
-          if (acao === 'mover' && !hasExplicitCoords) {
-            return { ok: false, erro: 'Para mover uma estação, informe as coordenadas numéricas x e y.' };
+          if (!computed.ok) {
+            return { ok: false, erro: computed.erro };
           }
-
-          if (!hasExplicitCoords && acao === 'adicionar') {
-            // Pick first free grid slot inside bounds
-            outer: for (let gz = Math.ceil(bounds.minZ + 1.5); gz <= Math.floor(bounds.maxZ - 1.5); gz += 2.5) {
-              for (let gx = Math.ceil(bounds.minX + 1.5); gx <= Math.floor(bounds.maxX - 1.5); gx += 2.5) {
-                if (!isOverlapping(gx, gz)) {
-                  tx = gx;
-                  ty = gz;
-                  break outer;
-                }
-              }
-            }
-            if (tx === null || ty === null) {
-              return { ok: false, erro: 'Não há espaço livre disponível no grid do escritório.' };
-            }
-          }
-
-          if (tx < bounds.minX || tx > bounds.maxX || ty < bounds.minZ || ty > bounds.maxZ) {
-            return {
-              ok: false,
-              erro: `Posição (${tx}, ${ty}) fora dos limites do escritório (X: ${bounds.minX.toFixed(1)} a ${bounds.maxX.toFixed(1)}, Y: ${bounds.minZ.toFixed(1)} a ${bounds.maxZ.toFixed(1)}).`
-            };
-          }
-
-          if (isOverlapping(tx, ty)) {
-            return {
-              ok: false,
-              erro: `Posição (${tx}, ${ty}) sobrepõe outra estação já ocupada (distância mínima: ${MIN_SPACING}).`
-            };
-          }
-
-          officeLayoutOverrides[targetId] = {
-            agentId: targetId,
-            x: Number(tx.toFixed(2)),
-            y: Number(ty.toFixed(2)),
-            rotacao,
-            hidden: false,
-            updatedAt: Date.now()
-          };
+          officeLayoutOverrides[targetId] = computed.nextOverride;
           await saveOfficeLayoutState();
           refreshOfficeLayoutNow();
-          showToast(`Estação de "${resolvedAg?.name || targetId}" ${acao === 'mover' ? 'movida' : 'adicionada'} em (${tx.toFixed(1)}, ${ty.toFixed(1)}).`);
-          return {
-            ok: true,
-            acao,
-            agentId: targetId,
-            x: Number(tx.toFixed(2)),
-            y: Number(ty.toFixed(2)),
-            rotacao
-          };
+          showToast(computed.toastMessage);
+          return computed.result;
         }
 
         if (name === 'list_purchases') {
@@ -17942,24 +17846,13 @@
       function renderOffice3dScene() {}
 
       function getShortAgentArea(agent) {
-        const raw = String(agent?.department || agent?.role || "").trim();
-        const low = (raw + " " + String(agent?.fullName || agent?.name || "")).toLowerCase();
-        if (low.includes("larissa") || /compra|log[ií]st|suprimento/.test(low)) return "Logística";
-        if (low.includes("rafael") || /finan|custo|or[çc]amento/.test(low)) return "Financeiro";
-        if (low.includes("rh") || /recurso|talento|contrata/.test(low)) return "RH";
-        if (low.includes("thiago") || /dev|t[eé]cnico|c[oó]digo|app|pwa|software/.test(low)) return "Dev";
-        if (low.includes("camila") || /market|social|crescimento/.test(low)) return "Marketing";
-        if (low.includes("matheus") || /youtube|v[ií]deo|roteiro/.test(low)) return "YouTube";
-        if (String(agent?.id || "").toLowerCase() === "dih") return "Diretor";
-        if (!raw) return "Especialista";
-        return raw.length > 20 ? raw.slice(0, 18).trim() + "…" : raw;
+        return window.DihOffice.getShortAgentArea(agent);
       }
 
       function renderOfficeView() {
         if (typeof updateOfficeCount === "function") updateOfficeCount();
         const listEl = document.getElementById("officeListContainer");
         if (!listEl) return;
-        listEl.innerHTML = "";
 
         const allActive = [];
         const dihAgent = getAgent("dih");
@@ -17969,58 +17862,12 @@
         others.sort((a, b) => String(a.fullName || a.name || a.id).localeCompare(String(b.fullName || b.name || b.id), "pt-BR"));
         allActive.push(...others);
 
-        if (allActive.length === 0) {
-          const empty = document.createElement("div");
-          empty.className = "office-min-empty";
-          empty.textContent = "Nenhum agente ativo. Toque em + Novo para criar.";
-          listEl.appendChild(empty);
-          return;
-        }
-
-        allActive.forEach((agent) => {
-          const row = document.createElement("button");
-          row.type = "button";
-          row.className = "setting-row office-min-row";
-          row.setAttribute("role", "listitem");
-
-          const left = document.createElement("div");
-          left.className = "office-min-left";
-
-          const av = document.createElement("div");
-          av.className = "agent-avatar office-min-avatar";
-          if (typeof renderAvatarInto === "function") {
-            renderAvatarInto(av, agent, agent.color || "#C9AE82");
-          } else {
-            av.textContent = String(agent.fullName || agent.name || "A").charAt(0).toUpperCase();
-          }
-
-          const info = document.createElement("div");
-          info.className = "office-min-info";
-          const nameEl = document.createElement("span");
-          nameEl.className = "office-min-name";
-          nameEl.textContent = getAgentDisplayTitle(agent);
-          const areaEl = document.createElement("span");
-          areaEl.className = "office-min-area";
-          areaEl.textContent = getShortAgentArea(agent);
-          info.append(nameEl, areaEl);
-
-          left.append(av, info);
-
-          const right = document.createElement("div");
-          right.className = "office-min-right";
-          const isPaused = String(agent.status || "ativo").toLowerCase() === "paused" || String(agent.status || "").toLowerCase() === "pausado";
-          const dot = document.createElement("span");
-          dot.className = "office-min-status-dot" + (isPaused ? " paused" : "");
-          dot.title = isPaused ? "Pausado" : "Ativo";
-          const chev = document.createElement("span");
-          chev.className = "office-min-chev";
-          chev.setAttribute("aria-hidden", "true");
-          chev.textContent = "›";
-          right.append(dot, chev);
-
-          row.append(left, right);
-          row.addEventListener("click", () => selectAgent(agent.id));
-          listEl.appendChild(row);
+        window.DihOffice.renderOfficeList({
+          listEl,
+          agents: allActive,
+          getAgentDisplayTitle,
+          renderAvatarInto: typeof renderAvatarInto === "function" ? renderAvatarInto : null,
+          onSelectAgent: (agentId) => selectAgent(agentId)
         });
       }
 
@@ -20092,21 +19939,12 @@
       }
 
       function checkOfficeFiltersLayout() {
-        try {
-          if (!officeViewOpen || !el.officeSectorFilters) return;
-          const rect = el.officeSectorFilters.getBoundingClientRect();
-          const scrollH = el.officeSectorFilters.scrollHeight;
-          if (rect.height > 0 && scrollH > Math.ceil(rect.height) + 4) {
-            const msg = `Barra de filtros do Escritório com corte vertical (altura=${Math.round(rect.height)}px, scrollHeight=${scrollH}px).`;
-            console.warn('[Auto-Heal]', msg);
-            reportAppError({
-              type: 'layout_warning',
-              message: msg,
-              source: '#officeSectorFilters',
-              stack: `mode=${officeViewMode} width=${window.innerWidth} height=${window.innerHeight}`
-            });
-          }
-        } catch {}
+        return window.DihOffice.checkOfficeFiltersLayout({
+          officeViewOpen,
+          officeSectorFilters: el.officeSectorFilters,
+          officeViewMode,
+          reportAppError
+        });
       }
 
       window.addEventListener('error', (event) => {
@@ -22495,24 +22333,17 @@ window.addEventListener('DOMContentLoaded', function() {
       }
 
       // === Layout Editável do Escritório 2D/3D (Pascal-style via gerenciar_estacao_escritorio) ===
-      const OFFICE_LAYOUT_STORAGE_KEY = 'dih_agents_office_layout_v1';
+      const OFFICE_LAYOUT_STORAGE_KEY = window.DihOffice.OFFICE_LAYOUT_STORAGE_KEY;
       let officeLayoutOverrides = {};
       let unsubOfficeLayout = null;
       let officeLayoutSyncId = '';
 
       function loadOfficeLayoutLocal() {
-        try {
-          const parsed = JSON.parse(localStorage.getItem(OFFICE_LAYOUT_STORAGE_KEY) || '{}');
-          officeLayoutOverrides = (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
-        } catch {
-          officeLayoutOverrides = {};
-        }
+        officeLayoutOverrides = window.DihOffice.loadOfficeLayoutLocal(OFFICE_LAYOUT_STORAGE_KEY);
       }
 
       async function saveOfficeLayoutState() {
-        try {
-          localStorage.setItem(OFFICE_LAYOUT_STORAGE_KEY, JSON.stringify(officeLayoutOverrides));
-        } catch {}
+        window.DihOffice.saveOfficeLayoutLocal(officeLayoutOverrides, OFFICE_LAYOUT_STORAGE_KEY);
         if (syncId && initFirebase() && navigator.onLine) {
           try {
             await db.collection(FIRESTORE_COLLECTION)
