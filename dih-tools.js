@@ -299,6 +299,116 @@ window.DIH_TOOLS_DECLARATIONS = [
     }
   },
   {
+    name: 'search_drive_files',
+    description: 'Busca arquivos reais no Google Drive do usuário (API v3) usando o token OAuth conectado.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        query: { type: 'STRING', description: 'Termo de busca no nome do arquivo (opcional).' },
+        mimeType: { type: 'STRING', description: 'Filtro opcional de mimeType (ex.: application/pdf, application/vnd.google-apps.document).' },
+        maxResults: { type: 'NUMBER', description: 'Máximo de resultados (padrão: 15, máx: 50).' }
+      }
+    }
+  },
+  {
+    name: 'read_drive_file',
+    description: 'Lê o conteúdo de um arquivo no Google Drive (exporta Google Docs como text/plain, lê arquivos de texto ou retorna metadados/base64 resumido de PDF/imagem).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        fileId: { type: 'STRING', description: 'ID do arquivo no Google Drive.' },
+        fileName: { type: 'STRING', description: 'Nome opcional do arquivo (usado para localizar se fileId for omitido).' }
+      }
+    }
+  },
+  {
+    name: 'list_calendar_events',
+    description: 'Consulta compromissos reais na Google Agenda do usuário, retornando horário, título, local (location) e link do Meet (hangoutLink).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        timeMin: { type: 'STRING', description: 'Data/hora inicial ISO-8601 (opcional; padrão: agora).' },
+        timeMax: { type: 'STRING', description: 'Data/hora final ISO-8601 (opcional).' },
+        query: { type: 'STRING', description: 'Filtro textual opcional (q).' },
+        maxResults: { type: 'NUMBER', description: 'Máximo de eventos (padrão: 15, máx: 50).' }
+      }
+    }
+  },
+  {
+    name: 'create_calendar_event',
+    description: 'Cria um evento real na Google Agenda do usuário (com opção de link do Google Meet).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        summary: { type: 'STRING', description: 'Título do evento.' },
+        startDateTime: { type: 'STRING', description: 'Início em ISO-8601 (ex.: 2026-12-28T14:00:00-03:00) ou data YYYY-MM-DD.' },
+        endDateTime: { type: 'STRING', description: 'Término em ISO-8601 ou data YYYY-MM-DD (opcional).' },
+        description: { type: 'STRING', description: 'Descrição/notas do compromisso.' },
+        location: { type: 'STRING', description: 'Endereço ou local.' },
+        addMeet: { type: 'BOOLEAN', description: 'Se true, gera link do Google Meet.' }
+      },
+      required: ['summary', 'startDateTime']
+    }
+  },
+  {
+    name: 'search_contacts',
+    description: 'Pesquisa contatos reais no Google Contatos (People API) pelo nome, e-mail ou telefone.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        query: { type: 'STRING', description: 'Nome ou termo de busca do contato.' }
+      },
+      required: ['query']
+    }
+  },
+  {
+    name: 'list_youtube_playlists',
+    description: 'Lista as playlists do YouTube da conta Google conectada (YouTube Data API v3).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        maxResults: { type: 'NUMBER', description: 'Máximo de playlists (padrão: 15, máx: 50).' }
+      }
+    }
+  },
+  {
+    name: 'list_playlist_videos',
+    description: 'Lista os vídeos de uma playlist específica do YouTube (ex.: Assistir mais tarde ou ID de playlist).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        playlistId: { type: 'STRING', description: 'ID da playlist do YouTube (use WL para Assistir mais tarde quando disponível).' },
+        maxResults: { type: 'NUMBER', description: 'Máximo de vídeos (padrão: 20, máx: 50).' }
+      },
+      required: ['playlistId']
+    }
+  },
+  {
+    name: 'add_video_to_playlist',
+    description: 'Adiciona um vídeo (ID ou URL do YouTube) a uma playlist da conta Google conectada.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        playlistId: { type: 'STRING', description: 'ID da playlist de destino.' },
+        videoIdOrUrl: { type: 'STRING', description: 'ID de 11 caracteres ou URL completa do vídeo no YouTube.' }
+      },
+      required: ['playlistId', 'videoIdOrUrl']
+    }
+  },
+  {
+    name: 'get_maps_route',
+    description: 'Gera um card de rota e link direto para abrir no Google Maps entre origem e destino.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        origin: { type: 'STRING', description: 'Endereço ou ponto de partida (opcional; usa localização atual se vazio).' },
+        destination: { type: 'STRING', description: 'Endereço ou local de destino.' },
+        travelMode: { type: 'STRING', description: 'driving, walking, bicycling ou transit (padrão: driving).' }
+      },
+      required: ['destination']
+    }
+  },
+  {
     name: 'trigger_webhook',
     description: 'Dispara um payload JSON via POST para um webhook externo (n8n, Discord, Zapier, WhatsApp, Instagram) cadastrado em Apps & Integrações.',
     parameters: {

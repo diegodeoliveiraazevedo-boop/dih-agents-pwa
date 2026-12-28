@@ -2018,13 +2018,14 @@
       const GOOGLE_CLIENT_ID = '647362505329-3m997i4adv6g6vmu616b1rv857amo87q.apps.googleusercontent.com';
       const GOOGLE_DRIVE_SCOPE = [
         'https://www.googleapis.com/auth/drive.file',
+        'https://www.googleapis.com/auth/drive.readonly',
         'https://www.googleapis.com/auth/gmail.modify',
         'https://www.googleapis.com/auth/calendar',
         'https://www.googleapis.com/auth/spreadsheets',
         'https://www.googleapis.com/auth/documents',
         'https://www.googleapis.com/auth/presentations',
         'https://www.googleapis.com/auth/contacts.readonly',
-        'https://www.googleapis.com/auth/youtube.readonly',
+        'https://www.googleapis.com/auth/youtube',
         'https://www.googleapis.com/auth/classroom.courses.readonly'
       ].join(' ');
       const DRIVE_FOLDER_NAME = 'Dih Agents - Anexos';
@@ -4024,6 +4025,10 @@
           console.warn('[Drive Sync ID] Falha ao salvar backup:', err?.message || err);
           return false;
         }
+      }
+
+      async function saveSyncIdToDrive(targetSyncId = syncId) {
+        return saveSyncIdBackupToDrive(targetSyncId);
       }
 
       async function restoreSyncIdFromDrive() {
@@ -8608,6 +8613,7 @@
               '\nVocê TEM permissão total e ferramentas reais: create_agent, update_agent, terminate_agent, delete_agent, create_department, create_room, update_department, delete_department, save_memory, save_agent_learning, delegate_parallel, list_purchases, upsert_purchase, sync_gmail_purchases, list_bills, sync_gmail_bills, sync_gmail_receipts_drive, sync_gmail_triage, sync_gmail_docs e trigger_webhook.' +
               '\nCompras & Recompras: use list_purchases, upsert_purchase e sync_gmail_purchases (puxa pedidos/faturas diretamente do Gmail OAuth sem depender do Make) para consultar e atualizar o Espaço de Compras & Recompras usando sempre dados reais do Firestore (dih_sync/{syncId}/purchases).' +
               '\nGmail completo (labelIds imutáveis): use list_bills / sync_gmail_bills (contas e boletos em dih_sync/{syncId}/bills), sync_gmail_receipts_drive (backup de PDFs/imagens em Dih Agents - Anexos/Comprovantes/YYYY-MM), sync_gmail_triage (e-mails que exigem ação em dih_sync/{syncId}/triage_items) e sync_gmail_docs (validades/protocolos/contratos em global_memory).' +
+              '\nGoogle Workspace, YouTube & Maps: use search_drive_files, read_drive_file (Drive), list_calendar_events, create_calendar_event (Agenda/Meet), search_contacts (Contatos), list_youtube_playlists, list_playlist_videos, add_video_to_playlist (YouTube) e get_maps_route (rotas no Google Maps).' +
               '\nGovernança de RH: para desligar/demitir um agente, prefira terminate_agent (soft delete status="arquivado", preservando histórico e memória e registrando lições aprendidas em hr_logs). Antes de criar um novo agente com create_agent, preencha o Contrato de Cargo mínimo (mission, responsibilities, outOfScope, triggers, hiredReason) e verifique se já não existe agente ativo com função parecida no mesmo departamento.' +
               '\nVocê PODE criar, editar, renomear, pausar, arquivar e apagar agentes, subagentes, departamentos e salas do Escritório 3D (apenas o Dih não pode ser excluído/arquivado).' +
               '\nQuando o usuário pedir para criar uma nova sala ou equipe (ex.: "cria uma sala para o RH", "cria uma sala de entrevistas", "expande o escritório para Marketing"), use create_room ou create_department definindo name, colorHex e type ("sala_exclusiva", "sala_reuniao" para mesa de reunião com cadeiras, ou "equipe").' +
@@ -8905,11 +8911,23 @@
         'update_department',
         'delete_department',
         'queue_web_research',
-        'gerenciar_estacao_escritorio'
+        'gerenciar_estacao_escritorio',
+        'create_calendar_event',
+        'add_video_to_playlist'
       ]);
 
       function formatToolApprovalSummary(toolName, args = {}) {
         try {
+          if (toolName === 'create_calendar_event') {
+            const parts = [`Evento: ${String(args.summary || '(sem título)').trim()}`];
+            if (args.startDateTime) parts.push(`Início: ${String(args.startDateTime).trim()}`);
+            if (args.location) parts.push(`Local: ${String(args.location).trim()}`);
+            if (args.addMeet) parts.push('Google Meet: sim');
+            return parts.join('\n');
+          }
+          if (toolName === 'add_video_to_playlist') {
+            return `Playlist: ${String(args.playlistId || '').trim()}\nVídeo: ${String(args.videoIdOrUrl || '').trim()}`;
+          }
           if (toolName === 'upsert_purchase') {
             const parts = [`Item: ${String(args.item || '(não informado)').trim()}`];
             if (args.store) parts.push(`Loja: ${String(args.store).trim()}`);
@@ -10199,6 +10217,330 @@
         if (name === 'sync_gmail_docs') {
           const maxMensagens = Math.max(1, Math.min(50, Number(args.maxMensagens) || 30));
           return await syncGmailDocsToMemory({ maxMensagens });
+        }
+
+        const formatGoogleToolError = (err, serviceLabel) => {
+          const msg = String(err?.message || err || '');
+          if (/401|403|insufficient|scope|expirad|permission|token/i.test(msg)) {
+            return `Permissão insuficiente ou sessão expirada para ${serviceLabel}. Clique em "Reconectar Google" em Apps & Integrações. (${msg})`;
+          }
+          return msg || `Falha ao acessar ${serviceLabel}.`;
+        };
+
+        const extractYoutubeVideoId = (raw) => {
+          const str = String(raw || '').trim();
+          if (/^[a-zA-Z0-9_-]{11}$/.test(str)) return str;
+          try {
+            const u = new URL(str);
+            if (u.hostname.includes('youtu.be')) {
+              const seg = u.pathname.replace(/^\/+/, '').split('/')[0];
+              if (/^[a-zA-Z0-9_-]{11}$/.test(seg)) return seg;
+            }
+            const v = u.searchParams.get('v');
+            if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
+            const m = u.pathname.match(/\/(?:shorts|embed|live)\/([a-zA-Z0-9_-]{11})/);
+            if (m) return m[1];
+          } catch {}
+          return '';
+        };
+
+        if (name === 'search_drive_files') {
+          try {
+            if (!isDriveTokenValid()) {
+              return { ok: false, error: 'Google Drive não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
+            }
+            const maxResults = Math.max(1, Math.min(50, Number(args.maxResults) || 15));
+            const parts = ['trashed = false'];
+            if (args.query) {
+              const safeQ = String(args.query).trim().replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+              if (safeQ) parts.push(`name contains '${safeQ}'`);
+            }
+            if (args.mimeType) {
+              const safeMime = String(args.mimeType).trim().replace(/'/g, "\\'");
+              if (safeMime) parts.push(`mimeType = '${safeMime}'`);
+            }
+            const q = encodeURIComponent(parts.join(' and '));
+            const data = await googleApiFetch(
+              `https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=${maxResults}&orderBy=modifiedTime%20desc&fields=files(id,name,mimeType,modifiedTime,webViewLink)`
+            );
+            const files = Array.isArray(data?.files) ? data.files : [];
+            return { ok: true, count: files.length, files };
+          } catch (err) {
+            return { ok: false, error: formatGoogleToolError(err, 'Google Drive') };
+          }
+        }
+
+        if (name === 'read_drive_file') {
+          try {
+            if (!isDriveTokenValid()) {
+              return { ok: false, error: 'Google Drive não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
+            }
+            let targetId = String(args.fileId || '').trim();
+            if (!targetId && args.fileName) {
+              const safeName = String(args.fileName).trim().replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+              const findData = await googleApiFetch(
+                `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(`name contains '${safeName}' and trashed = false`)}&pageSize=3&fields=files(id,name,mimeType,webViewLink)`
+              );
+              targetId = findData?.files?.[0]?.id || '';
+            }
+            if (!targetId) {
+              return { ok: false, error: 'Informe fileId ou um fileName válido para ler o arquivo do Drive.' };
+            }
+            const meta = await googleApiFetch(
+              `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(targetId)}?fields=id,name,mimeType,size,modifiedTime,webViewLink`
+            );
+            const mime = String(meta?.mimeType || '');
+            let content = '';
+            let mode = 'text';
+            if (mime === 'application/vnd.google-apps.document') {
+              const res = await fetch(
+                `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(targetId)}/export?mimeType=text/plain`,
+                { headers: { Authorization: `Bearer ${driveAccessToken}` } }
+              );
+              if (!res.ok) throw new Error(`HTTP ${res.status} ao exportar Google Docs`);
+              content = (await res.text()).slice(0, 12000);
+              mode = 'google_doc_export';
+            } else if (mime.startsWith('text/') || mime === 'application/json' || mime === 'application/xml') {
+              const res = await fetch(
+                `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(targetId)}?alt=media`,
+                { headers: { Authorization: `Bearer ${driveAccessToken}` } }
+              );
+              if (!res.ok) throw new Error(`HTTP ${res.status} ao baixar arquivo de texto`);
+              content = (await res.text()).slice(0, 12000);
+            } else {
+              mode = 'binary_metadata';
+              content = `Arquivo binário (${mime}). Acesse ou baixe pelo link: ${meta.webViewLink || ''}`;
+            }
+            return {
+              ok: true,
+              fileId: meta.id,
+              name: meta.name,
+              mimeType: mime,
+              webViewLink: meta.webViewLink || '',
+              mode,
+              content
+            };
+          } catch (err) {
+            return { ok: false, error: formatGoogleToolError(err, 'Google Drive') };
+          }
+        }
+
+        if (name === 'list_calendar_events') {
+          try {
+            if (!isDriveTokenValid()) {
+              return { ok: false, error: 'Google Agenda não conectada ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
+            }
+            const maxResults = Math.max(1, Math.min(50, Number(args.maxResults) || 15));
+            const timeMin = String(args.timeMin || new Date().toISOString()).trim();
+            const params = new URLSearchParams({
+              timeMin,
+              maxResults: String(maxResults),
+              singleEvents: 'true',
+              orderBy: 'startTime'
+            });
+            if (args.timeMax) params.set('timeMax', String(args.timeMax).trim());
+            if (args.query) params.set('q', String(args.query).trim());
+            const data = await googleApiFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params.toString()}`);
+            const events = (Array.isArray(data?.items) ? data.items : []).map((ev) => ({
+              id: ev.id,
+              summary: ev.summary || '(Sem título)',
+              start: ev.start?.dateTime || ev.start?.date || '',
+              end: ev.end?.dateTime || ev.end?.date || '',
+              location: ev.location || '',
+              directionsUrl: ev.location
+                ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ev.location)}`
+                : '',
+              hangoutLink: ev.hangoutLink || '',
+              htmlLink: ev.htmlLink || '',
+              description: String(ev.description || '').slice(0, 400)
+            }));
+            return { ok: true, count: events.length, events };
+          } catch (err) {
+            return { ok: false, error: formatGoogleToolError(err, 'Google Agenda') };
+          }
+        }
+
+        if (name === 'create_calendar_event') {
+          try {
+            if (!isDriveTokenValid()) {
+              return { ok: false, error: 'Google Agenda não conectada ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
+            }
+            const summary = String(args.summary || '').trim();
+            const startRaw = String(args.startDateTime || '').trim();
+            if (!summary || !startRaw) {
+              return { ok: false, error: 'Informe summary e startDateTime para criar o evento.' };
+            }
+            const isAllDay = /^\d{4}-\d{2}-\d{2}$/.test(startRaw);
+            const startObj = isAllDay ? { date: startRaw } : { dateTime: startRaw };
+            let endObj;
+            if (args.endDateTime) {
+              const endRaw = String(args.endDateTime).trim();
+              endObj = /^\d{4}-\d{2}-\d{2}$/.test(endRaw) ? { date: endRaw } : { dateTime: endRaw };
+            } else if (isAllDay) {
+              endObj = { date: startRaw };
+            } else {
+              const d = new Date(startRaw);
+              endObj = { dateTime: new Date((isNaN(d.getTime()) ? Date.now() : d.getTime()) + 3600000).toISOString() };
+            }
+            const body = {
+              summary,
+              description: String(args.description || '').trim(),
+              start: startObj,
+              end: endObj
+            };
+            if (args.location) body.location = String(args.location).trim();
+            const addMeet = Boolean(args.addMeet);
+            if (addMeet) {
+              body.conferenceData = {
+                createRequest: {
+                  requestId: `dih-${Date.now()}`,
+                  conferenceSolutionKey: { type: 'hangoutsMeet' }
+                }
+              };
+            }
+            const suffix = addMeet ? '?conferenceDataVersion=1' : '';
+            const created = await googleApiFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events${suffix}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body)
+            });
+            showToast(`Evento criado na Google Agenda: ${summary}`);
+            return {
+              ok: true,
+              id: created?.id || '',
+              summary: created?.summary || summary,
+              htmlLink: created?.htmlLink || '',
+              hangoutLink: created?.hangoutLink || '',
+              directionsUrl: body.location
+                ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(body.location)}`
+                : ''
+            };
+          } catch (err) {
+            return { ok: false, error: formatGoogleToolError(err, 'Google Agenda') };
+          }
+        }
+
+        if (name === 'search_contacts') {
+          try {
+            if (!isDriveTokenValid()) {
+              return { ok: false, error: 'Google Contatos não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
+            }
+            const q = String(args.query || '').trim();
+            if (!q) return { ok: false, error: 'Informe o nome ou termo para buscar contatos.' };
+            const results = await DihApps.searchContacts(q);
+            const contacts = (Array.isArray(results) ? results : []).map((r) => {
+              const p = r.person || {};
+              return {
+                name: p.names?.[0]?.displayName || '',
+                emails: (p.emailAddresses || []).map((e) => e.value).filter(Boolean),
+                phones: (p.phoneNumbers || []).map((ph) => ph.value).filter(Boolean)
+              };
+            });
+            return { ok: true, count: contacts.length, contacts };
+          } catch (err) {
+            return { ok: false, error: formatGoogleToolError(err, 'Google Contatos') };
+          }
+        }
+
+        if (name === 'list_youtube_playlists') {
+          try {
+            if (!isDriveTokenValid()) {
+              return { ok: false, error: 'YouTube não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
+            }
+            const maxResults = Math.max(1, Math.min(50, Number(args.maxResults) || 15));
+            const data = await googleApiFetch(
+              `https://www.googleapis.com/youtube/v3/playlists?part=snippet,contentDetails&mine=true&maxResults=${maxResults}`
+            );
+            const playlists = (Array.isArray(data?.items) ? data.items : []).map((pl) => ({
+              id: pl.id,
+              title: pl.snippet?.title || '',
+              description: String(pl.snippet?.description || '').slice(0, 160),
+              itemCount: pl.contentDetails?.itemCount ?? 0
+            }));
+            return { ok: true, count: playlists.length, playlists };
+          } catch (err) {
+            return { ok: false, error: formatGoogleToolError(err, 'YouTube') };
+          }
+        }
+
+        if (name === 'list_playlist_videos') {
+          try {
+            if (!isDriveTokenValid()) {
+              return { ok: false, error: 'YouTube não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
+            }
+            const playlistId = String(args.playlistId || '').trim();
+            if (!playlistId) return { ok: false, error: 'Informe playlistId.' };
+            const maxResults = Math.max(1, Math.min(50, Number(args.maxResults) || 20));
+            const data = await googleApiFetch(
+              `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&playlistId=${encodeURIComponent(playlistId)}&maxResults=${maxResults}`
+            );
+            const videos = (Array.isArray(data?.items) ? data.items : []).map((item) => {
+              const vid = item.contentDetails?.videoId || item.snippet?.resourceId?.videoId || '';
+              return {
+                videoId: vid,
+                title: item.snippet?.title || '',
+                channel: item.snippet?.videoOwnerChannelTitle || '',
+                url: vid ? `https://www.youtube.com/watch?v=${vid}` : ''
+              };
+            });
+            return { ok: true, count: videos.length, videos };
+          } catch (err) {
+            return { ok: false, error: formatGoogleToolError(err, 'YouTube') };
+          }
+        }
+
+        if (name === 'add_video_to_playlist') {
+          try {
+            if (!isDriveTokenValid()) {
+              return { ok: false, error: 'YouTube não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
+            }
+            const playlistId = String(args.playlistId || '').trim();
+            const videoId = extractYoutubeVideoId(args.videoIdOrUrl);
+            if (!playlistId || !videoId) {
+              return { ok: false, error: 'Informe playlistId e um videoId ou URL válida do YouTube.' };
+            }
+            const added = await googleApiFetch('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                snippet: {
+                  playlistId,
+                  resourceId: { kind: 'youtube#video', videoId }
+                }
+              })
+            });
+            showToast('Vídeo salvo na playlist do YouTube!');
+            return {
+              ok: true,
+              playlistItemId: added?.id || '',
+              playlistId,
+              videoId,
+              url: `https://www.youtube.com/watch?v=${videoId}`
+            };
+          } catch (err) {
+            return { ok: false, error: formatGoogleToolError(err, 'YouTube (escrita em playlist)') };
+          }
+        }
+
+        if (name === 'get_maps_route') {
+          const destination = String(args.destination || '').trim();
+          if (!destination) return { ok: false, error: 'Informe o endereço ou local de destino.' };
+          const origin = String(args.origin || '').trim();
+          const validModes = ['driving', 'walking', 'bicycling', 'transit'];
+          const travelMode = validModes.includes(String(args.travelMode || '').toLowerCase())
+            ? String(args.travelMode).toLowerCase()
+            : 'driving';
+          const params = new URLSearchParams({ api: '1', destination, travelmode: travelMode });
+          if (origin) params.set('origin', origin);
+          const mapsUrl = `https://www.google.com/maps/dir/?${params.toString()}`;
+          return {
+            ok: true,
+            origin: origin || 'Localização atual',
+            destination,
+            travelMode,
+            mapsUrl,
+            cardMarkdown: `📍 **Rota no Google Maps**\n- Origem: ${origin || 'Localização atual'}\n- Destino: ${destination}\n- Modo: ${travelMode}\n- [Abrir rota no Google Maps](${mapsUrl})`
+          };
         }
 
         if (name === 'trigger_webhook') {
@@ -15764,6 +16106,36 @@
               sections.push(
                 'Rotinas recentes:\n' +
                 recentRoutines.slice(0, 4).map((r) => `- ${r.name} (${r.status}): ${r.result}`).join('\n')
+              );
+            }
+          } catch {}
+        }
+
+        // 2. Today's Google Calendar events (when Google token is valid)
+        if (typeof isDriveTokenValid === 'function' && isDriveTokenValid() && navigator.onLine) {
+          try {
+            const now = new Date();
+            const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+            const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
+            const params = new URLSearchParams({
+              timeMin: startOfDay.toISOString(),
+              timeMax: endOfDay.toISOString(),
+              maxResults: '8',
+              singleEvents: 'true',
+              orderBy: 'startTime'
+            });
+            const calData = await googleApiFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params.toString()}`);
+            const todaysEvents = Array.isArray(calData?.items) ? calData.items : [];
+            if (todaysEvents.length > 0) {
+              sections.push(
+                'Compromissos de hoje na Google Agenda:\n' +
+                todaysEvents.map((ev) => {
+                  const when = ev.start?.dateTime
+                    ? new Date(ev.start.dateTime).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+                    : 'dia todo';
+                  const loc = ev.location ? ` (${ev.location})` : '';
+                  return `- ${when}: ${ev.summary || 'Compromisso'}${loc}`;
+                }).join('\n')
               );
             }
           } catch {}
@@ -23387,6 +23759,44 @@ window.addEventListener('DOMContentLoaded', function() {
               actions.appendChild(copyBtn);
             }
 
+            if (bill.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(String(bill.dueDate))) {
+              const calBtn = document.createElement('button');
+              calBtn.type = 'button';
+              calBtn.className = 'btn btn-sm';
+              calBtn.textContent = '+ Agenda';
+              calBtn.addEventListener('click', async () => {
+                calBtn.disabled = true;
+                try {
+                  if (!isDriveTokenValid()) {
+                    showToast('Conecte sua conta Google em Apps & Integrações para adicionar à Agenda.');
+                    return;
+                  }
+                  const summary = `Pagar: ${bill.beneficiary || bill.description || 'Conta'}`;
+                  const desc = [
+                    bill.description ? `Descrição: ${bill.description}` : '',
+                    amountNum > 0 ? `Valor: ${amountTxt}` : '',
+                    bill.barcode ? `Código: ${bill.barcode}` : ''
+                  ].filter(Boolean).join('\n');
+                  await googleApiFetch('https://www.googleapis.com/calendar/v3/calendars/primary/events', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      summary,
+                      description: desc,
+                      start: { date: String(bill.dueDate) },
+                      end: { date: String(bill.dueDate) }
+                    })
+                  });
+                  showToast(`Lembrete adicionado na Google Agenda (${bill.dueDate})!`);
+                } catch (err) {
+                  showToast('Não foi possível criar na Agenda. Reconecte o Google em Apps & Integrações.');
+                } finally {
+                  calBtn.disabled = false;
+                }
+              });
+              actions.appendChild(calBtn);
+            }
+
             const paidBtn = document.createElement('button');
             paidBtn.type = 'button';
             paidBtn.className = 'btn btn-sm btn-primary';
@@ -23636,6 +24046,42 @@ window.addEventListener('DOMContentLoaded', function() {
 
             const actions = document.createElement('div');
             actions.className = 'needs-you-actions';
+            const targetDateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(item.eta || ''))
+              ? String(item.eta)
+              : (/^\d{4}-\d{2}-\d{2}$/.test(String(endDate || '')) ? String(endDate) : '');
+            if (targetDateStr) {
+              const calPurBtn = document.createElement('button');
+              calPurBtn.type = 'button';
+              calPurBtn.className = 'btn btn-sm';
+              calPurBtn.textContent = '+ Agenda';
+              calPurBtn.addEventListener('click', async () => {
+                calPurBtn.disabled = true;
+                try {
+                  if (!isDriveTokenValid()) {
+                    showToast('Conecte sua conta Google em Apps & Integrações para adicionar à Agenda.');
+                    return;
+                  }
+                  const summary = `${item.eta ? 'Previsão de entrega' : 'Recompra'}: ${item.name || 'Item'}`;
+                  await googleApiFetch('https://www.googleapis.com/calendar/v3/calendars/primary/events', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      summary,
+                      description: [item.brand, item.category].filter(Boolean).join(' • '),
+                      start: { date: targetDateStr },
+                      end: { date: targetDateStr }
+                    })
+                  });
+                  showToast(`Lembrete adicionado na Google Agenda (${targetDateStr})!`);
+                } catch {
+                  showToast('Não foi possível criar na Agenda. Reconecte o Google em Apps & Integrações.');
+                } finally {
+                  calPurBtn.disabled = false;
+                }
+              });
+              actions.appendChild(calPurBtn);
+            }
+
             const openSpaceBtn = document.createElement('button');
             openSpaceBtn.type = 'button';
             openSpaceBtn.className = 'btn btn-sm btn-primary';
