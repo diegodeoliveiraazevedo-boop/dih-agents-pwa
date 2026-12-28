@@ -10394,5 +10394,43 @@
       }
     }
 
+    /* Muse-style minimal sidebar: all specialists live exclusively in Escritório */
+    .sidebar-section-label,
+    .sidebar-agents-list,
+    #sidebarNewAgentBtn {
+      display: none !important;
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+    }
+
+    .header-back-office-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border, #2E2E2E);
+      background: var(--surface, #1C1C1C);
+      color: var(--accent, #C9AE82);
+      font-size: 0.74rem;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .header-back-office-btn[hidden] {
+      display: none !important;
+    }
+
+    .header-back-office-btn:hover {
+      border-color: var(--accent, #C9AE82);
+      background: rgba(201, 174, 130, 0.12);
+    }
+
+
 
 

@@ -126,6 +126,7 @@
           <button class="icon-btn" id="sidebarToggleBtn" type="button" title="Abrir/recolher menu lateral" aria-label="Menu lateral">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
+          <button type="button" class="header-back-office-btn" id="headerBackOfficeBtn" hidden title="Voltar para o Dih (Diretor Geral)" aria-label="Voltar para o Dih">← Dih</button>
           <div class="agent-avatar" id="headerAvatar">D</div>
           <div class="agent-info">
             <div class="agent-title-row">
@@ -193,6 +194,7 @@
               <button type="button" class="office-toggle-btn" id="officeMode3dBtn" role="tab" aria-selected="false" data-office-mode="3d">3D (Escritório)</button>
             </div>
             <button type="button" class="btn btn-sm" id="officeResetMetricsBtn" title="Zerar métricas mensais dos agentes" style="padding:8px 11px; font-size:12px;">Zerar mês</button>
+            <button type="button" class="btn btn-sm" id="officeNewAgentBtn" title="Criar novo agente especialista" style="padding:8px 11px; font-size:12px;">+ Novo Agente</button>
             <button type="button" class="btn btn-primary office-new-order-btn" id="officeNewOrderBtn">+ Novo pedido</button>
           </div>
         </div>
@@ -6370,9 +6372,13 @@
 
       function renderHeader() {
         const needsYouBtn = document.getElementById('needsYouHeaderBtn');
+        const backOfficeBtn = document.getElementById('headerBackOfficeBtn');
         const isDirectorChat = activeAgentId === HOME_CHAT_ID || activeAgentId === 'dih';
         if (needsYouBtn) {
           needsYouBtn.style.display = isDirectorChat ? '' : 'none';
+        }
+        if (backOfficeBtn) {
+          backOfficeBtn.hidden = isDirectorChat;
         }
         if (activeAgentId === HOME_CHAT_ID) {
           renderAvatarInto(el.headerAvatar, getAgent('dih'), theme.accent);
@@ -12989,7 +12995,14 @@
         if (isMobileViewport()) closeSidebar();
         openAgentModal();
       });
-      el.sidebarHomeBtn.addEventListener('click', () => selectAgent(HOME_CHAT_ID));
+      document.getElementById('officeNewAgentBtn')?.addEventListener('click', () => {
+        openAgentModal();
+      });
+      document.getElementById('headerBackOfficeBtn')?.addEventListener('click', () => {
+        if (getAgent('dih')) selectAgent('dih');
+        else selectAgent(HOME_CHAT_ID);
+      });
+      el.sidebarHomeBtn.addEventListener('click', () => selectAgent(getAgent('dih') ? 'dih' : HOME_CHAT_ID));
 
       // Login & Session Flow
       function showLoginScreen() {
