@@ -1,6 +1,6 @@
-# Dih Agents PWA
+# Agentes Dih
 
-Central mobile-first (PWA) de agentes de IA especialistas coordenados pelo **Dih (Diretor Geral)**, com sincronização em tempo real no Firebase Firestore (`dih_sync`), Espaços dedicados por agente, conectores OAuth/Webhook, otimização de tokens e suporte offline via Service Worker.
+Central mobile-first (PWA) de agentes de IA especialistas coordenados por um Diretor Geral configurável, com sincronização em tempo real no Firebase Firestore, espaços dedicados por agente, conectores OAuth/Webhook, otimização de tokens e suporte offline via Service Worker.
 
 ## Estrutura principal
 
