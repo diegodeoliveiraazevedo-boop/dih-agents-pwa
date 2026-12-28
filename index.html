@@ -194,22 +194,57 @@
         <div class="office-min-list" id="officeListContainer" role="list" aria-label="Equipe de agentes"></div>
       </section>
 
-      <!-- Aba Ideias View -->
-      <section class="ideas-view" id="ideasView" aria-label="Minhas ideias">
-        <div class="ideas-header">
-          <div class="ideas-title-group">
-            <h1 class="ideas-title">💡 Ideias</h1>
-            <span class="ideas-count-badge" id="ideasActiveBadge">0 ativas</span>
+      <!-- Aba Feed & Ideias View (AMOLED + Champagne) -->
+      <section class="ideas-view fi-view" id="ideasView" aria-label="Feed e Ideias">
+        <div class="fi-header">
+          <div class="fi-header-left">
+            <button type="button" class="icon-btn fi-menu-btn" id="fiMenuBtn" aria-label="Abrir menu lateral" title="Menu">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+            <div class="agent-avatar fi-avatar" id="fiDihAvatar">D</div>
+            <div class="fi-title-wrap">
+              <h1 class="fi-title">Dih Agents • Diretor Geral</h1>
+              <span class="fi-sub">Feed pessoal &amp; propostas práticas</span>
+            </div>
           </div>
-          <div class="ideas-header-actions">
-            <span class="ideas-count-badge" id="ideasAutonomyBadge" title="Ideias automáticas criadas por agentes hoje (teto global: 5/dia)">Autonomia hoje: 0/5</span>
-            <button type="button" class="btn btn-sm" id="requestAgentIdeasBtn" title="Pedir uma ideia para um agente respeitando os limites diários">🤖 Pedir ideias aos agentes</button>
-            <span class="idea-form-hint" id="ideasSyncHint">Salvo localmente</span>
-            <button type="button" class="btn btn-sm" id="exportAllIdeasMdBtn" title="Baixar todas as ideias em Markdown">📥 Exportar todas (.md)</button>
-          </div>
+          <button type="button" class="icon-btn needs-you-header-btn" id="fiNeedsYouBtn" title="Precisa de você" aria-label="Precisa de você">
+            <span aria-hidden="true">🔔</span>
+            <span class="needs-you-badge" id="fiNeedsYouBadge" style="display:none;">0</span>
+          </button>
         </div>
 
-        <form class="idea-form-card" id="ideaForm">
+        <div class="fi-segmented" role="tablist" aria-label="Alternar entre Feed e Ideias">
+          <button type="button" class="fi-seg-btn active" id="fiTabFeedBtn" data-fi-tab="feed" role="tab" aria-selected="true">Feed</button>
+          <button type="button" class="fi-seg-btn" id="fiTabIdeasBtn" data-fi-tab="ideas" role="tab" aria-selected="false">Ideias</button>
+        </div>
+
+        <!-- Painel Feed -->
+        <div class="fi-panel active" id="fiFeedPanel" role="tabpanel">
+          <div class="fi-feed-toolbar">
+            <span class="fi-feed-hint" id="fiFeedSyncHint">Seu Feed Pessoal escrito por Dih</span>
+            <button type="button" class="btn btn-sm" id="fiRefreshFeedBtn">↻ Atualizar Feed</button>
+          </div>
+          <div class="fi-feed-list" id="fiFeedList"></div>
+        </div>
+
+        <!-- Painel Ideias -->
+        <div class="fi-panel" id="fiIdeasPanel" role="tabpanel" hidden>
+          <div class="fi-ideas-quick-list" id="fiIdeasCardsList"></div>
+
+          <div class="ideas-header">
+            <div class="ideas-title-group">
+              <h2 class="ideas-title" style="font-size:0.95rem;">💡 Todas as Ideias</h2>
+              <span class="ideas-count-badge" id="ideasActiveBadge">0 ativas</span>
+            </div>
+            <div class="ideas-header-actions">
+              <span class="ideas-count-badge" id="ideasAutonomyBadge" title="Ideias automáticas criadas por agentes hoje (teto global: 5/dia)">Autonomia hoje: 0/5</span>
+              <button type="button" class="btn btn-sm" id="requestAgentIdeasBtn" title="Pedir uma ideia para um agente respeitando os limites diários">🤖 Pedir ideias aos agentes</button>
+              <span class="idea-form-hint" id="ideasSyncHint">Salvo localmente</span>
+              <button type="button" class="btn btn-sm" id="exportAllIdeasMdBtn" title="Baixar todas as ideias em Markdown">📥 Exportar todas (.md)</button>
+            </div>
+          </div>
+
+          <form class="idea-form-card" id="ideaForm">
           <input type="hidden" id="editingIdeaId" value="" />
           <input type="text" id="ideaTitleInput" placeholder="Título da ideia (opcional)" maxlength="140" />
           <textarea id="ideaTextInput" placeholder="Anote sua ideia em Markdown... (# título, **negrito**, - lista, ```código```, [[Outra Ideia]])" required></textarea>
@@ -287,6 +322,19 @@
         </div>
 
         <div class="ideas-groups-container" id="ideasGroupsContainer"></div>
+        </div>
+
+        <form class="fi-quick-bar" id="fiQuickChatForm">
+          <input
+            type="text"
+            class="fi-quick-input"
+            id="fiQuickChatInput"
+            placeholder='Pedir ao Dih: "O que quer que eu faça?"'
+            autocomplete="off"
+          />
+          <button type="button" class="icon-btn fi-quick-mic" id="fiQuickMicBtn" title="Falar com Dih" aria-label="Microfone">🎤</button>
+          <button type="submit" class="btn btn-sm btn-primary fi-quick-send">Enviar</button>
+        </form>
       </section>
 
       <!-- Aba Biblioteca & Agentes / Espaços View -->
@@ -578,21 +626,24 @@
     </div>
   </div>
 
-  <!-- Navegação inferior fixa (Mobile / PWA AMOLED — somente ícones estilo Muse) -->
-  <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navegação principal">
+  <!-- Navegação inferior fixa (Mobile / PWA AMOLED — 5 ícones estilo Muse) -->
+  <nav class="mobile-bottom-nav mbn-5" id="mobileBottomNav" aria-label="Navegação principal">
     <button type="button" class="mbn-item active" data-mbn-tab="chat" id="mbnChatBtn" aria-label="Chat" title="Chat">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    </button>
+    <button type="button" class="mbn-item" data-mbn-tab="feed" id="mbnFeedBtn" aria-label="Feed e Ideias" title="Feed & Ideias">
+      <span class="mbn-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
+        <span class="mbn-badge" id="mbnNeedsYouBadge" style="display:none;">0</span>
+      </span>
     </button>
     <button type="button" class="mbn-item" data-mbn-tab="biblioteca" id="mbnBibliotecaBtn" aria-label="Biblioteca" title="Biblioteca">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
     </button>
-    <button type="button" class="mbn-item" data-mbn-tab="aprovacoes" id="mbnAprovacoesBtn" aria-label="Aprovações" title="Aprovações">
-      <span class="mbn-icon-wrap">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-        <span class="mbn-badge" id="mbnNeedsYouBadge" style="display:none;">0</span>
-      </span>
+    <button type="button" class="mbn-item" data-mbn-tab="conectores" id="mbnConectoresBtn" aria-label="Conectores" title="Conectores">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg>
     </button>
-    <button type="button" class="mbn-item" data-mbn-tab="config" id="mbnConfigBtn" aria-label="Configurações" title="Configurações">
+    <button type="button" class="mbn-item" data-mbn-tab="config" id="mbnConfigBtn" aria-label="Ajustes" title="Ajustes">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
   </nav>
@@ -629,6 +680,12 @@
           <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="permissions">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
             <span class="settings-nav-label">Permissões</span>
+            <span class="settings-nav-chevron" aria-hidden="true">›</span>
+          </button>
+
+          <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="connectors">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg>
+            <span class="settings-nav-label">Conectores</span>
             <span class="settings-nav-chevron" aria-hidden="true">›</span>
           </button>
 
@@ -1424,6 +1481,115 @@
                 </div>
               </div>
             </details>
+          </div>
+
+          <!-- Conectores (Permissões granulares estilo Muse) -->
+          <div class="settings-tab-panel" id="settingsTab-connectors" role="tabpanel">
+            <div class="setting-group">
+              <div class="setting-group-title">Conectores Ativos</div>
+
+              <div class="setting-row conn-row">
+                <div class="conn-row-top">
+                  <div class="setting-row-info">
+                    <span class="setting-row-label">Gmail</span>
+                    <span class="setting-row-desc" id="connGmailStatusDesc">Verificando conexão…</span>
+                  </div>
+                  <div class="conn-row-actions">
+                    <button type="button" class="btn btn-sm" id="connGmailManageBtn">Gerenciar</button>
+                  </div>
+                </div>
+                <div class="conn-labels-summary" id="connGmailLabelsSummary"></div>
+                <div class="conn-perm-seg" role="group" aria-label="Permissão do Gmail">
+                  <button type="button" class="conn-perm-btn" data-conn-key="gmail" data-conn-val="allow">Permitir</button>
+                  <button type="button" class="conn-perm-btn" data-conn-key="gmail" data-conn-val="ask">Perguntar</button>
+                  <button type="button" class="conn-perm-btn" data-conn-key="gmail" data-conn-val="deny">Negar</button>
+                </div>
+              </div>
+
+              <div class="setting-row conn-row">
+                <div class="conn-row-top">
+                  <div class="setting-row-info">
+                    <span class="setting-row-label">Google Agenda</span>
+                    <span class="setting-row-desc" id="connCalendarStatusDesc">Verificando conexão…</span>
+                  </div>
+                  <div class="conn-row-actions">
+                    <button type="button" class="btn btn-sm" id="connCalendarManageBtn">Gerenciar</button>
+                  </div>
+                </div>
+                <div class="conn-perm-seg" role="group" aria-label="Permissão da Google Agenda">
+                  <button type="button" class="conn-perm-btn" data-conn-key="calendar" data-conn-val="allow">Permitir</button>
+                  <button type="button" class="conn-perm-btn" data-conn-key="calendar" data-conn-val="ask">Perguntar</button>
+                  <button type="button" class="conn-perm-btn" data-conn-key="calendar" data-conn-val="deny">Negar</button>
+                </div>
+              </div>
+
+              <div class="setting-row conn-row">
+                <div class="conn-row-top">
+                  <div class="setting-row-info">
+                    <span class="setting-row-label">Google Drive</span>
+                    <span class="setting-row-desc" id="connDriveStatusDesc">Pasta Dih Agents - Anexos (backups de PDFs e NFs)</span>
+                  </div>
+                  <div class="conn-row-actions">
+                    <button type="button" class="btn btn-sm" id="connDriveManageBtn">Gerenciar</button>
+                  </div>
+                </div>
+                <div class="conn-perm-seg" role="group" aria-label="Permissão do Google Drive">
+                  <button type="button" class="conn-perm-btn" data-conn-key="drive" data-conn-val="allow">Permitir</button>
+                  <button type="button" class="conn-perm-btn" data-conn-key="drive" data-conn-val="ask">Perguntar</button>
+                  <button type="button" class="conn-perm-btn" data-conn-key="drive" data-conn-val="deny">Negar</button>
+                </div>
+              </div>
+
+              <div class="setting-row conn-row">
+                <div class="conn-row-top">
+                  <div class="setting-row-info">
+                    <span class="setting-row-label">n8n / Webhooks</span>
+                    <span class="setting-row-desc" id="connWebhooksStatusDesc">Automações externas configuradas em Apps &amp; Integrações</span>
+                  </div>
+                  <div class="conn-row-actions">
+                    <button type="button" class="btn btn-sm" id="connWebhooksTestBtn">Testar</button>
+                  </div>
+                </div>
+                <div class="conn-perm-seg" role="group" aria-label="Permissão de Webhooks">
+                  <button type="button" class="conn-perm-btn" data-conn-key="webhooks" data-conn-val="allow">Permitir</button>
+                  <button type="button" class="conn-perm-btn" data-conn-key="webhooks" data-conn-val="ask">Perguntar</button>
+                  <button type="button" class="conn-perm-btn" data-conn-key="webhooks" data-conn-val="deny">Negar</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-group">
+              <div class="setting-group-title">Serviços Disponíveis</div>
+
+              <div class="setting-row conn-row">
+                <div class="conn-row-top">
+                  <div class="setting-row-info">
+                    <span class="setting-row-label">Instagram</span>
+                    <span class="setting-row-desc">Análise de conteúdo, insights e rascunhos de posts</span>
+                  </div>
+                  <div class="conn-row-actions">
+                    <button type="button" class="btn btn-sm btn-primary" data-open-apps="1">Conectar</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="setting-row conn-row">
+                <div class="conn-row-top">
+                  <div class="setting-row-info">
+                    <span class="setting-row-label">WhatsApp / Discord / Zapier</span>
+                    <span class="setting-row-desc">Conecte via webhook em Apps &amp; Integrações</span>
+                  </div>
+                  <div class="conn-row-actions">
+                    <button type="button" class="btn btn-sm" data-open-apps="1">Conectar</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="conn-security-note" role="note">
+              <span aria-hidden="true">🔒</span>
+              <span>Dih nunca realiza pagamentos, envios ou publicações externas sem que você aprove o card no chat.</span>
+            </div>
           </div>
 
           <!-- Atualizações -->
@@ -3461,6 +3627,7 @@
           api: document.getElementById('settingsTab-api'),
           usage: document.getElementById('settingsTab-usage'),
           permissions: document.getElementById('settingsTab-permissions'),
+          connectors: document.getElementById('settingsTab-connectors'),
           context: document.getElementById('settingsTab-context'),
           theme: document.getElementById('settingsTab-theme'),
           sync: document.getElementById('settingsTab-sync'),
@@ -4781,6 +4948,12 @@
         }
         if (typeof startRootTriageListener === 'function') {
           startRootTriageListener();
+        }
+        if (typeof startConnectorsPermsListener === 'function') {
+          startConnectorsPermsListener();
+        }
+        if (typeof startFeedPostsListener === 'function') {
+          startFeedPostsListener();
         }
         unsubDevices = rootDoc.collection('devices').onSnapshot(
           (snap) => {
@@ -8867,7 +9040,52 @@
         }
       }
 
+      const CONNECTORS_PERMS_STORAGE_KEY = 'dih_connectors_perms_v1';
+      const DEFAULT_CONNECTORS_PERMS = {
+        gmail: 'ask',
+        calendar: 'ask',
+        drive: 'ask',
+        webhooks: 'ask',
+        updatedAt: 0
+      };
+      let connectorsPerms = { ...DEFAULT_CONNECTORS_PERMS };
+
+      function loadConnectorsPermsLocal() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(CONNECTORS_PERMS_STORAGE_KEY) || 'null');
+          if (parsed && typeof parsed === 'object') {
+            connectorsPerms = {
+              gmail: ['allow', 'ask', 'deny'].includes(parsed.gmail) ? parsed.gmail : 'ask',
+              calendar: ['allow', 'ask', 'deny'].includes(parsed.calendar) ? parsed.calendar : 'ask',
+              drive: ['allow', 'ask', 'deny'].includes(parsed.drive) ? parsed.drive : 'ask',
+              webhooks: ['allow', 'ask', 'deny'].includes(parsed.webhooks) ? parsed.webhooks : 'ask',
+              updatedAt: Number(parsed.updatedAt) || 0
+            };
+          }
+        } catch {}
+      }
+      loadConnectorsPermsLocal();
+
+      function getConnectorKeyForTool(toolName) {
+        if (['sync_gmail_purchases', 'sync_gmail_bills', 'sync_gmail_receipts_drive', 'sync_gmail_triage', 'sync_gmail_docs'].includes(toolName)) return 'gmail';
+        if (['list_calendar_events', 'create_calendar_event'].includes(toolName)) return 'calendar';
+        if (['search_drive_files', 'read_drive_file'].includes(toolName)) return 'drive';
+        if (toolName === 'trigger_webhook') return 'webhooks';
+        return '';
+      }
+
+      function getConnectorPermission(connectorKey) {
+        const val = String(connectorsPerms?.[connectorKey] || 'ask');
+        return ['allow', 'ask', 'deny'].includes(val) ? val : 'ask';
+      }
+
       function shouldRequireToolApproval(toolName) {
+        const connKey = getConnectorKeyForTool(toolName);
+        if (connKey) {
+          const perm = getConnectorPermission(connKey);
+          if (perm === 'allow') return false;
+          if (perm === 'ask') return true;
+        }
         if (!TOOLS_REQUIRING_APPROVAL.has(toolName)) return false;
         if (toolName === 'trigger_webhook') return permissionsConfig.trigger_webhook !== 'auto';
         if (toolName === 'update_agent') return permissionsConfig.update_agent !== 'auto';
@@ -9228,6 +9446,15 @@
         const args = rawArgs && typeof rawArgs === 'object' ? rawArgs : {};
         const currentAgentId = ctx.agentId || (activeAgentId === HOME_CHAT_ID ? 'dih' : activeAgentId);
 
+        const _connKey = (typeof getConnectorKeyForTool === 'function') ? getConnectorKeyForTool(name) : '';
+        if (_connKey && typeof getConnectorPermission === 'function' && getConnectorPermission(_connKey) === 'deny') {
+          return {
+            ok: false,
+            blocked: true,
+            connector: _connKey,
+            error: `Ação bloqueada: o conector "${_connKey}" está definido como "Negar" em Configurações → Conectores.`
+          };
+        }
         if (shouldRequireToolApproval(name) && !ctx.skipApproval) {
           const approved = await requestToolApprovalCard(currentAgentId, name, args, ctx.signal || null);
           if (!approved) {
@@ -12604,6 +12831,7 @@
         api: 'Modelos',
         usage: 'Uso & Cotas',
         permissions: 'Permissões',
+        connectors: 'Conectores',
         context: 'Contexto / Tokens',
         theme: 'Aparência',
         voice: 'Voz & Avatar',
@@ -12636,6 +12864,8 @@
           renderUsageTab();
         } else if (nextKey === 'permissions') {
           syncPermissionsUI();
+        } else if (nextKey === 'connectors') {
+          if (typeof renderConnectorsTab === 'function') renderConnectorsTab();
         } else if (nextKey === 'devices') {
           registerCurrentDevice();
           renderDevicesTab();
@@ -18553,6 +18783,419 @@
         }
       }
 
+      // === Feed & Ideias (dih_sync/feed_posts + settings/feed_prefs) & Conectores (settings/connectors) ===
+      const FEED_POSTS_STORAGE_KEY = 'dih_feed_posts_v1';
+      let feedPostsList = [];
+      let unsubFeedPosts = null;
+      let feedPostsListenerSyncId = '';
+      let unsubConnectorsPerms = null;
+      let connectorsListenerSyncId = '';
+      let activeFiTab = 'feed';
+
+      function loadFeedPostsLocal() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(FEED_POSTS_STORAGE_KEY) || '[]');
+          feedPostsList = Array.isArray(parsed) ? parsed : [];
+        } catch {
+          feedPostsList = [];
+        }
+      }
+      function saveFeedPostsLocal() {
+        try { localStorage.setItem(FEED_POSTS_STORAGE_KEY, JSON.stringify(feedPostsList.slice(0, 60))); } catch {}
+      }
+      loadFeedPostsLocal();
+
+      function saveConnectorsPermsLocal() {
+        try { localStorage.setItem(CONNECTORS_PERMS_STORAGE_KEY, JSON.stringify(connectorsPerms)); } catch {}
+      }
+
+      async function persistConnectorsPerms() {
+        connectorsPerms.updatedAt = Date.now();
+        saveConnectorsPermsLocal();
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await withTimeout(
+              db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('settings').doc('connectors').set(connectorsPerms, { merge: true }),
+              FIRESTORE_WRITE_TIMEOUT_MS,
+              'gravação settings/connectors'
+            );
+          } catch (err) {
+            console.warn('[Conectores] Erro ao salvar permissões no Firestore:', err?.message || err);
+          }
+        }
+      }
+
+      function startConnectorsPermsListener() {
+        if (!syncId || !initFirebase()) return;
+        if (unsubConnectorsPerms && connectorsListenerSyncId === syncId) return;
+        if (unsubConnectorsPerms) {
+          try { unsubConnectorsPerms(); } catch {}
+          unsubConnectorsPerms = null;
+        }
+        connectorsListenerSyncId = syncId;
+        unsubConnectorsPerms = db.collection(FIRESTORE_COLLECTION)
+          .doc(syncId)
+          .collection('settings')
+          .doc('connectors')
+          .onSnapshot(
+            (doc) => {
+              if (!doc.exists) return;
+              const d = doc.data() || {};
+              if ((Number(d.updatedAt) || 0) >= (Number(connectorsPerms.updatedAt) || 0)) {
+                connectorsPerms = {
+                  gmail: ['allow', 'ask', 'deny'].includes(d.gmail) ? d.gmail : 'ask',
+                  calendar: ['allow', 'ask', 'deny'].includes(d.calendar) ? d.calendar : 'ask',
+                  drive: ['allow', 'ask', 'deny'].includes(d.drive) ? d.drive : 'ask',
+                  webhooks: ['allow', 'ask', 'deny'].includes(d.webhooks) ? d.webhooks : 'ask',
+                  updatedAt: Number(d.updatedAt) || 0
+                };
+                saveConnectorsPermsLocal();
+                if (typeof renderConnectorsTab === 'function') renderConnectorsTab();
+              }
+            },
+            (err) => console.warn('[Conectores Listener] Erro:', err?.message || err)
+          );
+      }
+
+      function renderConnectorsTab() {
+        const googleOk = typeof isDriveTokenValid === 'function' && isDriveTokenValid();
+        const gmailDesc = document.getElementById('connGmailStatusDesc');
+        const gmailLabels = document.getElementById('connGmailLabelsSummary');
+        const calDesc = document.getElementById('connCalendarStatusDesc');
+        const driveDesc = document.getElementById('connDriveStatusDesc');
+
+        if (gmailDesc) gmailDesc.textContent = googleOk ? 'Conectado • Sincronização nativa por labelId imutável' : 'Desconectado • Conecte em Apps & Integrações';
+        if (calDesc) calDesc.textContent = googleOk ? 'Conectado • Leitura e criação de eventos/Meet' : 'Desconectado • Conecte em Apps & Integrações';
+        if (driveDesc) driveDesc.textContent = googleOk ? 'Conectado • Pasta Dih Agents - Anexos (backups de PDFs e NFs)' : 'Desconectado • Pasta Dih Agents - Anexos';
+
+        if (gmailLabels && typeof gmailSettings === 'object') {
+          const counts = [
+            `Compras: ${(gmailSettings.purchaseLabelIds || []).length}`,
+            `Contas: ${(gmailSettings.billsLabelIds || []).length}`,
+            `PDFs: ${(gmailSettings.receiptsLabelIds || []).length}`,
+            `Triagem: ${(gmailSettings.triageLabelIds || []).length}`,
+            `Docs: ${(gmailSettings.docsLabelIds || []).length}`
+          ];
+          gmailLabels.textContent = `Marcadores ativos — ${counts.join(' • ')}`;
+        }
+
+        document.querySelectorAll('.conn-perm-btn').forEach((btn) => {
+          const k = btn.getAttribute('data-conn-key');
+          const v = btn.getAttribute('data-conn-val');
+          btn.classList.toggle('active', getConnectorPermission(k) === v);
+        });
+      }
+
+      document.querySelectorAll('.conn-perm-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const k = btn.getAttribute('data-conn-key');
+          const v = btn.getAttribute('data-conn-val');
+          if (!k || !['allow', 'ask', 'deny'].includes(v)) return;
+          connectorsPerms[k] = v;
+          renderConnectorsTab();
+          await persistConnectorsPerms();
+          const labelMap = { allow: 'Permitir', ask: 'Perguntar', deny: 'Negar' };
+          showToast(`Conector "${k}" definido como ${labelMap[v]}.`);
+        });
+      });
+
+      document.getElementById('connGmailManageBtn')?.addEventListener('click', () => {
+        if (typeof openGmailLabelsModal === 'function') openGmailLabelsModal();
+      });
+      document.getElementById('connCalendarManageBtn')?.addEventListener('click', () => {
+        closeModal('settingsModal');
+        if (typeof openAppsModal === 'function') openAppsModal();
+        else openModal('appsModal');
+      });
+      document.getElementById('connDriveManageBtn')?.addEventListener('click', () => {
+        closeModal('settingsModal');
+        if (typeof openAppsModal === 'function') openAppsModal();
+        else openModal('appsModal');
+      });
+      document.getElementById('connWebhooksTestBtn')?.addEventListener('click', async () => {
+        try {
+          const res = await DihApps.triggerWebhook('automation', { source: 'dih-agents-pwa', event: 'connector_test', timestamp: new Date().toISOString() });
+          showToast(res.ok ? `Webhook respondeu HTTP ${res.status} ✓` : `Webhook retornou HTTP ${res.status}`);
+        } catch (err) {
+          showToast('Nenhum webhook configurado ou falha no teste.');
+        }
+      });
+      document.querySelectorAll('[data-open-apps="1"]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          closeModal('settingsModal');
+          if (typeof openAppsModal === 'function') openAppsModal();
+          else openModal('appsModal');
+        });
+      });
+
+      function startFeedPostsListener() {
+        if (!syncId || !initFirebase()) return;
+        if (unsubFeedPosts && feedPostsListenerSyncId === syncId) return;
+        if (unsubFeedPosts) {
+          try { unsubFeedPosts(); } catch {}
+          unsubFeedPosts = null;
+        }
+        feedPostsListenerSyncId = syncId;
+        unsubFeedPosts = db.collection(FIRESTORE_COLLECTION)
+          .doc(syncId)
+          .collection('feed_posts')
+          .onSnapshot(
+            (snap) => {
+              const list = [];
+              snap.forEach((doc) => {
+                const d = doc.data() || {};
+                if (d.dismissed) return;
+                list.push({ id: doc.id, ...d });
+              });
+              list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+              feedPostsList = list;
+              saveFeedPostsLocal();
+              renderFeedList();
+            },
+            (err) => console.warn('[Feed Listener] Erro:', err?.message || err)
+          );
+      }
+
+      async function generateFeedDigestPost() {
+        const parts = [];
+        const transit = (Array.isArray(rootPurchasesList) ? rootPurchasesList : [])
+          .filter((p) => ['postado', 'em_transito', 'saiu_para_entrega'].includes(String(p?.status || '').toLowerCase()));
+        if (transit.length > 0) parts.push(`📦 ${transit.length} entrega(s) em trânsito.`);
+
+        const billsSoon = (typeof getPendingBillsForTriage === 'function') ? getPendingBillsForTriage() : [];
+        if (billsSoon.length > 0) parts.push(`💸 ${billsSoon.length} conta(s) a vencer em até 7 dias ou vencida(s).`);
+
+        const triagePending = (typeof getPendingTriageItems === 'function') ? getPendingTriageItems() : [];
+        if (triagePending.length > 0) parts.push(`📬 ${triagePending.length} e-mail(s) aguardando resposta/ação.`);
+
+        const researchPending = (typeof getPendingWebResearchForTriage === 'function') ? getPendingWebResearchForTriage() : [];
+        if (researchPending.length > 0) parts.push(`🔎 ${researchPending.length} pesquisa(s) Obscura concluída(s).`);
+
+        const memCount = Array.isArray(globalMemory) ? globalMemory.length : 0;
+        if (memCount > 0) parts.push(`🧠 ${memCount} registro(s) salvo(s) na memória permanente.`);
+
+        const summaryText = parts.length > 0
+          ? parts.join(' ')
+          : 'Tudo em dia por aqui — sem entregas, contas urgentes ou e-mails pendentes registrados no momento.';
+
+        const now = Date.now();
+        const post = {
+          id: `feed_${now}`,
+          title: 'Resumo do Dia • Preparado por Dih',
+          text: summaryText,
+          theme: 'resumo_diario',
+          liked: false,
+          dismissed: false,
+          createdAt: now
+        };
+        feedPostsList.unshift(post);
+        saveFeedPostsLocal();
+        renderFeedList();
+
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await withTimeout(
+              db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('feed_posts').doc(post.id).set(post, { merge: true }),
+              FIRESTORE_WRITE_TIMEOUT_MS,
+              'gravação feed_posts'
+            );
+          } catch (err) {
+            console.warn('[Feed] Erro ao salvar post:', err?.message || err);
+          }
+        }
+        showToast('Feed atualizado com dados reais do workspace.');
+      }
+
+      async function toggleFeedPostLike(post) {
+        if (!post) return;
+        post.liked = !post.liked;
+        saveFeedPostsLocal();
+        renderFeedList();
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('feed_posts').doc(post.id).set({ liked: post.liked }, { merge: true });
+            if (post.liked) {
+              await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('settings').doc('feed_prefs').set({
+                lastLikedTheme: post.theme || 'geral',
+                updatedAt: Date.now()
+              }, { merge: true });
+            }
+          } catch {}
+        }
+      }
+
+      async function dismissFeedPost(post) {
+        if (!post) return;
+        feedPostsList = feedPostsList.filter((p) => p.id !== post.id);
+        saveFeedPostsLocal();
+        renderFeedList();
+        if (syncId && initFirebase() && navigator.onLine) {
+          try {
+            await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('feed_posts').doc(post.id).set({ dismissed: true, dismissedAt: Date.now() }, { merge: true });
+          } catch {}
+        }
+      }
+
+      function renderFeedList() {
+        const listEl = document.getElementById('fiFeedList');
+        if (!listEl) return;
+        listEl.innerHTML = '';
+        const visible = feedPostsList.filter((p) => p && !p.dismissed);
+        if (visible.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'fi-empty';
+          empty.textContent = 'Nenhum post no feed ainda. Toque em "↻ Atualizar Feed" para gerar o resumo do dia com seus dados reais.';
+          listEl.appendChild(empty);
+          return;
+        }
+        visible.slice(0, 30).forEach((post) => {
+          const card = document.createElement('article');
+          card.className = 'fi-card';
+          const time = document.createElement('div');
+          time.className = 'fi-card-time';
+          const ts = Number(post.createdAt) || Date.now();
+          time.textContent = new Date(ts).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+          const title = document.createElement('h3');
+          title.className = 'fi-card-title';
+          title.textContent = post.title || 'Atualização';
+          const text = document.createElement('p');
+          text.className = 'fi-card-text';
+          text.textContent = post.text || '';
+          const actions = document.createElement('div');
+          actions.className = 'fi-card-actions';
+
+          const likeBtn = document.createElement('button');
+          likeBtn.type = 'button';
+          likeBtn.className = `btn btn-sm fi-action-btn${post.liked ? ' liked' : ''}`;
+          likeBtn.textContent = post.liked ? '♥ Curtido' : '♡ Curtir';
+          likeBtn.addEventListener('click', () => toggleFeedPostLike(post));
+
+          const chatBtn = document.createElement('button');
+          chatBtn.type = 'button';
+          chatBtn.className = 'btn btn-sm fi-action-btn';
+          chatBtn.textContent = 'Conversar com Dih';
+          chatBtn.addEventListener('click', () => {
+            closeIdeasView();
+            if (getAgent('dih')) selectAgent('dih');
+            if (el.messageInput) {
+              el.messageInput.value = `Sobre o post "${post.title}": ${post.text}\nMe ajude a priorizar o que fazer.`;
+              autoResize();
+              updateSendButton();
+              el.messageInput.focus();
+            }
+          });
+
+          const dismissBtn = document.createElement('button');
+          dismissBtn.type = 'button';
+          dismissBtn.className = 'btn btn-sm fi-action-btn danger';
+          dismissBtn.textContent = '× Dispensar';
+          dismissBtn.addEventListener('click', () => dismissFeedPost(post));
+
+          actions.append(likeBtn, chatBtn, dismissBtn);
+          card.append(time, title, text, actions);
+          listEl.appendChild(card);
+        });
+      }
+
+      function renderFeedIdeasCards() {
+        const container = document.getElementById('fiIdeasCardsList');
+        if (!container) return;
+        container.innerHTML = '';
+        const list = (Array.isArray(ideas) ? ideas : [])
+          .filter((i) => i && !['rejeitada', 'Arquivada', 'Concluída'].includes(String(i.status || '')))
+          .slice(0, 6);
+        list.forEach((idea) => {
+          const card = document.createElement('article');
+          card.className = 'fi-card fi-idea-highlight';
+          const title = document.createElement('h3');
+          title.className = 'fi-card-title';
+          title.textContent = idea.title || 'Proposta';
+          const text = document.createElement('p');
+          text.className = 'fi-card-text';
+          const raw = String(idea.text || idea.decisaoDih || '').trim();
+          text.textContent = raw.length > 180 ? raw.slice(0, 180) + '…' : raw;
+          const actions = document.createElement('div');
+          actions.className = 'fi-card-actions';
+
+          const doBtn = document.createElement('button');
+          doBtn.type = 'button';
+          doBtn.className = 'btn btn-sm btn-primary';
+          doBtn.textContent = 'Fazer agora';
+          doBtn.addEventListener('click', () => {
+            closeIdeasView();
+            if (getAgent('dih')) selectAgent('dih');
+            if (el.messageInput) {
+              el.messageInput.value = `Fazer agora a ideia "${idea.title || 'proposta'}": ${raw}`;
+              autoResize();
+              updateSendButton();
+              if (typeof sendMessage === 'function') sendMessage();
+            }
+          });
+
+          const dismissBtn = document.createElement('button');
+          dismissBtn.type = 'button';
+          dismissBtn.className = 'btn btn-sm fi-action-btn danger';
+          dismissBtn.textContent = 'Dispensar';
+          dismissBtn.addEventListener('click', async () => {
+            if (typeof resolveIdeaApproval === 'function') {
+              await resolveIdeaApproval(idea.id, false);
+              renderFeedIdeasCards();
+            }
+          });
+
+          actions.append(doBtn, dismissBtn);
+          card.append(title, text, actions);
+          container.appendChild(card);
+        });
+      }
+
+      function switchFiTab(tab) {
+        activeFiTab = tab === 'ideas' ? 'ideas' : 'feed';
+        const feedBtn = document.getElementById('fiTabFeedBtn');
+        const ideasBtn = document.getElementById('fiTabIdeasBtn');
+        const feedPanel = document.getElementById('fiFeedPanel');
+        const ideasPanel = document.getElementById('fiIdeasPanel');
+        if (feedBtn) {
+          feedBtn.classList.toggle('active', activeFiTab === 'feed');
+          feedBtn.setAttribute('aria-selected', String(activeFiTab === 'feed'));
+        }
+        if (ideasBtn) {
+          ideasBtn.classList.toggle('active', activeFiTab === 'ideas');
+          ideasBtn.setAttribute('aria-selected', String(activeFiTab === 'ideas'));
+        }
+        if (feedPanel) feedPanel.hidden = activeFiTab !== 'feed';
+        if (ideasPanel) ideasPanel.hidden = activeFiTab !== 'ideas';
+        if (activeFiTab === 'feed') renderFeedList();
+        else renderFeedIdeasCards();
+      }
+
+      document.getElementById('fiTabFeedBtn')?.addEventListener('click', () => switchFiTab('feed'));
+      document.getElementById('fiTabIdeasBtn')?.addEventListener('click', () => switchFiTab('ideas'));
+      document.getElementById('fiRefreshFeedBtn')?.addEventListener('click', generateFeedDigestPost);
+      document.getElementById('fiMenuBtn')?.addEventListener('click', openSidebar);
+      document.getElementById('fiNeedsYouBtn')?.addEventListener('click', () => {
+        if (typeof openNeedsYouModal === 'function') openNeedsYouModal();
+      });
+      document.getElementById('fiQuickChatForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('fiQuickChatInput');
+        const txt = String(inp?.value || '').trim();
+        if (!txt) return;
+        if (inp) inp.value = '';
+        closeIdeasView();
+        if (getAgent('dih')) selectAgent('dih');
+        if (el.messageInput) {
+          el.messageInput.value = txt;
+          autoResize();
+          updateSendButton();
+          if (typeof sendMessage === 'function') sendMessage();
+        }
+      });
+      document.getElementById('fiQuickMicBtn')?.addEventListener('click', () => {
+        closeIdeasView();
+        document.getElementById('micBtn')?.click();
+      });
+
       function openIdeasView() {
         if (typeof closeOfficeView === 'function') closeOfficeView();
         if (typeof closeSpacesView === 'function') closeSpacesView();
@@ -18564,6 +19207,7 @@
         if (el.ideasBtn) el.ideasBtn.classList.add('active-view');
         if (isMobileViewport()) closeSidebar();
         renderIdeasView();
+        if (typeof switchFiTab === 'function') switchFiTab(activeFiTab || 'feed');
       }
 
       function closeIdeasView() {
@@ -20269,9 +20913,15 @@ window.addEventListener('DOMContentLoaded', function() {
         openSpacesView();
         updateMobileBottomNavActive('biblioteca');
       });
-      document.getElementById('mbnAprovacoesBtn')?.addEventListener('click', () => {
-        if (typeof openNeedsYouModal === 'function') openNeedsYouModal();
-        updateMobileBottomNavActive('aprovacoes');
+      document.getElementById('mbnFeedBtn')?.addEventListener('click', () => {
+        if (typeof openIdeasView === 'function') openIdeasView();
+        updateMobileBottomNavActive('feed');
+      });
+      document.getElementById('mbnConectoresBtn')?.addEventListener('click', () => {
+        if (typeof openSettingsModal === 'function') openSettingsModal();
+        else openModal('settingsModal');
+        if (typeof switchSettingsTab === 'function') switchSettingsTab('connectors');
+        updateMobileBottomNavActive('conectores');
       });
       document.getElementById('mbnConfigBtn')?.addEventListener('click', () => {
         if (typeof openSettingsModal === 'function') openSettingsModal();
@@ -22265,7 +22915,8 @@ window.addEventListener('DOMContentLoaded', function() {
         const hBadge = document.getElementById('needsYouHeaderBadge');
         const sBadge = document.getElementById('needsYouSidebarBadge');
         const mbnBadge = document.getElementById('mbnNeedsYouBadge');
-        [hBadge, sBadge, mbnBadge].forEach((b) => {
+        const fiBadge = document.getElementById('fiNeedsYouBadge');
+        [hBadge, sBadge, mbnBadge, fiBadge].forEach((b) => {
           if (!b) return;
           b.textContent = total > 99 ? '99+' : String(total);
           b.style.display = total > 0 ? 'inline-flex' : 'none';
