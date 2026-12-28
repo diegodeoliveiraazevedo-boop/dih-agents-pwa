@@ -5289,36 +5289,6 @@
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
     }
 
-    .office-3d-wrap {
-      display: none;
-      position: relative;
-      flex: 1;
-      min-height: 460px;
-      border-radius: var(--radius-md);
-      border: 1px solid var(--border);
-      background:
-        radial-gradient(ellipse at 50% 42%, var(--accent-soft) 0%, transparent 65%),
-        var(--bg);
-      overflow: hidden;
-      touch-action: none;
-      user-select: none;
-    }
-
-    .office-3d-wrap.open {
-      display: block;
-    }
-
-    .office-3d-viewport {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: auto;
-      scrollbar-width: thin;
-      padding: 38px 20px 44px;
-    }
-
     .iso-floor {
       --office-zoom: 1;
       position: relative;
@@ -5594,22 +5564,6 @@
       opacity: 0.78;
     }
 
-    /* Zoom Controls bottom-right */
-    .office-3d-zoom {
-      position: absolute;
-      right: 12px;
-      bottom: 12px;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 4px;
-      border-radius: 10px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
-      z-index: 20;
-    }
-
     .office-zoom-btn {
       border: none;
       background: var(--surface-2);
@@ -5633,142 +5587,6 @@
       color: #fff;
     }
 
-    .office-3d-hint {
-      position: absolute;
-      left: 14px;
-      bottom: 16px;
-      font-size: 11px;
-      color: var(--text-dim);
-      pointer-events: none;
-      opacity: 0.85;
-    }
-
-    @media (max-width: 640px) {
-      .office-3d-wrap {
-        min-height: 360px;
-        padding: 12px 4px 52px;
-      }
-      .office-3d-hint {
-        display: none;
-      }
-    }
-    /* === Three.js Canvas & Floating Projected Labels === */
-    .office-3d-canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      outline: none;
-      cursor: grab;
-    }
-
-    .office-3d-canvas:active {
-      cursor: grabbing;
-    }
-
-    .office-3d-canvas.hovering-station {
-      cursor: pointer;
-    }
-
-    .office-3d-labels {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      overflow: hidden;
-      z-index: 6;
-    }
-
-    .office-3d-label {
-      position: absolute;
-      left: 0;
-      top: 0;
-      transform: translate(-50%, -100%);
-      background: rgba(15, 16, 22, 0.88);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
-      color: #f4f4f8;
-      border: 1px solid var(--station-color, var(--accent));
-      border-radius: 999px;
-      padding: 4px 10px;
-      font-size: 11px;
-      font-weight: 700;
-      white-space: nowrap;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
-      pointer-events: auto;
-      cursor: pointer;
-      transition: transform 0.06s linear, border-color 0.15s ease, background 0.15s ease;
-      font-family: inherit;
-    }
-
-    .office-3d-label:hover {
-      background: rgba(28, 30, 44, 0.96);
-    }
-
-    [data-theme="light"] .office-3d-label {
-      background: rgba(255, 255, 255, 0.92);
-      color: #161822;
-    }
-
-    .office-3d-label-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--success);
-      flex-shrink: 0;
-    }
-
-    .office-3d-label-avatar {
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      object-fit: cover;
-      border: 1.5px solid var(--station-color, var(--accent));
-      background: #1e1b4b;
-      flex-shrink: 0;
-      display: block;
-    }
-
-    .office-3d-label.working {
-      border-color: #f59e0b;
-      box-shadow: 0 0 14px rgba(245, 158, 11, 0.45), 0 6px 16px rgba(0, 0, 0, 0.45);
-    }
-
-    .office-3d-label.working .office-3d-label-dot {
-      background: #f59e0b;
-      animation: officePulse 1s ease-in-out infinite;
-    }
-
-    .office-3d-label.paused .office-3d-label-dot {
-      background: #6b7280;
-    }
-
-    .office-3d-label-status {
-      font-size: 9.5px;
-      font-weight: 600;
-      opacity: 0.8;
-    }
-
-    .office-3d-loading {
-      position: absolute;
-      inset: 0;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      flex-direction: column;
-      gap: 10px;
-      background: rgba(15, 16, 22, 0.72);
-      backdrop-filter: blur(4px);
-      color: var(--text);
-      font-size: 13px;
-      font-weight: 600;
-      z-index: 15;
-    }
-
-    .office-3d-loading.show {
-      display: flex;
-    }
     .office-room-plate {
       position: absolute;
       left: 0;
@@ -5816,14 +5634,6 @@
       opacity: 0.92;
     }
 
-    .office-3d-label-likes {
-      font-size: 9.5px;
-      font-weight: 700;
-      color: var(--accent);
-      padding: 1px 5px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
-    }
     /* === Tema Opcional: One UI Fluid AI (Samsung Fluid AI Glassmorphism) === */
     :root[data-theme="fluid"] {
       --text: #241914;
@@ -5877,8 +5687,7 @@
     :root[data-theme="fluid"] .changelog-card,
     :root[data-theme="fluid"] .purchase-card,
     :root[data-theme="fluid"] .app-card,
-    :root[data-theme="fluid"] .login-card,
-    :root[data-theme="fluid"] .office-3d-wrap {
+    :root[data-theme="fluid"] .login-card {
       background: rgba(255, 255, 255, 0.62) !important;
       backdrop-filter: blur(30px) saturate(160%);
       -webkit-backdrop-filter: blur(30px) saturate(160%);
@@ -5968,8 +5777,7 @@
     :root[data-theme="fluid"] .sidebar-agent-item,
     :root[data-theme="fluid"] .settings-tabs,
     :root[data-theme="fluid"] .office-view-toggle,
-    :root[data-theme="fluid"] .office-filter-chip,
-    :root[data-theme="fluid"] .office-3d-zoom {
+    :root[data-theme="fluid"] .office-filter-chip {
       border-radius: 9999px !important;
       background: rgba(255, 255, 255, 0.56) !important;
       backdrop-filter: blur(24px) saturate(155%);
@@ -5996,7 +5804,6 @@
     }
 
     :root[data-theme="fluid"] .iso-label,
-    :root[data-theme="fluid"] .office-3d-label,
     :root[data-theme="fluid"] .office-room-plate {
       background: rgba(255, 255, 255, 0.82);
       color: #241914;

@@ -4,28 +4,28 @@
 window.DIH_TOOLS_DECLARATIONS = [
   {
     name: 'create_department',
-    description: 'Cria um novo departamento ou sala 3D no Firestore (coleção departments) para organizar agentes na barra lateral e no Escritório 2D/3D.',
+    description: 'Cria um novo departamento ou sala no Firestore (coleção departments) para organizar os agentes no Escritório.',
     parameters: {
       type: 'OBJECT',
       properties: {
         name: { type: 'STRING', description: 'Nome do departamento ou sala (ex: RH, Marketing, Sala de Entrevistas, Tech).' },
         description: { type: 'STRING', description: 'Descrição curta da função do departamento ou sala.' },
         colorHex: { type: 'STRING', description: 'Cor hexadecimal #RRGGBB (ex: #C5A059, #10b981).' },
-        type: { type: 'STRING', description: 'Tipo da sala no Escritório 3D: "sala_exclusiva", "sala_reuniao" (mesa de reunião com cadeiras) ou "equipe" (padrão).' }
+        type: { type: 'STRING', description: 'Categoria do departamento/sala: "sala_exclusiva", "sala_reuniao" ou "equipe" (padrão).' }
       },
       required: ['name']
     }
   },
   {
     name: 'create_room',
-    description: 'Cria uma nova sala física no Escritório 3D e departamento no Firestore (atalho para create_department). Use quando o usuário pedir para criar uma sala (ex: sala de entrevistas, sala para o RH, sala de reuniões).',
+    description: 'Cria um novo departamento ou sala no Firestore (atalho para create_department). Use quando o usuário pedir para criar uma sala ou área (ex: sala de entrevistas, sala para o RH, sala de reuniões).',
     parameters: {
       type: 'OBJECT',
       properties: {
-        name: { type: 'STRING', description: 'Nome da sala (ex: Sala de Entrevistas, Sala do RH, Marketing).' },
-        description: { type: 'STRING', description: 'Descrição curta da finalidade da sala.' },
-        colorHex: { type: 'STRING', description: 'Cor hexadecimal #RRGGBB para divisórias, placa e piso da sala.' },
-        type: { type: 'STRING', description: 'Tipo da sala: "sala_exclusiva", "sala_reuniao" ou "equipe".' }
+        name: { type: 'STRING', description: 'Nome do departamento/sala (ex: Sala de Entrevistas, Sala do RH, Marketing).' },
+        description: { type: 'STRING', description: 'Descrição curta da finalidade do departamento/sala.' },
+        colorHex: { type: 'STRING', description: 'Cor hexadecimal #RRGGBB de destaque do departamento/sala.' },
+        type: { type: 'STRING', description: 'Categoria do departamento/sala: "sala_exclusiva", "sala_reuniao" ou "equipe".' }
       },
       required: ['name']
     }
@@ -451,37 +451,6 @@ window.DIH_TOOLS_DECLARATIONS = [
         }
       },
       required: ['tipo', 'valor']
-    }
-  },
-  {
-    name: 'gerenciar_estacao_escritorio',
-    description: 'Adiciona, move ou remove uma estação de trabalho no escritório virtual 2D/3D por comando de texto, validando limites e sobreposição e sincronizando o layout no Firestore.',
-    parameters: {
-      type: 'OBJECT',
-      properties: {
-        acao: {
-          type: 'STRING',
-          enum: ['adicionar', 'mover', 'remover'],
-          description: 'Ação desejada na estação de trabalho.'
-        },
-        agentId: {
-          type: 'STRING',
-          description: 'ID ou nome do agente dono da estação (ou departamento).'
-        },
-        x: {
-          type: 'NUMBER',
-          description: 'Coordenada X opcional no grid do escritório.'
-        },
-        y: {
-          type: 'NUMBER',
-          description: 'Coordenada Y/Z opcional no grid do escritório.'
-        },
-        rotacao: {
-          type: 'NUMBER',
-          description: 'Ângulo em graus opcional (0, 90, 180 ou 270).'
-        }
-      },
-      required: ['acao', 'agentId']
     }
   }
 ];

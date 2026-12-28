@@ -9102,10 +9102,6 @@
         );
 
         blocks.push(
-          '\n[ESCRITÓRIO VIRTUAL]: Use gerenciar_estacao_escritorio({ acao, agentId, x, y, rotacao }) para adicionar, mover ou remover estações de trabalho no escritório 2D/3D por comando de texto.'
-        );
-
-        blocks.push(
           '\n[ESTILO CONCISO (Economia de Tokens)]:' +
           '\nResponda de forma direta, sem enrolação ou introduções redundantes. Sempre entregue o menor trecho de código ou explicação que resolva completamente o pedido, mantendo clareza e precisão.'
         );
@@ -9403,7 +9399,6 @@
         'update_department',
         'delete_department',
         'queue_web_research',
-        'gerenciar_estacao_escritorio',
         'create_calendar_event',
         'add_video_to_playlist'
       ]);
@@ -10371,27 +10366,6 @@
           } catch (err) {
             return { ok: false, erro: `Falha de rede ao consultar BrasilAPI: ${err?.message || err}` };
           }
-        }
-
-        if (name === 'gerenciar_estacao_escritorio') {
-          const rawAgentRef = String(args.agentId || '').trim();
-          const resolvedAg = rawAgentRef ? resolveAgentByIdOrName(rawAgentRef) : null;
-          const targetId = resolvedAg ? resolvedAg.id : (rawAgentRef ? slugifyId(rawAgentRef) : '');
-          const computed = window.DihOffice.computeStationAction({
-            args,
-            targetId,
-            resolvedAgentName: resolvedAg?.name || '',
-            officeLayoutOverrides,
-            office3dState
-          });
-          if (!computed.ok) {
-            return { ok: false, erro: computed.erro };
-          }
-          officeLayoutOverrides[targetId] = computed.nextOverride;
-          await saveOfficeLayoutState();
-          refreshOfficeLayoutNow();
-          showToast(computed.toastMessage);
-          return computed.result;
         }
 
         if (name === 'list_purchases') {
