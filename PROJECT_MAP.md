@@ -66,6 +66,21 @@
 ### 3. Fluxo de Documentação
 - Ao finalizar releases ou mudanças relevantes, manter `changelog.json` (versão atual: `v1.3.0`, com campo opcional `requiresRelogin: true` para forçar volta à tela de login em atualizações críticas) e este `PROJECT_MAP.md` atualizados.
 
+### 4. Política de Hotfix Isolado
+1. **Exceções que devem ser feitas uma por vez e publicadas imediatamente sozinhas:**
+   - Correções urgentes de segurança
+   - Erros que travam o app (boot, tela preta, loop)
+   - Mudanças no `manifest.json`
+   - Mudanças ou regras no Firebase Firestore (`firestore.rules` / `dih_sync`)
+2. **Protocolo obrigatório para hotfix:**
+   - Alterar **SOMENTE** o mínimo necessário para resolver o problema.
+   - Não misturar com novidades visuais, CSS, refatorações ou features pendentes.
+   - Preservar `TokenOptimizer`, `dih_sync` e `scripts/run-routines.mjs`.
+   - Validar sintaxe (`node --check sw.js` e blocos `<script>` inline de `index.html`).
+   - Incrementar `CACHE_NAME` no `sw.js` (exceto quando for apenas `firestore.rules`).
+   - Criar commit exclusivo (`fix(hotfix): ...` ou `fix(security): ...`) e executar `git push origin main`.
+
+
 ## Governança de Agentes (Contrato de Cargo & `hr_logs`)
 - **Esquema de Contrato de Cargo (`dih_sync/{syncId}/agents/{agentId}`):**
   - Campos opcionais para agentes legados e obrigatórios para novas contratações via `create_agent`: `mission`, `responsibilities`, `outOfScope`, `triggers`, `handoffTo`, `status` (`'ativo' | 'pausado' | 'arquivado'`), `hiredReason`, `hiredAt`, `terminatedReason` e `terminatedAt`.
