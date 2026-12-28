@@ -1735,8 +1735,18 @@
         <h2 class="modal-title" id="needsYouModalTitle">🔔 Precisa de você</h2>
         <button class="icon-btn" type="button" data-close="needsYouModal" aria-label="Fechar Precisa de você">✕</button>
       </div>
+      <div class="gmail-sync-bar" id="needsYouGmailBar">
+        <button type="button" class="btn btn-sm btn-primary" id="gmailSyncAllBtn">✉️ Sincronizar Gmail (Tudo)</button>
+        <button type="button" class="btn btn-sm" id="gmailBtnSyncBills">Sincronizar Contas</button>
+        <button type="button" class="btn btn-sm" id="gmailBtnSyncReceipts">Backup PDFs no Drive</button>
+        <button type="button" class="btn btn-sm" id="gmailBtnSyncTriage">Sincronizar Triagem</button>
+        <button type="button" class="btn btn-sm" id="gmailBtnSyncDocs">Sincronizar Documentos</button>
+      </div>
+      <div class="gmail-sync-progress" id="gmailSyncAllProgress" aria-live="polite" hidden></div>
       <div class="needs-you-filters" role="tablist" aria-label="Filtros de triagem">
         <button type="button" class="needs-you-filter-btn active" data-needs-you-filter="todos">Todos (0)</button>
+        <button type="button" class="needs-you-filter-btn" data-needs-you-filter="contas">Contas (0)</button>
+        <button type="button" class="needs-you-filter-btn" data-needs-you-filter="triagem">Triagem (0)</button>
         <button type="button" class="needs-you-filter-btn" data-needs-you-filter="ideias">Ideias (0)</button>
         <button type="button" class="needs-you-filter-btn" data-needs-you-filter="pesquisas">Pesquisas (0)</button>
         <button type="button" class="needs-you-filter-btn" data-needs-you-filter="recompras">Recompras (0)</button>
@@ -1894,7 +1904,10 @@
       <div id="gmailLabelsStatus" class="helper-text" style="margin-bottom:8px;"></div>
       <div id="gmailLabelsCategoriesContainer" style="overflow-y:auto; display:flex; flex-direction:column; gap:14px; flex:1; min-height:120px;"></div>
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:14px; flex-wrap:wrap;">
-        <button type="button" class="btn btn-sm" id="refreshGmailLabelsBtn">↻ Recarregar do Gmail</button>
+        <div style="display:inline-flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" id="refreshGmailLabelsBtn">↻ Recarregar do Gmail</button>
+          <button type="button" class="btn btn-sm" id="gmailModalSyncAllBtn">✉️ Sincronizar Gmail (Tudo)</button>
+        </div>
         <div style="display:inline-flex; gap:8px;">
           <button type="button" class="btn btn-sm" data-close="gmailLabelsModal">Cancelar</button>
           <button type="button" class="btn btn-primary btn-sm" id="saveGmailLabelsBtn">Salvar marcadores</button>
@@ -4674,6 +4687,12 @@
         }
         if (typeof startGmailSettingsListener === 'function') {
           startGmailSettingsListener();
+        }
+        if (typeof startRootBillsListener === 'function') {
+          startRootBillsListener();
+        }
+        if (typeof startRootTriageListener === 'function') {
+          startRootTriageListener();
         }
         unsubDevices = rootDoc.collection('devices').onSnapshot(
           (snap) => {
@@ -8586,8 +8605,9 @@
           if (includeDihToolsGuide) {
             blocks.push(
               '\n[Ferramentas de Gestão e Aprendizado (Function Calling)]:' +
-              '\nVocê TEM permissão total e ferramentas reais: create_agent, update_agent, terminate_agent, delete_agent, create_department, create_room, update_department, delete_department, save_memory, save_agent_learning, delegate_parallel, list_purchases, upsert_purchase, sync_gmail_purchases e trigger_webhook.' +
+              '\nVocê TEM permissão total e ferramentas reais: create_agent, update_agent, terminate_agent, delete_agent, create_department, create_room, update_department, delete_department, save_memory, save_agent_learning, delegate_parallel, list_purchases, upsert_purchase, sync_gmail_purchases, list_bills, sync_gmail_bills, sync_gmail_receipts_drive, sync_gmail_triage, sync_gmail_docs e trigger_webhook.' +
               '\nCompras & Recompras: use list_purchases, upsert_purchase e sync_gmail_purchases (puxa pedidos/faturas diretamente do Gmail OAuth sem depender do Make) para consultar e atualizar o Espaço de Compras & Recompras usando sempre dados reais do Firestore (dih_sync/{syncId}/purchases).' +
+              '\nGmail completo (labelIds imutáveis): use list_bills / sync_gmail_bills (contas e boletos em dih_sync/{syncId}/bills), sync_gmail_receipts_drive (backup de PDFs/imagens em Dih Agents - Anexos/Comprovantes/YYYY-MM), sync_gmail_triage (e-mails que exigem ação em dih_sync/{syncId}/triage_items) e sync_gmail_docs (validades/protocolos/contratos em global_memory).' +
               '\nGovernança de RH: para desligar/demitir um agente, prefira terminate_agent (soft delete status="arquivado", preservando histórico e memória e registrando lições aprendidas em hr_logs). Antes de criar um novo agente com create_agent, preencha o Contrato de Cargo mínimo (mission, responsibilities, outOfScope, triggers, hiredReason) e verifique se já não existe agente ativo com função parecida no mesmo departamento.' +
               '\nVocê PODE criar, editar, renomear, pausar, arquivar e apagar agentes, subagentes, departamentos e salas do Escritório 3D (apenas o Dih não pode ser excluído/arquivado).' +
               '\nQuando o usuário pedir para criar uma nova sala ou equipe (ex.: "cria uma sala para o RH", "cria uma sala de entrevistas", "expande o escritório para Marketing"), use create_room ou create_department definindo name, colorHex e type ("sala_exclusiva", "sala_reuniao" para mesa de reunião com cadeiras, ou "equipe").' +
@@ -10123,6 +10143,62 @@
           const dias = Math.max(1, Math.min(90, Number(args.dias) || 30));
           const maxMensagens = Math.max(1, Math.min(50, Number(args.maxMensagens) || 50));
           return await syncGmailPurchases({ dias, maxMensagens });
+        }
+
+        if (name === 'list_bills') {
+          try {
+            if (!syncId || !initFirebase()) {
+              return { ok: false, error: 'Firestore não está configurado ou sincronizado neste dispositivo.' };
+            }
+            const snap = await withTimeout(
+              db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('bills').get(),
+              FIRESTORE_WRITE_TIMEOUT_MS,
+              'leitura de bills'
+            );
+            const rawStatus = String(args.status || 'todos').trim().toLowerCase();
+            const onlySoon = Boolean(args.apenasProximas);
+            const todayMs = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00').getTime();
+            const items = [];
+            snap.forEach((doc) => {
+              const b = { id: doc.id, ...(doc.data() || {}) };
+              const st = String(b.status || 'pendente').toLowerCase();
+              if (rawStatus !== 'todos' && st !== rawStatus) return;
+              let daysToDue = null;
+              if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.dueDate || ''))) {
+                const dueMs = new Date(String(b.dueDate) + 'T00:00:00').getTime();
+                daysToDue = Math.ceil((dueMs - todayMs) / 86400000);
+              }
+              if (onlySoon) {
+                if (st === 'pago') return;
+                if (daysToDue !== null && daysToDue > 7) return;
+              }
+              items.push({ ...b, daysToDue });
+            });
+            items.sort((a, b) => (a.daysToDue ?? 9999) - (b.daysToDue ?? 9999));
+            return { ok: true, count: items.length, bills: items };
+          } catch (err) {
+            return { ok: false, error: err?.message || 'Falha ao listar contas no Firestore.' };
+          }
+        }
+
+        if (name === 'sync_gmail_bills') {
+          const maxMensagens = Math.max(1, Math.min(50, Number(args.maxMensagens) || 50));
+          return await syncGmailBills({ maxMensagens });
+        }
+
+        if (name === 'sync_gmail_receipts_drive') {
+          const maxMensagens = Math.max(1, Math.min(50, Number(args.maxMensagens) || 50));
+          return await syncGmailReceiptsToDrive({ maxMensagens });
+        }
+
+        if (name === 'sync_gmail_triage') {
+          const maxMensagens = Math.max(1, Math.min(50, Number(args.maxMensagens) || 30));
+          return await syncGmailTriage({ maxMensagens });
+        }
+
+        if (name === 'sync_gmail_docs') {
+          const maxMensagens = Math.max(1, Math.min(50, Number(args.maxMensagens) || 30));
+          return await syncGmailDocsToMemory({ maxMensagens });
         }
 
         if (name === 'trigger_webhook') {
@@ -13608,6 +13684,702 @@
           return { ok: false, error: msg };
         }
       }
+
+      let rootBillsList = [];
+      let unsubRootBills = null;
+      let rootBillsListenerSyncId = '';
+      let rootTriageItemsList = [];
+      let unsubRootTriage = null;
+      let rootTriageListenerSyncId = '';
+      let gmailSyncAllRunning = false;
+
+      function startRootBillsListener() {
+        if (!syncId || !initFirebase()) return;
+        if (unsubRootBills && rootBillsListenerSyncId === syncId) return;
+        if (unsubRootBills) {
+          try { unsubRootBills(); } catch {}
+          unsubRootBills = null;
+        }
+        rootBillsListenerSyncId = syncId;
+        unsubRootBills = db.collection(FIRESTORE_COLLECTION)
+          .doc(syncId)
+          .collection('bills')
+          .onSnapshot(
+            (snap) => {
+              const list = [];
+              snap.forEach((doc) => list.push({ id: doc.id, ...(doc.data() || {}) }));
+              rootBillsList = list;
+              if (typeof updateNeedsYouBadges === 'function') updateNeedsYouBadges();
+            },
+            (err) => console.warn('[Bills Listener] Erro:', err?.message || err)
+          );
+      }
+
+      function startRootTriageListener() {
+        if (!syncId || !initFirebase()) return;
+        if (unsubRootTriage && rootTriageListenerSyncId === syncId) return;
+        if (unsubRootTriage) {
+          try { unsubRootTriage(); } catch {}
+          unsubRootTriage = null;
+        }
+        rootTriageListenerSyncId = syncId;
+        unsubRootTriage = db.collection(FIRESTORE_COLLECTION)
+          .doc(syncId)
+          .collection('triage_items')
+          .onSnapshot(
+            (snap) => {
+              const list = [];
+              snap.forEach((doc) => list.push({ id: doc.id, ...(doc.data() || {}) }));
+              rootTriageItemsList = list;
+              if (typeof updateNeedsYouBadges === 'function') updateNeedsYouBadges();
+            },
+            (err) => console.warn('[Triage Listener] Erro:', err?.message || err)
+          );
+      }
+
+      function parseJsonFromAiResponse(rawAi) {
+        const rawStr = String(rawAi || '').trim();
+        const firstBrace = rawStr.indexOf('{');
+        const lastBrace = rawStr.lastIndexOf('}');
+        if (firstBrace < 0 || lastBrace <= firstBrace) {
+          throw new Error('A IA não retornou JSON válido.');
+        }
+        return JSON.parse(rawStr.slice(firstBrace, lastBrace + 1));
+      }
+
+      async function readGmailMessagesDetails(msgRefs, maxBodyChars = 1000) {
+        const emails = [];
+        for (const ref of msgRefs) {
+          if (!ref?.id) continue;
+          try {
+            const full = await googleApiFetch(
+              `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(ref.id)}?format=full`
+            );
+            const headers = Array.isArray(full?.payload?.headers) ? full.payload.headers : [];
+            const getHeader = (hName) => (headers.find((h) => String(h.name || '').toLowerCase() === hName) || {}).value || '';
+            emails.push({
+              messageId: full.id,
+              from: getHeader('from'),
+              date: getHeader('date'),
+              subject: getHeader('subject'),
+              snippet: String(full.snippet || '').slice(0, 300),
+              body: extractGmailMessageText(full?.payload).slice(0, maxBodyChars)
+            });
+          } catch (e) {
+            console.warn('[Gmail] Falha ao ler mensagem:', ref.id, e?.message || e);
+          }
+        }
+        return emails;
+      }
+
+      function base64UrlToUint8Array(b64url) {
+        const normalized = String(b64url || '').replace(/-/g, '+').replace(/_/g, '/');
+        const padLen = (4 - (normalized.length % 4)) % 4;
+        const binary = atob(normalized + '='.repeat(padLen));
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return bytes;
+      }
+
+      function collectGmailAttachments(payload, acc = []) {
+        if (!payload || typeof payload !== 'object') return acc;
+        const filename = String(payload.filename || '').trim();
+        const mimeType = String(payload.mimeType || '').toLowerCase();
+        const attachmentId = payload.body?.attachmentId || '';
+        const isTargetMime = mimeType === 'application/pdf' || mimeType.startsWith('image/');
+        if (filename && attachmentId && isTargetMime) {
+          acc.push({ filename, mimeType, attachmentId, size: Number(payload.body?.size) || 0 });
+        }
+        if (Array.isArray(payload.parts)) {
+          for (const part of payload.parts) collectGmailAttachments(part, acc);
+        }
+        return acc;
+      }
+
+      async function ensureDriveSubfolderPath(segments) {
+        let parentId = await ensureDriveFolder();
+        for (const rawSeg of segments) {
+          const segName = String(rawSeg || '').trim();
+          if (!segName) continue;
+          const safeName = segName.replace(/'/g, "\\'");
+          const q = encodeURIComponent(
+            `name = '${safeName}' and mimeType = 'application/vnd.google-apps.folder' and '${parentId}' in parents and trashed = false`
+          );
+          const searchRes = await googleApiFetch(
+            `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=5`
+          );
+          if (Array.isArray(searchRes?.files) && searchRes.files.length > 0) {
+            parentId = searchRes.files[0].id;
+            continue;
+          }
+          const created = await googleApiFetch('https://www.googleapis.com/drive/v3/files?fields=id,name', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: segName,
+              mimeType: 'application/vnd.google-apps.folder',
+              parents: [parentId]
+            })
+          });
+          if (!created?.id) throw new Error(`Não foi possível criar pasta "${segName}" no Drive.`);
+          parentId = created.id;
+        }
+        return parentId;
+      }
+
+      async function uploadBinaryToDriveFolder({ folderId, filename, mimeType, bytes }) {
+        if (!isDriveTokenValid()) throw new Error('Token do Google Drive expirado.');
+        const metadata = { name: filename, parents: [folderId] };
+        const form = new FormData();
+        form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+        form.append('file', new Blob([bytes], { type: mimeType || 'application/octet-stream' }), filename);
+        const res = await fetch(
+          'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink,mimeType',
+          {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${driveAccessToken}` },
+            body: form
+          }
+        );
+        if (!res.ok) {
+          const errTxt = await res.text().catch(() => '');
+          throw new Error(`Upload Drive falhou (${res.status}): ${errTxt.slice(0, 160)}`);
+        }
+        return await res.json();
+      }
+
+      function validateGmailSyncPreconditions({ requireAi = true } = {}) {
+        if (!isDriveTokenValid()) return 'Gmail/Google não conectado ou sessão expirada. Conecte em Apps & Integrações.';
+        if (!syncId || !initFirebase()) return 'Firestore não está configurado ou sincronizado neste dispositivo.';
+        if (!navigator.onLine) return 'Sem conexão com a internet.';
+        if (requireAi && !isProviderConfigured()) return 'Configure um provedor de IA em Configurações → Modelos.';
+        return '';
+      }
+
+      function normalizeBillStatus(raw) {
+        const s = String(raw || '').toLowerCase().trim();
+        if (s.includes('pag')) return 'pago';
+        if (s.includes('atras') || s.includes('vencid')) return 'atrasado';
+        return 'pendente';
+      }
+
+      async function syncGmailBills({ maxMensagens = 50 } = {}) {
+        const preErr = validateGmailSyncPreconditions({ requireAi: true });
+        if (preErr) {
+          showToast(preErr);
+          return { ok: false, error: preErr };
+        }
+        const safeLimit = Math.max(1, Math.min(50, Number(maxMensagens) || 50));
+        try {
+          const colRef = db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('bills');
+          const existingSnap = await withTimeout(colRef.get(), FIRESTORE_WRITE_TIMEOUT_MS, 'leitura de bills');
+          const existingDocs = [];
+          const processedIds = new Set();
+          existingSnap.forEach((doc) => {
+            const d = { id: doc.id, ...(doc.data() || {}) };
+            existingDocs.push(d);
+            if (d.sourceEmailId) processedIds.add(String(d.sourceEmailId).trim());
+          });
+
+          const catRes = await fetchGmailMessagesByCategory('billsLabelIds', { maxResults: safeLimit });
+          if (Array.isArray(catRes.missingLabelIds) && catRes.missingLabelIds.length > 0) {
+            showToast('⚠ Marcador de Contas ausente no Gmail. Clique em "Marcadores" para ajustar.');
+          }
+          const allMsgRefs = Array.isArray(catRes.messages) ? catRes.messages : [];
+          if (allMsgRefs.length === 0) {
+            return { ok: true, emailsFound: 0, emailsScanned: 0, skippedAlreadySaved: 0, saved: 0, updated: 0 };
+          }
+          const newRefs = allMsgRefs.filter((ref) => !processedIds.has(String(ref.id).trim()));
+          const skippedAlreadySaved = allMsgRefs.length - newRefs.length;
+          if (newRefs.length === 0) {
+            return { ok: true, emailsFound: allMsgRefs.length, emailsScanned: 0, skippedAlreadySaved, saved: 0, updated: 0 };
+          }
+
+          const emails = await readGmailMessagesDetails(newRefs, 1200);
+          if (emails.length === 0) {
+            return { ok: true, emailsFound: allMsgRefs.length, emailsScanned: 0, skippedAlreadySaved, saved: 0, updated: 0 };
+          }
+
+          const prompt = [
+            'Analise os e-mails abaixo e extraia SOMENTE contas a pagar, faturas, boletos ou cobranças reais.',
+            'Ignore propagandas, newsletters, confirmações de login e recibos sem valor a pagar (a menos que sejam faturas/boletos).',
+            'Responda APENAS com JSON válido:',
+            '{"bills":[{"messageId":"id do e-mail","beneficiary":"Empresa/Emissor","description":"Descrição curta","amount":0,"dueDate":"YYYY-MM-DD","status":"pendente|pago|atrasado","barcode":""}]}',
+            'Regras: amount numérico (0 se ausente); dueDate YYYY-MM-DD ou ""; barcode linha digitável/código de barras se houver; se não houver contas reais, retorne {"bills":[]}.',
+            '',
+            'E-MAILS:',
+            JSON.stringify(emails)
+          ].join('\n');
+
+          const rawAi = await callAI({
+            systemPrompt: 'Você é um extrator preciso de contas e boletos de e-mail. Retorne exclusivamente JSON válido, sem markdown.',
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            temperature: 0.1,
+            jsonMode: true,
+            enableTools: false,
+            modelRole: 'executor'
+          });
+
+          const parsed = parseJsonFromAiResponse(rawAi);
+          const extracted = Array.isArray(parsed?.bills) ? parsed.bills : [];
+          let saved = 0;
+          let updated = 0;
+
+          for (const b of extracted) {
+            if (!b || typeof b !== 'object') continue;
+            const beneficiary = String(b.beneficiary || '').trim();
+            const description = String(b.description || '').trim();
+            if (!beneficiary && !description) continue;
+            const msgId = String(b.messageId || '').trim();
+            const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(b.dueDate || '').trim()) ? String(b.dueDate).trim() : '';
+            const amount = Number(b.amount);
+            const barcode = String(b.barcode || '').trim();
+            const status = normalizeBillStatus(b.status);
+
+            const match = existingDocs.find((ex) => {
+              if (msgId && ex.sourceEmailId && String(ex.sourceEmailId) === msgId) return true;
+              if (barcode && ex.barcode && String(ex.barcode).replace(/\s+/g, '') === barcode.replace(/\s+/g, '')) return true;
+              return false;
+            });
+
+            const now = Date.now();
+            const targetId = match ? match.id : `bill_${now}_${Math.random().toString(36).slice(2, 7)}`;
+            const payload = {
+              beneficiary: beneficiary || (match?.beneficiary || 'Conta'),
+              description: description || (match?.description || ''),
+              amount: Number.isFinite(amount) && amount >= 0 ? amount : (Number(match?.amount) || 0),
+              dueDate: dueDate || (match?.dueDate || ''),
+              status,
+              barcode: barcode || (match?.barcode || ''),
+              sourceEmailId: msgId || (match?.sourceEmailId || ''),
+              updatedAt: now,
+              source: 'gmail_oauth'
+            };
+            if (!match) payload.createdAt = now;
+
+            await withTimeout(colRef.doc(targetId).set(payload, { merge: true }), FIRESTORE_WRITE_TIMEOUT_MS, `gravação em bills/${targetId}`);
+            if (match) {
+              Object.assign(match, payload);
+              updated++;
+            } else {
+              existingDocs.push({ id: targetId, ...payload });
+              saved++;
+            }
+          }
+
+          rootBillsList = existingDocs.slice();
+          if (typeof updateNeedsYouBadges === 'function') updateNeedsYouBadges();
+          showToast(`Contas sincronizadas: ${saved} nova(s), ${updated} atualizada(s).`);
+          return { ok: true, emailsFound: allMsgRefs.length, emailsScanned: emails.length, skippedAlreadySaved, saved, updated };
+        } catch (err) {
+          console.warn('[syncGmailBills] Erro:', err);
+          const msg = err?.message || 'Falha ao sincronizar contas do Gmail.';
+          showToast(msg);
+          return { ok: false, error: msg };
+        }
+      }
+
+      async function markBillAsPaid(billId) {
+        if (!billId || !syncId || !initFirebase()) return;
+        try {
+          const now = Date.now();
+          await withTimeout(
+            db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('bills').doc(billId).set({
+              status: 'pago',
+              paidAt: now,
+              updatedAt: now
+            }, { merge: true }),
+            FIRESTORE_WRITE_TIMEOUT_MS,
+            `marcar conta ${billId} como paga`
+          );
+          const idx = rootBillsList.findIndex((b) => b.id === billId);
+          if (idx >= 0) rootBillsList[idx] = { ...rootBillsList[idx], status: 'pago', paidAt: now, updatedAt: now };
+          if (typeof updateNeedsYouBadges === 'function') updateNeedsYouBadges();
+          showToast('Conta marcada como paga.');
+        } catch (err) {
+          showToast('Erro ao atualizar conta: ' + (err?.message || err));
+        }
+      }
+
+      async function syncGmailReceiptsToDrive({ maxMensagens = 50 } = {}) {
+        const preErr = validateGmailSyncPreconditions({ requireAi: false });
+        if (preErr) {
+          showToast(preErr);
+          return { ok: false, error: preErr };
+        }
+        const safeLimit = Math.max(1, Math.min(50, Number(maxMensagens) || 50));
+        try {
+          const colRef = db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('receipt_backups');
+          const existingSnap = await withTimeout(colRef.get(), FIRESTORE_WRITE_TIMEOUT_MS, 'leitura de receipt_backups');
+          const backedUpKeys = new Set();
+          existingSnap.forEach((doc) => {
+            const d = doc.data() || {};
+            if (d.sourceEmailId && d.filename) {
+              backedUpKeys.add(`${String(d.sourceEmailId).trim()}::${String(d.filename).trim().toLowerCase()}`);
+            }
+          });
+
+          const catRes = await fetchGmailMessagesByCategory('receiptsLabelIds', { maxResults: safeLimit });
+          if (Array.isArray(catRes.missingLabelIds) && catRes.missingLabelIds.length > 0) {
+            showToast('⚠ Marcador de Comprovantes ausente no Gmail. Clique em "Marcadores" para ajustar.');
+          }
+          const allMsgRefs = Array.isArray(catRes.messages) ? catRes.messages : [];
+          if (allMsgRefs.length === 0) {
+            return { ok: true, emailsFound: 0, uploaded: 0, skipped: 0 };
+          }
+
+          let uploaded = 0;
+          let skipped = 0;
+          const folderCache = new Map();
+
+          for (const ref of allMsgRefs) {
+            if (!ref?.id) continue;
+            try {
+              const full = await googleApiFetch(
+                `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(ref.id)}?format=full`
+              );
+              const attachments = collectGmailAttachments(full?.payload);
+              if (attachments.length === 0) continue;
+
+              const internalMs = Number(full.internalDate) || Date.now();
+              const dt = new Date(internalMs);
+              const ym = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+              const folderPath = `${DRIVE_FOLDER_NAME}/Comprovantes/${ym}`;
+
+              for (const att of attachments) {
+                const dedupKey = `${String(ref.id).trim()}::${att.filename.toLowerCase()}`;
+                if (backedUpKeys.has(dedupKey)) {
+                  skipped++;
+                  continue;
+                }
+                const attRes = await googleApiFetch(
+                  `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(ref.id)}/attachments/${encodeURIComponent(att.attachmentId)}`
+                );
+                if (!attRes?.data) continue;
+                const bytes = base64UrlToUint8Array(attRes.data);
+
+                let folderId = folderCache.get(ym);
+                if (!folderId) {
+                  folderId = await ensureDriveSubfolderPath(['Comprovantes', ym]);
+                  folderCache.set(ym, folderId);
+                }
+                const driveFile = await uploadBinaryToDriveFolder({
+                  folderId,
+                  filename: att.filename,
+                  mimeType: att.mimeType,
+                  bytes
+                });
+                const now = Date.now();
+                const docId = `rcp_${now}_${Math.random().toString(36).slice(2, 7)}`;
+                const record = {
+                  sourceEmailId: String(ref.id).trim(),
+                  filename: att.filename,
+                  driveFileId: driveFile.id || '',
+                  driveUrl: driveFile.webViewLink || (driveFile.id ? `https://drive.google.com/file/d/${driveFile.id}/view` : ''),
+                  folderPath,
+                  mimeType: att.mimeType,
+                  createdAt: now
+                };
+                await withTimeout(colRef.doc(docId).set(record, { merge: true }), FIRESTORE_WRITE_TIMEOUT_MS, `gravação em receipt_backups/${docId}`);
+                backedUpKeys.add(dedupKey);
+                uploaded++;
+              }
+            } catch (msgErr) {
+              console.warn('[syncGmailReceiptsToDrive] Falha em msg:', ref.id, msgErr?.message || msgErr);
+            }
+          }
+
+          showToast(`Backup no Drive concluído: ${uploaded} anexo(s) enviado(s), ${skipped} já salvo(s).`);
+          return { ok: true, emailsFound: allMsgRefs.length, uploaded, skipped };
+        } catch (err) {
+          console.warn('[syncGmailReceiptsToDrive] Erro:', err);
+          const msg = err?.message || 'Falha no backup de comprovantes no Drive.';
+          showToast(msg);
+          return { ok: false, error: msg };
+        }
+      }
+
+      async function syncGmailTriage({ maxMensagens = 30 } = {}) {
+        const preErr = validateGmailSyncPreconditions({ requireAi: true });
+        if (preErr) {
+          showToast(preErr);
+          return { ok: false, error: preErr };
+        }
+        const safeLimit = Math.max(1, Math.min(50, Number(maxMensagens) || 30));
+        try {
+          const colRef = db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('triage_items');
+          const existingSnap = await withTimeout(colRef.get(), FIRESTORE_WRITE_TIMEOUT_MS, 'leitura de triage_items');
+          const existingDocs = [];
+          const processedIds = new Set();
+          existingSnap.forEach((doc) => {
+            const d = { id: doc.id, ...(doc.data() || {}) };
+            existingDocs.push(d);
+            if (d.sourceEmailId) processedIds.add(String(d.sourceEmailId).trim());
+          });
+
+          const catRes = await fetchGmailMessagesByCategory('triageLabelIds', { maxResults: safeLimit });
+          if (Array.isArray(catRes.missingLabelIds) && catRes.missingLabelIds.length > 0) {
+            showToast('⚠ Marcador de Triagem ausente no Gmail. Clique em "Marcadores" para ajustar.');
+          }
+          const allMsgRefs = Array.isArray(catRes.messages) ? catRes.messages : [];
+          if (allMsgRefs.length === 0) {
+            return { ok: true, emailsFound: 0, emailsScanned: 0, skippedAlreadySaved: 0, saved: 0 };
+          }
+          const newRefs = allMsgRefs.filter((ref) => !processedIds.has(String(ref.id).trim()));
+          const skippedAlreadySaved = allMsgRefs.length - newRefs.length;
+          if (newRefs.length === 0) {
+            return { ok: true, emailsFound: allMsgRefs.length, emailsScanned: 0, skippedAlreadySaved, saved: 0 };
+          }
+
+          const emails = await readGmailMessagesDetails(newRefs, 1100);
+          if (emails.length === 0) {
+            return { ok: true, emailsFound: allMsgRefs.length, emailsScanned: 0, skippedAlreadySaved, saved: 0 };
+          }
+
+          const prompt = [
+            'Analise os e-mails abaixo e retorne SOMENTE os que realmente exigem resposta, decisão ou ação do usuário (requiresAction: true).',
+            'Ignore avisos automáticos informativos, newsletters, recibos sem pendência e propagandas.',
+            'Responda APENAS com JSON válido:',
+            '{"items":[{"messageId":"id do e-mail","subject":"Assunto","from":"Remetente","summary":"Resumo em 1-2 frases da ação necessária","suggestedReply":"Rascunho curto de resposta educada em português","urgency":"alta|media|baixa","requiresAction":true}]}',
+            'Se nenhum exigir ação, retorne {"items":[]}.',
+            '',
+            'E-MAILS:',
+            JSON.stringify(emails)
+          ].join('\n');
+
+          const rawAi = await callAI({
+            systemPrompt: 'Você é um assistente de triagem executiva de e-mails. Retorne exclusivamente JSON válido, sem markdown.',
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            temperature: 0.15,
+            jsonMode: true,
+            enableTools: false,
+            modelRole: 'executor'
+          });
+
+          const parsed = parseJsonFromAiResponse(rawAi);
+          const extracted = Array.isArray(parsed?.items) ? parsed.items : [];
+          let saved = 0;
+
+          for (const it of extracted) {
+            if (!it || typeof it !== 'object') continue;
+            if (it.requiresAction === false) continue;
+            const msgId = String(it.messageId || '').trim();
+            if (!msgId || processedIds.has(msgId)) continue;
+            const urgencyRaw = String(it.urgency || 'media').toLowerCase();
+            const urgency = ['alta', 'media', 'baixa'].includes(urgencyRaw) ? urgencyRaw : 'media';
+            const now = Date.now();
+            const targetId = `tri_${now}_${Math.random().toString(36).slice(2, 7)}`;
+            const payload = {
+              subject: String(it.subject || 'E-mail sem assunto').trim(),
+              from: String(it.from || '').trim(),
+              summary: String(it.summary || '').trim(),
+              suggestedReply: String(it.suggestedReply || '').trim(),
+              urgency,
+              sourceEmailId: msgId,
+              status: 'pendente',
+              createdAt: now,
+              updatedAt: now
+            };
+            await withTimeout(colRef.doc(targetId).set(payload, { merge: true }), FIRESTORE_WRITE_TIMEOUT_MS, `gravação em triage_items/${targetId}`);
+            existingDocs.push({ id: targetId, ...payload });
+            processedIds.add(msgId);
+            saved++;
+          }
+
+          rootTriageItemsList = existingDocs.slice();
+          if (typeof updateNeedsYouBadges === 'function') updateNeedsYouBadges();
+          showToast(`Triagem concluída: ${saved} e-mail(s) exigindo sua atenção.`);
+          return { ok: true, emailsFound: allMsgRefs.length, emailsScanned: emails.length, skippedAlreadySaved, saved };
+        } catch (err) {
+          console.warn('[syncGmailTriage] Erro:', err);
+          const msg = err?.message || 'Falha ao sincronizar triagem do Gmail.';
+          showToast(msg);
+          return { ok: false, error: msg };
+        }
+      }
+
+      async function updateTriageItemStatus(itemId, status) {
+        if (!itemId || !syncId || !initFirebase()) return;
+        const safeStatus = ['pendente', 'resolvido', 'ignorado'].includes(status) ? status : 'resolvido';
+        try {
+          const now = Date.now();
+          await withTimeout(
+            db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('triage_items').doc(itemId).set({
+              status: safeStatus,
+              updatedAt: now
+            }, { merge: true }),
+            FIRESTORE_WRITE_TIMEOUT_MS,
+            `atualizar triage_items/${itemId}`
+          );
+          const idx = rootTriageItemsList.findIndex((t) => t.id === itemId);
+          if (idx >= 0) rootTriageItemsList[idx] = { ...rootTriageItemsList[idx], status: safeStatus, updatedAt: now };
+          if (typeof updateNeedsYouBadges === 'function') updateNeedsYouBadges();
+          showToast(safeStatus === 'resolvido' ? 'Item marcado como resolvido.' : 'Status atualizado.');
+        } catch (err) {
+          showToast('Erro ao atualizar triagem: ' + (err?.message || err));
+        }
+      }
+
+      async function syncGmailDocsToMemory({ maxMensagens = 30 } = {}) {
+        const preErr = validateGmailSyncPreconditions({ requireAi: true });
+        if (preErr) {
+          showToast(preErr);
+          return { ok: false, error: preErr };
+        }
+        const safeLimit = Math.max(1, Math.min(50, Number(maxMensagens) || 30));
+        try {
+          const colRef = db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('global_memory');
+          const existingSnap = await withTimeout(colRef.get(), FIRESTORE_WRITE_TIMEOUT_MS, 'leitura de global_memory');
+          const existingEmailIds = new Set();
+          const existingKeys = new Set();
+          existingSnap.forEach((doc) => {
+            const d = doc.data() || {};
+            if (d.sourceEmailId) existingEmailIds.add(String(d.sourceEmailId).trim());
+            if (d.key) existingKeys.add(String(d.key).trim().toLowerCase());
+          });
+
+          const catRes = await fetchGmailMessagesByCategory('docsLabelIds', { maxResults: safeLimit });
+          if (Array.isArray(catRes.missingLabelIds) && catRes.missingLabelIds.length > 0) {
+            showToast('⚠ Marcador de Documentos ausente no Gmail. Clique em "Marcadores" para ajustar.');
+          }
+          const allMsgRefs = Array.isArray(catRes.messages) ? catRes.messages : [];
+          if (allMsgRefs.length === 0) {
+            return { ok: true, emailsFound: 0, emailsScanned: 0, skippedAlreadySaved: 0, saved: 0 };
+          }
+          const newRefs = allMsgRefs.filter((ref) => !existingEmailIds.has(String(ref.id).trim()));
+          const skippedAlreadySaved = allMsgRefs.length - newRefs.length;
+          if (newRefs.length === 0) {
+            return { ok: true, emailsFound: allMsgRefs.length, emailsScanned: 0, skippedAlreadySaved, saved: 0 };
+          }
+
+          const emails = await readGmailMessagesDetails(newRefs, 1300);
+          if (emails.length === 0) {
+            return { ok: true, emailsFound: allMsgRefs.length, emailsScanned: 0, skippedAlreadySaved, saved: 0 };
+          }
+
+          const prompt = [
+            'Analise os e-mails abaixo e extraia SOMENTE informações permanentes úteis para memória de longo prazo (datas de validade, números de protocolo, contratos, garantias, apólices, registros oficiais).',
+            'Ignore e-mails passageiros, promoções ou assuntos sem dado permanente.',
+            'Responda APENAS com JSON válido:',
+            '{"memories":[{"messageId":"id do e-mail","key":"chave_curta_unica","content":"Resumo objetivo com datas, números de protocolo/contrato/apólice e validade"}]}',
+            'Se não houver dados permanentes úteis, retorne {"memories":[]}.',
+            '',
+            'E-MAILS:',
+            JSON.stringify(emails)
+          ].join('\n');
+
+          const rawAi = await callAI({
+            systemPrompt: 'Você é um extrator de documentos e registros permanentes. Retorne exclusivamente JSON válido, sem markdown.',
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            temperature: 0.1,
+            jsonMode: true,
+            enableTools: false,
+            modelRole: 'executor'
+          });
+
+          const parsed = parseJsonFromAiResponse(rawAi);
+          const extracted = Array.isArray(parsed?.memories) ? parsed.memories : [];
+          let saved = 0;
+
+          for (const m of extracted) {
+            if (!m || typeof m !== 'object') continue;
+            const content = String(m.content || '').trim();
+            if (!content) continue;
+            const msgId = String(m.messageId || '').trim();
+            const rawKey = String(m.key || `doc_${msgId.slice(-6) || Date.now()}`).trim();
+            const safeKey = rawKey.toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || `doc_${Date.now()}`;
+            if ((msgId && existingEmailIds.has(msgId)) || existingKeys.has(safeKey)) continue;
+
+            const docId = `gmail_doc_${safeKey}`.slice(0, 120);
+            const now = Date.now();
+            await withTimeout(colRef.doc(docId).set({
+              key: safeKey,
+              content,
+              sourceEmailId: msgId,
+              source: 'gmail_docs',
+              updatedAt: now
+            }, { merge: true }), FIRESTORE_WRITE_TIMEOUT_MS, `gravação em global_memory/${docId}`);
+            if (msgId) existingEmailIds.add(msgId);
+            existingKeys.add(safeKey);
+            saved++;
+          }
+
+          showToast(`Documentos sincronizados: ${saved} registro(s) salvo(s) na memória permanente.`);
+          return { ok: true, emailsFound: allMsgRefs.length, emailsScanned: emails.length, skippedAlreadySaved, saved };
+        } catch (err) {
+          console.warn('[syncGmailDocsToMemory] Erro:', err);
+          const msg = err?.message || 'Falha ao sincronizar documentos do Gmail.';
+          showToast(msg);
+          return { ok: false, error: msg };
+        }
+      }
+
+      async function syncAllGmailCategories({ onProgress } = {}) {
+        if (gmailSyncAllRunning) {
+          showToast('Sincronização completa do Gmail já está em andamento.');
+          return { ok: false, error: 'already_running' };
+        }
+        const preErr = validateGmailSyncPreconditions({ requireAi: false });
+        if (preErr) {
+          showToast(preErr);
+          return { ok: false, error: preErr };
+        }
+        gmailSyncAllRunning = true;
+        const progressEl = document.getElementById('gmailSyncAllProgress');
+        const setProgress = (txt) => {
+          if (progressEl) {
+            progressEl.hidden = !txt;
+            progressEl.textContent = txt;
+          }
+          if (typeof onProgress === 'function') onProgress(txt);
+        };
+        const results = {};
+        try {
+          setProgress('1/5 Sincronizando Compras…');
+          results.purchases = await syncGmailPurchases({ maxMensagens: 50 });
+
+          setProgress('2/5 Sincronizando Contas e Boletos…');
+          results.bills = await syncGmailBills({ maxMensagens: 50 });
+
+          setProgress('3/5 Fazendo backup de Comprovantes (PDF/imagem) no Drive…');
+          results.receipts = await syncGmailReceiptsToDrive({ maxMensagens: 50 });
+
+          setProgress('4/5 Analisando Triagem de e-mails…');
+          results.triage = await syncGmailTriage({ maxMensagens: 30 });
+
+          setProgress('5/5 Extraindo Documentos para a Memória Permanente…');
+          results.docs = await syncGmailDocsToMemory({ maxMensagens: 30 });
+
+          setProgress('✓ Sincronização completa do Gmail finalizada.');
+          setTimeout(() => { if (progressEl && !gmailSyncAllRunning) progressEl.hidden = true; }, 6000);
+          return { ok: true, results };
+        } catch (err) {
+          const msg = err?.message || 'Falha durante sincronização completa do Gmail.';
+          setProgress(`⚠ ${msg}`);
+          return { ok: false, error: msg, results };
+        } finally {
+          gmailSyncAllRunning = false;
+        }
+      }
+
+      function bindGmailQuickButton(id, fn, busyLabel) {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.addEventListener('click', async () => {
+          if (btn.disabled) return;
+          const prev = btn.textContent;
+          btn.disabled = true;
+          if (busyLabel) btn.textContent = busyLabel;
+          try { await fn(); } finally { btn.disabled = false; btn.textContent = prev; }
+        });
+      }
+
+      bindGmailQuickButton('gmailSyncAllBtn', () => syncAllGmailCategories(), '⏳ Sincronizando…');
+      bindGmailQuickButton('gmailModalSyncAllBtn', () => syncAllGmailCategories(), '⏳ Sincronizando…');
+      bindGmailQuickButton('gmailBtnSyncBills', () => syncGmailBills({ maxMensagens: 50 }), '⏳ Contas…');
+      bindGmailQuickButton('gmailBtnSyncReceipts', () => syncGmailReceiptsToDrive({ maxMensagens: 50 }), '⏳ Drive…');
+      bindGmailQuickButton('gmailBtnSyncTriage', () => syncGmailTriage({ maxMensagens: 30 }), '⏳ Triagem…');
+      bindGmailQuickButton('gmailBtnSyncDocs', () => syncGmailDocsToMemory({ maxMensagens: 30 }), '⏳ Docs…');
 
       const DihApps = {
         // Gmail
@@ -22465,11 +23237,42 @@ window.addEventListener('DOMContentLoaded', function() {
         return 'Obscura';
       }
 
+      function getPendingBillsForTriage() {
+        const list = Array.isArray(rootBillsList) ? rootBillsList : [];
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const todayMs = new Date(todayIso + 'T00:00:00').getTime();
+        const out = [];
+        list.forEach((bill) => {
+          if (!bill) return;
+          const st = String(bill.status || 'pendente').toLowerCase();
+          if (st === 'pago') return;
+          let daysToDue = null;
+          if (/^\d{4}-\d{2}-\d{2}$/.test(String(bill.dueDate || ''))) {
+            const dueMs = new Date(String(bill.dueDate) + 'T00:00:00').getTime();
+            daysToDue = Math.ceil((dueMs - todayMs) / 86400000);
+          }
+          if (daysToDue !== null && daysToDue > 7) return;
+          out.push({ bill, daysToDue });
+        });
+        out.sort((a, b) => (a.daysToDue ?? -999) - (b.daysToDue ?? -999));
+        return out;
+      }
+
+      function getPendingTriageItems() {
+        const list = Array.isArray(rootTriageItemsList) ? rootTriageItemsList : [];
+        const order = { alta: 0, media: 1, baixa: 2 };
+        return list
+          .filter((it) => it && String(it.status || 'pendente').toLowerCase() === 'pendente')
+          .sort((a, b) => (order[a.urgency] ?? 1) - (order[b.urgency] ?? 1) || (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+      }
+
       function updateNeedsYouBadges() {
+        const billsCount = getPendingBillsForTriage().length;
+        const triageCount = getPendingTriageItems().length;
         const ideasCount = getPendingIdeasForTriage().length;
         const researchCount = getPendingWebResearchForTriage().length;
         const repurchaseCount = getPendingRepurchasesForTriage().length;
-        const total = ideasCount + researchCount + repurchaseCount;
+        const total = billsCount + triageCount + ideasCount + researchCount + repurchaseCount;
 
         const hBadge = document.getElementById('needsYouHeaderBadge');
         const sBadge = document.getElementById('needsYouSidebarBadge');
@@ -22489,13 +23292,17 @@ window.addEventListener('DOMContentLoaded', function() {
         const listEl = document.getElementById('needsYouList');
         if (!listEl) return;
 
+        const pendingBills = getPendingBillsForTriage();
+        const pendingTriage = getPendingTriageItems();
         const pendingIdeas = getPendingIdeasForTriage();
         const pendingResearch = getPendingWebResearchForTriage();
         const pendingRepurchases = getPendingRepurchasesForTriage();
-        const total = pendingIdeas.length + pendingResearch.length + pendingRepurchases.length;
+        const total = pendingBills.length + pendingTriage.length + pendingIdeas.length + pendingResearch.length + pendingRepurchases.length;
 
         const filterLabels = {
           todos: `Todos (${total})`,
+          contas: `Contas (${pendingBills.length})`,
+          triagem: `Triagem (${pendingTriage.length})`,
           ideias: `Ideias (${pendingIdeas.length})`,
           pesquisas: `Pesquisas (${pendingResearch.length})`,
           recompras: `Recompras (${pendingRepurchases.length})`
@@ -22508,16 +23315,158 @@ window.addEventListener('DOMContentLoaded', function() {
 
         listEl.innerHTML = '';
 
+        const showBills = (needsYouFilter === 'todos' || needsYouFilter === 'contas') && pendingBills.length > 0;
+        const showTriage = (needsYouFilter === 'todos' || needsYouFilter === 'triagem') && pendingTriage.length > 0;
         const showIdeas = (needsYouFilter === 'todos' || needsYouFilter === 'ideias') && pendingIdeas.length > 0;
         const showResearch = (needsYouFilter === 'todos' || needsYouFilter === 'pesquisas') && pendingResearch.length > 0;
         const showRepurchases = (needsYouFilter === 'todos' || needsYouFilter === 'recompras') && pendingRepurchases.length > 0;
 
-        if (!showIdeas && !showResearch && !showRepurchases) {
+        if (!showBills && !showTriage && !showIdeas && !showResearch && !showRepurchases) {
           const empty = document.createElement('div');
           empty.className = 'needs-you-empty';
           empty.textContent = 'Tudo em dia — nada precisando de você agora.';
           listEl.appendChild(empty);
           return;
+        }
+
+        if (showBills) {
+          const sec = document.createElement('div');
+          sec.className = 'needs-you-section';
+          const head = document.createElement('div');
+          head.className = 'needs-you-section-head';
+          const lbl = document.createElement('span');
+          lbl.textContent = `💸 Contas a Pagar (${pendingBills.length})`;
+          head.appendChild(lbl);
+          sec.appendChild(head);
+
+          pendingBills.forEach(({ bill, daysToDue }) => {
+            const card = document.createElement('div');
+            card.className = 'needs-you-card';
+            const title = document.createElement('div');
+            title.className = 'needs-you-card-title';
+            const amountNum = Number(bill.amount) || 0;
+            const amountTxt = amountNum.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+            title.textContent = `${bill.beneficiary || 'Conta'} — ${amountTxt}`;
+
+            const meta = document.createElement('div');
+            meta.className = 'needs-you-card-meta';
+            const pill = document.createElement('span');
+            if (daysToDue !== null && daysToDue < 0) {
+              pill.className = 'needs-you-pill crit';
+              pill.textContent = `Vencida há ${Math.abs(daysToDue)}d`;
+            } else if (daysToDue === 0) {
+              pill.className = 'needs-you-pill crit';
+              pill.textContent = 'Vence hoje';
+            } else if (daysToDue !== null) {
+              pill.className = 'needs-you-pill warn';
+              pill.textContent = `Vence em ${daysToDue}d`;
+            } else {
+              pill.className = 'needs-you-pill info';
+              pill.textContent = bill.status || 'pendente';
+            }
+            const descSpan = document.createElement('span');
+            descSpan.textContent = [bill.description, bill.dueDate ? `venc. ${bill.dueDate}` : ''].filter(Boolean).join(' • ');
+            meta.append(pill, descSpan);
+
+            const actions = document.createElement('div');
+            actions.className = 'needs-you-actions';
+
+            if (bill.barcode) {
+              const copyBtn = document.createElement('button');
+              copyBtn.type = 'button';
+              copyBtn.className = 'btn btn-sm';
+              copyBtn.textContent = 'Copiar código';
+              copyBtn.addEventListener('click', async () => {
+                try {
+                  await navigator.clipboard.writeText(String(bill.barcode));
+                  showToast('Linha digitável copiada!');
+                } catch {
+                  showToast('Não foi possível copiar o código.');
+                }
+              });
+              actions.appendChild(copyBtn);
+            }
+
+            const paidBtn = document.createElement('button');
+            paidBtn.type = 'button';
+            paidBtn.className = 'btn btn-sm btn-primary';
+            paidBtn.textContent = 'Marcar como pago';
+            paidBtn.addEventListener('click', async () => {
+              paidBtn.disabled = true;
+              await markBillAsPaid(bill.id);
+            });
+            actions.appendChild(paidBtn);
+
+            card.append(title, meta, actions);
+            sec.appendChild(card);
+          });
+          listEl.appendChild(sec);
+        }
+
+        if (showTriage) {
+          const sec = document.createElement('div');
+          sec.className = 'needs-you-section';
+          const head = document.createElement('div');
+          head.className = 'needs-you-section-head';
+          const lbl = document.createElement('span');
+          lbl.textContent = `📬 Triagem de E-mails (${pendingTriage.length})`;
+          head.appendChild(lbl);
+          sec.appendChild(head);
+
+          pendingTriage.forEach((item) => {
+            const card = document.createElement('div');
+            card.className = 'needs-you-card';
+            const title = document.createElement('div');
+            title.className = 'needs-you-card-title';
+            title.textContent = item.subject || 'E-mail sem assunto';
+
+            const meta = document.createElement('div');
+            meta.className = 'needs-you-card-meta';
+            const pill = document.createElement('span');
+            const urg = String(item.urgency || 'media').toLowerCase();
+            pill.className = `needs-you-pill ${urg === 'alta' ? 'crit' : urg === 'baixa' ? 'info' : 'warn'}`;
+            pill.textContent = `Urgência ${urg}`;
+            const fromSpan = document.createElement('span');
+            fromSpan.textContent = item.from || '';
+            meta.append(pill, fromSpan);
+
+            const body = document.createElement('div');
+            body.className = 'needs-you-card-body';
+            body.textContent = item.summary || '';
+
+            const actions = document.createElement('div');
+            actions.className = 'needs-you-actions';
+
+            if (item.suggestedReply) {
+              const copyReplyBtn = document.createElement('button');
+              copyReplyBtn.type = 'button';
+              copyReplyBtn.className = 'btn btn-sm';
+              copyReplyBtn.textContent = 'Copiar resposta sugerida';
+              copyReplyBtn.addEventListener('click', async () => {
+                try {
+                  await navigator.clipboard.writeText(String(item.suggestedReply));
+                  showToast('Resposta sugerida copiada!');
+                } catch {
+                  showToast('Não foi possível copiar a resposta.');
+                }
+              });
+              actions.appendChild(copyReplyBtn);
+            }
+
+            const resolveBtn = document.createElement('button');
+            resolveBtn.type = 'button';
+            resolveBtn.className = 'btn btn-sm btn-primary';
+            resolveBtn.textContent = 'Marcar como resolvido';
+            resolveBtn.addEventListener('click', async () => {
+              resolveBtn.disabled = true;
+              await updateTriageItemStatus(item.id, 'resolvido');
+            });
+            actions.appendChild(resolveBtn);
+
+            card.append(title, meta, body, actions);
+            sec.appendChild(card);
+          });
+          listEl.appendChild(sec);
         }
 
         if (showIdeas) {

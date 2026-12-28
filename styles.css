@@ -9896,3 +9896,24 @@
       color: #ffb4ab;
       font-size: 0.75rem;
     }
+
+    .gmail-sync-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 0 0 10px;
+      flex-shrink: 0;
+    }
+
+    .gmail-sync-progress {
+      margin: 0 0 10px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(201, 174, 130, 0.1);
+      border: 1px solid rgba(201, 174, 130, 0.35);
+      color: var(--accent, #C9AE82);
+      font-size: 0.78rem;
+      line-height: 1.4;
+      flex-shrink: 0;
+    }
+

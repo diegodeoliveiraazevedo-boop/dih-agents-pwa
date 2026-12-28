@@ -248,6 +248,57 @@ window.DIH_TOOLS_DECLARATIONS = [
     }
   },
   {
+    name: 'list_bills',
+    description: 'Lista as contas e boletos salvos em dih_sync/{syncId}/bills, com filtro opcional por status (pendente, pago, atrasado, todos) e opção para mostrar apenas vencimentos próximos (≤ 7 dias).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        status: { type: 'STRING', description: 'Filtro opcional: pendente, pago, atrasado ou todos.' },
+        apenasProximas: { type: 'BOOLEAN', description: 'Se true, retorna apenas contas pendentes/atrasadas com vencimento em até 7 dias ou já vencidas.' }
+      }
+    }
+  },
+  {
+    name: 'sync_gmail_bills',
+    description: 'Busca e-mails nos marcadores configurados em billsLabelIds no Gmail, ignora sourceEmailId já salvos em dih_sync/{syncId}/bills, extrai apenas contas e boletos reais com IA e grava no Firestore.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        maxMensagens: { type: 'NUMBER', description: 'Limite máximo de e-mails analisados (padrão: 50, máx: 50).' }
+      }
+    }
+  },
+  {
+    name: 'sync_gmail_receipts_drive',
+    description: 'Busca e-mails com anexos PDF ou imagem nos marcadores receiptsLabelIds do Gmail, ignora duplicados em dih_sync/{syncId}/receipt_backups e faz backup binário original em Dih Agents - Anexos/Comprovantes/YYYY-MM no Google Drive.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        maxMensagens: { type: 'NUMBER', description: 'Limite máximo de e-mails verificados (padrão: 50, máx: 50).' }
+      }
+    }
+  },
+  {
+    name: 'sync_gmail_triage',
+    description: 'Busca e-mails nos marcadores triageLabelIds do Gmail, ignora sourceEmailId já processados em dih_sync/{syncId}/triage_items e resume com IA apenas os e-mails que exigem resposta, decisão ou ação do usuário.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        maxMensagens: { type: 'NUMBER', description: 'Limite máximo de e-mails analisados (padrão: 30, máx: 50).' }
+      }
+    }
+  },
+  {
+    name: 'sync_gmail_docs',
+    description: 'Busca e-mails nos marcadores docsLabelIds do Gmail, extrai apenas informações permanentes úteis (validades, protocolos, contratos, garantias, apólices) e salva em dih_sync/{syncId}/global_memory sem duplicar sourceEmailId.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        maxMensagens: { type: 'NUMBER', description: 'Limite máximo de e-mails analisados (padrão: 30, máx: 50).' }
+      }
+    }
+  },
+  {
     name: 'trigger_webhook',
     description: 'Dispara um payload JSON via POST para um webhook externo (n8n, Discord, Zapier, WhatsApp, Instagram) cadastrado em Apps & Integrações.',
     parameters: {

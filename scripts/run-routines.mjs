@@ -119,6 +119,40 @@ async function main() {
     const wsData = wsDoc.data() || {};
     const agents = Array.isArray(wsData.agents) ? wsData.agents : [];
 
+    // Optional: Web Push alert for pending bills due today or within 3 days
+    try {
+      const billsSnap = await wsRef.collection('bills').get();
+      if (!billsSnap.empty) {
+        const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+        const todayMs = new Date(`${todayIso}T00:00:00`).getTime();
+        for (const bDoc of billsSnap.docs) {
+          const bill = bDoc.data() || {};
+          const st = String(bill.status || 'pendente').toLowerCase();
+          if (st === 'pago') continue;
+          const dueDate = String(bill.dueDate || '').trim();
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) continue;
+          const dueMs = new Date(`${dueDate}T00:00:00`).getTime();
+          const daysLeft = Math.ceil((dueMs - todayMs) / 86400000);
+          if (daysLeft <= 3 && daysLeft >= 0 && bill.lastNotifiedDueDate !== todayIso) {
+            const amountNum = Number(bill.amount) || 0;
+            const amountTxt = amountNum > 0
+              ? amountNum.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+              : '';
+            const whenTxt = daysLeft === 0 ? 'HOJE' : `em ${daysLeft} dia(s)`;
+            await sendPushToWorkspace(
+              wsRef,
+              pushEnabled,
+              `Conta vencendo ${whenTxt}`,
+              `${bill.beneficiary || bill.description || 'Conta'}${amountTxt ? ` — ${amountTxt}` : ''} (venc. ${dueDate}).`
+            );
+            await bDoc.ref.set({ lastNotifiedDueDate: todayIso, updatedAt: Date.now() }, { merge: true });
+          }
+        }
+      }
+    } catch (billErr) {
+      console.warn(`[${syncId}] Aviso ao verificar contas a vencer:`, redactSecrets(billErr?.message || billErr));
+    }
+
     const routinesSnap = await wsRef.collection('routines').get();
     if (routinesSnap.empty) continue;
 
