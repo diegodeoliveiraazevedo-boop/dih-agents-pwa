@@ -237,6 +237,17 @@ window.DIH_TOOLS_DECLARATIONS = [
     }
   },
   {
+    name: 'sync_gmail_purchases',
+    description: 'Busca e-mails recentes de pedidos, faturas, notas fiscais e rastreio no Gmail do usuário (via OAuth já conectado), extrai apenas compras reais em JSON estruturado com IA e grava/atualiza em dih_sync/{syncId}/purchases evitando duplicidade.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        dias: { type: 'NUMBER', description: 'Quantos dias recentes buscar no Gmail (padrão: 30, máx: 90).' },
+        maxMensagens: { type: 'NUMBER', description: 'Limite máximo de e-mails analisados por chamada (padrão: 15, máx: 20).' }
+      }
+    }
+  },
+  {
     name: 'trigger_webhook',
     description: 'Dispara um payload JSON via POST para um webhook externo (n8n, Discord, Zapier, WhatsApp, Instagram) cadastrado em Apps & Integrações.',
     parameters: {

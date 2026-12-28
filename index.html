@@ -344,7 +344,10 @@
                 <span class="csc-title">📊 Resumo em Tempo Real — Compras &amp; Recompras</span>
                 <span class="csc-status" id="cscSyncStatus">Tempo real</span>
               </div>
-              <button type="button" class="btn btn-sm csc-ask-btn" id="comprasAskDihBtn">Perguntar ao Dih</button>
+              <div style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm csc-ask-btn" id="comprasSyncGmailBtn" title="Buscar pedidos e faturas recentes no Gmail conectado">✉️ Sincronizar Gmail</button>
+                <button type="button" class="btn btn-sm csc-ask-btn" id="comprasAskDihBtn">Perguntar ao Dih</button>
+              </div>
             </div>
             <div class="csc-metrics">
               <div class="csc-metric">
@@ -8553,8 +8556,8 @@
           if (includeDihToolsGuide) {
             blocks.push(
               '\n[Ferramentas de Gestão e Aprendizado (Function Calling)]:' +
-              '\nVocê TEM permissão total e ferramentas reais: create_agent, update_agent, terminate_agent, delete_agent, create_department, create_room, update_department, delete_department, save_memory, save_agent_learning, delegate_parallel, list_purchases, upsert_purchase e trigger_webhook.' +
-              '\nCompras & Recompras: use list_purchases e upsert_purchase para consultar e atualizar o Espaço de Compras & Recompras usando sempre dados reais do Firestore (dih_sync/{syncId}/purchases).' +
+              '\nVocê TEM permissão total e ferramentas reais: create_agent, update_agent, terminate_agent, delete_agent, create_department, create_room, update_department, delete_department, save_memory, save_agent_learning, delegate_parallel, list_purchases, upsert_purchase, sync_gmail_purchases e trigger_webhook.' +
+              '\nCompras & Recompras: use list_purchases, upsert_purchase e sync_gmail_purchases (puxa pedidos/faturas diretamente do Gmail OAuth sem depender do Make) para consultar e atualizar o Espaço de Compras & Recompras usando sempre dados reais do Firestore (dih_sync/{syncId}/purchases).' +
               '\nGovernança de RH: para desligar/demitir um agente, prefira terminate_agent (soft delete status="arquivado", preservando histórico e memória e registrando lições aprendidas em hr_logs). Antes de criar um novo agente com create_agent, preencha o Contrato de Cargo mínimo (mission, responsibilities, outOfScope, triggers, hiredReason) e verifique se já não existe agente ativo com função parecida no mesmo departamento.' +
               '\nVocê PODE criar, editar, renomear, pausar, arquivar e apagar agentes, subagentes, departamentos e salas do Escritório 3D (apenas o Dih não pode ser excluído/arquivado).' +
               '\nQuando o usuário pedir para criar uma nova sala ou equipe (ex.: "cria uma sala para o RH", "cria uma sala de entrevistas", "expande o escritório para Marketing"), use create_room ou create_department definindo name, colorHex e type ("sala_exclusiva", "sala_reuniao" para mesa de reunião com cadeiras, ou "equipe").' +
@@ -10078,6 +10081,12 @@
           } catch (err) {
             return { ok: false, error: err?.message || 'Falha ao salvar compra no Firestore.' };
           }
+        }
+
+        if (name === 'sync_gmail_purchases') {
+          const dias = Math.max(1, Math.min(90, Number(args.dias) || 30));
+          const maxMensagens = Math.max(1, Math.min(20, Number(args.maxMensagens) || 15));
+          return await syncGmailPurchases({ dias, maxMensagens });
         }
 
         if (name === 'trigger_webhook') {
@@ -12866,6 +12875,245 @@
       function toBase64Url(str) {
         return btoa(unescape(encodeURIComponent(str)))
           .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function decodeGmailBase64Url(data) {
+        if (!data) return '';
+        try {
+          const normalized = String(data).replace(/-/g, '+').replace(/_/g, '/');
+          const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+          const binary = atob(padded);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          return new TextDecoder('utf-8').decode(bytes);
+        } catch {
+          return '';
+        }
+      }
+
+      function extractGmailMessageText(payload) {
+        if (!payload) return '';
+        let plain = '';
+        let html = '';
+        const walk = (part) => {
+          if (!part) return;
+          const mime = String(part.mimeType || '').toLowerCase();
+          if (part.body && part.body.data) {
+            if (mime === 'text/plain') plain += '\n' + decodeGmailBase64Url(part.body.data);
+            else if (mime === 'text/html') html += '\n' + decodeGmailBase64Url(part.body.data);
+          }
+          if (Array.isArray(part.parts)) part.parts.forEach(walk);
+        };
+        walk(payload);
+        if (plain.trim()) {
+          return plain.replace(/\s+/g, ' ').trim();
+        }
+        if (html.trim()) {
+          return html
+            .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+            .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/&nbsp;/gi, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        }
+        return '';
+      }
+
+      function normalizeGmailPurchaseStatus(rawStatus) {
+        const s = String(rawStatus || '').trim().toLowerCase();
+        if (/entreg/.test(s)) return 'entregue';
+        if (/saiu.*entrega|em rota|out for delivery/.test(s)) return 'saiu_para_entrega';
+        if (/transito|trânsito|caminho|encaminhado|in transit/.test(s)) return 'em_transito';
+        if (/postad|enviad|despachad|shipped/.test(s)) return 'postado';
+        return 'pendente';
+      }
+
+      async function syncGmailPurchases({ dias = 30, maxMensagens = 15 } = {}) {
+        if (!isDriveTokenValid()) {
+          const msg = 'Gmail não conectado ou sessão Google expirada. Conecte em Apps & Integrações.';
+          showToast(msg);
+          return { ok: false, error: msg };
+        }
+        if (!syncId || !initFirebase()) {
+          const msg = 'Firestore não está configurado ou sincronizado neste dispositivo.';
+          showToast(msg);
+          return { ok: false, error: msg };
+        }
+        if (!navigator.onLine) {
+          const msg = 'Sem conexão com a internet para sincronizar o Gmail.';
+          showToast(msg);
+          return { ok: false, error: msg };
+        }
+        if (!isProviderConfigured()) {
+          const msg = 'Configure um provedor de IA e chave de API em Configurações → Modelos.';
+          showToast(msg);
+          return { ok: false, error: msg };
+        }
+
+        const safeDays = Math.max(1, Math.min(90, Number(dias) || 30));
+        const safeLimit = Math.max(1, Math.min(20, Number(maxMensagens) || 15));
+        const q = `newer_than:${safeDays}d (pedido OR compra OR fatura OR "nota fiscal" OR "pagamento aprovado" OR rastreio OR enviado)`;
+
+        try {
+          const listRes = await googleApiFetch(
+            `https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${encodeURIComponent(q)}&maxResults=${safeLimit}`
+          );
+          const msgRefs = Array.isArray(listRes.messages) ? listRes.messages.slice(0, safeLimit) : [];
+          if (msgRefs.length === 0) {
+            showToast('Nenhum e-mail recente de compra/pedido encontrado no Gmail.');
+            return { ok: true, emailsScanned: 0, found: 0, saved: 0, updated: 0, items: [] };
+          }
+
+          const emails = [];
+          for (const ref of msgRefs) {
+            if (!ref?.id) continue;
+            try {
+              const full = await googleApiFetch(
+                `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(ref.id)}?format=full`
+              );
+              const headers = Array.isArray(full?.payload?.headers) ? full.payload.headers : [];
+              const getHeader = (hName) => (headers.find((h) => String(h.name || '').toLowerCase() === hName) || {}).value || '';
+              const subject = getHeader('subject');
+              const from = getHeader('from');
+              const date = getHeader('date');
+              const bodyText = extractGmailMessageText(full?.payload).slice(0, 1000);
+              emails.push({
+                messageId: full.id,
+                from,
+                date,
+                subject,
+                snippet: String(full.snippet || '').slice(0, 300),
+                body: bodyText
+              });
+            } catch (e) {
+              console.warn('[syncGmailPurchases] Falha ao ler mensagem:', ref.id, e?.message || e);
+            }
+          }
+
+          if (emails.length === 0) {
+            return { ok: true, emailsScanned: 0, found: 0, saved: 0, updated: 0, items: [] };
+          }
+
+          const extractionPrompt = [
+            'Analise os e-mails abaixo e extraia SOMENTE compras, pedidos, faturas pagas ou avisos reais de envio/rastreio.',
+            'Ignore propagandas, promoções, cupons, newsletters, alertas de login e pesquisas de satisfação.',
+            'Responda APENAS com um JSON válido no formato:',
+            '{"purchases":[{"messageId":"id do e-mail","store":"Nome da loja","item":"Nome claro do produto/pedido","price":0,"status":"pendente|postado|em_transito|saiu_para_entrega|entregue","trackingCode":"","eta":"","lastEvent":"","lastPurchaseDate":"YYYY-MM-DD"}]}',
+            'Regras: price deve ser número (0 se não informado); trackingCode, eta e lastEvent como string vazia se ausentes; se não houver compras reais, retorne {"purchases":[]}.',
+            '',
+            'E-MAILS:',
+            JSON.stringify(emails)
+          ].join('\n');
+
+          const rawAi = await callAI({
+            systemPrompt: 'Você é um extrator preciso de pedidos e compras de e-mail. Retorne exclusivamente JSON válido, sem markdown.',
+            contents: [{ role: 'user', parts: [{ text: extractionPrompt }] }],
+            temperature: 0.1,
+            jsonMode: true,
+            enableTools: false,
+            modelRole: 'executor'
+          });
+
+          const rawStr = String(rawAi || '').trim();
+          const firstBrace = rawStr.indexOf('{');
+          const lastBrace = rawStr.lastIndexOf('}');
+          if (firstBrace < 0 || lastBrace <= firstBrace) {
+            throw new Error('A IA não retornou JSON válido ao analisar os e-mails.');
+          }
+          const parsed = JSON.parse(rawStr.slice(firstBrace, lastBrace + 1));
+          const extracted = Array.isArray(parsed)
+            ? parsed
+            : (Array.isArray(parsed?.purchases) ? parsed.purchases : []);
+
+          const colRef = db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('purchases');
+          const existingSnap = await withTimeout(
+            colRef.get(),
+            FIRESTORE_WRITE_TIMEOUT_MS,
+            'leitura de purchases para deduplicação'
+          );
+          const existingDocs = [];
+          existingSnap.forEach((doc) => existingDocs.push({ id: doc.id, ...(doc.data() || {}) }));
+
+          let saved = 0;
+          let updated = 0;
+          const processed = [];
+
+          for (const p of extracted) {
+            if (!p || typeof p !== 'object') continue;
+            const itemName = String(p.item || '').trim();
+            if (!itemName) continue;
+            const msgId = String(p.messageId || '').trim();
+            const tracking = String(p.trackingCode || '').trim();
+            const store = String(p.store || '').trim();
+            const priceNum = Number(p.price);
+            const status = normalizeGmailPurchaseStatus(p.status);
+            const eta = String(p.eta || '').trim();
+            const lastEvent = String(p.lastEvent || '').trim();
+            const lastPurchaseDate = String(p.lastPurchaseDate || '').trim();
+
+            const match = existingDocs.find((ex) => {
+              if (msgId && ex.gmailMessageId && String(ex.gmailMessageId) === msgId) return true;
+              if (tracking && ex.trackingCode && String(ex.trackingCode).trim().toLowerCase() === tracking.toLowerCase()) return true;
+              if (String(ex.item || '').trim().toLowerCase() === itemName.toLowerCase()) return true;
+              return false;
+            });
+
+            const now = Date.now();
+            const targetId = match ? match.id : `pur_${now}_${Math.random().toString(36).slice(2, 7)}`;
+            const payload = {
+              item: itemName,
+              store: store || (match?.store || ''),
+              status,
+              updatedAt: now,
+              source: 'gmail_oauth',
+              clientId: CLIENT_ID
+            };
+            if (!match) payload.createdAt = now;
+            if (msgId) payload.gmailMessageId = msgId;
+            if (Number.isFinite(priceNum) && priceNum > 0) payload.price = priceNum;
+            if (tracking) payload.trackingCode = tracking;
+            if (eta) payload.eta = eta;
+            if (lastEvent) payload.lastEvent = lastEvent;
+            if (/^\d{4}-\d{2}-\d{2}$/.test(lastPurchaseDate)) payload.lastPurchaseDate = lastPurchaseDate;
+
+            await withTimeout(
+              colRef.doc(targetId).set(payload, { merge: true }),
+              FIRESTORE_WRITE_TIMEOUT_MS,
+              `gravação em purchases/${targetId}`
+            );
+
+            if (match) {
+              Object.assign(match, payload);
+              updated++;
+            } else {
+              existingDocs.push({ id: targetId, ...payload });
+              saved++;
+            }
+            processed.push({ id: targetId, action: match ? 'updated' : 'created', item: itemName, store: payload.store, price: payload.price || 0, status, trackingCode: tracking });
+          }
+
+          if (typeof refreshComprasSummaryCard === 'function') {
+            try { refreshComprasSummaryCard(); } catch {}
+          }
+          const summaryMsg = processed.length > 0
+            ? `Gmail sincronizado: ${saved} novo(s), ${updated} atualizado(s) (${emails.length} e-mails lidos).`
+            : `Gmail verificado (${emails.length} e-mails): nenhuma nova compra encontrada.`;
+          showToast(summaryMsg);
+          return {
+            ok: true,
+            emailsScanned: emails.length,
+            found: extracted.length,
+            saved,
+            updated,
+            items: processed
+          };
+        } catch (err) {
+          console.warn('[syncGmailPurchases] Erro:', err);
+          const msg = err?.message || 'Falha ao sincronizar pedidos do Gmail.';
+          showToast(msg);
+          return { ok: false, error: msg };
+        }
       }
 
       const DihApps = {
@@ -19736,6 +19984,23 @@ window.addEventListener('DOMContentLoaded', function() {
             : (el.spacePromptInput.value || '');
         }
       }
+
+      document.getElementById('comprasSyncGmailBtn')?.addEventListener('click', async (ev) => {
+        const btn = ev.currentTarget;
+        const prev = btn ? btn.textContent : '';
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = '⏳ Sincronizando...';
+        }
+        try {
+          await syncGmailPurchases({ dias: 30, maxMensagens: 15 });
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = prev || '✉️ Sincronizar Gmail';
+          }
+        }
+      });
 
       document.getElementById('comprasAskDihBtn')?.addEventListener('click', () => {
         closeSpacesView();
