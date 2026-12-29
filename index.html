@@ -3568,8 +3568,6 @@
       let officeViewOpen = false;
       let officeSectorFilter = 'Tudo';
       let officeViewMode = '2d';
-      let office3dZoom = 1;
-      let office3dManualZoom = false;
       let departments = [];
       let globalMemory = [];
       let agentMemories = {};
@@ -3620,10 +3618,6 @@
         officeSectorsContainer: document.getElementById('officeSectorsContainer'),
         officeMode2dBtn: document.getElementById('officeMode2dBtn'),
         officeMode3dBtn: document.getElementById('officeMode3dBtn'),
-        office3dWrap: document.getElementById('office3dWrap'),
-        office3dCanvas: document.getElementById('office3dCanvas'),
-        office3dLabels: document.getElementById('office3dLabels'),
-        office3dLoading: document.getElementById('office3dLoading'),
         officeZoomOutBtn: document.getElementById('officeZoomOutBtn'),
         officeZoomResetBtn: document.getElementById('officeZoomResetBtn'),
         officeZoomInBtn: document.getElementById('officeZoomInBtn'),
@@ -18036,11 +18030,7 @@
         });
       }
 
-      // === Escritório Minimalista (Lista Vertical AMOLED + Champagne; 2D/3D Three.js removidos) ===
-      const office3dState = { bounds: { minX: -12, maxX: 12, minZ: -12, maxZ: 12 }, stations: [] };
-
-      function stopOffice3dLoop() {}
-      function renderOffice3dScene() {}
+      // === Escritório Minimalista (Lista Vertical AMOLED + Champagne) ===
 
       function getShortAgentArea(agent) {
         return window.DihOffice.getShortAgentArea(agent);
@@ -22898,9 +22888,6 @@ window.addEventListener('DOMContentLoaded', function() {
       }
 
       function refreshOfficeLayoutNow() {
-        if (typeof office3dState === 'object' && office3dState) {
-          office3dState.lastBuildKey = '';
-        }
         if (officeViewOpen && typeof renderOfficeView === 'function') {
           renderOfficeView();
         }

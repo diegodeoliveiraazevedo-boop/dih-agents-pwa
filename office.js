@@ -31,18 +31,8 @@
     return ALLOWED_ANGLES.includes(normRot) ? normRot : 0;
   }
 
-  function collectOccupiedStations(office3dState, officeLayoutOverrides, excludeTargetId) {
+  function collectOccupiedStations(officeLayoutOverrides, excludeTargetId) {
     const occupied = [];
-    if (office3dState && Array.isArray(office3dState.stations)) {
-      office3dState.stations.forEach((st) => {
-        if (!st || st.agentId === excludeTargetId) return;
-        const px = Number(st.group?.position?.x);
-        const pz = Number(st.group?.position?.z);
-        if (Number.isFinite(px) && Number.isFinite(pz)) {
-          occupied.push({ id: st.agentId || st.label, x: px, z: pz });
-        }
-      });
-    }
     if (officeLayoutOverrides && typeof officeLayoutOverrides === 'object') {
       Object.entries(officeLayoutOverrides).forEach(([oid, ov]) => {
         if (oid === excludeTargetId || !ov || ov.hidden) return;
@@ -73,8 +63,7 @@
     args = {},
     targetId = '',
     resolvedAgentName = '',
-    officeLayoutOverrides = {},
-    office3dState = null
+    officeLayoutOverrides = {}
   } = {}) {
     const acao = String(args.acao || '').trim().toLowerCase();
     if (!['adicionar', 'mover', 'remover'].includes(acao)) {
@@ -102,12 +91,12 @@
       };
     }
 
-    const bounds = (office3dState && office3dState.bounds) ? office3dState.bounds : DEFAULT_BOUNDS;
+    const bounds = DEFAULT_BOUNDS;
     const hasExplicitCoords = Number.isFinite(Number(args.x)) && Number.isFinite(Number(args.y));
     let tx = hasExplicitCoords ? Number(args.x) : null;
     let ty = hasExplicitCoords ? Number(args.y) : null;
 
-    const occupied = collectOccupiedStations(office3dState, officeLayoutOverrides, targetId);
+    const occupied = collectOccupiedStations(officeLayoutOverrides, targetId);
 
     if (acao === 'mover' && !hasExplicitCoords) {
       return { ok: false, erro: 'Para mover uma estação, informe as coordenadas numéricas x e y.' };
