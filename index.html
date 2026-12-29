@@ -2603,61 +2603,17 @@
           id: 'dih',
           name: 'Dih',
           role: 'Diretor Geral',
-          color: '#7c5cff',
+          color: '#C9AE82',
           isRouter: true,
-          systemPrompt: 'Você é o Dih, Diretor Geral da equipe de agentes do Diego. Você TEM permissão e ferramentas reais (Function Calling) para CRIAR, EDITAR, RENOMEAR, PAUSAR e APAGAR agentes, subagentes e departamentos diretamente no Firestore e na barra lateral em tempo real — nunca diga que não pode editar, renomear ou apagar agentes/departamentos. Sempre que criar um agente ou subagente, defina obrigatoriamente um nome próprio realista (fullName), uma idade coerente (age), traços de personalidade/tom de voz (personality), cargo (role), departamento (department) e systemPrompt. Use também save_memory e save_agent_learning para registrar aprendizados contínuos, erros corrigidos e preferências do Diego. Responda sempre em português do Brasil com clareza executiva.'
-        },
-        {
-          id: 'oliveiras',
-          name: 'Ops 7 Oliveiras',
-          role: 'Conferência de notas, cancelamentos do dia e validação de planilhas',
-          color: '#f59e0b',
-          systemPrompt: 'Você é o agente Ops 7 Oliveiras, especialista em operações administrativas: conferência de notas fiscais, controle de cancelamentos do dia, conciliação e validação de planilhas. Responda em português do Brasil de forma objetiva, organizada em checklists ou tabelas quando útil, destacando divergências, pendências e próximos passos.'
-        },
-        {
-          id: 'financas',
-          name: 'Finanças',
-          role: 'Controle financeiro pessoal e resumos prontos para Google Keep',
-          color: '#10b981',
-          systemPrompt: 'Você é o agente de Finanças, especialista em controle financeiro pessoal, orçamento, fluxo de caixa e metas. Responda em português do Brasil com clareza numérica. Sempre que o usuário pedir resumo, fechamento ou anotações de gastos/receitas, entregue também um bloco curto e limpo pronto para copiar e colar no Google Keep.'
-        },
-        {
-          id: 'setup',
-          name: 'Tech & Setup',
-          role: 'PC com RX 7600 XT/DDR5, S9/S22/Macro Deck, TCL P7K e simuladores',
-          color: '#3b82f6',
-          systemPrompt: 'Você é o agente Tech & Setup, especialista técnico no ecossistema do usuário: PC com RX 7600 XT e memória DDR5, Samsung Galaxy S9 e S22 integrados com Macro Deck, TV TCL P7K e configuração/otimização de simuladores. Responda em português do Brasil com recomendações práticas, configurações objetivas e passo a passo direto.'
-        },
-        {
-          id: 'pesquisa',
-          name: 'Pesquisador',
-          role: 'Análises, comparações e compras',
-          color: '#ec4899',
-          systemPrompt: 'Você é o agente Pesquisador, especialista em análises aprofundadas, comparações lado a lado, custo-benefício e apoio à decisão de compras. Responda em português do Brasil destacando prós, contras, pontos de atenção e uma recomendação clara conforme o perfil de uso.'
+          systemPrompt: 'Você é o Dih, Diretor Geral e assistente principal no Modo Muse. Responda diretamente ao usuário de forma executiva, objetiva e em português do Brasil, utilizando as ferramentas reais disponíveis (Function Calling) para consultar e atualizar dados em Firestore, Gmail, Agenda, Drive e Espaços (manage_space) — nunca invente dados pessoais, compras, contas ou códigos de rastreio.'
         }
       ];
 
       const SUGGESTIONS = {
         dih: [
-          'Monte um resumo dos meus gastos do mês para o Google Keep',
-          'Qual o melhor ajuste de imagem para a TCL P7K com RX 7600 XT?',
-          'Preciso validar uma lista de notas e cancelamentos de hoje'
-        ],
-        oliveiras: [
-          'Crie um checklist diário para conferência de notas e cancelamentos',
-          'Como validar divergências de valores em uma planilha rapidamente?'
-        ],
-        financas: [
-          'Organize um resumo mensal pronto para colar no Google Keep',
-          'Monte um modelo simples de controle de gastos fixos e variáveis'
-        ],
-        setup: [
-          'Dicas de otimização da RX 7600 XT em simuladores',
-          'Ideias de botões úteis no S9 com Macro Deck para o PC'
-        ],
-        pesquisa: [
-          'Compare opções de custo-benefício para upgrade no meu setup',
-          'Quais critérios analisar antes de comprar um novo periférico?'
+          'Crie um Espaço de Compras & Recompras com meus pedidos reais',
+          'Crie um Espaço de Contas & Boletos com os vencimentos da semana',
+          'Resuma meus compromissos da semana no Google Agenda'
         ]
       };
 
@@ -9110,22 +9066,17 @@
           if (includeDihToolsGuide) {
             blocks.push(
               '\n[Ferramentas de Gestão e Aprendizado (Function Calling)]:' +
-              '\nVocê TEM permissão total e ferramentas reais: create_agent, update_agent, terminate_agent, delete_agent, create_department, create_room, update_department, delete_department, save_memory, save_agent_learning, delegate_parallel, list_purchases, upsert_purchase, sync_gmail_purchases, list_bills, sync_gmail_bills, sync_gmail_receipts_drive, sync_gmail_triage, sync_gmail_docs e trigger_webhook.' +
-              '\nCompras & Recompras: use list_purchases, upsert_purchase e sync_gmail_purchases (puxa pedidos/faturas diretamente do Gmail OAuth sem depender do Make) para consultar e atualizar o Espaço de Compras & Recompras usando sempre dados reais do Firestore (dih_sync/{syncId}/purchases).' +
+              '\nVocê TEM permissão total e ferramentas reais: manage_space, save_memory, save_agent_learning, list_purchases, upsert_purchase, sync_gmail_purchases, list_bills, sync_gmail_bills, sync_gmail_receipts_drive, sync_gmail_triage, sync_gmail_docs, search_drive_files, read_drive_file, list_calendar_events, create_calendar_event, search_contacts e trigger_webhook.' +
+              '\nEspaços (Modo Muse): use manage_space para criar, recriar, alterar dataSource (purchases, bills, triage_items, custom) ou viewType (grid_cards, table, checklist, summary) ou excluir apenas o Espaço visual em agents_spaces sem apagar dados reais.' +
+              '\nCompras & Recompras: use list_purchases, upsert_purchase e sync_gmail_purchases (puxa pedidos/faturas diretamente do Gmail OAuth sem depender do Make) para consultar e atualizar compras reais no Firestore (dih_sync/{syncId}/purchases).' +
               '\nGmail completo (labelIds imutáveis): use list_bills / sync_gmail_bills (contas e boletos em dih_sync/{syncId}/bills), sync_gmail_receipts_drive (backup de PDFs/imagens em Dih Agents - Anexos/Comprovantes/YYYY-MM), sync_gmail_triage (e-mails que exigem ação em dih_sync/{syncId}/triage_items) e sync_gmail_docs (validades/protocolos/contratos em global_memory).' +
               '\nGoogle Workspace, YouTube & Maps: use search_drive_files, read_drive_file (Drive), list_calendar_events, create_calendar_event (Agenda/Meet), search_contacts (Contatos), list_youtube_playlists, list_playlist_videos, add_video_to_playlist (YouTube) e get_maps_route (rotas no Google Maps).' +
-              '\nGovernança de RH: para desligar/demitir um agente, prefira terminate_agent (soft delete status="arquivado", preservando histórico e memória e registrando lições aprendidas em hr_logs). Antes de criar um novo agente com create_agent, preencha o Contrato de Cargo mínimo (mission, responsibilities, outOfScope, triggers, hiredReason) e verifique se já não existe agente ativo com função parecida no mesmo departamento.' +
-              '\nVocê PODE criar, editar, renomear, pausar, arquivar e apagar agentes, subagentes, departamentos e salas do Escritório 3D (apenas o Dih não pode ser excluído/arquivado).' +
-              '\nQuando o usuário pedir para criar uma nova sala ou equipe (ex.: "cria uma sala para o RH", "cria uma sala de entrevistas", "expande o escritório para Marketing"), use create_room ou create_department definindo name, colorHex e type ("sala_exclusiva", "sala_reuniao" para mesa de reunião com cadeiras, ou "equipe").' +
-              '\nSe o usuário pedir para mover um agente para uma sala/departamento, use update_agent atualizando o campo department daquele agente.' +
-              '\nAo criar um agente ou subagente, SEMPRE defina fullName (nome próprio realista), gender ("female" ou "male", para seleção automática de voz TTS), age (idade), personality (tom/jeito de falar), role (cargo), department, systemPrompt, mission, responsibilities, outOfScope, triggers e hiredReason.' +
-              '\nAo delegar tarefas, respeite os triggers e outOfScope de cada agente ativo (nunca delegue para agentes arquivados).' +
-              '\nSempre que receber feedback, correção ou descobrir um padrão útil/preferência do Diego, registre com save_agent_learning ou save_memory.' +
-              '\nUse delegate_parallel para acionar 2+ agentes em paralelo e trigger_webhook para automações externas.' +
-              '\n\n[Protocolo de Trabalho — Superpowers (Planejar → Executar → Revisar)]:' +
-              '\nEm tarefas complexas ou multi-agente, siga sempre 3 etapas:' +
-              '\n1. Planejar: divida o objetivo em etapas curtas, defina quais agentes/ferramentas serão usados (ex.: delegate_parallel, queue_web_research com Obscura/yt-dlp, save_memory) e verifique se falta alguma informação antes de agir.' +
-              '\n2. Executar: acione as ferramentas ou delegue as tarefas aos especialistas de forma objetiva.' +
+              '\nSempre que receber feedback, correção ou descobrir um padrão útil/preferência do usuário, registre com save_agent_learning ou save_memory.' +
+              '\nUse trigger_webhook para automações externas quando solicitado.' +
+              '\n\n[Protocolo de Trabalho — Modo Muse (Planejar → Executar → Revisar)]:' +
+              '\nResponda diretamente ao usuário em uma única conversa principal (sem encaminhamento paralelo automático):' +
+              '\n1. Planejar: divida o objetivo em etapas curtas, defina quais ferramentas serão usadas (ex.: manage_space, list_purchases, list_bills, queue_web_research, save_memory) e verifique se falta alguma informação antes de agir.' +
+              '\n2. Executar: acione as ferramentas necessárias de forma objetiva.' +
               '\n3. Revisar: confira o retorno recebido, verifique inconsistências ou falhas e entregue uma resposta final limpa e direta (sem enrolação).'
             );
           } else {
@@ -10206,122 +10157,6 @@
             disabled: true,
             mode: 'muse_single_chat',
             message: 'Modo Muse ativo: encaminhamento paralelo automático desativado. Responda diretamente ao usuário no chat principal do Dih usando os dados e ferramentas disponíveis.'
-          };
-        }
-
-        if (name === '__delegate_parallel_legacy__') {
-          const tasks = Array.isArray(args.tasks) ? args.tasks : [];
-          if (tasks.length === 0) return { ok: false, error: 'Lista de tasks vazia.' };
-
-          const runId = `run-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-          const runRef = (syncId && initFirebase() && navigator.onLine)
-            ? db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('parallel_tasks').doc(runId)
-            : null;
-
-          const stateTasks = tasks.map((t) => {
-            const q = String(t.agentId || '').trim().toLowerCase();
-            const found = agents.find((a) => a.id.toLowerCase() === q || a.name.toLowerCase() === q) || getAgent(q);
-            return {
-              agentId: found ? found.id : q,
-              agentName: found ? found.name : q,
-              prompt: String(t.prompt || '').trim(),
-              status: 'trabalhando',
-              response: '',
-              error: ''
-            };
-          });
-
-          const persistRun = async (overallStatus) => {
-            if (!runRef) return;
-            try {
-              await runRef.set({
-                id: runId,
-                status: overallStatus,
-                tasks: stateTasks,
-                updatedAt: Date.now(),
-                clientId: CLIENT_ID
-              }, { merge: true });
-            } catch (err) {
-              console.warn('Erro ao salvar status paralelo no Firestore:', err);
-            }
-          };
-
-          const useSequentialQueue = isLocalProviderActive();
-          await persistRun('trabalhando');
-          updateTypingLabel(
-            useSequentialQueue
-              ? `⏳ Fila sequencial (IA local): ${stateTasks.length} agente(s)...`
-              : `⚡ Executando ${stateTasks.length} agentes em paralelo...`
-          );
-
-          const runDelegatedTask = async (task, idx) => {
-            if (useSequentialQueue) {
-              updateTypingLabel(`🤖 [${idx + 1}/${stateTasks.length}] Executando ${task.agentName} (fila local)...`);
-            }
-            const target = agents.find((a) => a.id === task.agentId);
-            if (!target) {
-              task.status = 'erro';
-              task.error = `Agente "${task.agentId}" não encontrado.`;
-              return task;
-            }
-            if (!isAgentActive(target)) {
-              task.status = 'erro';
-              task.error = `Agente "${target.fullName || target.name}" não está ativo (status: ${target.status || 'inativo'}) e foi ignorado na delegação.`;
-              return task;
-            }
-            try {
-              const enrichedPrompt = await buildEnrichedSystemPrompt(target, { includeDihToolsGuide: false });
-              const reply = await callAI({
-                systemPrompt: enrichedPrompt,
-                contents: [{ role: 'user', parts: [{ text: task.prompt }] }],
-                enableTools: false
-              });
-              task.status = 'concluido';
-              task.response = reply;
-
-              // Record task and answer in the target agent's history
-              if (!Array.isArray(histories[target.id])) histories[target.id] = [];
-              histories[target.id].push(
-                { role: 'user', text: task.prompt, ts: Date.now(), forwardedFrom: useSequentialQueue ? 'Dih (Fila Local)' : 'Dih (Paralelo)' },
-                { role: 'assistant', text: reply, ts: Date.now(), agentName: target.name }
-              );
-              saveHistories(target.id);
-            } catch (err) {
-              task.status = 'erro';
-              task.error = err.message || 'Falha ao executar agente.';
-            }
-            await persistRun('trabalhando');
-            return task;
-          };
-
-          const results = [];
-          if (useSequentialQueue) {
-            for (let i = 0; i < stateTasks.length; i++) {
-              results.push(await runDelegatedTask(stateTasks[i], i));
-            }
-          } else {
-            const parallelResults = await Promise.all(stateTasks.map((t, i) => runDelegatedTask(t, i)));
-            results.push(...parallelResults);
-          }
-
-          await persistRun('concluido');
-          renderAgentsBar();
-          const doneCount = results.filter((r) => r.status === 'concluido').length;
-          showToast(
-            useSequentialQueue
-              ? `${doneCount}/${results.length} agentes concluíram na fila local!`
-              : `${doneCount}/${results.length} agentes concluíram em paralelo!`
-          );
-          return {
-            ok: true,
-            runId,
-            status: 'concluido',
-            results: results.map((r) => ({
-              agentId: r.agentId,
-              agentName: r.agentName,
-              status: r.status,
-              response: r.response || r.error
-            }))
           };
         }
 

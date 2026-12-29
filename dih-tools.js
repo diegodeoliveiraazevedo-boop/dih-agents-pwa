@@ -184,28 +184,6 @@ window.DIH_TOOLS_DECLARATIONS = [
     }
   },
   {
-    name: 'delegate_parallel',
-    description: 'Aciona 2 ou mais agentes simultaneamente em paralelo via Promise.all, salvando status (trabalhando/concluido) e respostas no Firestore.',
-    parameters: {
-      type: 'OBJECT',
-      properties: {
-        tasks: {
-          type: 'ARRAY',
-          description: 'Lista de tarefas paralelas.',
-          items: {
-            type: 'OBJECT',
-            properties: {
-              agentId: { type: 'STRING', description: 'ID ou nome do agente destino.' },
-              prompt: { type: 'STRING', description: 'Tarefa clara enviada ao agente.' }
-            },
-            required: ['agentId', 'prompt']
-          }
-        }
-      },
-      required: ['tasks']
-    }
-  },
-  {
     name: 'list_purchases',
     description: 'Lista os itens do Espaço de Compras & Recompras (dih_sync/{syncId}/purchases), com filtros opcionais por status e cálculo de dias restantes para recompra.',
     parameters: {
