@@ -8845,82 +8845,39 @@
         return false;
       }
 
-      async function routeWithDih(userText, recentHistory, attachmentsMeta = []) {
-        const specialists = getSidebarAgents();
-        if (specialists.length === 0) return getAgent('dih');
-        if ((!attachmentsMeta || attachmentsMeta.length === 0) && isSimpleDihMessage(userText)) {
-          return getAgent('dih');
-        }
+      function findExplicitlyMentionedSpecialist(userText) {
+        const raw = String(userText || '').trim();
+        if (!raw) return null;
+        const normalize = (s) => String(s || '')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '');
+        const normText = normalize(raw);
+        const specialists = getSidebarAgents().filter((a) => a && a.id && a.id !== 'dih');
+        if (specialists.length === 0) return null;
 
-        const catalog = specialists
-          .map((a) => `- "${a.id}": ${a.name} (${a.role})`)
-          .join('\n');
-
-        const contextSnippet = recentHistory
-          .filter((m) => !m.error)
-          .slice(-4)
-          .map((m) => `${m.role === 'user' ? 'Usuário' : 'Assistente'}: ${(m.text || '').slice(0, 160)}`)
-          .join('\n');
-
-        const attSnippet = attachmentsMeta.length > 0
-          ? `\nArquivos anexados: ${attachmentsMeta.map((a) => `${a.name} (${a.mimeType})`).join(', ')}`
-          : '';
-
-        const routerPrompt = [
-          'Você é o roteador do Dih (Diretor Geral).',
-          'Escolha o melhor id da lista abaixo para atender à mensagem atual do usuário.',
-          'Se a pergunta for muito simples ou geral (como hora, data, saudação, agradecimento ou conversa básica), escolha "dih" diretamente.',
-          'Responda APENAS com o id exato em uma única palavra, sem explicação, sem JSON, sem pontuação e sem raciocínio.',
-          '',
-          'Opções disponíveis:',
-          `- "dih": Dih (Diretor Geral — perguntas simples/gerais, hora, data, saudações e uso geral)`,
-          catalog,
-          '',
-          '/no_think'
-        ].join('\n');
-
-        const userPrompt = contextSnippet
-          ? `Contexto recente:\n${contextSnippet}\n\nMensagem atual:\n${userText || '(apenas anexos)'}${attSnippet}`
-          : `Mensagem atual:\n${userText || '(apenas anexos)'}${attSnippet}`;
-
-        try {
-          const raw = await callAI({
-            systemPrompt: routerPrompt,
-            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-            temperature: 0,
-            jsonMode: false
+        const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        for (const ag of specialists) {
+          const candidates = new Set();
+          const full = normalize(ag.fullName || ag.name || '').trim();
+          const shortName = normalize(ag.name || '').trim();
+          const firstWord = full.split(/\s+/)[0] || '';
+          const agId = normalize(ag.id || '').trim();
+          [full, shortName, firstWord, agId].forEach((c) => {
+            if (c && c.length >= 3 && c !== 'dih' && c !== 'analista' && c !== 'agente') {
+              candidates.add(c);
+            }
           });
-
-          const cleaned = String(raw || '')
-            .replace(/<think>[\s\S]*?<\/think>/gi, '')
-            .replace(/```[a-z]*|```/gi, '')
-            .trim()
-            .replace(/^["'`]+|["'`.,:;!?]+$/g, '')
-            .toLowerCase();
-
-          let chosenId = cleaned.split(/\s+/)[0] || '';
-          if (cleaned.startsWith('{')) {
-            try {
-              const parsed = JSON.parse(cleaned);
-              chosenId = String(parsed.agentId || parsed.id || '').trim().toLowerCase();
-            } catch {}
+          for (const token of candidates) {
+            const re = new RegExp(`(?:^|[\\s@,;:.!?("'/\\-])${escapeRe(token)}(?:$|[\\s,;:.!?)"'/\\-])`, 'i');
+            if (re.test(normText)) return ag;
           }
-
-          if (chosenId === 'dih') {
-            return getAgent('dih');
-          }
-
-          let found = specialists.find((s) => s.id.toLowerCase() === chosenId);
-          if (!found) {
-            found = specialists.find((s) => cleaned.includes(s.id.toLowerCase()));
-          }
-          if (!found && /\bdih\b/.test(cleaned)) {
-            return getAgent('dih');
-          }
-          return found || getAgent('dih');
-        } catch {
-          return getAgent('dih');
         }
+        return null;
+      }
+
+      async function routeWithDih(userText) {
+        return findExplicitlyMentionedSpecialist(userText) || getAgent('dih');
       }
 
       function showTyping(label) {
@@ -11216,17 +11173,26 @@
 
           const currentUserParts = buildTurnParts(text, attachmentsToSend);
 
+          let responder = currentAgent;
+          let routedFrom = null;
+          let routedToId = null;
+          let routedToName = null;
+          if (isHomeChat || currentAgent.id === 'dih') {
+            const mentioned = findExplicitlyMentionedSpecialist(text);
+            if (mentioned && mentioned.id !== 'dih') {
+              responder = mentioned;
+              routedFrom = 'Dih';
+              routedToId = mentioned.id;
+              routedToName = mentioned.name;
+            }
+          }
+
           setPendingLabel(
             requestKey,
             detectedYouTubeUrls.length > 0 && activeProvider === 'gemini'
               ? '▶️ Analisando vídeo do YouTube...'
-              : (isDirector ? 'Dih pensando...' : `${currentAgent.name} pensando...`)
+              : (routedToName ? `Dih → ${routedToName} respondendo...` : (isDirector ? 'Dih pensando...' : `${currentAgent.name} pensando...`))
           );
-
-          const responder = currentAgent;
-          const routedFrom = null;
-          const routedToId = null;
-          const routedToName = null;
 
           const contents = buildContentsFromHistory(history, currentUserParts);
           let groundingSources = [];
@@ -17674,12 +17640,11 @@
 
         stopSpeaking();
         const controller = new AbortController();
-        const hasSpecialists = getSidebarAgents().length > 0;
-        const isSimpleMsg = !(msg.attachments && msg.attachments.length) && isSimpleDihMessage(newText);
-        const isDihRouter = (isHomeChat || currentAgent.id === 'dih') && hasSpecialists && !isSimpleMsg;
-        const initialLabel = isDihRouter
-          ? 'Dih escolhendo o melhor especialista...'
-          : `${(isHomeChat || isSimpleMsg) ? 'Dih' : currentAgent.name} pensando...`;
+        const isDihChat = isHomeChat || currentAgent.id === 'dih';
+        const mentionedSpecialist = isDihChat ? findExplicitlyMentionedSpecialist(newText) : null;
+        const initialLabel = mentionedSpecialist
+          ? `Dih → ${mentionedSpecialist.name} respondendo...`
+          : `${isDihChat ? 'Dih' : currentAgent.name} pensando...`;
 
         const pendingEntry = {
           controller,
@@ -17710,14 +17675,11 @@
           let routedToId = null;
           let routedToName = null;
 
-          if (isDihRouter) {
-            responder = await routeWithDih(newText, history.slice(0, -1), msg.attachments || []);
-            if (responder && responder.id !== 'dih') {
-              routedFrom = 'Dih';
-              routedToId = responder.id;
-              routedToName = responder.name;
-              setPendingLabel(requestKey, `Dih → ${responder.name} respondendo...`);
-            }
+          if (mentionedSpecialist && mentionedSpecialist.id !== 'dih') {
+            responder = mentionedSpecialist;
+            routedFrom = 'Dih';
+            routedToId = responder.id;
+            routedToName = responder.name;
           }
 
           const contents = buildContentsFromHistory(history, null);
