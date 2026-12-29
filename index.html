@@ -6146,7 +6146,7 @@
 
       async function fetchModelsForCurrentForm() {
         const providerId = el.providerSelect.value;
-        const key = el.apiKeyInput.value.trim();
+        const key = String(el.apiKeyInput.value || providersConfig[providerId]?.apiKey || '').trim();
         const rawBase = el.baseUrlInput.value.trim() || PROVIDER_META[providerId]?.baseUrl || '';
         const endpointBase = cleanBaseUrl(rawBase);
 
@@ -6178,11 +6178,19 @@
           let modelMetaMap = {};
           if (providerId === 'gemini') {
             const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
-              headers: { 'x-goog-api-key': key.trim() }
+              headers: { 'x-goog-api-key': key }
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-              throw new Error(data?.error?.message || `Erro HTTP ${res.status}`);
+              console.warn('[Atualizar modelos] Erro HTTP Gemini /models:', {
+                providerId,
+                status: res.status,
+                statusText: res.statusText,
+                error: data?.error || data
+              });
+              const err = new Error(data?.error?.message || `Erro HTTP ${res.status}`);
+              err.httpStatus = res.status;
+              throw err;
             }
             models = (Array.isArray(data.models) ? data.models : [])
               .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
@@ -6196,13 +6204,24 @@
             const res = await fetch(modelsUrl, { method: 'GET', headers });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
+              console.warn('[Atualizar modelos] Erro HTTP em GET /models:', {
+                providerId,
+                url: modelsUrl,
+                status: res.status,
+                statusText: res.statusText,
+                hasAuthHeader: Boolean(headers.Authorization),
+                body: data
+              });
+              let err;
               if (res.status === 401 || res.status === 403) {
-                throw new Error(`HTTP ${res.status}: Bearer token recusado ou ausente em ${modelsUrl}.`);
+                err = new Error(`HTTP ${res.status}: Bearer token recusado ou ausente em ${modelsUrl}.`);
+              } else if (res.status === 404) {
+                err = new Error(`HTTP 404: endpoint não encontrado em ${modelsUrl}. Verifique a URL Base.`);
+              } else {
+                err = new Error(data?.error?.message || data?.message || `Erro HTTP ${res.status} em ${modelsUrl}`);
               }
-              if (res.status === 404) {
-                throw new Error(`HTTP 404: endpoint não encontrado em ${modelsUrl}. Verifique a URL Base.`);
-              }
-              throw new Error(data?.error?.message || data?.message || `Erro HTTP ${res.status} em ${modelsUrl}`);
+              err.httpStatus = res.status;
+              throw err;
             }
             const rawList = Array.isArray(data.data) ? data.data : (Array.isArray(data.models) ? data.models : []);
             rawList.forEach((m) => {
@@ -6268,11 +6287,21 @@
           setRefreshModelsStatus(`✓ ${models.length} modelo(s) carregado(s)${extra}.`, 'ok');
           showToast(`${models.length} modelos carregados!`);
         } catch (err) {
-          console.warn('Erro ao buscar modelos:', err);
           const rawMsg = String(err?.message || err || 'erro de rede/CORS');
           const modelsUrl = providerId === 'gemini' ? 'Gemini API' : buildOpenAIEndpointUrl(endpointBase, '/models');
+          const httpStatus = err?.httpStatus || null;
+          const isNetworkOrCors = !httpStatus && /failed to fetch|networkerror|load failed/i.test(rawMsg);
+          console.warn('[Atualizar modelos] Falha ao buscar modelos:', {
+            providerId,
+            url: modelsUrl,
+            httpStatus,
+            causaProvavel: httpStatus ? `HTTP ${httpStatus}` : (isNetworkOrCors ? 'CORS ou rede (sem resposta HTTP)' : 'Erro inesperado'),
+            hasAuthHeader: Boolean(key),
+            errorName: err?.name || 'Error',
+            errorMessage: rawMsg
+          });
           let diagnostic = `Falha ao atualizar modelos: ${rawMsg}`;
-          if (/failed to fetch|networkerror|load failed/i.test(rawMsg)) {
+          if (isNetworkOrCors) {
             if (providerId !== 'gemini' && isLikelyMixedContent(modelsUrl)) {
               diagnostic = `Bloqueado pelo navegador (Mixed Content): este app está em HTTPS (${window.location.origin}) e não pode acessar HTTP local (${modelsUrl}) diretamente. Use um túnel HTTPS (ex.: Cloudflare Tunnel / Tailscale Serve) ou abra o app via HTTP local.`;
             } else {
