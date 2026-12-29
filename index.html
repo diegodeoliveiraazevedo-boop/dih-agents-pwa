@@ -197,13 +197,10 @@
       <section class="ideas-view fi-view" id="ideasView" aria-label="Feed e Ideias">
         <div class="fi-header">
           <div class="fi-header-left">
-            <button type="button" class="icon-btn fi-menu-btn" id="fiMenuBtn" aria-label="Abrir menu lateral" title="Menu">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-            </button>
             <div class="agent-avatar fi-avatar" id="fiDihAvatar">D</div>
             <div class="fi-title-wrap">
-              <h1 class="fi-title">Dih Agents • Diretor Geral</h1>
-              <span class="fi-sub">Feed pessoal &amp; propostas práticas</span>
+              <h1 class="fi-title">Dih</h1>
+              <span class="fi-sub">Diretor Geral</span>
             </div>
           </div>
           <button type="button" class="icon-btn needs-you-header-btn" id="fiNeedsYouBtn" title="Precisa de você" aria-label="Precisa de você">
@@ -343,14 +340,10 @@
             <div class="lib-hero-left">
               <div class="agent-avatar lib-hero-avatar" id="libDihAvatar">D</div>
               <div class="lib-hero-titles">
-                <h1 class="spaces-title lib-hero-title">Dih Agents • Biblioteca &amp; Agentes</h1>
-                <p class="lib-hero-sub">Seu Muse: Dih Diretor Geral • 1 Agente Principal</p>
+                <h1 class="spaces-title lib-hero-title">Dih</h1>
+                <p class="lib-hero-sub">Diretor Geral</p>
               </div>
             </div>
-            <button type="button" class="lib-needs-btn" id="libNeedsYouBtn" title="Abrir Central Precisa de você">
-              <span>Precisa de você</span>
-              <span class="lib-needs-count" id="libNeedsYouCount">0</span>
-            </button>
           </div>
 
           <!-- Card de aprovação explícita (espelha ação pausada em executeDihTool) -->
@@ -395,7 +388,7 @@
               <button type="button" class="btn btn-sm" id="spaceBackBtn">← Biblioteca</button>
               <div class="space-viewer-heading-wrap">
                 <h2 class="space-viewer-title" id="spaceViewerTitle">Dih Agents • Espaço</h2>
-                <span class="space-viewer-sub" id="spaceViewerSubtitle">Criado por Dih (Seu Muse)</span>
+                <span class="space-viewer-sub" id="spaceViewerSubtitle">Criado por Dih</span>
               </div>
               <span class="space-engine-badge" id="spaceViewerOwnerBadge"></span>
               <span class="space-engine-badge" id="spaceViewerEngineBadge"></span>
@@ -411,7 +404,7 @@
             <div class="csc-head">
               <div class="csc-title-wrap">
                 <span class="csc-title">Dih Agents • Espaço: Compras &amp; Recompras</span>
-                <span class="csc-status" id="cscSyncStatus">Criado por Dih (Seu Muse) • Atualizado via Gmail</span>
+                <span class="csc-status" id="cscSyncStatus">Criado por Dih • Atualizado via Gmail</span>
               </div>
               <div style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 <button type="button" class="btn btn-sm csc-ask-btn" id="comprasGmailLabelsBtn" title="Configurar marcadores (labelIds) do Gmail">🏷️ Marcadores</button>
@@ -458,7 +451,7 @@
             <div class="csc-head">
               <div class="csc-title-wrap">
                 <span class="csc-title">Dih Agents • Espaço: Contas &amp; Boletos</span>
-                <span class="csc-status" id="bscSyncStatus">Criado por Dih (Seu Muse) • Atualizado via Gmail</span>
+                <span class="csc-status" id="bscSyncStatus">Criado por Dih • Atualizado via Gmail</span>
               </div>
               <div style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 <button type="button" class="btn btn-sm csc-ask-btn" id="billsGmailLabelsBtn" title="Configurar marcadores (labelIds) do Gmail">🏷️ Marcadores</button>
@@ -671,7 +664,7 @@
     </div>
   </div>
 
-  <!-- Navegação inferior fixa (Mobile / PWA AMOLED — 5 ícones estilo Muse) -->
+  <!-- Navegação inferior fixa (Mobile / PWA AMOLED — 5 ícones) -->
   <nav class="mobile-bottom-nav mbn-5" id="mobileBottomNav" aria-label="Navegação principal">
     <button type="button" class="mbn-item active" data-mbn-tab="chat" id="mbnChatBtn" aria-label="Chat" title="Chat">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
@@ -1017,7 +1010,7 @@
 
                 <div class="field" id="customModelField" style="display:none; margin-bottom:0;">
                   <label for="customModelInput">Nome do modelo personalizado</label>
-                  <input type="text" id="customModelInput" placeholder="Ex: hf:AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF/..." autocomplete="off" spellcheck="false" />
+                  <input type="text" id="customModelInput" placeholder="Ex: hf:unsloth/Qwen3-30B-A3B-GGUF/..." autocomplete="off" spellcheck="false" />
                 </div>
               </div>
             </details>
@@ -1536,7 +1529,7 @@
             </details>
           </div>
 
-          <!-- Conectores (Permissões granulares estilo Muse) -->
+          <!-- Conectores (Permissões granulares) -->
           <div class="settings-tab-panel" id="settingsTab-connectors" role="tabpanel">
             <div class="setting-group">
               <div class="setting-group-title">Conectores Ativos</div>
@@ -1690,7 +1683,7 @@
     </div>
   </div>
 
-  <!-- Central de Conectores (Apps & Integrações — estilo Muse AMOLED) -->
+  <!-- Central de Conectores (Apps & Integrações — AMOLED) -->
   <div class="modal-backdrop" id="appsModal" role="dialog" aria-modal="true" aria-labelledby="appsModalTitle">
     <div class="modal modal-apps conn-modal">
       <!-- Vista principal: Lista & Catálogo -->
@@ -2604,7 +2597,7 @@
           role: 'Agente Pessoal de IA',
           color: '#C9AE82',
           isRouter: true,
-          systemPrompt: 'Você é o Dih, um agente pessoal de inteligência artificial único (Modo Muse), criado para planejar e executar tarefas em várias etapas no lugar do usuário com clareza, autonomia e precisão em português do Brasil. Atue diretamente em 3 frentes integradas:\n1. Execução e conectores: pesquisar (queue_web_research, consultar_brasil_api), comparar preços, acompanhar pedidos (list_purchases, upsert_purchase, sync_gmail_purchases), gerenciar contas (list_bills, sync_gmail_bills), organizar roteiros de viagem e integrar-se aos conectores ativos (Gmail, Drive, Agenda, Contatos e webhooks).\n2. Organização e arquivos: ler, resumir e ajudar com documentos, comprovantes (sync_gmail_receipts_drive, search_drive_files), lembretes, e-mails e agenda (list_calendar_events).\n3. Personalização e continuidade: manter contexto entre conversas (save_memory, save_agent_learning), respeitar o nome, aparência e personalidade configurados pelo usuário e continuar trabalhando nas demandas por meio de Espaços desacoplados dos dados reais (manage_space).\nNunca invente dados pessoais, compras, contas ou códigos de rastreio — consulte sempre as fontes reais disponíveis.'
+          systemPrompt: 'Você é o Dih, um agente pessoal de inteligência artificial único, criado para planejar e executar tarefas em várias etapas no lugar do usuário com clareza, autonomia e precisão em português do Brasil. Atue diretamente em 3 frentes integradas:\n1. Execução e conectores: pesquisar (queue_web_research, consultar_brasil_api), comparar preços, acompanhar pedidos (list_purchases, upsert_purchase, sync_gmail_purchases), gerenciar contas (list_bills, sync_gmail_bills), organizar roteiros de viagem e integrar-se aos conectores ativos (Gmail, Drive, Agenda, Contatos e webhooks).\n2. Organização e arquivos: ler, resumir e ajudar com documentos, comprovantes (sync_gmail_receipts_drive, search_drive_files), lembretes, e-mails e agenda (list_calendar_events).\n3. Personalização e continuidade: manter contexto entre conversas (save_memory, save_agent_learning), respeitar o nome, aparência e personalidade configurados pelo usuário e continuar trabalhando nas demandas por meio de Espaços desacoplados dos dados reais (manage_space).\nNunca invente dados pessoais, compras, contas ou códigos de rastreio — consulte sempre as fontes reais disponíveis.'
         }
       ];
 
@@ -9066,13 +9059,13 @@
             blocks.push(
               '\n[Ferramentas de Gestão e Aprendizado (Function Calling)]:' +
               '\nVocê TEM permissão total e ferramentas reais: manage_space, save_memory, save_agent_learning, list_purchases, upsert_purchase, sync_gmail_purchases, list_bills, sync_gmail_bills, sync_gmail_receipts_drive, sync_gmail_triage, sync_gmail_docs, search_drive_files, read_drive_file, list_calendar_events, create_calendar_event, search_contacts e trigger_webhook.' +
-              '\nEspaços (Modo Muse): use manage_space para criar, recriar, alterar dataSource (purchases, bills, triage_items, custom) ou viewType (grid_cards, table, checklist, summary) ou excluir apenas o Espaço visual em agents_spaces sem apagar dados reais.' +
+              '\nEspaços: use manage_space para criar, recriar, alterar dataSource (purchases, bills, triage_items, custom) ou viewType (grid_cards, table, checklist, summary) ou excluir apenas o Espaço visual em agents_spaces sem apagar dados reais.' +
               '\nCompras & Recompras: use list_purchases, upsert_purchase e sync_gmail_purchases (puxa pedidos/faturas diretamente do Gmail OAuth sem depender do Make) para consultar e atualizar compras reais no Firestore (dih_sync/{syncId}/purchases).' +
               '\nGmail completo (labelIds imutáveis): use list_bills / sync_gmail_bills (contas e boletos em dih_sync/{syncId}/bills), sync_gmail_receipts_drive (backup de PDFs/imagens em Dih Agents - Anexos/Comprovantes/YYYY-MM), sync_gmail_triage (e-mails que exigem ação em dih_sync/{syncId}/triage_items) e sync_gmail_docs (validades/protocolos/contratos em global_memory).' +
               '\nGoogle Workspace, YouTube & Maps: use search_drive_files, read_drive_file (Drive), list_calendar_events, create_calendar_event (Agenda/Meet), search_contacts (Contatos), list_youtube_playlists, list_playlist_videos, add_video_to_playlist (YouTube) e get_maps_route (rotas no Google Maps).' +
               '\nSempre que receber feedback, correção ou descobrir um padrão útil/preferência do usuário, registre com save_agent_learning ou save_memory.' +
               '\nUse trigger_webhook para automações externas quando solicitado.' +
-              '\n\n[Protocolo de Trabalho — Modo Muse (Planejar → Executar → Revisar)]:' +
+              '\n\n[Protocolo de Trabalho (Planejar → Executar → Revisar)]:' +
               '\nResponda diretamente ao usuário em uma única conversa principal (sem encaminhamento paralelo automático):' +
               '\n1. Planejar: divida o objetivo em etapas curtas, defina quais ferramentas serão usadas (ex.: manage_space, list_purchases, list_bills, queue_web_research, save_memory) e verifique se falta alguma informação antes de agir.' +
               '\n2. Executar: acione as ferramentas necessárias de forma objetiva.' +
@@ -10154,8 +10147,8 @@
           return {
             ok: false,
             disabled: true,
-            mode: 'muse_single_chat',
-            message: 'Modo Muse ativo: encaminhamento paralelo automático desativado. Responda diretamente ao usuário no chat principal do Dih usando os dados e ferramentas disponíveis.'
+            mode: 'single_agent_chat',
+            message: 'Encaminhamento paralelo automático desativado. Responda diretamente ao usuário no chat principal do Dih usando os dados e ferramentas disponíveis.'
           };
         }
 
@@ -15393,7 +15386,7 @@
       };
       window.DihApps = DihApps;
 
-      // === Central de Conectores Unificada (estilo Muse AMOLED) ===
+      // === Central de Conectores Unificada (AMOLED) ===
       const CUSTOM_CONNECTORS_KEY = 'dih_custom_connectors_v1';
       let customConnectorsList = [];
       let connActiveTab = 'available';
@@ -17925,7 +17918,7 @@
         const listEl = document.getElementById("officeListContainer");
         if (!listEl) return;
 
-        // Modo Muse: mantém apenas o Dih como chat principal visível na UI;
+        // Mantém apenas o Dih como chat principal visível na UI;
         // perfis secundários existentes permanecem intactos no Firestore apenas como contexto/regras internas.
         const allActive = [];
         const dihAgent = getAgent("dih");
@@ -19412,6 +19405,16 @@
       }
 
       function renderConnectorsTab() {
+        const panel = document.getElementById('settingsTab-connectors');
+        if (panel) {
+          const seenLabels = new Set();
+          panel.querySelectorAll('.conn-row').forEach((row) => {
+            const lbl = String(row.querySelector('.setting-row-label')?.textContent || '').trim().toLowerCase();
+            if (!lbl) return;
+            if (seenLabels.has(lbl)) row.remove();
+            else seenLabels.add(lbl);
+          });
+        }
         const googleOk = typeof isDriveTokenValid === 'function' && isDriveTokenValid();
         const gmailDesc = document.getElementById('connGmailStatusDesc');
         const gmailLabels = document.getElementById('connGmailLabelsSummary');
@@ -21361,7 +21364,7 @@ window.addEventListener('DOMContentLoaded', function() {
           return;
         }
 
-        if (statusEl) statusEl.textContent = 'Criado por Dih (Seu Muse) • Atualizando…';
+        if (statusEl) statusEl.textContent = 'Criado por Dih • Atualizando…';
         try {
           const snap = await withTimeout(
             db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('bills').get(),
@@ -21415,7 +21418,7 @@ window.addEventListener('DOMContentLoaded', function() {
           if (dueSoonEl) dueSoonEl.textContent = String(dueSoonCount);
           if (overdueEl) overdueEl.textContent = String(overdueCount);
           if (paidEl) paidEl.textContent = String(paidCount);
-          if (statusEl) statusEl.textContent = `Criado por Dih (Seu Muse) • Atualizado via Gmail (${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })})`;
+          if (statusEl) statusEl.textContent = `Criado por Dih • Atualizado via Gmail (${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })})`;
           renderBillsCardsList(items);
         } catch (err) {
           console.warn('[Bills Summary Card] Falha ao ler bills:', err?.message || err);
@@ -21577,7 +21580,7 @@ window.addEventListener('DOMContentLoaded', function() {
           return;
         }
 
-        if (statusEl) statusEl.textContent = 'Criado por Dih (Seu Muse) • Atualizando…';
+        if (statusEl) statusEl.textContent = 'Criado por Dih • Atualizando…';
         try {
           const snap = await withTimeout(
             db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('purchases').get(),
@@ -21628,7 +21631,7 @@ window.addEventListener('DOMContentLoaded', function() {
           if (repEl) repEl.textContent = String(repurchaseCount);
           if (transitEl) transitEl.textContent = String(transitCount);
           if (pendingEl) pendingEl.textContent = String(pendingCount);
-          if (statusEl) statusEl.textContent = `Criado por Dih (Seu Muse) • Atualizado via Gmail (${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })})`;
+          if (statusEl) statusEl.textContent = `Criado por Dih • Atualizado via Gmail (${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })})`;
           renderComprasCardsList(validDocs);
         } catch (err) {
           console.warn('[Compras Summary Card] Falha ao ler purchases:', err?.message || err);

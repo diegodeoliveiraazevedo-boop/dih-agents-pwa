@@ -1256,15 +1256,23 @@
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
+      width: 100%;
     }
 
     .update-apply-btn {
       padding: 9px 13px;
       border-color: var(--border-strong);
       color: var(--text-muted);
-      opacity: 0.52;
+      opacity: 0.48;
       cursor: not-allowed;
       transition: all 0.2s ease;
+    }
+
+    .update-apply-btn:disabled {
+      opacity: 0.45 !important;
+      cursor: not-allowed !important;
+      pointer-events: none;
+      filter: grayscale(0.25);
     }
 
     .update-apply-btn:not(:disabled),
@@ -5226,16 +5234,29 @@
 
     @media (max-width: 780px) {
       .ideas-toolbar {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
       }
       .ideas-toolbar input[type="search"] {
         grid-column: 1 / -1;
+      }
+      .ideas-toolbar select {
+        min-width: 0;
+        width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    @media (max-width: 719px) {
+      .ideas-view {
+        padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
       }
     }
 
     @media (max-width: 600px) {
       .ideas-view {
-        padding: 14px 14px 28px;
+        padding: 14px 14px calc(96px + env(safe-area-inset-bottom, 0px));
       }
       .idea-form-grid {
         grid-template-columns: 1fr;
@@ -10652,7 +10673,7 @@
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
       width: 100%;
       min-width: 0;
       box-sizing: border-box;
@@ -10663,7 +10684,8 @@
       flex-direction: column;
       gap: 3px;
       min-width: 0;
-      flex: 1 1 auto;
+      flex: 1;
+      overflow-wrap: anywhere;
     }
 
     #settingsTab-connectors .setting-row-label {
@@ -10691,6 +10713,12 @@
       gap: 6px;
       flex-shrink: 0;
       align-items: center;
+      white-space: nowrap;
+    }
+
+    .conn-row-actions .btn {
+      flex-shrink: 0;
+      white-space: nowrap;
     }
 
     .conn-labels-summary {
