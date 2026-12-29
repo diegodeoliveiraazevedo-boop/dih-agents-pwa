@@ -84,12 +84,11 @@
       <div class="sidebar-agents-list" id="sidebarAgentsList" role="navigation" aria-label="Agentes personalizados"></div>
 
       <div class="sidebar-footer">
-        <button class="sidebar-footer-btn" id="officeBtn" type="button" title="Meu escritório de agentes" aria-label="Escritório">
+        <button class="sidebar-footer-btn" id="officeBtn" type="button" title="Meus Espaços" aria-label="Espaços">
           <span class="left-group">
-            <span aria-hidden="true">🏢</span>
-            <span>Escritório</span>
+            <span aria-hidden="true">🧩</span>
+            <span>Espaços</span>
           </span>
-          <span class="chip-count" id="sidebarOfficeCount" style="display:none;">0</span>
         </button>
         <button class="sidebar-footer-btn" id="appsBtn" type="button" title="Apps & Integrações" aria-label="Apps e Integrações">
           <span class="left-group">
@@ -633,7 +632,7 @@
               </div>
             </div>
 
-            <section class="space-split-section space-split-ideas" id="spaceSplitIdeasSection" aria-label="Ideias do agente">
+            <section class="space-split-section space-split-ideas" id="spaceSplitIdeasSection" aria-label="Ideias do agente" hidden>
               <div class="space-split-sec-head">
                 <span class="space-split-activity-head" id="spaceSplitIdeasHeading">IDEIAS</span>
                 <div class="space-split-sec-actions">
@@ -655,7 +654,7 @@
               <div class="space-split-hr-list" id="spaceSplitHrList"></div>
             </section>
 
-            <section class="space-split-activity" id="spaceSplitActivitySection" aria-label="Atividades recentes">
+            <section class="space-split-activity" id="spaceSplitActivitySection" aria-label="Atividades recentes" hidden>
               <div class="space-split-activity-head">ATIVIDADES RECENTES</div>
               <div class="space-split-activity-list" id="spaceSplitActivityList"></div>
             </section>
@@ -17965,8 +17964,8 @@
 
       if (el.officeBtn) {
         el.officeBtn.addEventListener("click", () => {
-          if (officeViewOpen) closeOfficeView();
-          else openOfficeView();
+          if (spacesViewOpen) closeSpacesView();
+          else openSpacesView();
         });
       }
       document.getElementById("officeBackBtn")?.addEventListener("click", () => {
@@ -22462,9 +22461,20 @@ window.addEventListener('DOMContentLoaded', function() {
           }
         }
 
-        renderSpaceSplitIdeas(targetId, ag);
-        renderSpaceSplitHr(targetId, ag);
-        renderSpaceSplitActivities(targetId, sp);
+        const ideasSec = document.getElementById('spaceSplitIdeasSection');
+        const hrSec = document.getElementById('spaceSplitHrSection');
+        const actSec = document.getElementById('spaceSplitActivitySection');
+        if (targetId === 'dih') {
+          if (ideasSec) ideasSec.hidden = true;
+          if (hrSec) hrSec.hidden = true;
+          if (actSec) actSec.hidden = true;
+        } else {
+          if (ideasSec) ideasSec.hidden = false;
+          if (actSec) actSec.hidden = false;
+          renderSpaceSplitIdeas(targetId, ag);
+          renderSpaceSplitHr(targetId, ag);
+          renderSpaceSplitActivities(targetId, sp);
+        }
       }
 
       function applySpaceSplitVisibility(visible) {
@@ -22531,7 +22541,8 @@ window.addEventListener('DOMContentLoaded', function() {
           spaceSplitExpanded = false;
         }
 
-        if (isSplitMobileViewport()) {
+        const activeLinkedSpace = getSpaceByAgentId(getTargetChatAgentId());
+        if (isSplitMobileViewport() || !activeLinkedSpace) {
           spaceSplitOpen = false;
         } else {
           try {
