@@ -1058,7 +1058,7 @@
             </div>
 
             <div class="usage-group">
-              <div class="usage-group-label">Modelos Gemini</div>
+              <div class="usage-group-label">Provedores em Nuvem (Gemini / Outros)</div>
               <div class="usage-card">
                 <div class="usage-quota-row">
                   <div class="usage-quota-meta">
@@ -1090,15 +1090,15 @@
             </div>
 
             <div class="usage-group">
-              <div class="usage-group-label">LM Studio / Outros</div>
+              <div class="usage-group-label">IA Local / Personalizado</div>
               <div class="usage-card">
                 <div class="usage-quota-row">
                   <div class="usage-quota-meta">
-                    <div class="usage-quota-title">Limite semanal restante</div>
-                    <div class="usage-quota-sub" id="usageOtherWeekSub">Calculando janela de 7 dias...</div>
+                    <div class="usage-quota-title">Uso semanal (7 dias)</div>
+                    <div class="usage-quota-sub" id="usageOtherWeekSub">0 requisições • Ilimitado / Local</div>
                   </div>
                   <div class="usage-quota-right">
-                    <span class="usage-pct-label" id="usageOtherWeekPct">100%</span>
+                    <span class="usage-pct-label" id="usageOtherWeekPct">Ilimitado</span>
                     <svg class="usage-ring-svg" viewBox="0 0 44 44" aria-hidden="true">
                       <circle class="usage-ring-track" cx="22" cy="22" r="18"></circle>
                       <circle class="usage-ring-fill" id="usageOtherWeekRing" cx="22" cy="22" r="18"></circle>
@@ -1107,11 +1107,11 @@
                 </div>
                 <div class="usage-quota-row">
                   <div class="usage-quota-meta">
-                    <div class="usage-quota-title">Limite de 5 horas restante</div>
-                    <div class="usage-quota-sub" id="usageOther5hSub">Calculando janela de 5 horas...</div>
+                    <div class="usage-quota-title">Uso recente (5 horas)</div>
+                    <div class="usage-quota-sub" id="usageOther5hSub">0 requisições • Ilimitado / Local</div>
                   </div>
                   <div class="usage-quota-right">
-                    <span class="usage-pct-label" id="usageOther5hPct">100%</span>
+                    <span class="usage-pct-label" id="usageOther5hPct">Ilimitado</span>
                     <svg class="usage-ring-svg" viewBox="0 0 44 44" aria-hidden="true">
                       <circle class="usage-ring-track" cx="22" cy="22" r="18"></circle>
                       <circle class="usage-ring-fill" id="usageOther5hRing" cx="22" cy="22" r="18"></circle>
@@ -1122,15 +1122,15 @@
             </div>
 
             <div class="usage-group">
-              <div class="usage-group-label">Limites configuráveis</div>
+              <div class="usage-group-label">Limites configuráveis (somente nuvem)</div>
               <div class="usage-card">
                 <div class="usage-limits-row">
                   <div class="usage-limit-field">
-                    <label for="usageWeeklyLimitInput">Limite semanal (req / 7 dias)</label>
+                    <label for="usageWeeklyLimitInput">Limite semanal nuvem (req / 7 dias)</label>
                     <input type="number" id="usageWeeklyLimitInput" min="10" max="100000" step="10" value="500" />
                   </div>
                   <div class="usage-limit-field">
-                    <label for="usageFiveHourLimitInput">Limite 5 horas (req / 5h)</label>
+                    <label for="usageFiveHourLimitInput">Limite 5 horas nuvem (req / 5h)</label>
                     <input type="number" id="usageFiveHourLimitInput" min="5" max="10000" step="5" value="60" />
                   </div>
                 </div>
@@ -2791,6 +2791,19 @@
         }
       }
 
+      function updateLocalUsageRing(ringEl, pctEl, subEl, count) {
+        if (ringEl) {
+          ringEl.style.strokeDasharray = `${USAGE_RING_CIRC.toFixed(2)}`;
+          ringEl.style.strokeDashoffset = '0';
+          ringEl.classList.remove('warn', 'danger');
+        }
+        if (pctEl) pctEl.textContent = 'Ilimitado';
+        if (subEl) {
+          const n = Number(count) || 0;
+          subEl.textContent = `${n} ${n === 1 ? 'requisição' : 'requisições'} • Ilimitado / Local`;
+        }
+      }
+
       function renderUsageTab() {
         const now = Date.now();
         usageState.events.gemini = pruneUsageEvents(usageState.events.gemini, now);
@@ -2805,15 +2818,15 @@
 
         if (planNameEl) {
           if (activeProvider === 'gemini' && usageState.autoFallbackLocal && hasLocal) {
-            planNameEl.textContent = 'Gemini API + Fallback LM Studio';
+            planNameEl.textContent = 'Google Gemini + Fallback Local';
           } else if (activeProvider === 'custom') {
-            planNameEl.textContent = 'LM Studio / IA Local';
+            planNameEl.textContent = 'IA Local / Personalizado (Ilimitado)';
           } else {
             planNameEl.textContent = providerLabel;
           }
         }
         if (planSubEl) {
-          const activeModel = String(model || DEFAULT_MODEL).trim();
+          const activeModel = String(model || '').trim() || 'Nenhum modelo configurado';
           planSubEl.textContent = activeProvider === 'gemini'
             ? `Modelo ativo: ${activeModel}${usageState.autoFallbackLocal && hasLocal ? ' • fallback local pronto' : ''}`
             : `Modelo ativo: ${activeModel}`;
@@ -2827,35 +2840,39 @@
         if (weeklyInput && document.activeElement !== weeklyInput) weeklyInput.value = String(usageState.limits.weekly);
         if (fiveHourInput && document.activeElement !== fiveHourInput) fiveHourInput.value = String(usageState.limits.fiveHour);
 
-        const geminiWeek = computeUsageWindow(usageState.events.gemini, USAGE_WEEK_MS, usageState.limits.weekly);
-        const gemini5h = computeUsageWindow(usageState.events.gemini, USAGE_FIVE_HOUR_MS, usageState.limits.fiveHour);
-        const otherAll = mergeUsageEventLists(usageState.events.lm_studio, usageState.events.outros);
-        const otherWeek = computeUsageWindow(otherAll, USAGE_WEEK_MS, usageState.limits.weekly);
-        const other5h = computeUsageWindow(otherAll, USAGE_FIVE_HOUR_MS, usageState.limits.fiveHour);
+        // Limites configuráveis (5h e semanal) aplicados somente a provedores em nuvem
+        const cloudEvents = mergeUsageEventLists(usageState.events.gemini, usageState.events.outros);
+        const cloudWeek = computeUsageWindow(cloudEvents, USAGE_WEEK_MS, usageState.limits.weekly);
+        const cloud5h = computeUsageWindow(cloudEvents, USAGE_FIVE_HOUR_MS, usageState.limits.fiveHour);
+
+        // IA Local / Personalizado: contador informativo sem limite artificial (60/500)
+        const localEvents = Array.isArray(usageState.events.lm_studio) ? usageState.events.lm_studio : [];
+        const localWeekCount = localEvents.filter((ts) => (now - ts) <= USAGE_WEEK_MS).length;
+        const local5hCount = localEvents.filter((ts) => (now - ts) <= USAGE_FIVE_HOUR_MS).length;
 
         updateUsageRing(
           document.getElementById('usageGeminiWeekRing'),
           document.getElementById('usageGeminiWeekPct'),
           document.getElementById('usageGeminiWeekSub'),
-          geminiWeek
+          cloudWeek
         );
         updateUsageRing(
           document.getElementById('usageGemini5hRing'),
           document.getElementById('usageGemini5hPct'),
           document.getElementById('usageGemini5hSub'),
-          gemini5h
+          cloud5h
         );
-        updateUsageRing(
+        updateLocalUsageRing(
           document.getElementById('usageOtherWeekRing'),
           document.getElementById('usageOtherWeekPct'),
           document.getElementById('usageOtherWeekSub'),
-          otherWeek
+          localWeekCount
         );
-        updateUsageRing(
+        updateLocalUsageRing(
           document.getElementById('usageOther5hRing'),
           document.getElementById('usageOther5hPct'),
           document.getElementById('usageOther5hSub'),
-          other5h
+          local5hCount
         );
 
         const syncNote = document.getElementById('usageSyncNote');
@@ -8502,7 +8519,7 @@
             : rawContextLength;
           const optOptions = isLocalOrCustom
             ? {
-                bypass: !(effectiveContextLength > 0),
+                localLean: true,
                 contextLength: effectiveContextLength
               }
             : {};
@@ -8511,6 +8528,7 @@
           console.log('[TokenOptimizer ativo]', {
             provedor: opt.metrics.provedor,
             modoLivre: Boolean(opt.metrics.bypassed),
+            modoEnxutoLocal: Boolean(opt.metrics.localLean),
             contextLength: effectiveContextLength || null,
             mensagensOriginais: opt.metrics.mensagensOriginais,
             mensagensEnviadas: opt.metrics.mensagensEnviadas,

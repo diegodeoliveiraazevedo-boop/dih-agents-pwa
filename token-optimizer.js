@@ -9,6 +9,8 @@
     constructor(options = {}) {
       this.maxHistory = options.maxHistory ?? 12;   // Últimas N mensagens mantidas
       this.maxChars = options.maxChars ?? 12000;    // Orçamento aproximado de caracteres (~3.000 tokens)
+      this.localLeanMaxHistory = options.localLeanMaxHistory ?? 6; // Modo enxuto IA local: últimas 6 mensagens
+      this.localLeanMaxChars = options.localLeanMaxChars ?? 6000;  // Modo enxuto IA local: ~1.500 tokens de histórico
       this.cacheTTL = options.cacheTTL ?? 1000 * 60 * 30; // 30 minutos
       this.cachePrefix = 'opt_cache_v1_';
       this.maxCacheItems = options.maxCacheItems ?? 50;
@@ -157,7 +159,8 @@
      */
     optimizeMessages(messages, systemPrompt = '', provider = 'local/openai', options = {}) {
       const list = Array.isArray(messages) ? messages : [];
-      const bypass = Boolean(options && options.bypass);
+      const localLean = Boolean(options && options.localLean);
+      const bypass = Boolean(options && options.bypass) && !localLean;
       const ctxLength = Number(options && options.contextLength) || 0;
 
       const systemMsgs = [];
@@ -184,6 +187,7 @@
           metrics: {
             provedor: provider,
             bypassed: true,
+            localLean: false,
             mensagensOriginais: list.length,
             mensagensEnviadas: list.length,
             charsAntes: charsBefore,
@@ -199,13 +203,24 @@
         };
       }
 
-      // Se contextLength real foi informado (ex.: IA local via /models), usa 80% de margem de segurança (~4 chars/token)
-      const effectiveMaxChars = ctxLength > 0
-        ? Math.floor(ctxLength * 0.8 * 4)
-        : (Number(options && options.maxChars) || this.maxChars);
-      const effectiveMaxHistory = ctxLength > 0
-        ? (options.maxHistory ?? Infinity)
-        : (Number(options && options.maxHistory) || this.maxHistory);
+      // Modo enxuto opcional para IA local: limita histórico e caracteres para evitar prompts > ~3000 tokens
+      const ctxCharsBudget = ctxLength > 0 ? Math.floor(ctxLength * 0.8 * 4) : 0;
+      let effectiveMaxChars;
+      let effectiveMaxHistory;
+      if (localLean) {
+        const leanChars = Number(options && options.localLeanMaxChars) || this.localLeanMaxChars;
+        const leanHistory = Number(options && options.localLeanMaxHistory) || this.localLeanMaxHistory;
+        effectiveMaxChars = ctxCharsBudget > 0 ? Math.min(ctxCharsBudget, leanChars) : leanChars;
+        effectiveMaxHistory = leanHistory;
+      } else {
+        // Se contextLength real foi informado (ex.: IA local via /models), usa 80% de margem de segurança (~4 chars/token)
+        effectiveMaxChars = ctxCharsBudget > 0
+          ? ctxCharsBudget
+          : (Number(options && options.maxChars) || this.maxChars);
+        effectiveMaxHistory = ctxLength > 0
+          ? (options.maxHistory ?? Infinity)
+          : (Number(options && options.maxHistory) || this.maxHistory);
+      }
 
       // Identifica a última mensagem que contém mídia pesada
       let lastMediaIdx = -1;
@@ -265,6 +280,7 @@
       const metrics = {
         provedor: provider,
         bypassed: false,
+        localLean,
         mensagensOriginais: list.length,
         mensagensEnviadas: finalMessages.length,
         charsAntes: charsBefore,
