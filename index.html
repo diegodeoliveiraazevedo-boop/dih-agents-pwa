@@ -8516,7 +8516,7 @@
           });
         }
 
-        const tools = (enableTools && adaptive.supportsTools) ? toOpenAIToolsFormat() : null;
+        const tools = (enableTools && adaptive.supportsTools) ? toOpenAIToolsFormat({ localOnly: isLocalOrCustom }) : null;
         const useSseStream = isLocalOrCustom && !tools;
         const maxLoops = (enableTools && adaptive.supportsTools) ? MAX_TOOL_CALL_ROUNDS : 1;
         const effectiveToolTimeoutMs = isLocalOrCustom ? LOCAL_TOOL_EXEC_TIMEOUT_MS : TOOL_EXEC_TIMEOUT_MS;
@@ -8911,8 +8911,18 @@
 
       // === Dih Director Tools (Function Calling + Firestore Memory + Parallel Execution) ===
       const DIH_TOOLS_DECLARATIONS = window.DIH_TOOLS_DECLARATIONS || [];
+      const LOCAL_ESSENTIAL_TOOLS = new Set([
+        'list_calendar_events',
+        'create_calendar_event',
+        'list_purchases',
+        'sync_gmail_purchases',
+        'list_bills',
+        'search_drive_files',
+        'read_drive_file',
+        'search_contacts'
+      ]);
 
-      function toOpenAIToolsFormat() {
+      function toOpenAIToolsFormat({ localOnly = false } = {}) {
         const convertSchema = (schema) => {
           if (!schema || typeof schema !== 'object') return schema;
           const out = { ...schema };
@@ -8925,7 +8935,10 @@
           if (out.items) out.items = convertSchema(out.items);
           return out;
         };
-        return DIH_TOOLS_DECLARATIONS.map((fn) => ({
+        const source = localOnly
+          ? DIH_TOOLS_DECLARATIONS.filter((fn) => fn && LOCAL_ESSENTIAL_TOOLS.has(fn.name))
+          : DIH_TOOLS_DECLARATIONS;
+        return source.map((fn) => ({
           type: 'function',
           function: {
             name: fn.name,
