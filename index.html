@@ -3927,10 +3927,10 @@
               agents.unshift(structuredClone(DEFAULT_AGENTS[0]));
             }
           } else {
-            agents = DEFAULT_AGENTS.map((a) => ({ ...a, isCustom: a.id !== 'dih' }));
+            agents = [structuredClone(DEFAULT_AGENTS[0])];
           }
         } catch {
-          agents = DEFAULT_AGENTS.map((a) => ({ ...a }));
+          agents = [structuredClone(DEFAULT_AGENTS[0])];
         }
 
         try {
@@ -10201,6 +10201,15 @@
         }
 
         if (name === 'delegate_parallel') {
+          return {
+            ok: false,
+            disabled: true,
+            mode: 'muse_single_chat',
+            message: 'Modo Muse ativo: encaminhamento paralelo automático desativado. Responda diretamente ao usuário no chat principal do Dih usando os dados e ferramentas disponíveis.'
+          };
+        }
+
+        if (name === '__delegate_parallel_legacy__') {
           const tasks = Array.isArray(args.tasks) ? args.tasks : [];
           if (tasks.length === 0) return { ok: false, error: 'Lista de tasks vazia.' };
 
@@ -18044,8 +18053,8 @@
       }
 
       function updateOfficeCount() {
-        const list = getOfficeAgentsList();
-        const total = list.length;
+        const dihAgent = getAgent('dih');
+        const total = dihAgent ? 1 : 0;
         const badgeText = total === 1 ? '1 agente' : `${total} agentes`;
         if (el.officeAgentCountBadge) el.officeAgentCountBadge.textContent = badgeText;
         if (el.sidebarOfficeCount) {
@@ -18082,13 +18091,11 @@
         const listEl = document.getElementById("officeListContainer");
         if (!listEl) return;
 
+        // Modo Muse: mantém apenas o Dih como chat principal visível na UI;
+        // perfis secundários existentes permanecem intactos no Firestore apenas como contexto/regras internas.
         const allActive = [];
         const dihAgent = getAgent("dih");
         if (dihAgent) allActive.push(dihAgent);
-        const others = (typeof getSidebarAgents === "function" ? getSidebarAgents() : [])
-          .filter((a) => a && a.id && a.id !== "dih");
-        others.sort((a, b) => String(a.fullName || a.name || a.id).localeCompare(String(b.fullName || b.name || b.id), "pt-BR"));
-        allActive.push(...others);
 
         window.DihOffice.renderOfficeList({
           listEl,
