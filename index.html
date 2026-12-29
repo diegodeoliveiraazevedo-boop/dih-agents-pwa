@@ -12913,13 +12913,14 @@
           }
 
           // 2. Apaga em batch todas as subcoleções de dih_sync/{syncId} + documento pai
-          if (syncId && user && db && navigator.onLine) {
+          if (syncId && db && navigator.onLine) {
             const rootDocRef = db.collection(FIRESTORE_COLLECTION).doc(syncId);
             const subcollections = [
               'agents', 'agents_spaces', 'purchases', 'bills', 'receipt_backups',
               'triage_items', 'feed_posts', 'departments', 'global_memory', 'routines',
               'histories', 'push_subscriptions', 'hr_logs', 'devices', 'model_profiles',
-              'web_research', 'ideas', 'app_errors', 'metrics', 'settings', 'office_layout'
+              'web_research', 'ideas', 'app_errors', 'metrics', 'settings', 'office_layout',
+              'usage'
             ];
 
             const deleteRefsInBatches = async (refs) => {
@@ -13017,11 +13018,24 @@
             }
           }
 
-          // 5. Limpa estado em memória, localStorage, sessionStorage, IndexedDB e caches do SW
+          // 5. Encerra listeners, zera estado em memória e limpa localStorage, sessionStorage, caches do SW e IndexedDB
           stopCloudSync();
           isLoggedIn = false;
           currentAuthUser = null;
           syncId = '';
+          apiKey = '';
+          model = '';
+          baseUrl = '';
+          providersConfig = {};
+          orchestratorConfig = {
+            orchestrator: { modelId: '', reasoning: '' },
+            executor: { modelId: '', reasoning: '' },
+            updatedAt: 0
+          };
+          histories = {};
+          freshSessionMessages = [];
+          globalMemory = [];
+          departments = [];
 
           try { localStorage.clear(); } catch {}
           try { sessionStorage.clear(); } catch {}
