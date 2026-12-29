@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dih-agents-v137';
+const CACHE_NAME = 'dih-agents-v138';
 const SHARE_CACHE_NAME = 'dih-share-target-temp';
 const SHARE_TTL_MS = 30 * 60 * 1000;
 const STATIC_ASSETS = [
@@ -67,9 +67,16 @@ async function handleShareTargetPost(request) {
     const title = String(formData.get('share_title') || '').trim();
     const text = String(formData.get('share_text') || '').trim();
     const url = String(formData.get('share_url') || '').trim();
-    const mediaEntries = formData.getAll('media').filter(
-      (item) => item && typeof item === 'object' && typeof item.arrayBuffer === 'function' && item.size > 0
-    );
+    const MAX_SHARE_FILES = 5;
+    const MAX_SHARE_FILE_BYTES = 15 * 1024 * 1024;
+    const ALLOWED_MIME_RE = /^(image|audio|video|text)\/|^application\/pdf$/i;
+    const mediaEntries = formData.getAll('media')
+      .filter((item) => {
+        if (!item || typeof item !== 'object' || typeof item.arrayBuffer !== 'function') return false;
+        if (item.size <= 0 || item.size > MAX_SHARE_FILE_BYTES) return false;
+        return ALLOWED_MIME_RE.test(String(item.type || ''));
+      })
+      .slice(0, MAX_SHARE_FILES);
 
     // Sem arquivos: redireciona direto com query params limpos
     if (mediaEntries.length === 0) {
