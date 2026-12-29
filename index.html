@@ -3290,7 +3290,7 @@
             activeAgentList.filter((a) => isContextAgentEnabled(a.id)).map((a) => `- id="${a.id}" | ${a.name}: ${a.role || ''}`).join('\n')
           ),
           purchasesContext: estimateCtxTokens(
-            (Array.isArray(purchases) ? purchases : []).map((p) => `- ${p.item} | ${p.store} | ${p.status} | ${p.lastEvent || ''} | ${p.trackingCode || ''} | ${p.eta || ''}`).join('\n') || '0 pedidos em dih_sync'
+            (typeof rootPurchasesList !== 'undefined' && Array.isArray(rootPurchasesList) ? rootPurchasesList : []).map((p) => `- ${p.item} | ${p.store} | ${p.status} | ${p.lastEvent || ''} | ${p.trackingCode || ''} | ${p.eta || ''}`).join('\n') || '0 pedidos em dih_sync'
           ),
           toolsGuide: estimateCtxTokens(typeof DIH_TOOLS_DECLARATIONS !== 'undefined' ? DIH_TOOLS_DECLARATIONS : []) + 220,
           purchasesPrints: 195,
