@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dih-agents-v132';
+const CACHE_NAME = 'dih-agents-v133';
 const SHARE_CACHE_NAME = 'dih-share-target-temp';
 const SHARE_TTL_MS = 30 * 60 * 1000;
 const STATIC_ASSETS = [
@@ -57,9 +57,8 @@ self.addEventListener('activate', (event) => {
         )
       ),
       pruneExpiredShareCache()
-    ])
+    ]).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 async function handleShareTargetPost(request) {
@@ -150,16 +149,8 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.match(request).then((cached) => {
+    caches.match(request, { cacheName: CACHE_NAME }).then((cached) => {
       if (cached) {
-        // Update cache in the background for fresh assets on next load
-        fetch(request)
-          .then((response) => {
-            if (response && response.ok) {
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, response));
-            }
-          })
-          .catch(() => {});
         return cached;
       }
 
@@ -171,7 +162,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => caches.match('./index.html'));
+        .catch(() => (request.mode === 'navigate' ? caches.match('./index.html') : Response.error()));
     })
   );
 });
