@@ -455,6 +455,52 @@
             </form>
           </div>
 
+          <div class="compras-summary-card compras-amoled-shell" id="billsSummaryCard" style="display:none;" aria-label="Resumo em tempo real de Contas e Boletos">
+            <div class="csc-head">
+              <div class="csc-title-wrap">
+                <span class="csc-title">Dih Agents • Espaço: Contas &amp; Boletos</span>
+                <span class="csc-status" id="bscSyncStatus">Criado por Dih (Seu Muse) • Atualizado via Gmail</span>
+              </div>
+              <div style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm csc-ask-btn" id="billsGmailLabelsBtn" title="Configurar marcadores (labelIds) do Gmail">🏷️ Marcadores</button>
+                <button type="button" class="btn btn-sm btn-primary csc-sync-btn" id="billsSyncGmailBtn" title="Buscar contas e boletos recentes no Gmail conectado">✉️ Sincronizar Gmail</button>
+              </div>
+            </div>
+
+            <div class="csc-metrics csc-metrics-2x2">
+              <div class="csc-metric">
+                <span class="csc-metric-label">Total Pendente</span>
+                <strong class="csc-metric-value" id="bscTotalPending">R$ 0,00</strong>
+              </div>
+              <div class="csc-metric info">
+                <span class="csc-metric-label">Vencendo em 7 dias</span>
+                <strong class="csc-metric-value" id="bscDueSoonCount">0</strong>
+              </div>
+              <div class="csc-metric warn">
+                <span class="csc-metric-label">Atrasadas</span>
+                <strong class="csc-metric-value" id="bscOverdueCount">0</strong>
+              </div>
+              <div class="csc-metric pending">
+                <span class="csc-metric-label">Pagas</span>
+                <strong class="csc-metric-value" id="bscPaidCount">0</strong>
+              </div>
+            </div>
+
+            <div class="compras-cards-list" id="billsCardsList" aria-label="Lista de contas e boletos"></div>
+
+            <form class="compras-quick-chat" id="billsQuickChatForm">
+              <input
+                type="text"
+                class="compras-quick-input"
+                id="billsQuickChatInput"
+                placeholder="Conversar com Dih sobre contas ou boletos..."
+                autocomplete="off"
+              />
+              <button type="button" class="icon-btn compras-quick-mic" id="billsQuickMicBtn" title="Falar com Dih" aria-label="Microfone">🎤</button>
+              <button type="submit" class="btn btn-sm btn-primary compras-quick-send">Enviar</button>
+            </form>
+          </div>
+
           <iframe id="spaceSandboxIframe" class="space-iframe" sandbox="allow-scripts" title="Espaço Interativo"></iframe>
         </div>
       </section>
@@ -21063,23 +21109,56 @@ window.addEventListener('DOMContentLoaded', function() {
         showToast(`Espaço "${target.titulo}" excluído.`);
       }
 
+      function resolveFinanceSpecialist() {
+        const active = (typeof getSidebarAgents === 'function' ? getSidebarAgents() : agents) || [];
+        return active.find((a) => {
+          const text = `${a?.name || ''} ${a?.fullName || ''} ${a?.role || ''} ${a?.department || ''}`.toLowerCase();
+          return text.includes('rafael') || /finan|conta|boleto|or[çc]amento|gasto/.test(text);
+        }) || getAgent('dih');
+      }
+
       function renderSpacesGrid() {
         if (!el.spacesGrid) return;
         el.spacesGrid.innerHTML = '';
-        if (spacesList.length === 0) {
-          const empty = document.createElement('div');
-          empty.className = 'space-card';
-          empty.style.gridColumn = '1 / -1';
-          const title = document.createElement('p');
-          title.className = 'space-card-title';
-          title.textContent = 'Nenhum Espaço de agente criado ainda';
-          const desc = document.createElement('p');
-          desc.className = 'space-card-desc';
-          desc.textContent = 'Abra o chat de qualquer agente e clique em "🧩 Espaço" no topo, ou clique em "+ Novo Espaço" acima para criar um mini app vinculado a um agente.';
-          empty.append(title, desc);
-          el.spacesGrid.appendChild(empty);
-          return;
-        }
+
+        // Card fixo AMOLED: Contas & Boletos (dih_sync/{syncId}/bills)
+        const finAgent = resolveFinanceSpecialist();
+        const billsCard = document.createElement('div');
+        billsCard.className = 'space-card';
+        billsCard.dataset.spaceNative = 'bills';
+        const bOwnerRow = document.createElement('div');
+        bOwnerRow.style.cssText = 'display:flex; align-items:center; gap:8px; min-width:0;';
+        const bAv = document.createElement('div');
+        bAv.className = 'agent-avatar';
+        bAv.style.cssText = 'width:26px; height:26px; font-size:13px; flex-shrink:0; background:rgba(201,174,130,0.14); color:#C9AE82; border:1px solid rgba(201,174,130,0.4);';
+        bAv.textContent = '🧾';
+        const bOwnerLabel = document.createElement('span');
+        bOwnerLabel.style.cssText = 'font-size:12px; font-weight:600; color:#C9AE82; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+        bOwnerLabel.textContent = finAgent ? (finAgent.fullName || finAgent.name || 'Financeiro') : 'Dih';
+        bOwnerRow.append(bAv, bOwnerLabel);
+
+        const bTitle = document.createElement('h3');
+        bTitle.className = 'space-card-title';
+        bTitle.textContent = 'Contas & Boletos';
+        const bDesc = document.createElement('p');
+        bDesc.className = 'space-card-desc';
+        bDesc.textContent = 'Vencimentos, atrasos, total pendente e sincronização via Gmail (dih_sync/bills).';
+        const bMeta = document.createElement('div');
+        bMeta.className = 'space-card-meta';
+        const bBadge = document.createElement('span');
+        bBadge.className = 'space-engine-badge';
+        bBadge.textContent = 'Firestore • Gmail';
+        bMeta.append(bBadge);
+        const bActions = document.createElement('div');
+        bActions.className = 'space-card-actions';
+        const bOpenBtn = document.createElement('button');
+        bOpenBtn.type = 'button';
+        bOpenBtn.className = 'btn btn-primary btn-sm';
+        bOpenBtn.textContent = 'Abrir';
+        bOpenBtn.addEventListener('click', () => openBillsSpace());
+        bActions.append(bOpenBtn);
+        billsCard.append(bOwnerRow, bTitle, bDesc, bMeta, bActions);
+        el.spacesGrid.appendChild(billsCard);
 
         spacesList.forEach((sp) => {
           const ownerId = sp.agentId || sp.id;
@@ -21155,6 +21234,13 @@ window.addEventListener('DOMContentLoaded', function() {
         }, '*');
       }
 
+      function setSpaceViewerNativeActionsVisible(visible) {
+        ['spaceChangeOwnerBtn', 'spaceRecreateBtn', 'spaceDeleteCurrentBtn'].forEach((id) => {
+          const btn = document.getElementById(id);
+          if (btn) btn.style.display = visible ? '' : 'none';
+        });
+      }
+
       function openAgentSpace(agentId) {
         const sp = getSpaceByAgentId(agentId);
         if (!sp) {
@@ -21173,6 +21259,11 @@ window.addEventListener('DOMContentLoaded', function() {
         if (el.spacesListPanel) el.spacesListPanel.style.display = 'none';
         if (el.spaceViewerPanel) el.spaceViewerPanel.classList.add('open');
 
+        const billsCard = document.getElementById('billsSummaryCard');
+        if (billsCard) billsCard.style.display = 'none';
+        if (el.spaceSandboxIframe) el.spaceSandboxIframe.style.display = '';
+        setSpaceViewerNativeActionsVisible(true);
+
         const ag = agents.find((a) => a.id === agentId);
         const ownerName = ag ? (ag.fullName || ag.name || ag.id) : (sp.agentName || agentId);
         if (el.spaceViewerTitle) el.spaceViewerTitle.textContent = sp.titulo || 'Espaço';
@@ -21183,13 +21274,221 @@ window.addEventListener('DOMContentLoaded', function() {
         startSpacesListener();
       }
 
+      function openBillsSpace() {
+        if (typeof closeOfficeView === 'function') closeOfficeView();
+        if (typeof closeIdeasView === 'function') closeIdeasView();
+        spacesViewOpen = true;
+        activeSpace = null;
+        if (el.spacesView) el.spacesView.classList.add('open');
+        if (el.chatArea) el.chatArea.style.display = 'none';
+        if (el.composerWrap) el.composerWrap.style.display = 'none';
+        if (el.spacesBtn) el.spacesBtn.classList.add('active-view');
+        if (isMobileViewport()) closeSidebar();
+        if (el.spacesListPanel) el.spacesListPanel.style.display = 'none';
+        if (el.spaceViewerPanel) el.spaceViewerPanel.classList.add('open');
+
+        const comprasCard = document.getElementById('comprasSummaryCard');
+        if (comprasCard) comprasCard.style.display = 'none';
+        if (el.spaceSandboxIframe) {
+          el.spaceSandboxIframe.srcdoc = '';
+          el.spaceSandboxIframe.style.display = 'none';
+        }
+        setSpaceViewerNativeActionsVisible(false);
+
+        const finAgent = resolveFinanceSpecialist();
+        if (el.spaceViewerTitle) el.spaceViewerTitle.textContent = 'Contas & Boletos';
+        if (el.spaceViewerOwnerBadge) el.spaceViewerOwnerBadge.textContent = finAgent ? (finAgent.fullName || finAgent.name || 'Financeiro') : 'Dih';
+        if (el.spaceViewerEngineBadge) el.spaceViewerEngineBadge.textContent = 'Firestore • Gmail';
+
+        const billsCard = document.getElementById('billsSummaryCard');
+        if (billsCard) billsCard.style.display = 'flex';
+        refreshBillsSummaryCard();
+      }
+
+      function formatBillStatusBadge(bill) {
+        const st = String(bill?.status || 'pendente').trim().toLowerCase();
+        if (st === 'pago' || st === 'paga') return { label: 'Paga', cls: 'delivered' };
+        if (st === 'atrasado' || st === 'atrasada' || (bill?.daysToDue !== null && bill?.daysToDue < 0)) {
+          return { label: 'Atrasada', cls: 'pending' };
+        }
+        if (bill?.daysToDue !== null && bill?.daysToDue >= 0 && bill?.daysToDue <= 7) {
+          return { label: bill.daysToDue === 0 ? 'Vence hoje' : `Vence em ${bill.daysToDue}d`, cls: 'transit' };
+        }
+        return { label: 'Pendente', cls: 'pending' };
+      }
+
+      function renderBillsCardsList(docs) {
+        const listEl = document.getElementById('billsCardsList');
+        if (!listEl) return;
+        listEl.innerHTML = '';
+        const fmtBrl = (n) => (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+        if (!Array.isArray(docs) || docs.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'compras-card-empty';
+          empty.textContent = 'Nenhuma conta ou boleto registrado em dih_sync/bills ainda. Clique em "Sincronizar Gmail" para buscar contas reais.';
+          listEl.appendChild(empty);
+          return;
+        }
+
+        docs.slice(0, 50).forEach((b) => {
+          const title = String(b.title || b.name || b.description || b.creditor || b.issuer || 'Conta / Boleto').trim();
+          const issuer = String(b.creditor || b.issuer || b.store || b.category || '').trim();
+          const rawAmount = b.amount !== undefined && b.amount !== null && b.amount !== ''
+            ? Number(b.amount)
+            : (b.price !== undefined && b.price !== null && b.price !== '' ? Number(b.price) : Number(b.value || 0));
+          const amountTxt = Number.isFinite(rawAmount) && rawAmount > 0 ? fmtBrl(rawAmount) : '—';
+          const badgeInfo = formatBillStatusBadge(b);
+
+          const card = document.createElement('article');
+          card.className = 'compra-item-card';
+
+          const top = document.createElement('div');
+          top.className = 'compra-item-top';
+          const titleWrap = document.createElement('div');
+          titleWrap.className = 'compra-item-title-wrap';
+          const titleEl = document.createElement('h4');
+          titleEl.className = 'compra-item-title';
+          titleEl.textContent = title;
+          const issuerEl = document.createElement('span');
+          issuerEl.className = 'compra-item-store';
+          issuerEl.textContent = issuer && issuer !== title ? issuer : 'Conta / Boleto';
+          titleWrap.append(titleEl, issuerEl);
+
+          const priceEl = document.createElement('strong');
+          priceEl.className = 'compra-item-price';
+          priceEl.textContent = amountTxt;
+          top.append(titleWrap, priceEl);
+
+          const meta = document.createElement('div');
+          meta.className = 'compra-item-meta';
+          const statusBadge = document.createElement('span');
+          statusBadge.className = `compra-status-badge ${badgeInfo.cls}`;
+          statusBadge.textContent = badgeInfo.label;
+          meta.appendChild(statusBadge);
+
+          if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.dueDate || ''))) {
+            const [y, m, d] = String(b.dueDate).split('-');
+            const dueEl = document.createElement('span');
+            dueEl.className = 'compra-item-event';
+            dueEl.textContent = `Vencimento: ${d}/${m}/${y}`;
+            meta.appendChild(dueEl);
+          }
+
+          const foot = document.createElement('div');
+          foot.className = 'compra-item-foot';
+          const code = String(b.barcode || b.linhaDigitavel || b.digitableLine || '').trim();
+          if (code) {
+            const codeEl = document.createElement('span');
+            codeEl.className = 'compra-item-track';
+            codeEl.textContent = `Código: ${code.length > 34 ? code.slice(0, 34) + '…' : code}`;
+            foot.appendChild(codeEl);
+          }
+          const src = document.createElement('span');
+          src.className = 'compra-item-source';
+          src.textContent = (b.source === 'gmail_oauth' || b.sourceEmailId) ? 'Sincronizado via Gmail' : 'Firestore';
+          foot.appendChild(src);
+
+          card.append(top, meta, foot);
+          listEl.appendChild(card);
+        });
+      }
+
+      async function refreshBillsSummaryCard() {
+        const card = document.getElementById('billsSummaryCard');
+        if (!card) return;
+        const totalPendingEl = document.getElementById('bscTotalPending');
+        const dueSoonEl = document.getElementById('bscDueSoonCount');
+        const overdueEl = document.getElementById('bscOverdueCount');
+        const paidEl = document.getElementById('bscPaidCount');
+        const statusEl = document.getElementById('bscSyncStatus');
+        const fmtBrl = (n) => (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+        if (!syncId || !initFirebase() || !navigator.onLine) {
+          if (totalPendingEl) totalPendingEl.textContent = fmtBrl(0);
+          if (dueSoonEl) dueSoonEl.textContent = '0';
+          if (overdueEl) overdueEl.textContent = '0';
+          if (paidEl) paidEl.textContent = '0';
+          if (statusEl) statusEl.textContent = 'Offline / sem Firestore';
+          renderBillsCardsList([]);
+          return;
+        }
+
+        if (statusEl) statusEl.textContent = 'Criado por Dih (Seu Muse) • Atualizando…';
+        try {
+          const snap = await withTimeout(
+            db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('bills').get(),
+            FIRESTORE_WRITE_TIMEOUT_MS,
+            'leitura de bills'
+          );
+
+          const todayMs = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00').getTime();
+          let totalPending = 0;
+          let dueSoonCount = 0;
+          let overdueCount = 0;
+          let paidCount = 0;
+          const items = [];
+
+          snap.forEach((doc) => {
+            const b = { id: doc.id, ...(doc.data() || {}) };
+            const st = String(b.status || 'pendente').trim().toLowerCase();
+            let daysToDue = null;
+            if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.dueDate || ''))) {
+              const dueMs = new Date(String(b.dueDate) + 'T00:00:00').getTime();
+              daysToDue = Math.ceil((dueMs - todayMs) / 86400000);
+            }
+            const rawAmount = b.amount !== undefined && b.amount !== null && b.amount !== ''
+              ? Number(b.amount)
+              : (b.price !== undefined && b.price !== null && b.price !== '' ? Number(b.price) : Number(b.value || 0));
+            const amount = Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount : 0;
+
+            if (st === 'pago' || st === 'paga') {
+              paidCount++;
+            } else {
+              totalPending += amount;
+              if (st === 'atrasado' || st === 'atrasada' || (daysToDue !== null && daysToDue < 0)) {
+                overdueCount++;
+              } else if (daysToDue !== null && daysToDue >= 0 && daysToDue <= 7) {
+                dueSoonCount++;
+              }
+            }
+            items.push({ ...b, daysToDue });
+          });
+
+          items.sort((a, b) => {
+            const aPaid = String(a.status || '').toLowerCase() === 'pago' ? 1 : 0;
+            const bPaid = String(b.status || '').toLowerCase() === 'pago' ? 1 : 0;
+            if (aPaid !== bPaid) return aPaid - bPaid;
+            const aDays = a.daysToDue !== null ? a.daysToDue : 9999;
+            const bDays = b.daysToDue !== null ? b.daysToDue : 9999;
+            return aDays - bDays;
+          });
+
+          if (totalPendingEl) totalPendingEl.textContent = fmtBrl(totalPending);
+          if (dueSoonEl) dueSoonEl.textContent = String(dueSoonCount);
+          if (overdueEl) overdueEl.textContent = String(overdueCount);
+          if (paidEl) paidEl.textContent = String(paidCount);
+          if (statusEl) statusEl.textContent = `Criado por Dih (Seu Muse) • Atualizado via Gmail (${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })})`;
+          renderBillsCardsList(items);
+        } catch (err) {
+          console.warn('[Bills Summary Card] Falha ao ler bills:', err?.message || err);
+          if (statusEl) statusEl.textContent = 'Erro ao atualizar';
+        }
+      }
+
       function closeActiveSpaceViewer() {
         activeSpace = null;
         if (el.spaceViewerPanel) el.spaceViewerPanel.classList.remove('open');
         if (el.spacesListPanel) el.spacesListPanel.style.display = '';
-        if (el.spaceSandboxIframe) el.spaceSandboxIframe.srcdoc = '';
+        if (el.spaceSandboxIframe) {
+          el.spaceSandboxIframe.srcdoc = '';
+          el.spaceSandboxIframe.style.display = '';
+        }
+        setSpaceViewerNativeActionsVisible(true);
         const card = document.getElementById('comprasSummaryCard');
         if (card) card.style.display = 'none';
+        const billsCard = document.getElementById('billsSummaryCard');
+        if (billsCard) billsCard.style.display = 'none';
       }
 
       function isComprasSpace(space) {
@@ -21578,6 +21877,55 @@ window.addEventListener('DOMContentLoaded', function() {
             btn.textContent = prev || '✉️ Sincronizar Gmail';
           }
         }
+      });
+
+      document.getElementById('billsSyncGmailBtn')?.addEventListener('click', async (ev) => {
+        const btn = ev.currentTarget;
+        const prev = btn ? btn.textContent : '';
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = '⏳ Sincronizando...';
+        }
+        try {
+          if (typeof syncGmailBills === 'function') {
+            await syncGmailBills({ maxMensagens: 50 });
+          }
+          await refreshBillsSummaryCard();
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = prev || '✉️ Sincronizar Gmail';
+          }
+        }
+      });
+
+      document.getElementById('billsGmailLabelsBtn')?.addEventListener('click', () => {
+        if (typeof openGmailLabelsModal === 'function') {
+          openGmailLabelsModal();
+        } else {
+          document.getElementById('comprasGmailLabelsBtn')?.click();
+        }
+      });
+
+      document.getElementById('billsQuickChatForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('billsQuickChatInput');
+        const txt = String(inp?.value || '').trim();
+        if (!txt) return;
+        if (inp) inp.value = '';
+        closeSpacesView();
+        if (activeAgentId !== 'dih' && agents.some((a) => a.id === 'dih')) selectAgent('dih');
+        if (el.messageInput) {
+          el.messageInput.value = txt;
+          autoResize();
+          updateSendButton();
+          if (typeof sendMessage === 'function') sendMessage();
+        }
+      });
+
+      document.getElementById('billsQuickMicBtn')?.addEventListener('click', () => {
+        closeSpacesView();
+        document.getElementById('micBtn')?.click();
       });
 
       document.getElementById('comprasAskDihBtn')?.addEventListener('click', () => {
