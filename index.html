@@ -1358,6 +1358,14 @@
               <input type="file" id="importBackupInput" accept=".json,application/json" hidden />
               <span class="helper-text" style="display:block; margin-top:8px;">Transfira agentes, históricos, tema e configurações entre PC, Galaxy S22 e Galaxy S9. Por segurança, a chave da API só é incluída se você marcar a opção acima.</span>
             </div>
+
+            <div class="settings-section" style="border-color: rgba(239, 68, 68, 0.35);">
+              <div class="settings-section-title">
+                <span style="color: #f87171;">Excluir minha conta</span>
+              </div>
+              <span class="helper-text" style="display:block; margin-bottom:10px;">Apaga permanentemente sua conta e os dados sincronizados na nuvem. Esta ação não pode ser desfeita.</span>
+              <button type="button" class="btn btn-sm" id="deleteAccountBtn" style="color:#f87171; border-color:rgba(239, 68, 68, 0.45); background:rgba(239, 68, 68, 0.1);">Excluir conta</button>
+            </div>
           </div>
 
           <!-- Voz & Áudio -->
@@ -12863,6 +12871,78 @@
         syncSettingsControls();
         updateSyncIdDriveHint();
         showToast('Sincronização em tempo real desativada');
+      });
+
+      document.getElementById('deleteAccountBtn')?.addEventListener('click', async () => {
+        const syncLabel = syncId ? `dih_sync/${syncId}` : 'sua conta local';
+        const confirmed = confirm(
+          `Tem certeza que deseja excluir permanentemente sua conta e os dados em ${syncLabel}?\n\nEsta ação não pode ser desfeita.`
+        );
+        if (!confirmed) return;
+
+        const btn = document.getElementById('deleteAccountBtn');
+        if (btn) btn.disabled = true;
+
+        try {
+          initFirebase();
+          const user = auth?.currentUser || currentAuthUser || null;
+
+          if (syncId && user && db) {
+            try {
+              await withTimeout(
+                db.collection(FIRESTORE_COLLECTION).doc(syncId).delete(),
+                FIRESTORE_WRITE_TIMEOUT_MS,
+                'exclusão do documento em dih_sync'
+              );
+            } catch (fsErr) {
+              console.warn('[Delete Account] Aviso ao apagar documento no Firestore (pode não existir):', fsErr?.message || fsErr);
+            }
+          }
+
+          if (user && typeof user.delete === 'function') {
+            try {
+              await user.delete();
+            } catch (authErr) {
+              if (authErr?.code === 'auth/requires-recent-login') {
+                const msg = 'Por segurança, saia e entre novamente com Google antes de excluir sua conta.';
+                alert(msg);
+                showToast(msg);
+                return;
+              }
+              throw authErr;
+            }
+          }
+
+          stopCloudSync();
+          isLoggedIn = false;
+          currentAuthUser = null;
+          syncId = '';
+
+          try {
+            Object.values(STORAGE_KEYS).forEach((k) => {
+              if (k) localStorage.removeItem(k);
+            });
+            [
+              'dih_biometric_credential_id_v1',
+              'dih_agents_office_layout_v1',
+              'dih_custom_connectors_v1',
+              'dih_model_profiles_cache',
+              'dih_agents_obscura_delivered_v1',
+              'dih_agents_commits_cache_v1'
+            ].forEach((k) => localStorage.removeItem(k));
+            sessionStorage.removeItem(STORAGE_KEYS.driveToken);
+          } catch {}
+
+          syncSettingsControls();
+          if (typeof closeSettingsModal === 'function') closeSettingsModal();
+          showLoginScreen();
+          showToast('Conta e dados locais excluídos.');
+        } catch (err) {
+          console.warn('[Delete Account] Erro ao excluir conta:', err);
+          showToast('Não foi possível excluir a conta: ' + (err?.message || 'erro desconhecido'));
+        } finally {
+          if (btn) btn.disabled = false;
+        }
       });
 
       updateSyncIdDriveHint();
