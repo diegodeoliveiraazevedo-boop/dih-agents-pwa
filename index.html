@@ -12830,72 +12830,205 @@
       document.getElementById('deleteAccountBtn')?.addEventListener('click', async () => {
         const syncLabel = syncId ? `dih_sync/${syncId}` : 'sua conta local';
         const confirmed = confirm(
-          `Tem certeza que deseja excluir permanentemente sua conta e os dados em ${syncLabel}?\n\nEsta ação não pode ser desfeita.`
+          `Tem certeza que deseja excluir permanentemente sua conta e TODOS os dados em ${syncLabel}?\n\nEsta ação não pode ser desfeita.`
         );
         if (!confirmed) return;
 
         const btn = document.getElementById('deleteAccountBtn');
-        if (btn) btn.disabled = true;
+        const prevLabel = btn ? btn.textContent : '';
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = '⏳ Excluindo conta...';
+        }
 
         try {
           initFirebase();
           const user = auth?.currentUser || currentAuthUser || null;
 
-          if (syncId && user && db) {
-            try {
-              await withTimeout(
-                db.collection(FIRESTORE_COLLECTION).doc(syncId).delete(),
-                FIRESTORE_WRITE_TIMEOUT_MS,
-                'exclusão do documento em dih_sync'
-              );
-            } catch (fsErr) {
-              console.warn('[Delete Account] Aviso ao apagar documento no Firestore (pode não existir):', fsErr?.message || fsErr);
+          // 1. Garante login recente ANTES de destruir dados (evita perder dados se der auth/requires-recent-login)
+          if (user && typeof user.reauthenticateWithPopup === 'function') {
+            const lastSignInMs = Date.parse(user.metadata?.lastSignInTime || '') || 0;
+            const isStaleSession = !lastSignInMs || (Date.now() - lastSignInMs) > (4 * 60 * 1000);
+            if (isStaleSession) {
+              try {
+                const provider = new firebase.auth.GoogleAuthProvider();
+                await user.reauthenticateWithPopup(provider);
+              } catch (reauthErr) {
+                const msg = (reauthErr?.code === 'auth/popup-closed-by-user' || reauthErr?.code === 'auth/cancelled-popup-request')
+                  ? 'Reautenticação cancelada. Nenhum dado foi apagado.'
+                  : 'Por segurança, confirme sua conta Google (ou saia e entre novamente) antes de excluir a conta. Nenhum dado foi apagado.';
+                alert(msg);
+                showToast(msg);
+                return;
+              }
             }
           }
 
+          // 2. Apaga em batch todas as subcoleções de dih_sync/{syncId} + documento pai
+          if (syncId && user && db && navigator.onLine) {
+            const rootDocRef = db.collection(FIRESTORE_COLLECTION).doc(syncId);
+            const subcollections = [
+              'agents', 'agents_spaces', 'purchases', 'bills', 'receipt_backups',
+              'triage_items', 'feed_posts', 'departments', 'global_memory', 'routines',
+              'histories', 'push_subscriptions', 'hr_logs', 'devices', 'model_profiles',
+              'web_research', 'ideas', 'app_errors', 'metrics', 'settings', 'office_layout'
+            ];
+
+            const deleteRefsInBatches = async (refs) => {
+              const CHUNK = 450;
+              for (let i = 0; i < refs.length; i += CHUNK) {
+                const batch = db.batch();
+                refs.slice(i, i + CHUNK).forEach((ref) => batch.delete(ref));
+                await withTimeout(batch.commit(), FIRESTORE_WRITE_TIMEOUT_MS * 2, 'exclusão em batch no Firestore');
+              }
+            };
+
+            for (const sub of subcollections) {
+              try {
+                const snap = await withTimeout(
+                  rootDocRef.collection(sub).get(),
+                  FIRESTORE_WRITE_TIMEOUT_MS,
+                  `leitura de ${sub} para exclusão`
+                );
+                if (!snap.empty) {
+                  const refsToDelete = [];
+                  if (sub === 'agents') {
+                    for (const agDoc of snap.docs) {
+                      try {
+                        const memSnap = await withTimeout(
+                          agDoc.ref.collection('memory').get(),
+                          FIRESTORE_WRITE_TIMEOUT_MS,
+                          `leitura de agents/${agDoc.id}/memory`
+                        );
+                        memSnap.forEach((mDoc) => refsToDelete.push(mDoc.ref));
+                      } catch {}
+                      refsToDelete.push(agDoc.ref);
+                    }
+                  } else {
+                    snap.forEach((d) => refsToDelete.push(d.ref));
+                  }
+                  await deleteRefsInBatches(refsToDelete);
+                }
+              } catch (subErr) {
+                console.warn(`[Delete Account] Aviso ao apagar subcoleção ${sub}:`, subErr?.message || subErr);
+              }
+            }
+
+            try {
+              await withTimeout(
+                rootDocRef.delete(),
+                FIRESTORE_WRITE_TIMEOUT_MS,
+                'exclusão do documento pai em dih_sync'
+              );
+            } catch (fsErr) {
+              console.warn('[Delete Account] Aviso ao apagar documento pai no Firestore:', fsErr?.message || fsErr);
+            }
+          }
+
+          // 3. Remove Dih Agents - Anexos/sync-id.json no Google Drive (se conectado)
+          if (typeof isDriveTokenValid === 'function' && isDriveTokenValid()) {
+            try {
+              const folderId = driveFolderId || await ensureDriveFolder().catch(() => '');
+              let backupFileId = await findSyncIdBackupFileId(folderId);
+              if (!backupFileId && folderId) {
+                backupFileId = await findSyncIdBackupFileId('');
+              }
+              if (backupFileId) {
+                await fetch(
+                  `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(backupFileId)}`,
+                  {
+                    method: 'DELETE',
+                    headers: { Authorization: `Bearer ${driveAccessToken}` }
+                  }
+                );
+              }
+            } catch (driveErr) {
+              console.warn('[Delete Account] Aviso ao remover sync-id.json do Drive:', driveErr?.message || driveErr);
+            }
+          }
+
+          // 4. Exclui o usuário no Firebase Auth
           if (user && typeof user.delete === 'function') {
             try {
               await user.delete();
             } catch (authErr) {
               if (authErr?.code === 'auth/requires-recent-login') {
-                const msg = 'Por segurança, saia e entre novamente com Google antes de excluir sua conta.';
-                alert(msg);
-                showToast(msg);
-                return;
+                try {
+                  const provider = new firebase.auth.GoogleAuthProvider();
+                  await user.reauthenticateWithPopup(provider);
+                  await user.delete();
+                } catch (retryErr) {
+                  const msg = 'Por segurança, saia e entre novamente com Google para finalizar a exclusão da conta.';
+                  alert(msg);
+                  showToast(msg);
+                  return;
+                }
+              } else {
+                throw authErr;
               }
-              throw authErr;
             }
           }
 
+          // 5. Limpa estado em memória, localStorage, sessionStorage, IndexedDB e caches do SW
           stopCloudSync();
           isLoggedIn = false;
           currentAuthUser = null;
           syncId = '';
 
-          try {
-            Object.values(STORAGE_KEYS).forEach((k) => {
-              if (k) localStorage.removeItem(k);
-            });
-            [
-              'dih_biometric_credential_id_v1',
-              'dih_agents_office_layout_v1',
-              'dih_custom_connectors_v1',
-              'dih_model_profiles_cache',
-              'dih_agents_obscura_delivered_v1',
-              'dih_agents_commits_cache_v1'
-            ].forEach((k) => localStorage.removeItem(k));
-            sessionStorage.removeItem(STORAGE_KEYS.driveToken);
-          } catch {}
+          try { localStorage.clear(); } catch {}
+          try { sessionStorage.clear(); } catch {}
+
+          if ('caches' in window) {
+            try {
+              const cacheKeys = await caches.keys();
+              await Promise.all(cacheKeys.map((k) => caches.delete(k)));
+            } catch {}
+          }
+
+          if (typeof indexedDB !== 'undefined') {
+            try {
+              const dbNames = new Set([
+                'firebaseLocalStorageDb',
+                'firebase-heartbeat-database',
+                'firebase-installations-database'
+              ]);
+              if (typeof indexedDB.databases === 'function') {
+                const listed = await indexedDB.databases().catch(() => []);
+                (listed || []).forEach((info) => {
+                  if (info && info.name) dbNames.add(info.name);
+                });
+              }
+              await Promise.all(
+                Array.from(dbNames).map((dbName) => new Promise((resolve) => {
+                  let done = false;
+                  const finish = () => { if (!done) { done = true; resolve(); } };
+                  const timer = setTimeout(finish, 1500);
+                  try {
+                    const req = indexedDB.deleteDatabase(dbName);
+                    req.onsuccess = () => { clearTimeout(timer); finish(); };
+                    req.onerror = () => { clearTimeout(timer); finish(); };
+                    req.onblocked = () => { clearTimeout(timer); finish(); };
+                  } catch {
+                    clearTimeout(timer);
+                    finish();
+                  }
+                }))
+              );
+            } catch {}
+          }
 
           syncSettingsControls();
           if (typeof closeSettingsModal === 'function') closeSettingsModal();
           showLoginScreen();
-          showToast('Conta e dados locais excluídos.');
+          showToast('Conta, subcoleções e dados locais excluídos permanentemente.');
         } catch (err) {
           console.warn('[Delete Account] Erro ao excluir conta:', err);
           showToast('Não foi possível excluir a conta: ' + (err?.message || 'erro desconhecido'));
         } finally {
-          if (btn) btn.disabled = false;
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = prevLabel || 'Excluir conta';
+          }
         }
       });
 
