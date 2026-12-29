@@ -8492,10 +8492,14 @@
 
         let messages = convertContentsToOpenAIMessages(effectiveSystemPrompt, contents);
         if (tokenOptimizer && typeof tokenOptimizer.optimizeMessages === 'function') {
+          const rawContextLength = Number(adaptive.meta?.context_length || 0);
+          const effectiveContextLength = isLocalOrCustom && rawContextLength > 0
+            ? Math.min(rawContextLength, 8192)
+            : rawContextLength;
           const optOptions = isLocalOrCustom
             ? {
-                bypass: !(adaptive.meta?.context_length > 0),
-                contextLength: adaptive.meta?.context_length || 0
+                bypass: !(effectiveContextLength > 0),
+                contextLength: effectiveContextLength
               }
             : {};
           const opt = tokenOptimizer.optimizeMessages(messages, effectiveSystemPrompt, isLocalOrCustom ? 'local' : 'cloud/openai', optOptions);
@@ -8503,7 +8507,7 @@
           console.log('[TokenOptimizer ativo]', {
             provedor: opt.metrics.provedor,
             modoLivre: Boolean(opt.metrics.bypassed),
-            contextLength: adaptive.meta?.context_length || null,
+            contextLength: effectiveContextLength || null,
             mensagensOriginais: opt.metrics.mensagensOriginais,
             mensagensEnviadas: opt.metrics.mensagensEnviadas,
             charsAntes: opt.metrics.charsAntes,
