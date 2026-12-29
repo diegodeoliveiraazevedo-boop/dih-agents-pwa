@@ -11257,6 +11257,34 @@
       gap: 8px;
     }
 
+    .models-role-input-wrap {
+      flex: 0 1 240px;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .models-role-input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-soft, #111);
+      color: var(--text, #fff);
+      font-size: 0.84rem;
+    }
+
+    .models-role-input:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    #orchModelsCard.is-disabled {
+      opacity: 0.5;
+      pointer-events: none;
+    }
+
+
 
 
 

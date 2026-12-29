@@ -915,87 +915,75 @@
             <div class="settings-tab-panel" id="settingsTab-api" role="tabpanel">
             <div class="models-header">
               <h3 class="models-title">Modelos</h3>
-              <p class="models-subtitle">Configure a seleção de modelo, o roteamento do orquestrador e as chaves de API.</p>
+              <p class="models-subtitle">Configure o provedor de IA, os modelos e as chaves de API.</p>
             </div>
 
-            <div class="models-section">
+            <div class="models-section" id="orchModelsSection">
               <div class="models-section-label">Configurações do Orquestrador</div>
-              <p class="models-section-desc">Escolha os modelos que o Orquestrador usa. Um modelo mais inteligente planeja e um mais rápido executa com menos tokens.</p>
-              <div class="models-card">
-                <div class="models-row">
+              <p class="models-section-desc" id="orchModelsDesc">Defina opcionalmente um modelo para planejamento (orquestrador) e outro para execução, vinculados ao provedor ativo.</p>
+              <datalist id="providerModelsDatalist"></datalist>
+              <div class="models-card" id="orchModelsCard">
+                <div class="models-row" id="orchModelRow">
                   <div class="models-row-info">
-                    <span class="models-row-title">Modelo orquestrador</span>
-                    <span class="models-row-desc">Planeja o trabalho, toma decisões de design e revisa o resultado.</span>
+                    <label class="models-row-title" for="orchModelInput">Modelo orquestrador</label>
+                    <span class="models-row-desc">Planeja o trabalho, toma decisões e revisa o resultado.</span>
                   </div>
-                  <div class="models-dropdown-wrap" data-role-dropdown="orchestrator">
-                    <button type="button" class="models-dropdown-btn" id="orchModelBtn" aria-haspopup="listbox" aria-expanded="false">
-                      <span class="models-dropdown-btn-left">
-                        <span id="orchModelIcon">✦</span>
-                        <span class="models-dropdown-btn-label" id="orchModelLabel">Gemini Helium</span>
-                        <span class="models-dropdown-level" id="orchModelLevel">Alto</span>
-                      </span>
-                      <span class="models-dropdown-chevron">▾</span>
-                    </button>
-                    <div class="models-popover" id="orchModelPopover" role="listbox" aria-label="Escolher modelo orquestrador"></div>
+                  <div class="models-role-input-wrap">
+                    <input type="text" id="orchModelInput" class="models-role-input" list="providerModelsDatalist" placeholder="" autocomplete="off" spellcheck="false" aria-label="Modelo orquestrador" />
                   </div>
                 </div>
 
-                <div class="models-row">
+                <div class="models-row" id="execModelRow">
                   <div class="models-row-info">
-                    <span class="models-row-title">Modelo executor</span>
-                    <span class="models-row-desc">Executa o plano: pesquisa, edita, compila e testa.</span>
+                    <label class="models-row-title" for="execModelInput">Modelo executor</label>
+                    <span class="models-row-desc">Executa o plano: pesquisa, edita e processa tarefas.</span>
                   </div>
-                  <div class="models-dropdown-wrap" data-role-dropdown="executor">
-                    <button type="button" class="models-dropdown-btn" id="execModelBtn" aria-haspopup="listbox" aria-expanded="false">
-                      <span class="models-dropdown-btn-left">
-                        <span id="execModelIcon">⚡</span>
-                        <span class="models-dropdown-btn-label" id="execModelLabel">Gemini 3.5 Flash-Lite</span>
-                        <span class="models-dropdown-level" id="execModelLevel">Baixo</span>
-                      </span>
-                      <span class="models-dropdown-chevron">▾</span>
-                    </button>
-                    <div class="models-popover" id="execModelPopover" role="listbox" aria-label="Escolher modelo executor"></div>
+                  <div class="models-role-input-wrap">
+                    <input type="text" id="execModelInput" class="models-role-input" list="providerModelsDatalist" placeholder="" autocomplete="off" spellcheck="false" aria-label="Modelo executor" />
                   </div>
                 </div>
+              </div>
+              <div id="roleModelsNotice" class="helper-text" style="display:none; margin-top:6px;">
+                Este provedor não utiliza papéis separados de orquestrador/executor; será usado apenas o modelo principal.
               </div>
             </div>
 
             <div class="models-section">
               <div class="models-section-label">Chaves de API</div>
-              <p class="models-section-desc">Adicione sua chave do Google AI Studio para usar os modelos Gemini diretamente.</p>
+              <p class="models-section-desc">Informe a chave de API do provedor selecionado (opcional quando o endpoint não exigir).</p>
               <div class="models-card">
                 <div class="models-row">
                   <div class="models-row-info">
-                    <label class="models-row-title" for="apiKeyInput" id="apiKeyLabel">Chave de API do Gemini</label>
+                    <label class="models-row-title" for="apiKeyInput" id="apiKeyLabel">Chave de API</label>
                     <span class="models-row-desc" id="apiKeyHelper">Salva automaticamente no <code>localStorage</code> deste aparelho (nunca enviada ao Firestore).</span>
                   </div>
                   <div class="models-apikey-control">
-                    <input type="password" id="apiKeyInput" placeholder="Digite a chave de API" autocomplete="off" />
+                    <input type="password" id="apiKeyInput" placeholder="" autocomplete="off" />
                     <button class="btn" type="button" id="toggleKeyVisibility" title="Mostrar ou ocultar chave" aria-label="Mostrar ou ocultar chave">👁</button>
                   </div>
                 </div>
               </div>
             </div>
 
-            <details class="models-advanced" id="modelsAdvancedDetails">
-              <summary>Avançado: Outros provedores &amp; Endpoint local</summary>
+            <details class="models-advanced" id="modelsAdvancedDetails" open>
+              <summary>Provedor de IA, Endpoint &amp; Modelo principal</summary>
               <div class="models-advanced-body">
                 <div class="field" style="margin-bottom:0;">
                   <label for="providerSelect">Provedor de IA</label>
                   <select id="providerSelect">
-                    <option value="gemini">Google Gemini (AI Studio)</option>
-                    <option value="openrouter">OpenRouter (Claude, GPT, DeepSeek, Gemini...)</option>
-                    <option value="openai">OpenAI (GPT)</option>
-                    <option value="groq">Groq (Rápido / cota grátis)</option>
-                    <option value="custom">Personalizado / IA Local (Ollama / LM Studio)</option>
+                    <option value="gemini">Google Gemini</option>
+                    <option value="openrouter">OpenRouter</option>
+                    <option value="openai">OpenAI</option>
+                    <option value="groq">Groq</option>
+                    <option value="custom">Personalizado / Endpoint Compatível</option>
                   </select>
                 </div>
 
-                <div class="field" id="baseUrlField" style="display:none; margin-bottom:0;">
-                  <label for="baseUrlInput">URL Base (Endpoint)</label>
-                  <input type="text" id="baseUrlInput" placeholder="http://192.168.18.152:10100/inference/v1" autocomplete="off" spellcheck="false" />
+                <div class="field" id="baseUrlField" style="margin-bottom:0;">
+                  <label for="baseUrlInput" id="baseUrlLabel">URL Base (Endpoint)</label>
+                  <input type="text" id="baseUrlInput" placeholder="" autocomplete="off" spellcheck="false" />
                   <div class="provider-notice" id="localCorsNotice">
-                    <strong>Dica para IA Local (Magnitude / Ollama / LM Studio):</strong> libere <strong>CORS</strong> (incluindo o header <code>Authorization</code>) para a origem do app. Se o PWA estiver aberto em <strong>HTTPS</strong> (GitHub Pages), navegadores bloqueiam chamadas para <strong>HTTP</strong> na rede local (<em>Mixed Content</em>) — use um túnel HTTPS (ex.: Cloudflare Tunnel / Tailscale Serve) ou acesse via HTTP local.
+                    <strong>Dica de conexão:</strong> libere <strong>CORS</strong> (incluindo o header <code>Authorization</code>) para a origem do app. Em <strong>HTTPS</strong>, navegadores bloqueiam chamadas diretas para endpoints <strong>HTTP</strong> (<em>Mixed Content</em>).
                   </div>
                 </div>
 
@@ -1009,8 +997,8 @@
                 </div>
 
                 <div class="field" id="customModelField" style="display:none; margin-bottom:0;">
-                  <label for="customModelInput">Nome do modelo personalizado</label>
-                  <input type="text" id="customModelInput" placeholder="Ex: hf:unsloth/Qwen3-30B-A3B-GGUF/..." autocomplete="off" spellcheck="false" />
+                  <label for="customModelInput">Nome do modelo</label>
+                  <input type="text" id="customModelInput" placeholder="" autocomplete="off" spellcheck="false" />
                 </div>
               </div>
             </details>
@@ -2456,74 +2444,67 @@
         ? crypto.randomUUID()
         : `client-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
-      const DEFAULT_MODEL = 'gemini-helium';
+      const DEFAULT_MODEL = '';
+      const INTERNAL_PROVIDER_ENDPOINTS = {
+        openrouter: 'https://openrouter.ai/api/v1',
+        openai: 'https://api.openai.com/v1',
+        groq: 'https://api.groq.com/openai/v1'
+      };
       const PROVIDER_META = {
         gemini: {
-          label: 'Google Gemini (AI Studio)',
-          keyLabel: 'Chave da API do Gemini (Google AI Studio)',
-          keyPlaceholder: 'AIza...',
+          label: 'Google Gemini',
+          keyLabel: 'Chave de API',
+          keyPlaceholder: '',
           requiresKey: true,
+          requiresBaseUrl: false,
+          supportsRoleModels: true,
           baseUrl: '',
-          defaultModel: 'gemini-helium',
-          presetModels: [
-            'gemini-helium',
-            'gemini-3.8-flash',
-            'gemini-3.5-flash-lite'
-          ]
+          defaultModel: '',
+          presetModels: []
         },
         openrouter: {
           label: 'OpenRouter',
-          keyLabel: 'Chave da API do OpenRouter',
-          keyPlaceholder: 'sk-or-v1-...',
+          keyLabel: 'Chave de API',
+          keyPlaceholder: '',
           requiresKey: true,
-          baseUrl: 'https://openrouter.ai/api/v1',
-          defaultModel: 'google/gemini-2.5-flash',
-          presetModels: [
-            'google/gemini-2.5-flash',
-            'anthropic/claude-sonnet-4',
-            'openai/gpt-4o-mini',
-            'deepseek/deepseek-chat-v3-0324:free'
-          ]
+          requiresBaseUrl: false,
+          supportsRoleModels: true,
+          baseUrl: '',
+          defaultModel: '',
+          presetModels: []
         },
         openai: {
           label: 'OpenAI',
-          keyLabel: 'Chave da API da OpenAI',
-          keyPlaceholder: 'sk-...',
+          keyLabel: 'Chave de API',
+          keyPlaceholder: '',
           requiresKey: true,
-          baseUrl: 'https://api.openai.com/v1',
-          defaultModel: 'gpt-4o-mini',
-          presetModels: [
-            'gpt-4o-mini',
-            'gpt-4o',
-            'gpt-4.1-mini',
-            'o4-mini'
-          ]
+          requiresBaseUrl: false,
+          supportsRoleModels: true,
+          baseUrl: '',
+          defaultModel: '',
+          presetModels: []
         },
         groq: {
           label: 'Groq',
-          keyLabel: 'Chave da API do Groq',
-          keyPlaceholder: 'gsk_...',
+          keyLabel: 'Chave de API',
+          keyPlaceholder: '',
           requiresKey: true,
-          baseUrl: 'https://api.groq.com/openai/v1',
-          defaultModel: 'llama-3.3-70b-versatile',
-          presetModels: [
-            'llama-3.3-70b-versatile',
-            'llama-3.1-8b-instant',
-            'qwen/qwen3-32b'
-          ]
+          requiresBaseUrl: false,
+          supportsRoleModels: true,
+          baseUrl: '',
+          defaultModel: '',
+          presetModels: []
         },
         custom: {
-          label: 'Personalizado / IA Local',
-          keyLabel: 'Chave da API (opcional para Ollama / LM Studio)',
-          keyPlaceholder: 'Opcional...',
+          label: 'Personalizado / Endpoint Compatível',
+          keyLabel: 'Chave de API (opcional)',
+          keyPlaceholder: '',
           requiresKey: false,
-          baseUrl: 'http://localhost:11434/v1',
-          defaultModel: 'llama3.2',
-          presetModels: [
-            'llama3.2',
-            'qwen2.5:7b',
-            'mistral'
-          ]
+          requiresBaseUrl: true,
+          supportsRoleModels: false,
+          baseUrl: '',
+          defaultModel: '',
+          presetModels: []
         }
       };
       const THEME_PRESETS = {
@@ -2887,17 +2868,76 @@
 
       loadUsageState();
 
+      // Migração única global (v1) para limpar modelos, URLs base e perfis antigos de todos os usuários
+      const MODELS_CLEAN_MIGRATION_KEY = 'dih_models_clean_reset_v1';
+      function runGlobalModelsCleanMigration() {
+        try {
+          if (localStorage.getItem(MODELS_CLEAN_MIGRATION_KEY) === 'done') return;
+          localStorage.removeItem(STORAGE_KEYS.orchestrator);
+          localStorage.removeItem(STORAGE_KEYS.model);
+          localStorage.removeItem('dih_model_profiles_cache');
+          localStorage.removeItem('dih_model_profiles_history');
+
+          const rawProviders = localStorage.getItem(STORAGE_KEYS.providers);
+          if (rawProviders) {
+            try {
+              const parsed = JSON.parse(rawProviders);
+              if (parsed && typeof parsed === 'object' && parsed.configs && typeof parsed.configs === 'object') {
+                Object.keys(parsed.configs).forEach((pid) => {
+                  const existingKey = typeof parsed.configs[pid]?.apiKey === 'string' ? parsed.configs[pid].apiKey : '';
+                  parsed.configs[pid] = {
+                    apiKey: existingKey,
+                    model: '',
+                    baseUrl: '',
+                    fetchedModels: [],
+                    modelMeta: {},
+                    orchestratorModel: '',
+                    executorModel: ''
+                  };
+                });
+                localStorage.setItem(STORAGE_KEYS.providers, JSON.stringify(parsed));
+              }
+            } catch {
+              localStorage.removeItem(STORAGE_KEYS.providers);
+            }
+          }
+          localStorage.setItem(MODELS_CLEAN_MIGRATION_KEY, 'done');
+        } catch (err) {
+          console.warn('[ModelsCleanMigration] Falha na limpeza local:', err?.message || err);
+        }
+      }
+      runGlobalModelsCleanMigration();
+
+      async function runCloudModelsCleanMigration(targetSyncId) {
+        const sid = String(targetSyncId || '').trim();
+        if (!sid || !initFirebase() || !navigator.onLine) return;
+        const flagKey = `dih_models_clean_cloud_v1_${sid}`;
+        try {
+          if (localStorage.getItem(flagKey) === 'done') return;
+          const rootDoc = db.collection(FIRESTORE_COLLECTION).doc(sid);
+          const cleanOrchPayload = {
+            orchestrator: { modelId: '', reasoning: '' },
+            executor: { modelId: '', reasoning: '' },
+            updatedAt: Date.now()
+          };
+          await rootDoc.collection('usage').doc('orchestrator').set(cleanOrchPayload);
+          const profilesSnap = await rootDoc.collection('model_profiles').get();
+          if (!profilesSnap.empty) {
+            const batch = db.batch();
+            profilesSnap.forEach((doc) => batch.delete(doc.ref));
+            await batch.commit();
+          }
+          localStorage.removeItem('dih_model_profiles_cache');
+          localStorage.removeItem('dih_model_profiles_history');
+          localStorage.setItem(flagKey, 'done');
+          if (typeof renderModelProfilesHistory === 'function') renderModelProfilesHistory();
+        } catch (err) {
+          console.warn('[ModelsCleanMigration] Falha na limpeza sincronizada:', err?.message || err);
+        }
+      }
+
       // Orchestrator / Models tab configuration (localStorage + Firestore)
       let unsubOrchestrator = null;
-      const ORCHESTRATOR_MODEL_CATALOG = [
-        { id: 'gemini-neon', name: 'Gemini Neon', icon: '⭐', provider: 'gemini' },
-        { id: 'gemini-helium', name: 'Gemini Helium', icon: '✦', provider: 'gemini' },
-        { id: 'gemini-hydrogen', name: 'Gemini Hydrogen', icon: '◇', provider: 'gemini' },
-        { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', icon: '⚡', provider: 'gemini' },
-        { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite', icon: '⚡', provider: 'gemini' },
-        { id: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5', icon: '✳', provider: 'openrouter' },
-        { id: '__lm_studio__', name: 'LM Studio (Local)', icon: '💻', provider: 'custom' }
-      ];
       const REASONING_LABELS = { baixo: 'Baixo', medio: 'Médio', alto: 'Alto' };
       const REASONING_PROFILES = {
         baixo: {
@@ -2929,7 +2969,13 @@
         }
       };
 
-      function getReasoningProfile(modelRole = '') {
+      function providerSupportsRoleModels(providerId) {
+        const pid = String(providerId || activeProvider || 'gemini').trim();
+        return Boolean(PROVIDER_META[pid]?.supportsRoleModels);
+      }
+
+      function getReasoningProfile(modelRole = '', providerId = '') {
+        if (!providerSupportsRoleModels(providerId || activeProvider)) return null;
         const cfg = (modelRole && orchestratorConfig && orchestratorConfig[modelRole])
           ? orchestratorConfig[modelRole]
           : null;
@@ -2938,95 +2984,53 @@
         return REASONING_PROFILES[rawKey];
       }
 
+      function getRoleModelForProvider(modelRole = '', providerId = '') {
+        const pid = String(providerId || activeProvider || 'gemini').trim();
+        if (!providerSupportsRoleModels(pid)) return '';
+        const pCfg = providersConfig?.[pid] || {};
+        if (modelRole === 'orchestrator') {
+          return String(pCfg.orchestratorModel || orchestratorConfig?.orchestrator?.modelId || '').trim();
+        }
+        if (modelRole === 'executor') {
+          return String(pCfg.executorModel || orchestratorConfig?.executor?.modelId || '').trim();
+        }
+        return '';
+      }
+
       let orchestratorConfig = {
-        orchestrator: { modelId: 'gemini-helium', reasoning: 'alto' },
-        executor: { modelId: 'gemini-3.5-flash-lite', reasoning: 'baixo' },
+        orchestrator: { modelId: '', reasoning: '' },
+        executor: { modelId: '', reasoning: '' },
         updatedAt: 0
       };
 
       function formatFriendlyLocalModelName(rawModelId) {
         const raw = String(rawModelId || '').trim();
-        if (!raw || raw === '__lm_studio__') return 'IA Local (Personalizado)';
+        if (!raw) return '';
         const tail = raw.includes('/') ? raw.split('/').pop() : raw;
-        const noExt = tail.replace(/\.gguf$/i, '').replace(/^hf:/i, '');
-        const quantMatch = noExt.match(/[-_](Q\d+(?:_[A-Z0-9]+)*|FP16|FP8|BF16)$/i);
-        const quant = quantMatch ? quantMatch[1].toUpperCase() : '';
-        const core = quantMatch ? noExt.slice(0, quantMatch.index) : noExt;
-        const clean = core
-          .replace(/[-_]+/g, ' ')
-          .replace(/\bUncensored\b/gi, '')
-          .replace(/\s+/g, ' ')
-          .trim();
-        const label = clean || noExt;
-        return `IA Local — ${label}${quant ? ` (${quant})` : ''}`;
-      }
-
-      function getActiveLocalModelDisplayName() {
-        const customFieldVisible = el && el.modelSelect && el.modelSelect.value === '__custom__';
-        const liveModel = (el && el.providerSelect && el.providerSelect.value === 'custom')
-          ? (customFieldVisible ? el.customModelInput?.value : el.modelSelect?.value)
-          : '';
-        const savedModel = providersConfig?.custom?.model || '';
-        const activeId = String(liveModel || savedModel || '').trim();
-        if (activeId && activeId !== '__custom__' && activeId !== '__lm_studio__') {
-          return formatFriendlyLocalModelName(activeId);
-        }
-        const liveBase = String(providersConfig?.custom?.baseUrl || '').trim();
-        if (/localhost:(1234|1235)|127\.0\.0\.1:(1234|1235)/i.test(liveBase)) {
-          return 'LM Studio (Local)';
-        }
-        return 'IA Local (Personalizado)';
+        return tail.replace(/\.gguf$/i, '').replace(/^hf:/i, '').trim() || raw;
       }
 
       function getCatalogModel(modelId) {
-        const found = ORCHESTRATOR_MODEL_CATALOG.find((m) => m.id === modelId) || ORCHESTRATOR_MODEL_CATALOG[1];
-        if (found.id === '__lm_studio__') {
-          return { ...found, name: getActiveLocalModelDisplayName() };
-        }
-        return found;
-      }
-
-      function syncAdvancedProviderFromCatalogItem(item) {
-        if (!item || !item.provider || !PROVIDER_META[item.provider]) return;
-        const targetProvider = item.provider;
-        if (targetProvider === 'custom') {
-          activeProvider = 'custom';
-          draftProviderId = 'custom';
-        } else {
-          activeProvider = targetProvider;
-          draftProviderId = targetProvider;
-          if (providersConfig[targetProvider]) {
-            providersConfig[targetProvider].model = item.id;
-          }
-        }
-        if (typeof syncActiveProviderVars === 'function') syncActiveProviderVars();
-        if (typeof saveProvidersConfig === 'function') saveProvidersConfig();
-        if (el && el.providerSelect && typeof applyProviderFormUI === 'function') {
-          applyProviderFormUI(activeProvider);
-        }
-        if (typeof updateApiIndicators === 'function') updateApiIndicators();
+        const cleanId = String(modelId || '').trim();
+        return { id: cleanId, name: cleanId, icon: '', provider: '' };
       }
 
       function loadOrchestratorConfig() {
         try {
           const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.orchestrator) || 'null');
           if (raw && typeof raw === 'object') {
-            if (raw.orchestrator && raw.orchestrator.modelId) {
-              orchestratorConfig.orchestrator = {
-                modelId: String(raw.orchestrator.modelId),
-                reasoning: REASONING_LABELS[raw.orchestrator.reasoning] ? raw.orchestrator.reasoning : 'alto'
-              };
-            }
-            if (raw.executor && raw.executor.modelId) {
-              orchestratorConfig.executor = {
-                modelId: String(raw.executor.modelId),
-                reasoning: REASONING_LABELS[raw.executor.reasoning] ? raw.executor.reasoning : 'baixo'
-              };
-            }
+            orchestratorConfig.orchestrator = {
+              modelId: typeof raw.orchestrator?.modelId === 'string' ? raw.orchestrator.modelId.trim() : '',
+              reasoning: REASONING_LABELS[raw.orchestrator?.reasoning] ? raw.orchestrator.reasoning : ''
+            };
+            orchestratorConfig.executor = {
+              modelId: typeof raw.executor?.modelId === 'string' ? raw.executor.modelId.trim() : '',
+              reasoning: REASONING_LABELS[raw.executor?.reasoning] ? raw.executor.reasoning : ''
+            };
             orchestratorConfig.updatedAt = Number(raw.updatedAt) || 0;
           }
         } catch {
-          // Keep defaults
+          // Keep clean empty defaults
         }
       }
 
@@ -3049,110 +3053,65 @@
       }
 
       function closeAllModelPopovers() {
-        document.querySelectorAll('.models-popover.open').forEach((p) => p.classList.remove('open'));
-        document.querySelectorAll('.models-dropdown-btn[aria-expanded="true"]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+        // No-op: dropdown popovers replaced by native text inputs with datalist
       }
 
-      function renderModelRoleDropdown(roleKey) {
-        const isOrch = roleKey === 'orchestrator';
-        const cfg = orchestratorConfig[roleKey] || { modelId: 'gemini-helium', reasoning: 'medio' };
-        const meta = getCatalogModel(cfg.modelId);
-        const iconEl = document.getElementById(isOrch ? 'orchModelIcon' : 'execModelIcon');
-        const labelEl = document.getElementById(isOrch ? 'orchModelLabel' : 'execModelLabel');
-        const levelEl = document.getElementById(isOrch ? 'orchModelLevel' : 'execModelLevel');
-        const popoverEl = document.getElementById(isOrch ? 'orchModelPopover' : 'execModelPopover');
-
-        if (iconEl) iconEl.textContent = meta.icon;
-        if (labelEl) labelEl.textContent = meta.name;
-        if (levelEl) levelEl.textContent = REASONING_LABELS[cfg.reasoning] || 'Médio';
-        if (!popoverEl) return;
-
-        popoverEl.innerHTML = '';
-        ORCHESTRATOR_MODEL_CATALOG.forEach((rawItem) => {
-          const item = rawItem.id === '__lm_studio__'
-            ? { ...rawItem, name: getActiveLocalModelDisplayName() }
-            : rawItem;
-          const isSelected = cfg.modelId === item.id;
-          const wrap = document.createElement('div');
-          wrap.className = `models-option${isSelected ? ' selected expanded' : ''}`;
-          wrap.setAttribute('role', 'option');
-          wrap.setAttribute('aria-selected', String(isSelected));
-
-          const head = document.createElement('button');
-          head.type = 'button';
-          head.className = 'models-option-head';
-
-          const left = document.createElement('span');
-          left.className = 'models-option-left';
-          const ic = document.createElement('span');
-          ic.className = 'models-option-icon';
-          ic.textContent = item.icon;
-          const nm = document.createElement('span');
-          nm.className = 'models-option-name';
-          nm.textContent = item.name;
-          left.append(ic, nm);
-
-          const right = document.createElement('span');
-          right.className = 'models-option-right';
-          if (isSelected) {
-            const lvl = document.createElement('span');
-            lvl.textContent = REASONING_LABELS[cfg.reasoning] || 'Médio';
-            const chk = document.createElement('span');
-            chk.className = 'models-option-check';
-            chk.textContent = '✓';
-            right.append(lvl, chk);
-          } else {
-            const arr = document.createElement('span');
-            arr.textContent = '›';
-            right.appendChild(arr);
-          }
-
-          head.append(left, right);
-          head.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (!wrap.classList.contains('expanded')) {
-              popoverEl.querySelectorAll('.models-option.expanded').forEach((elItem) => elItem.classList.remove('expanded'));
-              wrap.classList.add('expanded');
-              return;
-            }
-            orchestratorConfig[roleKey] = {
-              modelId: item.id,
-              reasoning: cfg.reasoning || (isOrch ? 'alto' : 'baixo')
-            };
-            if (isOrch) syncAdvancedProviderFromCatalogItem(item);
-            persistOrchestratorConfig();
-            renderModelRoleDropdown(roleKey);
-            closeAllModelPopovers();
-            showToast(`${isOrch ? 'Orquestrador' : 'Executor'}: ${item.name} (${REASONING_LABELS[orchestratorConfig[roleKey].reasoning]})`);
-          });
-
-          const levelsRow = document.createElement('div');
-          levelsRow.className = 'models-levels-row';
-          ['baixo', 'medio', 'alto'].forEach((lvlKey) => {
-            const pill = document.createElement('button');
-            pill.type = 'button';
-            pill.className = `models-level-pill${(isSelected && cfg.reasoning === lvlKey) ? ' active' : ''}`;
-            pill.textContent = REASONING_LABELS[lvlKey];
-            pill.addEventListener('click', (e) => {
-              e.stopPropagation();
-              orchestratorConfig[roleKey] = { modelId: item.id, reasoning: lvlKey };
-              if (isOrch) syncAdvancedProviderFromCatalogItem(item);
-              persistOrchestratorConfig();
-              renderModelRoleDropdown(roleKey);
-              closeAllModelPopovers();
-              showToast(`${isOrch ? 'Orquestrador' : 'Executor'}: ${item.name} (${REASONING_LABELS[lvlKey]})`);
-            });
-            levelsRow.appendChild(pill);
-          });
-
-          wrap.append(head, levelsRow);
-          popoverEl.appendChild(wrap);
+      function populateRoleModelsDatalist(providerId) {
+        const dl = document.getElementById('providerModelsDatalist');
+        if (!dl) return;
+        dl.innerHTML = '';
+        const cfg = providersConfig?.[providerId] || {};
+        const models = Array.isArray(cfg.fetchedModels) ? cfg.fetchedModels : [];
+        Array.from(new Set(models.filter(Boolean))).forEach((m) => {
+          const opt = document.createElement('option');
+          opt.value = m;
+          dl.appendChild(opt);
         });
       }
 
       function renderOrchestratorUI() {
-        renderModelRoleDropdown('orchestrator');
-        renderModelRoleDropdown('executor');
+        const pid = (el && el.providerSelect && el.providerSelect.value) ? el.providerSelect.value : activeProvider;
+        const supported = providerSupportsRoleModels(pid);
+        const sectionEl = document.getElementById('orchModelsSection');
+        const cardEl = document.getElementById('orchModelsCard');
+        const noticeEl = document.getElementById('roleModelsNotice');
+        const orchInput = document.getElementById('orchModelInput');
+        const execInput = document.getElementById('execModelInput');
+
+        populateRoleModelsDatalist(pid);
+
+        if (sectionEl) sectionEl.classList.toggle('is-disabled', !supported);
+        if (cardEl) cardEl.classList.toggle('is-disabled', !supported);
+        if (noticeEl) noticeEl.style.display = supported ? 'none' : 'block';
+
+        if (!supported) {
+          if (orchInput) {
+            orchInput.value = '';
+            orchInput.disabled = true;
+          }
+          if (execInput) {
+            execInput.value = '';
+            execInput.disabled = true;
+          }
+          return;
+        }
+
+        const pCfg = providersConfig?.[pid] || {};
+        const orchVal = typeof pCfg.orchestratorModel === 'string'
+          ? pCfg.orchestratorModel
+          : (pid === activeProvider ? String(orchestratorConfig?.orchestrator?.modelId || '') : '');
+        const execVal = typeof pCfg.executorModel === 'string'
+          ? pCfg.executorModel
+          : (pid === activeProvider ? String(orchestratorConfig?.executor?.modelId || '') : '');
+
+        if (orchInput) {
+          orchInput.disabled = false;
+          if (document.activeElement !== orchInput) orchInput.value = orchVal;
+        }
+        if (execInput) {
+          execInput.disabled = false;
+          if (document.activeElement !== execInput) execInput.value = execVal;
+        }
       }
 
       function syncOrchestratorModelUI() {
@@ -3883,7 +3842,7 @@
         }
 
         const legacyKey = localStorage.getItem(STORAGE_KEYS.apiKey) || '';
-        const legacyModel = localStorage.getItem(STORAGE_KEYS.model) || DEFAULT_MODEL;
+        const legacyModel = '';
         try {
           const savedProviders = JSON.parse(localStorage.getItem(STORAGE_KEYS.providers) || 'null');
           if (savedProviders && typeof savedProviders === 'object') {
@@ -3895,16 +3854,17 @@
           providersConfig = {};
         }
 
-        // Ensure every provider has a clean config entry (migrate legacy Gemini key/model once)
+        // Ensure every provider has a clean config entry (no pre-filled models or URLs)
         Object.keys(PROVIDER_META).forEach((id) => {
-          const meta = PROVIDER_META[id];
           const existing = providersConfig[id] || {};
           providersConfig[id] = {
             apiKey: typeof existing.apiKey === 'string' ? existing.apiKey : (id === 'gemini' ? legacyKey : ''),
-            model: typeof existing.model === 'string' && existing.model.trim() ? existing.model : (id === 'gemini' ? legacyModel : meta.defaultModel),
-            baseUrl: typeof existing.baseUrl === 'string' && existing.baseUrl.trim() ? existing.baseUrl : meta.baseUrl,
+            model: typeof existing.model === 'string' ? existing.model.trim() : legacyModel,
+            baseUrl: typeof existing.baseUrl === 'string' ? existing.baseUrl.trim() : '',
             fetchedModels: Array.isArray(existing.fetchedModels) ? existing.fetchedModels : [],
-            modelMeta: (existing.modelMeta && typeof existing.modelMeta === 'object') ? existing.modelMeta : {}
+            modelMeta: (existing.modelMeta && typeof existing.modelMeta === 'object') ? existing.modelMeta : {},
+            orchestratorModel: typeof existing.orchestratorModel === 'string' ? existing.orchestratorModel.trim() : '',
+            executorModel: typeof existing.executorModel === 'string' ? existing.executorModel.trim() : ''
           };
         });
 
@@ -4990,24 +4950,23 @@
           (err) => console.warn('Erro no listener Firestore (usage):', err)
         );
 
+        runCloudModelsCleanMigration(syncId);
+
         unsubOrchestrator = rootDoc.collection('usage').doc('orchestrator').onSnapshot(
           (doc) => {
             if (!doc.exists) return;
+            if (localStorage.getItem(`dih_models_clean_cloud_v1_${syncId}`) !== 'done') return;
             const d = doc.data() || {};
             const remoteUpdated = Number(d.updatedAt) || 0;
             if (remoteUpdated >= (Number(orchestratorConfig.updatedAt) || 0)) {
-              if (d.orchestrator?.modelId) {
-                orchestratorConfig.orchestrator = {
-                  modelId: String(d.orchestrator.modelId),
-                  reasoning: REASONING_LABELS[d.orchestrator.reasoning] ? d.orchestrator.reasoning : 'alto'
-                };
-              }
-              if (d.executor?.modelId) {
-                orchestratorConfig.executor = {
-                  modelId: String(d.executor.modelId),
-                  reasoning: REASONING_LABELS[d.executor.reasoning] ? d.executor.reasoning : 'baixo'
-                };
-              }
+              orchestratorConfig.orchestrator = {
+                modelId: typeof d.orchestrator?.modelId === 'string' ? d.orchestrator.modelId.trim() : '',
+                reasoning: REASONING_LABELS[d.orchestrator?.reasoning] ? d.orchestrator.reasoning : ''
+              };
+              orchestratorConfig.executor = {
+                modelId: typeof d.executor?.modelId === 'string' ? d.executor.modelId.trim() : '',
+                reasoning: REASONING_LABELS[d.executor?.reasoning] ? d.executor.reasoning : ''
+              };
               orchestratorConfig.updatedAt = remoteUpdated;
               saveOrchestratorLocal();
               renderOrchestratorUI();
@@ -6008,10 +5967,9 @@
 
       function syncActiveProviderVars() {
         const cfg = providersConfig[activeProvider] || {};
-        const meta = PROVIDER_META[activeProvider] || PROVIDER_META.gemini;
         apiKey = cfg.apiKey || '';
-        model = cfg.model || meta.defaultModel;
-        baseUrl = cfg.baseUrl || meta.baseUrl || '';
+        model = cfg.model || '';
+        baseUrl = cfg.baseUrl || '';
       }
 
       function saveProvidersConfig() {
@@ -6022,13 +5980,14 @@
         // Keep legacy keys in sync for Gemini backward compatibility
         const g = providersConfig.gemini || {};
         localStorage.setItem(STORAGE_KEYS.apiKey, g.apiKey || '');
-        localStorage.setItem(STORAGE_KEYS.model, g.model || DEFAULT_MODEL);
+        localStorage.setItem(STORAGE_KEYS.model, g.model || '');
       }
 
       function isProviderConfigured() {
         const meta = PROVIDER_META[activeProvider] || PROVIDER_META.gemini;
-        if (!meta.requiresKey) return Boolean((baseUrl || '').trim());
-        return Boolean((apiKey || '').trim());
+        if (meta.requiresBaseUrl && !(baseUrl || '').trim()) return false;
+        if (meta.requiresKey && !(apiKey || '').trim()) return false;
+        return true;
       }
 
       function updateApiIndicators() {
@@ -6038,14 +5997,17 @@
       }
 
       function populateModelSelect(providerId, selectedModel) {
-        const meta = PROVIDER_META[providerId] || PROVIDER_META.gemini;
         const cfg = providersConfig[providerId] || {};
-        const list = Array.isArray(cfg.fetchedModels) && cfg.fetchedModels.length > 0
-          ? cfg.fetchedModels
-          : meta.presetModels;
-
+        const list = Array.isArray(cfg.fetchedModels) ? cfg.fetchedModels : [];
         const uniqueModels = Array.from(new Set(list.filter(Boolean)));
+        const cleanSelected = String(selectedModel || '').trim();
+
         el.modelSelect.innerHTML = '';
+
+        const emptyOpt = document.createElement('option');
+        emptyOpt.value = '';
+        emptyOpt.textContent = uniqueModels.length > 0 ? '— Selecione um modelo —' : '— Nenhum modelo carregado —';
+        el.modelSelect.appendChild(emptyOpt);
 
         uniqueModels.forEach((m) => {
           const opt = document.createElement('option');
@@ -6059,14 +6021,18 @@
         customOpt.textContent = 'Outro (digitar manualmente)';
         el.modelSelect.appendChild(customOpt);
 
-        if (uniqueModels.includes(selectedModel)) {
-          el.modelSelect.value = selectedModel;
+        if (!cleanSelected) {
+          el.modelSelect.value = uniqueModels.length > 0 ? '' : '__custom__';
+          el.customModelField.style.display = uniqueModels.length > 0 ? 'none' : 'flex';
+          el.customModelInput.value = '';
+        } else if (uniqueModels.includes(cleanSelected)) {
+          el.modelSelect.value = cleanSelected;
           el.customModelField.style.display = 'none';
           el.customModelInput.value = '';
         } else {
           el.modelSelect.value = '__custom__';
           el.customModelField.style.display = 'flex';
-          el.customModelInput.value = selectedModel || '';
+          el.customModelInput.value = cleanSelected;
         }
       }
 
@@ -6075,26 +6041,41 @@
         const cfg = providersConfig[providerId] || {};
         el.providerSelect.value = providerId;
         el.apiKeyLabel.textContent = meta.keyLabel;
-        el.apiKeyInput.placeholder = meta.keyPlaceholder;
+        el.apiKeyInput.placeholder = '';
         el.apiKeyInput.value = cfg.apiKey || '';
         el.apiKeyInput.type = 'password';
         el.toggleKeyVisibility.textContent = '👁';
 
         const isGemini = providerId === 'gemini';
         el.baseUrlField.style.display = isGemini ? 'none' : 'flex';
-        el.baseUrlInput.value = cfg.baseUrl || meta.baseUrl || '';
+        el.baseUrlInput.value = cfg.baseUrl || '';
+        el.baseUrlInput.required = Boolean(meta.requiresBaseUrl);
+        const baseUrlLabelEl = document.getElementById('baseUrlLabel');
+        if (baseUrlLabelEl) {
+          baseUrlLabelEl.textContent = meta.requiresBaseUrl ? 'URL Base (Endpoint)' : 'URL Base (Endpoint — opcional)';
+        }
         el.localCorsNotice.classList.toggle('visible', providerId === 'custom');
         setRefreshModelsStatus('', 'clear');
 
-        populateModelSelect(providerId, cfg.model || meta.defaultModel);
+        populateModelSelect(providerId, cfg.model || '');
+        renderOrchestratorUI();
       }
 
       function cleanBaseUrl(raw) {
-        return String(raw || '')
-          .trim()
+        const trimmed = String(raw || '').trim();
+        if (!trimmed) return '';
+        return trimmed
           .replace(/\/+$/, '')
           .replace(/\/(?:chat\/completions|models)$/i, '')
           .replace(/\/+$/, '');
+      }
+
+      function resolveProviderEndpointBase(providerId, rawInput = '') {
+        const explicit = cleanBaseUrl(rawInput);
+        if (explicit) return explicit;
+        const saved = cleanBaseUrl(providersConfig?.[providerId]?.baseUrl || '');
+        if (saved) return saved;
+        return INTERNAL_PROVIDER_ENDPOINTS[providerId] || '';
       }
 
       function buildOpenAIEndpointUrl(rawBase, suffix) {
@@ -6146,32 +6127,36 @@
 
       async function fetchModelsForCurrentForm() {
         const providerId = el.providerSelect.value;
+        const meta = PROVIDER_META[providerId] || PROVIDER_META.gemini;
         const key = String(el.apiKeyInput.value || providersConfig[providerId]?.apiKey || '').trim();
-        const rawBase = el.baseUrlInput.value.trim() || PROVIDER_META[providerId]?.baseUrl || '';
-        const endpointBase = cleanBaseUrl(rawBase);
+        const userTypedBase = cleanBaseUrl(el.baseUrlInput.value);
+        const endpointBase = providerId === 'gemini'
+          ? ''
+          : (userTypedBase || INTERNAL_PROVIDER_ENDPOINTS[providerId] || '');
 
         if (providerId === 'gemini' && !key) {
-          const msg = 'Informe a chave da API do Gemini antes de atualizar os modelos.';
+          const msg = 'Informe a chave de API antes de atualizar os modelos.';
           setRefreshModelsStatus(msg, 'error');
           showToast(msg);
           return;
         }
-        if (providerId !== 'gemini' && !endpointBase) {
+        if (providerId !== 'gemini' && (meta.requiresBaseUrl || !endpointBase) && !endpointBase) {
           const msg = 'Informe a URL Base (Endpoint) antes de atualizar os modelos.';
           setRefreshModelsStatus(msg, 'error');
           showToast(msg);
           return;
         }
 
-        // Normalize input visually so the user sees the clean base URL
-        if (providerId !== 'gemini') {
-          el.baseUrlInput.value = endpointBase;
+        // Normalize input visually only when user provided a base URL
+        if (providerId !== 'gemini' && userTypedBase) {
+          el.baseUrlInput.value = userTypedBase;
         }
 
         const prevLabel = el.refreshModelsBtn.textContent;
         el.refreshModelsBtn.disabled = true;
         el.refreshModelsBtn.textContent = '⏳ Buscando...';
-        setRefreshModelsStatus(`Consultando ${providerId === 'gemini' ? 'Gemini API' : buildOpenAIEndpointUrl(endpointBase, '/models')}...`, 'info');
+        const modelsTargetLabel = providerId === 'gemini' ? 'API do provedor' : buildOpenAIEndpointUrl(endpointBase, '/models');
+        setRefreshModelsStatus(`Consultando ${modelsTargetLabel}...`, 'info');
 
         try {
           let models = [];
@@ -6182,13 +6167,20 @@
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-              console.warn('[Atualizar modelos] Erro HTTP Gemini /models:', {
+              console.warn('[Atualizar modelos] Erro HTTP /models:', {
                 providerId,
                 status: res.status,
                 statusText: res.statusText,
                 error: data?.error || data
               });
-              const err = new Error(data?.error?.message || `Erro HTTP ${res.status}`);
+              let err;
+              if (res.status === 401 || res.status === 403) {
+                err = new Error(`HTTP ${res.status}: chave de API recusada ou sem permissão.`);
+              } else if (res.status === 502 || res.status === 503 || res.status === 504) {
+                err = new Error(`HTTP ${res.status}: servidor temporariamente indisponível (Bad Gateway / indisponível).`);
+              } else {
+                err = new Error(data?.error?.message || `Erro HTTP ${res.status}`);
+              }
               err.httpStatus = res.status;
               throw err;
             }
@@ -6217,6 +6209,8 @@
                 err = new Error(`HTTP ${res.status}: Bearer token recusado ou ausente em ${modelsUrl}.`);
               } else if (res.status === 404) {
                 err = new Error(`HTTP 404: endpoint não encontrado em ${modelsUrl}. Verifique a URL Base.`);
+              } else if (res.status === 502 || res.status === 503 || res.status === 504) {
+                err = new Error(`HTTP ${res.status}: servidor indisponível ou erro de gateway em ${modelsUrl}.`);
               } else {
                 err = new Error(data?.error?.message || data?.message || `Erro HTTP ${res.status} em ${modelsUrl}`);
               }
@@ -6258,12 +6252,11 @@
           providersConfig[providerId] = {
             ...providersConfig[providerId],
             apiKey: key,
-            baseUrl: endpointBase,
+            baseUrl: userTypedBase,
             fetchedModels: models,
             modelMeta: modelMetaMap
           };
 
-          // Keep exact manual model text if user typed one, otherwise select matching or first fetched model
           const nextSelected = models.includes(currentSelected)
             ? currentSelected
             : (wasCustomManual && currentSelected ? currentSelected : models[0]);
@@ -6288,7 +6281,7 @@
           showToast(`${models.length} modelos carregados!`);
         } catch (err) {
           const rawMsg = String(err?.message || err || 'erro de rede/CORS');
-          const modelsUrl = providerId === 'gemini' ? 'Gemini API' : buildOpenAIEndpointUrl(endpointBase, '/models');
+          const modelsUrl = providerId === 'gemini' ? 'API do provedor' : buildOpenAIEndpointUrl(endpointBase, '/models');
           const httpStatus = err?.httpStatus || null;
           const isNetworkOrCors = !httpStatus && /failed to fetch|networkerror|load failed/i.test(rawMsg);
           console.warn('[Atualizar modelos] Falha ao buscar modelos:', {
@@ -6303,9 +6296,9 @@
           let diagnostic = `Falha ao atualizar modelos: ${rawMsg}`;
           if (isNetworkOrCors) {
             if (providerId !== 'gemini' && isLikelyMixedContent(modelsUrl)) {
-              diagnostic = `Bloqueado pelo navegador (Mixed Content): este app está em HTTPS (${window.location.origin}) e não pode acessar HTTP local (${modelsUrl}) diretamente. Use um túnel HTTPS (ex.: Cloudflare Tunnel / Tailscale Serve) ou abra o app via HTTP local.`;
+              diagnostic = `Bloqueado pelo navegador (Mixed Content): este app está em HTTPS (${window.location.origin}) e não pode acessar endpoint HTTP (${modelsUrl}) diretamente.`;
             } else {
-              diagnostic = `Erro de rede/CORS ao acessar ${modelsUrl}. Verifique se o servidor Magnitude está acessível deste aparelho e libera CORS (Access-Control-Allow-Origin e header Authorization).`;
+              diagnostic = `Erro de rede/CORS ao acessar ${modelsUrl}. Verifique se o servidor está acessível e libera CORS (Access-Control-Allow-Origin e header Authorization).`;
             }
           }
           setRefreshModelsStatus(diagnostic, 'error');
@@ -6361,54 +6354,53 @@
 
       function buildFriendlyModelProfileHost(provider, rawBaseUrl) {
         const base = String(rawBaseUrl || '').trim();
-        if (provider === 'gemini') return 'Gemini';
+        if (provider === 'gemini') return 'Google Gemini';
         if (provider === 'openrouter') return 'OpenRouter';
         if (provider === 'openai') return 'OpenAI';
         if (provider === 'groq') return 'Groq';
-        if (/10100|10101|inference\/v1|tail\w*\.ts\.net/i.test(base)) return 'Magnitude';
-        if (/1234|1235/i.test(base)) return 'LM Studio';
-        if (/11434/i.test(base)) return 'Ollama';
         if (base) {
-          try { return new URL(base).hostname; } catch { return 'IA Local'; }
+          try { return new URL(base).hostname; } catch { return 'Personalizado'; }
         }
-        return 'IA Local';
+        return 'Personalizado';
       }
 
       function buildAutoModelProfileLabel(snapshot) {
         const host = buildFriendlyModelProfileHost(snapshot.provider, snapshot.baseUrl);
-        if (snapshot.provider === 'gemini') {
-          const orchName = getCatalogModel(snapshot.orchestratorModel?.modelId)?.name || 'Gemini';
-          const execName = getCatalogModel(snapshot.executorModel?.modelId)?.name || '';
-          const shortExec = execName.replace(/^Gemini\s+/i, '');
-          return execName && execName !== orchName ? `${orchName} + ${shortExec}` : orchName;
-        }
         const modelStr = String(snapshot.activeModel || '').trim();
-        if (modelStr && modelStr !== '__custom__' && modelStr !== '__lm_studio__') {
-          const friendly = formatFriendlyLocalModelName(modelStr).replace(/^IA Local\s*—\s*/i, '');
+        if (modelStr && modelStr !== '__custom__') {
+          const friendly = formatFriendlyLocalModelName(modelStr);
           return `${host} — ${friendly}`;
+        }
+        const orchName = String(snapshot.orchestratorModel?.modelId || '').trim();
+        const execName = String(snapshot.executorModel?.modelId || '').trim();
+        if (orchName || execName) {
+          return `${host} — ${[orchName, execName].filter(Boolean).join(' + ')}`;
         }
         return host;
       }
 
       function captureCurrentModelProfileSnapshot(customLabel = '') {
         const provider = String(el.providerSelect?.value || activeProvider || 'gemini').trim();
-        const meta = PROVIDER_META[provider] || PROVIDER_META.gemini;
         const cfg = providersConfig[provider] || {};
+        const supportsRoles = providerSupportsRoleModels(provider);
         const isManualCustom = el.modelSelect && el.modelSelect.value === '__custom__';
         const rawActiveModel = isManualCustom
           ? String(el.customModelInput?.value || '').trim()
-          : String(el.modelSelect?.value || cfg.model || meta.defaultModel || '').trim();
+          : String(el.modelSelect?.value || cfg.model || '').trim();
         const resolvedBaseUrl = provider === 'gemini'
           ? ''
-          : cleanBaseUrl(el.baseUrlInput?.value || cfg.baseUrl || meta.baseUrl || '');
+          : cleanBaseUrl(el.baseUrlInput?.value || cfg.baseUrl || '');
         const resolvedApiKey = String(el.apiKeyInput?.value ?? cfg.apiKey ?? '').trim();
 
-        const orch = orchestratorConfig?.orchestrator
-          ? { modelId: String(orchestratorConfig.orchestrator.modelId || ''), reasoning: String(orchestratorConfig.orchestrator.reasoning || 'alto') }
-          : { modelId: '', reasoning: 'alto' };
-        const exec = orchestratorConfig?.executor
-          ? { modelId: String(orchestratorConfig.executor.modelId || ''), reasoning: String(orchestratorConfig.executor.reasoning || 'baixo') }
-          : { modelId: '', reasoning: 'baixo' };
+        const orchVal = supportsRoles
+          ? String(document.getElementById('orchModelInput')?.value || cfg.orchestratorModel || orchestratorConfig?.orchestrator?.modelId || '').trim()
+          : '';
+        const execVal = supportsRoles
+          ? String(document.getElementById('execModelInput')?.value || cfg.executorModel || orchestratorConfig?.executor?.modelId || '').trim()
+          : '';
+
+        const orch = { modelId: orchVal, reasoning: '' };
+        const exec = { modelId: execVal, reasoning: '' };
 
         const now = Date.now();
         const snap = {
@@ -6465,11 +6457,13 @@
           unsubModelProfiles = null;
         }
         modelProfilesListenerSyncId = syncId;
+        runCloudModelsCleanMigration(syncId);
         unsubModelProfiles = db.collection(FIRESTORE_COLLECTION)
           .doc(syncId)
           .collection('model_profiles')
           .onSnapshot(
             (snap) => {
+              if (localStorage.getItem(`dih_models_clean_cloud_v1_${syncId}`) !== 'done') return;
               const remote = [];
               snap.forEach((doc) => {
                 const d = doc.data() || {};
@@ -6518,29 +6512,24 @@
         if (!found) return;
 
         const targetProvider = PROVIDER_META[found.provider] ? found.provider : 'gemini';
+        const supportsRoles = providerSupportsRoleModels(targetProvider);
         activeProvider = targetProvider;
         draftProviderId = targetProvider;
 
         const existingCfg = providersConfig[targetProvider] || {};
+        const orchModelId = supportsRoles ? String(found.orchestratorModel?.modelId || '').trim() : '';
+        const execModelId = supportsRoles ? String(found.executorModel?.modelId || '').trim() : '';
         providersConfig[targetProvider] = {
           ...existingCfg,
           apiKey: String(found.apiKey || ''),
           baseUrl: targetProvider === 'gemini' ? '' : cleanBaseUrl(found.baseUrl || ''),
-          model: String(found.activeModel || existingCfg.model || PROVIDER_META[targetProvider].defaultModel || '')
+          model: String(found.activeModel || ''),
+          orchestratorModel: orchModelId,
+          executorModel: execModelId
         };
 
-        if (found.orchestratorModel && found.orchestratorModel.modelId) {
-          orchestratorConfig.orchestrator = {
-            modelId: String(found.orchestratorModel.modelId),
-            reasoning: REASONING_LABELS[found.orchestratorModel.reasoning] ? found.orchestratorModel.reasoning : 'alto'
-          };
-        }
-        if (found.executorModel && found.executorModel.modelId) {
-          orchestratorConfig.executor = {
-            modelId: String(found.executorModel.modelId),
-            reasoning: REASONING_LABELS[found.executorModel.reasoning] ? found.executorModel.reasoning : 'baixo'
-          };
-        }
+        orchestratorConfig.orchestrator = { modelId: orchModelId, reasoning: '' };
+        orchestratorConfig.executor = { modelId: execModelId, reasoning: '' };
 
         syncActiveProviderVars();
         saveProvidersConfig();
@@ -8120,19 +8109,11 @@
         return contents;
       }
 
-      const GEMINI_FALLBACK_MODELS = [
-        'gemini-helium',
-        'gemini-3.8-flash',
-        'gemini-3.5-flash-lite'
-      ];
+      const GEMINI_FALLBACK_MODELS = [];
 
       function buildGeminiModelChain(primaryModel) {
-        const candidates = [String(primaryModel || '').trim(), ...GEMINI_FALLBACK_MODELS];
-        const chain = [];
-        candidates.forEach((m) => {
-          if (m && !chain.includes(m)) chain.push(m);
-        });
-        return chain.length > 0 ? chain : [...GEMINI_FALLBACK_MODELS];
+        const cleanPrimary = String(primaryModel || '').trim();
+        return cleanPrimary ? [cleanPrimary] : [];
       }
 
       function isGeminiFallbackError(status, message, errStatus = '') {
@@ -8151,11 +8132,12 @@
       }
 
       async function callGemini({ systemPrompt, contents, temperature = 0.7, jsonMode = false, useWebSearch = false, onSources = null, enableTools = false, signal = null, onUsage = null, onFallback = null, modelRole = '', agentId = '' }) {
-        const roleCfg = (modelRole && orchestratorConfig && orchestratorConfig[modelRole]) ? orchestratorConfig[modelRole] : null;
-        const roleMeta = roleCfg ? getCatalogModel(roleCfg.modelId) : null;
-        const rProfile = getReasoningProfile(modelRole);
-        const preferredFromRole = (roleMeta && roleMeta.provider === 'gemini') ? roleMeta.id : '';
-        const primaryModel = String(preferredFromRole || model || DEFAULT_MODEL).trim();
+        const preferredFromRole = getRoleModelForProvider(modelRole, 'gemini');
+        const rProfile = getReasoningProfile(modelRole, 'gemini');
+        const primaryModel = String(preferredFromRole || model || '').trim();
+        if (!primaryModel) {
+          throw new Error('Nenhum modelo configurado. Defina um modelo em Configurações → Modelos.');
+        }
         const effectiveTemp = rProfile && !jsonMode ? rProfile.temperature : temperature;
         const modelChain = buildGeminiModelChain(primaryModel);
         let modelIdx = 0;
@@ -8471,18 +8453,23 @@
       }
 
       async function callOpenAICompatible({ systemPrompt, contents, temperature = 0.7, enableTools = false, jsonMode = false, signal = null, onUsage = null, endpointOverride = '', apiKeyOverride = null, modelOverride = '', providerLabel = '', modelRole = '', agentId = '' }) {
-        const endpointBase = cleanBaseUrl(endpointOverride || baseUrl || PROVIDER_META[activeProvider]?.baseUrl || '');
+        const endpointBase = cleanBaseUrl(endpointOverride) || resolveProviderEndpointBase(activeProvider, baseUrl);
         if (!endpointBase) {
           throw new Error('URL Base (Endpoint) não configurada.');
         }
 
         const effectiveKey = apiKeyOverride !== null ? String(apiKeyOverride || '') : String(apiKey || '');
-        const rawEffectiveModel = String(modelOverride || model || '').trim();
+        const supportsRoles = !endpointOverride && providerSupportsRoleModels(activeProvider);
+        const roleModel = supportsRoles ? getRoleModelForProvider(modelRole, activeProvider) : '';
+        const rawEffectiveModel = String(modelOverride || roleModel || model || '').trim();
         const effectiveModel = (!rawEffectiveModel || rawEffectiveModel === '__lm_studio__' || rawEffectiveModel === '__custom__')
-          ? String(providersConfig?.custom?.model || '').trim()
+          ? ''
           : rawEffectiveModel;
+        if (!effectiveModel) {
+          throw new Error('Nenhum modelo configurado. Defina um modelo em Configurações → Modelos.');
+        }
         const effectiveLabel = providerLabel || activeProvider;
-        const rProfile = getReasoningProfile(modelRole);
+        const rProfile = supportsRoles ? getReasoningProfile(modelRole, activeProvider) : null;
         const isLocalOrCustom = Boolean(endpointOverride) || activeProvider === 'custom' || /localhost|127\.0\.0\.1|192\.168\.|10\.\d+\.\d+\.|\.ts\.net/i.test(endpointBase);
         const adaptive = getModelAdaptiveProfile(activeProvider, effectiveModel, endpointBase, rProfile, isLocalOrCustom);
         const requestTimeoutMs = adaptive.timeoutMs;
@@ -8627,13 +8614,20 @@
 
         function formatOpenAIFetchError(err) {
           const rawMsg = String(err?.message || err || '');
+          console.warn('[callOpenAICompatible] Erro de rede/CORS:', {
+            provider: effectiveLabel,
+            url: chatCompletionsUrl,
+            hasAuthHeader: Boolean(headers.Authorization),
+            errorName: err?.name || 'Error',
+            errorMessage: rawMsg
+          });
           if (err?.code === 'TIMEOUT') return rawMsg;
           if (err?.name === 'AbortError') return 'Requisição cancelada pelo usuário.';
           if (/failed to fetch|networkerror|load failed/i.test(rawMsg)) {
             if (isLikelyMixedContent(chatCompletionsUrl)) {
-              return `Bloqueado pelo navegador (Mixed Content): o app está em HTTPS (${window.location.origin}) e não pode acessar HTTP (${chatCompletionsUrl}). Use o túnel HTTPS (Tailscale Serve).`;
+              return `Bloqueado pelo navegador (Mixed Content): o app está em HTTPS (${window.location.origin}) e não pode acessar endpoint HTTP (${chatCompletionsUrl}).`;
             }
-            return `Falha de rede/CORS ao enviar POST para ${chatCompletionsUrl}. Verifique se o proxy CORS (Caddy/10101), o túnel Tailscale Serve e o servidor local (Magnitude) estão ativos e liberam Authorization + Content-Type.`;
+            return `Falha de rede/CORS ao enviar POST para ${chatCompletionsUrl}. Verifique se o servidor está acessível e libera CORS (Authorization e Content-Type).`;
           }
           return rawMsg || `Erro desconhecido ao acessar ${effectiveLabel}.`;
         }
@@ -8708,7 +8702,20 @@
           }
 
           if (!res.ok) {
-            const msg = data?.error?.message || data?.message || `Erro HTTP ${res.status} na API (${effectiveLabel}).`;
+            console.warn('[callOpenAICompatible] Erro HTTP na inferência:', {
+              provider: effectiveLabel,
+              url: chatCompletionsUrl,
+              status: res.status,
+              statusText: res.statusText,
+              hasAuthHeader: Boolean(headers.Authorization),
+              body: data
+            });
+            let msg = data?.error?.message || data?.message || `Erro HTTP ${res.status} na API (${effectiveLabel}).`;
+            if (res.status === 401 || res.status === 403) {
+              msg = `HTTP ${res.status}: autenticação recusada ou chave ausente em ${chatCompletionsUrl}.`;
+            } else if (res.status === 502 || res.status === 503 || res.status === 504) {
+              msg = `HTTP ${res.status}: servidor indisponível ou erro de gateway em ${chatCompletionsUrl}.`;
+            }
             throw new Error(msg);
           }
           recordProviderUsage(endpointOverride || activeProvider === 'custom' ? 'lm_studio' : 'outros');
@@ -11565,7 +11572,16 @@
         if (providersConfig[draftProviderId]) {
           providersConfig[draftProviderId].apiKey = el.apiKeyInput.value.trim();
           providersConfig[draftProviderId].baseUrl = cleanBaseUrl(el.baseUrlInput.value);
-          if (prevModel) providersConfig[draftProviderId].model = prevModel;
+          providersConfig[draftProviderId].model = prevModel;
+          if (providerSupportsRoleModels(draftProviderId)) {
+            const oIn = document.getElementById('orchModelInput');
+            const eIn = document.getElementById('execModelInput');
+            if (oIn) providersConfig[draftProviderId].orchestratorModel = oIn.value.trim();
+            if (eIn) providersConfig[draftProviderId].executorModel = eIn.value.trim();
+          } else {
+            providersConfig[draftProviderId].orchestratorModel = '';
+            providersConfig[draftProviderId].executorModel = '';
+          }
         }
         draftProviderId = el.providerSelect.value;
         applyProviderFormUI(draftProviderId);
@@ -11779,14 +11795,17 @@
         const chosenProvider = PROVIDER_META[el.providerSelect.value] ? el.providerSelect.value : 'gemini';
         const meta = PROVIDER_META[chosenProvider];
         const prevCfg = providersConfig[chosenProvider] || {};
-        const prevBaseUrl = cleanBaseUrl(prevCfg.baseUrl || meta.baseUrl || '');
+        const prevBaseUrl = cleanBaseUrl(prevCfg.baseUrl || '');
         const newKey = el.apiKeyInput.value.trim();
-        const newBaseUrl = cleanBaseUrl(el.baseUrlInput.value || meta.baseUrl || '');
+        const newBaseUrl = chosenProvider === 'gemini' ? '' : cleanBaseUrl(el.baseUrlInput.value);
         const baseUrlChanged = chosenProvider !== 'gemini' && newBaseUrl !== prevBaseUrl;
         let newModel = el.modelSelect.value;
         if (newModel === '__custom__') {
-          newModel = el.customModelInput.value.trim() || meta.defaultModel;
+          newModel = el.customModelInput.value.trim();
         }
+        const supportsRoles = providerSupportsRoleModels(chosenProvider);
+        const newOrchModel = supportsRoles ? String(document.getElementById('orchModelInput')?.value || '').trim() : '';
+        const newExecModel = supportsRoles ? String(document.getElementById('execModelInput')?.value || '').trim() : '';
 
         activeProvider = chosenProvider;
         draftProviderId = chosenProvider;
@@ -11795,11 +11814,17 @@
           apiKey: newKey,
           baseUrl: newBaseUrl,
           model: newModel,
+          orchestratorModel: newOrchModel,
+          executorModel: newExecModel,
           fetchedModels: baseUrlChanged ? [] : (Array.isArray(prevCfg.fetchedModels) ? prevCfg.fetchedModels : [])
         };
+        orchestratorConfig.orchestrator = { modelId: newOrchModel, reasoning: '' };
+        orchestratorConfig.executor = { modelId: newExecModel, reasoning: '' };
+        saveOrchestratorLocal();
+
         if (baseUrlChanged) {
           populateModelSelect(activeProvider, newModel);
-          setRefreshModelsStatus('URL Base alterada. Clique em "Atualizar modelos" para buscar os modelos do novo servidor.', 'info');
+          setRefreshModelsStatus('URL Base alterada. Clique em "Atualizar modelos" para buscar os modelos do servidor.', 'info');
         }
         syncActiveProviderVars();
         saveProvidersConfig();
@@ -11811,7 +11836,7 @@
         syncOrchestratorModelUI();
         setSettingsAutosaveLabel('✓ Salvo automaticamente');
         if (close) closeModal('settingsModal');
-        if (!silent) showToast(`Salvo • ${meta.label}: ${model}`);
+        if (!silent) showToast(`Salvo • ${meta.label}${model ? `: ${model}` : ''}`);
       }
 
       function scheduleSettingsAutoSave() {
@@ -13322,36 +13347,41 @@
 
       syncAppearanceUI();
 
-      // Modelos tab — floating Orchestrator & Executor dropdowns + API Key auto-save
-      const orchModelBtn = document.getElementById('orchModelBtn');
-      const orchModelPopover = document.getElementById('orchModelPopover');
-      const execModelBtn = document.getElementById('execModelBtn');
-      const execModelPopover = document.getElementById('execModelPopover');
+      // Modelos tab — Orchestrator & Executor free-text inputs (with datalist) + API Key auto-save
+      const orchModelInput = document.getElementById('orchModelInput');
+      const execModelInput = document.getElementById('execModelInput');
 
-      function bindRoleDropdownToggle(btn, popover, roleKey) {
-        if (!btn || !popover) return;
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const willOpen = !popover.classList.contains('open');
-          closeAllModelPopovers();
-          if (willOpen) {
-            renderModelRoleDropdown(roleKey);
-            popover.classList.add('open');
-            btn.setAttribute('aria-expanded', 'true');
+      function bindRoleModelInput(inputEl, roleKey) {
+        if (!inputEl) return;
+        let roleSaveTimer = null;
+        const commitRoleModel = () => {
+          const pId = el.providerSelect ? el.providerSelect.value : activeProvider;
+          if (!providerSupportsRoleModels(pId)) {
+            inputEl.value = '';
+            return;
           }
+          const val = inputEl.value.trim();
+          if (!providersConfig[pId]) providersConfig[pId] = {};
+          if (roleKey === 'orchestrator') {
+            providersConfig[pId].orchestratorModel = val;
+          } else {
+            providersConfig[pId].executorModel = val;
+          }
+          orchestratorConfig[roleKey] = { modelId: val, reasoning: '' };
+          saveProvidersConfig();
+          persistOrchestratorConfig();
+        };
+        inputEl.addEventListener('input', () => {
+          clearTimeout(roleSaveTimer);
+          roleSaveTimer = setTimeout(commitRoleModel, 350);
+        });
+        inputEl.addEventListener('change', () => {
+          clearTimeout(roleSaveTimer);
+          commitRoleModel();
         });
       }
-      bindRoleDropdownToggle(orchModelBtn, orchModelPopover, 'orchestrator');
-      bindRoleDropdownToggle(execModelBtn, execModelPopover, 'executor');
-
-      document.addEventListener('click', (e) => {
-        if (!e.target.closest('.models-dropdown-wrap')) {
-          closeAllModelPopovers();
-        }
-      });
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeAllModelPopovers();
-      });
+      bindRoleModelInput(orchModelInput, 'orchestrator');
+      bindRoleModelInput(execModelInput, 'executor');
 
       if (el.apiKeyInput) {
         let apiKeyAutoSaveTimer = null;
@@ -21065,9 +21095,14 @@ window.addEventListener('DOMContentLoaded', function() {
           if (!geminiKey) {
             throw new Error('Chave da API do Gemini não configurada. Adicione em Configurações → Modelos.');
           }
-          const activeGeminiModel = (activeProvider === 'gemini' && model && model.includes('flash-lite'))
-            ? model
-            : 'gemini-3.5-flash-lite';
+          const activeGeminiModel = String(
+            (activeProvider === 'gemini' ? model : '') ||
+            providersConfig.gemini?.model ||
+            ''
+          ).trim();
+          if (!activeGeminiModel) {
+            throw new Error('Nenhum modelo configurado para Google Gemini. Defina um modelo em Configurações → Modelos.');
+          }
           const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeGeminiModel)}:generateContent`;
           const res = await fetch(endpoint, {
             method: 'POST',
@@ -21087,6 +21122,7 @@ window.addEventListener('DOMContentLoaded', function() {
           });
           if (!res.ok) {
             const errTxt = await res.text().catch(() => '');
+            console.warn('[SpaceGenerator] Erro HTTP Gemini:', { status: res.status, body: errTxt.slice(0, 220) });
             throw new Error(`Erro no Gemini (HTTP ${res.status}): ${errTxt.slice(0, 220)}`);
           }
           const data = await res.json();
@@ -21094,17 +21130,23 @@ window.addEventListener('DOMContentLoaded', function() {
           return { ...extractSpaceJson(rawText), motor: `Gemini (${activeGeminiModel})` };
         }
 
-        // Default: LM Studio / Local (OpenAI-compatible)
+        // Endpoint personalizado (OpenAI-compatible)
         const localBase = cleanBaseUrl(
           (activeProvider === 'custom' ? baseUrl : '') ||
           providersConfig.custom?.baseUrl ||
-          'http://localhost:1235/v1'
+          ''
         );
         const localModel = String(
           (activeProvider === 'custom' ? model : '') ||
           providersConfig.custom?.model ||
-          'google/gemma-4-12b-qat'
+          ''
         ).trim();
+        if (!localBase) {
+          throw new Error('URL Base (Endpoint) não configurada em Configurações → Modelos.');
+        }
+        if (!localModel) {
+          throw new Error('Nenhum modelo configurado em Configurações → Modelos.');
+        }
         const localKey = String(
           (activeProvider === 'custom' ? apiKey : '') ||
           providersConfig.custom?.apiKey ||
@@ -21114,9 +21156,10 @@ window.addEventListener('DOMContentLoaded', function() {
         const headers = { 'Content-Type': 'application/json' };
         if (localKey) headers.Authorization = `Bearer ${localKey}`;
 
+        const endpointUrl = buildOpenAIEndpointUrl(localBase, '/chat/completions');
         let res;
         try {
-          res = await fetchWithTimeout(`${localBase}/chat/completions`, {
+          res = await fetchWithTimeout(endpointUrl, {
             method: 'POST',
             headers,
             body: JSON.stringify({
@@ -21128,17 +21171,19 @@ window.addEventListener('DOMContentLoaded', function() {
               ]
             })
           }, LOCAL_API_TIMEOUT_MS);
-        } catch {
-          throw new Error(`LM Studio offline ou bloqueado por CORS em ${localBase}. Alterne o seletor acima para "Gemini (nuvem)" e tente novamente.`);
+        } catch (fetchErr) {
+          console.warn('[SpaceGenerator] Erro de rede/CORS:', { url: endpointUrl, hasAuthHeader: Boolean(headers.Authorization), error: fetchErr?.message || fetchErr });
+          throw new Error(`Servidor offline ou bloqueado por CORS em ${endpointUrl}.`);
         }
         if (!res.ok) {
           const errTxt = await res.text().catch(() => '');
-          throw new Error(`LM Studio retornou HTTP ${res.status}: ${errTxt.slice(0, 180)}. Tente alternar para "Gemini (nuvem)".`);
+          console.warn('[SpaceGenerator] Erro HTTP:', { url: endpointUrl, status: res.status, hasAuthHeader: Boolean(headers.Authorization), body: errTxt.slice(0, 180) });
+          throw new Error(`Endpoint retornou HTTP ${res.status}: ${errTxt.slice(0, 180)}.`);
         }
         const data = await res.json();
         const msg = data?.choices?.[0]?.message || {};
         const rawText = String(msg.content || msg.reasoning_content || msg.reasoning || '').trim();
-        return { ...extractSpaceJson(rawText), motor: `LM Studio (${localModel})` };
+        return { ...extractSpaceJson(rawText), motor: `Endpoint (${localModel})` };
       }
 
       const VALID_SPACE_DATA_SOURCES = new Set(['purchases', 'bills', 'triage_items', 'custom']);
