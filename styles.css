@@ -10153,7 +10153,7 @@
       display: none !important;
     }
 
-    /* Fixed mobile bottom navigation (AMOLED + Champagne — icon-only Muse style) */
+    /* Fixed mobile bottom navigation (AMOLED + Champagne — icon-only) */
     .mobile-bottom-nav {
       display: none;
     }
@@ -10238,13 +10238,17 @@
         justify-content: center;
       }
 
-      .composer-wrap,
-      .spaces-view {
+      .composer-wrap {
         padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+      }
+
+      .spaces-view,
+      .office-view {
+        padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
       }
     }
 
-    /* Muse-style minimal sidebar: all specialists live exclusively in Escritório */
+    /* Minimal sidebar: all specialists live exclusively in Escritório */
     .sidebar-section-label,
     .sidebar-agents-list,
     #sidebarNewAgentBtn {
@@ -10783,7 +10787,7 @@
       line-height: 1.45;
     }
 
-    /* === Central de Conectores Unificada (estilo Muse AMOLED) === */
+    /* === Central de Conectores Unificada (AMOLED) === */
     .modal.conn-modal {
       background: #000000;
       border: 1px solid #2E2E2E;
@@ -11066,10 +11070,12 @@
       border: 1px solid #2E2E2E;
       color: #C9AE82;
       flex-shrink: 0;
+      white-space: nowrap;
     }
 
     .conn-connect-btn {
       flex-shrink: 0;
+      white-space: nowrap;
     }
 
     .conn-add-external-btn {

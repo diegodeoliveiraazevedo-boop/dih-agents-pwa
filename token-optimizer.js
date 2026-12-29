@@ -219,10 +219,13 @@
 
       let midiasAntigasRemovidas = 0;
 
-      // Janela deslizante preservando mensagens com tool/tool_calls
-      const startIdx = Number.isFinite(effectiveMaxHistory)
+      // Janela deslizante preservando pares tool_calls -> tool (sem resposta órfã)
+      let startIdx = Number.isFinite(effectiveMaxHistory)
         ? Math.max(0, dialogMsgs.length - effectiveMaxHistory)
         : 0;
+      while (startIdx > 0 && dialogMsgs[startIdx]?.role === 'tool') {
+        startIdx--;
+      }
       const windowed = dialogMsgs.slice(startIdx).map((m, localIdx) => {
         const globalIdx = startIdx + localIdx;
         const isCurrent = globalIdx === dialogMsgs.length - 1;
@@ -324,7 +327,13 @@
       }
 
       let midiasAntigasRemovidas = 0;
-      const startIdx = Math.max(0, list.length - this.maxHistory);
+      let startIdx = Math.max(0, list.length - this.maxHistory);
+      const hasFnResponse = (turn) => Boolean(
+        turn && Array.isArray(turn.parts) && turn.parts.some((p) => p && p.functionResponse)
+      );
+      while (startIdx > 0 && hasFnResponse(list[startIdx])) {
+        startIdx--;
+      }
 
       const windowed = list.slice(startIdx).map((c, localIdx) => {
         const globalIdx = startIdx + localIdx;
