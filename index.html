@@ -10426,6 +10426,95 @@
           }
         }
 
+        if (name === 'manage_space') {
+          const acao = String(args.acao || '').trim().toLowerCase();
+          if (!['create', 'update', 'delete'].includes(acao)) {
+            return { ok: false, error: 'Ação inválida em manage_space. Use: create, update ou delete.' };
+          }
+          const validSources = ['purchases', 'bills', 'triage_items', 'custom'];
+          const validViews = ['grid_cards', 'table', 'checklist', 'summary'];
+          const requestedSource = validSources.includes(String(args.dataSource || '').trim().toLowerCase())
+            ? String(args.dataSource).trim().toLowerCase()
+            : '';
+          const requestedView = validViews.includes(String(args.viewType || '').trim().toLowerCase())
+            ? String(args.viewType).trim().toLowerCase()
+            : '';
+
+          let resolvedAgent = null;
+          if (args.agentId) {
+            resolvedAgent = resolveAgentByIdOrName(String(args.agentId).trim());
+          }
+          if (!resolvedAgent && requestedSource === 'purchases' && typeof findComprasSpecialistAgent === 'function') {
+            resolvedAgent = findComprasSpecialistAgent();
+          }
+          if (!resolvedAgent && requestedSource === 'bills' && typeof resolveFinanceSpecialist === 'function') {
+            resolvedAgent = resolveFinanceSpecialist();
+          }
+          const targetId = resolvedAgent?.id || (args.agentId ? slugifyId(String(args.agentId)) : getTargetChatAgentId());
+          if (!targetId) {
+            return { ok: false, error: 'Não foi possível identificar o agente dono do Espaço.' };
+          }
+
+          if (acao === 'delete') {
+            const existing = getSpaceByAgentId(targetId);
+            if (!existing) {
+              return { ok: false, error: `Nenhum Espaço encontrado para o agente "${targetId}".` };
+            }
+            // Remove apenas o registro visual em agents_spaces (nunca apaga purchases/bills/triage_items/global_memory)
+            spacesList = spacesList.filter((s) => s.agentId !== targetId && s.id !== targetId);
+            saveSpacesLocal();
+            if (activeSpace && (activeSpace.agentId === targetId || activeSpace.id === targetId)) {
+              closeActiveSpaceViewer();
+            }
+            renderSpacesGrid();
+            if (typeof renderSpaceSplitPanel === 'function') renderSpaceSplitPanel(getTargetChatAgentId());
+            if (syncId && initFirebase() && navigator.onLine) {
+              try {
+                await withTimeout(
+                  db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('agents_spaces').doc(targetId).delete(),
+                  FIRESTORE_WRITE_TIMEOUT_MS,
+                  `exclusão visual de agents_spaces/${targetId}`
+                );
+              } catch (err) {
+                console.warn('[manage_space] Falha ao excluir em agents_spaces:', err?.message || err);
+              }
+            }
+            showToast(`Espaço "${existing.titulo}" excluído (dados reais preservados).`);
+            return { ok: true, acao: 'delete', agentId: targetId, titulo: existing.titulo, preservedCollections: ['purchases', 'bills', 'receipt_backups', 'triage_items', 'global_memory'] };
+          }
+
+          const existing = getSpaceByAgentId(targetId);
+          const ownerObj = agents.find((a) => a.id === targetId) || resolvedAgent;
+          const ownerName = ownerObj ? (ownerObj.fullName || ownerObj.name || targetId) : targetId;
+          const finalSource = requestedSource || existing?.dataSource || (existing?.domain === 'compras' ? 'purchases' : (existing?.domain === 'bills' ? 'bills' : 'custom'));
+          const finalView = requestedView || existing?.viewType || 'grid_cards';
+          const defaultTitle = finalSource === 'purchases'
+            ? 'Compras & Recompras'
+            : (finalSource === 'bills' ? 'Contas & Boletos' : (finalSource === 'triage_items' ? 'Triagem & E-mails' : `Espaço de ${ownerName}`));
+          const finalTitle = String(args.titulo || existing?.titulo || defaultTitle).trim();
+          const finalDesc = String(args.descricao || existing?.descricao || `Espaço conectado a ${finalSource} (${finalView}).`).trim();
+          const finalDomain = finalSource === 'purchases' ? 'compras' : (finalSource === 'bills' ? 'bills' : (existing?.domain || ''));
+          const htmlUi = existing?.html_ui || (finalSource === 'purchases' && typeof buildComprasRecomprasSpaceHtml === 'function' ? buildComprasRecomprasSpaceHtml() : '');
+
+          await saveSpaceRecord({
+            ...(existing || {}),
+            id: targetId,
+            agentId: targetId,
+            ownerAgentId: targetId,
+            agentName: ownerName,
+            titulo: finalTitle,
+            descricao: finalDesc,
+            domain: finalDomain,
+            dataSource: finalSource,
+            viewType: finalView,
+            html_ui: htmlUi,
+            motor: existing?.motor || 'Dih Agents',
+            atualizadoEm: Date.now()
+          });
+          showToast(acao === 'update' ? `Espaço "${finalTitle}" atualizado (${finalView}).` : `Espaço "${finalTitle}" criado!`);
+          return { ok: true, acao, agentId: targetId, titulo: finalTitle, dataSource: finalSource, viewType: finalView };
+        }
+
         if (name === 'list_purchases') {
           try {
             if (!syncId || !initFirebase()) {
@@ -21056,10 +21145,30 @@ window.addEventListener('DOMContentLoaded', function() {
         return { ...extractSpaceJson(rawText), motor: `LM Studio (${localModel})` };
       }
 
+      const VALID_SPACE_DATA_SOURCES = new Set(['purchases', 'bills', 'triage_items', 'custom']);
+      const VALID_SPACE_VIEW_TYPES = new Set(['grid_cards', 'table', 'checklist', 'summary']);
+
+      function normalizeSpaceMetadata(record = {}) {
+        const rawSource = String(record.dataSource || '').trim().toLowerCase();
+        let dataSource = VALID_SPACE_DATA_SOURCES.has(rawSource) ? rawSource : '';
+        if (!dataSource) {
+          const dom = String(record.domain || '').toLowerCase();
+          const title = String(record.titulo || '').toLowerCase();
+          if (dom === 'compras' || title.includes('compras') || title.includes('recompras')) dataSource = 'purchases';
+          else if (dom === 'bills' || title.includes('contas') || title.includes('boletos')) dataSource = 'bills';
+          else if (title.includes('triagem')) dataSource = 'triage_items';
+          else dataSource = 'custom';
+        }
+        const rawView = String(record.viewType || '').trim().toLowerCase();
+        const viewType = VALID_SPACE_VIEW_TYPES.has(rawView) ? rawView : 'grid_cards';
+        return { dataSource, viewType };
+      }
+
       async function saveSpaceRecord(record) {
         const ownerId = String(record.agentId || record.id || '').trim();
         if (!ownerId) return;
-        const normalized = { ...record, id: ownerId, agentId: ownerId };
+        const meta = normalizeSpaceMetadata(record);
+        const normalized = { ...record, id: ownerId, agentId: ownerId, dataSource: meta.dataSource, viewType: meta.viewType };
         const idx = spacesList.findIndex((s) => s.agentId === ownerId || s.id === ownerId);
         if (idx >= 0) spacesList[idx] = { ...spacesList[idx], ...normalized };
         else spacesList.unshift(normalized);
@@ -21084,7 +21193,7 @@ window.addEventListener('DOMContentLoaded', function() {
       async function deleteSpaceByAgentId(agentId) {
         const target = getSpaceByAgentId(agentId);
         if (!target) return;
-        if (!window.confirm(`Excluir o Espaço "${target.titulo}" de ${target.agentName || agentId}?`)) return;
+        if (!window.confirm(`Excluir o Espaço "${target.titulo}" de ${target.agentName || agentId}?\n\nApenas o registro visual em agents_spaces será apagado. Seus dados reais (purchases, bills, receipt_backups, triage_items e global_memory) permanecem intactos e você pode recriar o Espaço depois.`)) return;
 
         spacesList = spacesList.filter((s) => s.agentId !== agentId && s.id !== agentId);
         saveSpacesLocal();
@@ -21106,7 +21215,7 @@ window.addEventListener('DOMContentLoaded', function() {
             console.warn('[Espaços] Falha ao excluir no Firestore (agents_spaces):', err?.message || err);
           }
         }
-        showToast(`Espaço "${target.titulo}" excluído.`);
+        showToast(`Espaço "${target.titulo}" excluído (dados reais preservados).`);
       }
 
       function resolveFinanceSpecialist() {
@@ -21121,49 +21230,26 @@ window.addEventListener('DOMContentLoaded', function() {
         if (!el.spacesGrid) return;
         el.spacesGrid.innerHTML = '';
 
-        // Card fixo AMOLED: Contas & Boletos (dih_sync/{syncId}/bills)
-        const finAgent = resolveFinanceSpecialist();
-        const billsCard = document.createElement('div');
-        billsCard.className = 'space-card';
-        billsCard.dataset.spaceNative = 'bills';
-        const bOwnerRow = document.createElement('div');
-        bOwnerRow.style.cssText = 'display:flex; align-items:center; gap:8px; min-width:0;';
-        const bAv = document.createElement('div');
-        bAv.className = 'agent-avatar';
-        bAv.style.cssText = 'width:26px; height:26px; font-size:13px; flex-shrink:0; background:rgba(201,174,130,0.14); color:#C9AE82; border:1px solid rgba(201,174,130,0.4);';
-        bAv.textContent = '🧾';
-        const bOwnerLabel = document.createElement('span');
-        bOwnerLabel.style.cssText = 'font-size:12px; font-weight:600; color:#C9AE82; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
-        bOwnerLabel.textContent = finAgent ? (finAgent.fullName || finAgent.name || 'Financeiro') : 'Dih';
-        bOwnerRow.append(bAv, bOwnerLabel);
-
-        const bTitle = document.createElement('h3');
-        bTitle.className = 'space-card-title';
-        bTitle.textContent = 'Contas & Boletos';
-        const bDesc = document.createElement('p');
-        bDesc.className = 'space-card-desc';
-        bDesc.textContent = 'Vencimentos, atrasos, total pendente e sincronização via Gmail (dih_sync/bills).';
-        const bMeta = document.createElement('div');
-        bMeta.className = 'space-card-meta';
-        const bBadge = document.createElement('span');
-        bBadge.className = 'space-engine-badge';
-        bBadge.textContent = 'Firestore • Gmail';
-        bMeta.append(bBadge);
-        const bActions = document.createElement('div');
-        bActions.className = 'space-card-actions';
-        const bOpenBtn = document.createElement('button');
-        bOpenBtn.type = 'button';
-        bOpenBtn.className = 'btn btn-primary btn-sm';
-        bOpenBtn.textContent = 'Abrir';
-        bOpenBtn.addEventListener('click', () => openBillsSpace());
-        bActions.append(bOpenBtn);
-        billsCard.append(bOwnerRow, bTitle, bDesc, bMeta, bActions);
-        el.spacesGrid.appendChild(billsCard);
+        if (spacesList.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'space-card';
+          empty.style.gridColumn = '1 / -1';
+          const title = document.createElement('p');
+          title.className = 'space-card-title';
+          title.textContent = 'Nenhum Espaço criado ainda';
+          const desc = document.createElement('p');
+          desc.className = 'space-card-desc';
+          desc.textContent = 'Crie seu primeiro Espaço usando o botão "+ Criar novo Espaço com Dih" acima ou digitando na barra rápida abaixo (ex.: "Crie um espaço de Compras & Recompras" ou "Crie um espaço de Contas & Boletos").';
+          empty.append(title, desc);
+          el.spacesGrid.appendChild(empty);
+          return;
+        }
 
         spacesList.forEach((sp) => {
           const ownerId = sp.agentId || sp.id;
           const ag = agents.find((a) => a.id === ownerId);
           const ownerName = ag ? (ag.fullName || ag.name || ag.id) : (sp.agentName || ownerId);
+          const metaInfo = normalizeSpaceMetadata(sp);
 
           const card = document.createElement('div');
           card.className = 'space-card';
@@ -21196,7 +21282,7 @@ window.addEventListener('DOMContentLoaded', function() {
           meta.className = 'space-card-meta';
           const badge = document.createElement('span');
           badge.className = 'space-engine-badge';
-          badge.textContent = sp.motor || 'Dih Agents';
+          badge.textContent = `${metaInfo.dataSource} • ${metaInfo.viewType}`;
           const dateSpan = document.createElement('span');
           const ts = Number(sp.atualizadoEm || sp.updatedAt || sp.createdAt || 0);
           dateSpan.textContent = ts > 0
@@ -21214,7 +21300,7 @@ window.addEventListener('DOMContentLoaded', function() {
           const delBtn = document.createElement('button');
           delBtn.type = 'button';
           delBtn.className = 'btn btn-danger btn-sm';
-          delBtn.textContent = 'Excluir';
+          delBtn.textContent = 'Excluir Espaço';
           delBtn.addEventListener('click', () => deleteSpaceByAgentId(ownerId));
           actions.append(openBtn, delBtn);
 
@@ -21259,18 +21345,38 @@ window.addEventListener('DOMContentLoaded', function() {
         if (el.spacesListPanel) el.spacesListPanel.style.display = 'none';
         if (el.spaceViewerPanel) el.spaceViewerPanel.classList.add('open');
 
+        const metaInfo = normalizeSpaceMetadata(sp);
+        const isBills = metaInfo.dataSource === 'bills' || String(sp.domain || '').toLowerCase() === 'bills';
         const billsCard = document.getElementById('billsSummaryCard');
-        if (billsCard) billsCard.style.display = 'none';
-        if (el.spaceSandboxIframe) el.spaceSandboxIframe.style.display = '';
+        const comprasCard = document.getElementById('comprasSummaryCard');
         setSpaceViewerNativeActionsVisible(true);
 
         const ag = agents.find((a) => a.id === agentId);
         const ownerName = ag ? (ag.fullName || ag.name || ag.id) : (sp.agentName || agentId);
         if (el.spaceViewerTitle) el.spaceViewerTitle.textContent = sp.titulo || 'Espaço';
         if (el.spaceViewerOwnerBadge) el.spaceViewerOwnerBadge.textContent = ownerName;
-        if (el.spaceViewerEngineBadge) el.spaceViewerEngineBadge.textContent = sp.motor || 'Mini App';
-        if (el.spaceSandboxIframe) el.spaceSandboxIframe.srcdoc = buildSpaceSrcDoc(sp);
-        updateComprasSummaryCardForSpace(sp);
+        if (el.spaceViewerEngineBadge) el.spaceViewerEngineBadge.textContent = `${metaInfo.dataSource} • ${metaInfo.viewType}`;
+
+        if (isBills) {
+          if (comprasCard) comprasCard.style.display = 'none';
+          if (billsCard) {
+            billsCard.dataset.viewType = metaInfo.viewType;
+            billsCard.style.display = 'flex';
+          }
+          if (el.spaceSandboxIframe) {
+            el.spaceSandboxIframe.srcdoc = '';
+            el.spaceSandboxIframe.style.display = 'none';
+          }
+          refreshBillsSummaryCard();
+        } else {
+          if (billsCard) billsCard.style.display = 'none';
+          if (comprasCard) comprasCard.dataset.viewType = metaInfo.viewType;
+          if (el.spaceSandboxIframe) {
+            el.spaceSandboxIframe.style.display = '';
+            el.spaceSandboxIframe.srcdoc = buildSpaceSrcDoc(sp);
+          }
+          updateComprasSummaryCardForSpace(sp);
+        }
         startSpacesListener();
       }
 
@@ -23647,6 +23753,10 @@ window.addEventListener('DOMContentLoaded', function() {
           if (!dedup.has(key)) dedup.set(key, mapped);
         });
         const migratedItems = Array.from(dedup.values());
+        if (migratedItems.length === 0) {
+          try { localStorage.setItem(MIG_FLAG, '1'); } catch {}
+          return;
+        }
 
         const specialist = (typeof findComprasSpecialistAgent === 'function') ? findComprasSpecialistAgent() : null;
         const targetOwnerId = specialist?.id || '';

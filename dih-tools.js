@@ -452,6 +452,43 @@ window.DIH_TOOLS_DECLARATIONS = [
       },
       required: ['tipo', 'valor']
     }
+  },
+  {
+    name: 'manage_space',
+    description: 'Cria, recria, atualiza formato/fonte de dados ou exclui um Espaço visual em dih_sync/{syncId}/agents_spaces sem apagar dados reais das coleções de contexto (purchases, bills, receipt_backups, triage_items, global_memory).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        acao: {
+          type: 'STRING',
+          enum: ['create', 'update', 'delete'],
+          description: 'Ação desejada no Espaço: create (criar/recriar), update (alterar formato/título/fonte) ou delete (excluir apenas o Espaço visual).'
+        },
+        agentId: {
+          type: 'STRING',
+          description: 'ID ou nome do agente dono do Espaço (ex: larissa, rafael, dih).'
+        },
+        titulo: {
+          type: 'STRING',
+          description: 'Título do Espaço (ex: Compras & Recompras, Contas & Boletos).'
+        },
+        descricao: {
+          type: 'STRING',
+          description: 'Descrição curta do Espaço.'
+        },
+        dataSource: {
+          type: 'STRING',
+          enum: ['purchases', 'bills', 'triage_items', 'custom'],
+          description: 'Fonte de dados real vinculada ao Espaço.'
+        },
+        viewType: {
+          type: 'STRING',
+          enum: ['grid_cards', 'table', 'checklist', 'summary'],
+          description: 'Formato visual de exibição do Espaço.'
+        }
+      },
+      required: ['acao']
+    }
   }
 ];
 
