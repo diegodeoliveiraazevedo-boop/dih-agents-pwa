@@ -2343,6 +2343,7 @@
   <!-- Firebase Compat SDKs (CDN) for real-time Firestore sync -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 
   <!-- Token Optimizer (economia de tokens e janela deslizante) -->
   <script src="./token-optimizer.js"></script>
@@ -2673,6 +2674,8 @@
       let theme = { ...THEME_PRESETS.dark };
       let syncId = '';
       let db = null;
+      let auth = null;
+      let currentAuthUser = null;
       let unsubMeta = null;
       let unsubHistories = null;
       let unsubDepartments = null;
@@ -4048,7 +4051,6 @@
       }
 
       function initFirebase() {
-        if (db) return true;
         if (typeof firebase === 'undefined' || !firebase.firestore) {
           return false;
         }
@@ -4056,11 +4058,39 @@
           if (!firebase.apps || firebase.apps.length === 0) {
             firebase.initializeApp(FIREBASE_CONFIG);
           }
-          db = firebase.firestore();
-          return true;
+          if (!db) {
+            db = firebase.firestore();
+          }
+          if (!auth && typeof firebase.auth === 'function') {
+            auth = firebase.auth();
+            window.firebaseAuth = auth;
+          }
+          return Boolean(db);
         } catch (err) {
           console.warn('Falha ao inicializar Firebase:', err);
           return false;
+        }
+      }
+
+      async function ensureSyncOwnerUid(user = currentAuthUser || auth?.currentUser) {
+        if (!user || !user.uid || !syncId || !initFirebase() || !navigator.onLine) return;
+        try {
+          const docRef = db.collection(FIRESTORE_COLLECTION).doc(syncId);
+          const snap = await withTimeout(
+            docRef.get(),
+            FIRESTORE_WRITE_TIMEOUT_MS,
+            'verificação de ownerUid em dih_sync'
+          );
+          const data = snap.exists ? (snap.data() || {}) : {};
+          if (!data.ownerUid) {
+            await withTimeout(
+              docRef.set({ ownerUid: user.uid, updatedAt: Date.now() }, { merge: true }),
+              FIRESTORE_WRITE_TIMEOUT_MS,
+              'gravação de ownerUid em dih_sync'
+            );
+          }
+        } catch (err) {
+          console.warn('[Firebase Auth] Falha ao garantir ownerUid em dih_sync:', err?.message || err);
         }
       }
 
@@ -13253,23 +13283,48 @@
         updateSendButton();
         updateApiIndicators();
         if (syncId) {
+          ensureSyncOwnerUid();
           startCloudSync(syncId);
         } else {
           setSyncStatus('offline');
           if (isDriveTokenValid() && typeof restoreSyncIdFromDrive === 'function') {
-            restoreSyncIdFromDrive();
+            restoreSyncIdFromDrive().then(() => {
+              if (syncId) ensureSyncOwnerUid();
+            }).catch(() => {});
           }
         }
         el.messageInput.focus();
       }
 
-      el.loginGoogleBtn.addEventListener('click', () => {
-        if (!window.google?.accounts?.oauth2?.initTokenClient) {
-          showToast('Google Identity Services ainda carregando. Tente novamente em instantes.');
+      el.loginGoogleBtn.addEventListener('click', async () => {
+        if (!initFirebase() || !auth) {
+          showToast('Firebase Auth ainda carregando. Tente novamente em instantes.');
           return;
         }
-        pendingGoogleLogin = true;
-        connectGoogleDrive();
+        try {
+          const provider = new firebase.auth.GoogleAuthProvider();
+          const result = await auth.signInWithPopup(provider);
+          currentAuthUser = result?.user || auth.currentUser || null;
+          if (currentAuthUser && syncId) {
+            await ensureSyncOwnerUid(currentAuthUser);
+          }
+          completeLogin();
+          if (window.google?.accounts?.oauth2?.initTokenClient && !isDriveTokenValid()) {
+            pendingGoogleLogin = false;
+            try {
+              connectGoogleDrive();
+            } catch (driveErr) {
+              console.warn('[Google Drive] Conexão opcional pós-login ignorada:', driveErr);
+            }
+          }
+        } catch (err) {
+          console.warn('[Firebase Auth] Erro ao entrar com Google:', err);
+          if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {
+            showToast('Login Google cancelado.');
+          } else {
+            showToast('Não foi possível entrar com Google: ' + (err?.message || 'erro desconhecido'));
+          }
+        }
       });
 
       el.loginToggleSyncBtn.addEventListener('click', () => {
@@ -13547,7 +13602,12 @@
       el.logoutBtn.addEventListener('click', () => {
         if (isMobileViewport()) closeSidebar();
         isLoggedIn = false;
+        currentAuthUser = null;
         localStorage.removeItem(STORAGE_KEYS.loggedIn);
+        stopCloudSync();
+        if (auth && typeof auth.signOut === 'function') {
+          auth.signOut().catch((err) => console.warn('[Firebase Auth] Erro ao encerrar sessão:', err));
+        }
         archiveFreshChatIfNeeded();
         activeAgentId = HOME_CHAT_ID;
         freshSessionMessages = [];
@@ -24201,26 +24261,58 @@ window.addEventListener('DOMContentLoaded', function() {
       updateOfficeCount();
       updateIdeasCount();
       updateNeedsYouBadges();
-      startWebResearchListener();
-      startSpacesListener();
-      startOfficeLayoutListener();
-      startModelProfilesListener();
-      startRootPurchasesListener();
-      if (isLoggedIn) {
-        completeLogin();
-      } else {
-        showLoginScreen();
-      }
-      handleIncomingShareTarget();
-      migratePurchasesToSpaceOnce();
-      try {
-        if (isLoggedIn && sessionStorage.getItem('dih_reopen_settings_tab') === 'atualizacoes') {
-          sessionStorage.removeItem('dih_reopen_settings_tab');
-          openSettingsModal();
-          switchSettingsTab('updates');
-          clearUpdateAvailable();
+
+      let postAuthBootDone = false;
+      function startAuthenticatedListeners() {
+        if (syncId) {
+          startCloudSync(syncId);
         }
-      } catch {}
+        startWebResearchListener();
+        startSpacesListener();
+        startOfficeLayoutListener();
+        startModelProfilesListener();
+        startRootPurchasesListener();
+      }
+
+      function runPostAuthBootOnce() {
+        if (postAuthBootDone) return;
+        postAuthBootDone = true;
+        handleIncomingShareTarget();
+        migratePurchasesToSpaceOnce();
+        try {
+          if (isLoggedIn && sessionStorage.getItem('dih_reopen_settings_tab') === 'atualizacoes') {
+            sessionStorage.removeItem('dih_reopen_settings_tab');
+            openSettingsModal();
+            switchSettingsTab('updates');
+            clearUpdateAvailable();
+          }
+        } catch {}
+      }
+
+      if (initFirebase() && auth && typeof auth.onAuthStateChanged === 'function') {
+        auth.onAuthStateChanged(async (user) => {
+          currentAuthUser = user || null;
+          if (user) {
+            if (syncId) {
+              await ensureSyncOwnerUid(user);
+            }
+            startAuthenticatedListeners();
+            completeLogin();
+            runPostAuthBootOnce();
+          } else {
+            stopCloudSync();
+            showLoginScreen();
+          }
+        });
+      } else {
+        if (isLoggedIn) {
+          startAuthenticatedListeners();
+          completeLogin();
+          runPostAuthBootOnce();
+        } else {
+          showLoginScreen();
+        }
+      }
     })();
   </script>
 </body>
