@@ -48,7 +48,7 @@
 
       <div class="login-sync-panel" id="loginSyncPanel">
         <label for="loginSyncIdInput" style="font-size:12px; font-weight:600; color:var(--text-muted);">Sync ID (acesso rápido)</label>
-        <input type="text" id="loginSyncIdInput" placeholder="Ex: diego-dih-2026" autocomplete="off" spellcheck="false" maxlength="64" />
+        <input type="text" id="loginSyncIdInput" placeholder="Digite seu Sync ID" autocomplete="off" spellcheck="false" maxlength="64" />
         <button type="button" class="btn btn-primary" id="loginSyncSubmitBtn" style="width:100%;">Entrar</button>
       </div>
 
@@ -1344,7 +1344,7 @@
               <div class="field" style="margin-bottom:8px;">
                 <label for="syncIdInput">Código de Sincronização (Sync ID)</label>
                 <div class="sync-id-row">
-                  <input type="text" id="syncIdInput" placeholder="Ex: diego-dih-2026" autocomplete="off" spellcheck="false" maxlength="64" />
+                  <input type="text" id="syncIdInput" placeholder="Digite seu Sync ID" autocomplete="off" spellcheck="false" maxlength="64" />
                   <button type="button" class="btn btn-sm" id="copySyncIdBtn" style="padding:10px 10px; white-space:nowrap;" title="Copiar Código de Sincronização">Copiar</button>
                   <button type="button" class="btn btn-primary btn-sm" id="applySyncBtn" style="padding:10px 12px;">Salvar</button>
                   <button type="button" class="btn btn-sm" id="disableSyncBtn" style="padding:10px 10px; display:none;" title="Desativar sincronização">Desligar</button>
@@ -4045,85 +4045,132 @@
         }
       }
 
-      async function ensureSyncOwnerUid(user = currentAuthUser || auth?.currentUser) {
-        if (!user || !user.uid || !syncId || !initFirebase() || !navigator.onLine) return;
+      let syncedOwnerReadyId = '';
+      let cloudSyncSessionToken = 0;
+      let isHandlingPermissionDenied = false;
+
+      function isPermissionDeniedError(err) {
+        const code = String(err?.code || '').toLowerCase();
+        const msg = String(err?.message || '').toLowerCase();
+        return code === 'permission-denied' || msg.includes('permission-denied') || msg.includes('missing or insufficient permissions');
+      }
+
+      function handleSyncPermissionDenied(err, source = 'firestore') {
+        if (isHandlingPermissionDenied) return;
+        isHandlingPermissionDenied = true;
         try {
-          const docRef = db.collection(FIRESTORE_COLLECTION).doc(syncId);
+          console.warn(`[Firestore] permission-denied em ${source}. Limpando syncId local e interrompendo listeners.`, err?.message || err);
+          localStorage.removeItem(STORAGE_KEYS.syncId);
+          syncId = '';
+          syncedOwnerReadyId = '';
+          stopCloudSync();
+          if (typeof syncSettingsControls === 'function') syncSettingsControls();
+          setSyncStatus('offline', 'Sync ID sem permissão');
+          if (typeof showToast === 'function') {
+            showToast('Sync ID sem permissão para esta conta. Chave limpa localmente.');
+          }
+        } finally {
+          setTimeout(() => { isHandlingPermissionDenied = false; }, 1500);
+        }
+      }
+
+      function handleFirestoreListenerError(err, label = 'firestore') {
+        console.warn(`Erro no listener Firestore (${label}):`, err);
+        if (isPermissionDeniedError(err)) {
+          handleSyncPermissionDenied(err, label);
+        }
+      }
+
+      function canStartFirestoreSync() {
+        const activeUser = auth?.currentUser || currentAuthUser || null;
+        return Boolean(syncId && activeUser && activeUser.uid && syncedOwnerReadyId === syncId && initFirebase());
+      }
+
+      async function ensureSyncOwnerUid(user = auth?.currentUser || currentAuthUser, targetSyncId = syncId) {
+        const activeUser = user || auth?.currentUser || currentAuthUser || null;
+        const sid = normalizeSyncId(targetSyncId || syncId);
+        if (!activeUser || !activeUser.uid || !sid || !initFirebase()) {
+          return { ok: false, reason: 'unauthenticated' };
+        }
+        if (!navigator.onLine) {
+          return { ok: false, reason: 'offline' };
+        }
+        const docRef = db.collection(FIRESTORE_COLLECTION).doc(sid);
+        const writeOwnerDoc = async () => {
+          await withTimeout(
+            docRef.set({ ownerUid: activeUser.uid, updatedAt: Date.now() }, { merge: true }),
+            FIRESTORE_WRITE_TIMEOUT_MS,
+            'gravação de ownerUid em dih_sync'
+          );
+        };
+        try {
           const snap = await withTimeout(
             docRef.get(),
             FIRESTORE_WRITE_TIMEOUT_MS,
             'verificação de ownerUid em dih_sync'
           );
-          const data = snap.exists ? (snap.data() || {}) : {};
-          if (!data.ownerUid) {
-            await withTimeout(
-              docRef.set({ ownerUid: user.uid, updatedAt: Date.now() }, { merge: true }),
-              FIRESTORE_WRITE_TIMEOUT_MS,
-              'gravação de ownerUid em dih_sync'
-            );
+          if (snap.exists) {
+            const data = snap.data() || {};
+            if (data.ownerUid && data.ownerUid !== activeUser.uid) {
+              handleSyncPermissionDenied(new Error('permission-denied: ownerUid mismatch'), 'ensureSyncOwnerUid');
+              return { ok: false, reason: 'permission-denied' };
+            }
+            if (!data.ownerUid) {
+              await writeOwnerDoc();
+            }
+          } else {
+            await writeOwnerDoc();
           }
+          syncedOwnerReadyId = sid;
+          return { ok: true };
         } catch (err) {
+          if (isPermissionDeniedError(err)) {
+            // Se o documento ainda não existe e a regra exige ownerUid na leitura, tenta criar uma vez com ownerUid
+            try {
+              await writeOwnerDoc();
+              syncedOwnerReadyId = sid;
+              return { ok: true };
+            } catch (writeErr) {
+              if (isPermissionDeniedError(writeErr)) {
+                handleSyncPermissionDenied(writeErr, 'ensureSyncOwnerUid');
+                return { ok: false, reason: 'permission-denied' };
+              }
+              console.warn('[Firebase Auth] Falha ao criar documento dih_sync:', writeErr?.message || writeErr);
+              return { ok: false, reason: 'error' };
+            }
+          }
           console.warn('[Firebase Auth] Falha ao garantir ownerUid em dih_sync:', err?.message || err);
+          return { ok: false, reason: 'error' };
         }
       }
 
       function stopCloudSync() {
-        if (unsubMeta) {
-          unsubMeta();
-          unsubMeta = null;
-        }
-        if (unsubHistories) {
-          unsubHistories();
-          unsubHistories = null;
-        }
-        if (unsubDepartments) {
-          unsubDepartments();
-          unsubDepartments = null;
-        }
-        if (unsubGlobalMemory) {
-          unsubGlobalMemory();
-          unsubGlobalMemory = null;
-        }
-        if (unsubIdeas) {
-          unsubIdeas();
-          unsubIdeas = null;
-        }
-        if (unsubIdeaQuotas) {
-          unsubIdeaQuotas();
-          unsubIdeaQuotas = null;
-        }
-        if (unsubMetrics) {
-          unsubMetrics();
-          unsubMetrics = null;
-        }
-        if (unsubUsage) {
-          unsubUsage();
-          unsubUsage = null;
-        }
-        if (unsubOrchestrator) {
-          unsubOrchestrator();
-          unsubOrchestrator = null;
-        }
-        if (unsubContext) {
-          unsubContext();
-          unsubContext = null;
-        }
-        if (unsubVoice) {
-          unsubVoice();
-          unsubVoice = null;
-        }
-        if (unsubPermissions) {
-          unsubPermissions();
-          unsubPermissions = null;
-        }
-        if (unsubDevices) {
-          unsubDevices();
-          unsubDevices = null;
-        }
-        if (unsubAppearance) {
-          unsubAppearance();
-          unsubAppearance = null;
-        }
+        cloudSyncSessionToken++;
+        syncedOwnerReadyId = '';
+        if (unsubMeta) { unsubMeta(); unsubMeta = null; }
+        if (unsubHistories) { unsubHistories(); unsubHistories = null; }
+        if (unsubDepartments) { unsubDepartments(); unsubDepartments = null; }
+        if (unsubGlobalMemory) { unsubGlobalMemory(); unsubGlobalMemory = null; }
+        if (unsubIdeas) { unsubIdeas(); unsubIdeas = null; }
+        if (unsubIdeaQuotas) { unsubIdeaQuotas(); unsubIdeaQuotas = null; }
+        if (unsubMetrics) { unsubMetrics(); unsubMetrics = null; }
+        if (unsubUsage) { unsubUsage(); unsubUsage = null; }
+        if (unsubOrchestrator) { unsubOrchestrator(); unsubOrchestrator = null; }
+        if (unsubContext) { unsubContext(); unsubContext = null; }
+        if (unsubVoice) { unsubVoice(); unsubVoice = null; }
+        if (unsubPermissions) { unsubPermissions(); unsubPermissions = null; }
+        if (unsubDevices) { unsubDevices(); unsubDevices = null; }
+        if (unsubAppearance) { unsubAppearance(); unsubAppearance = null; }
+        try { if (typeof unsubModelProfiles === 'function') { unsubModelProfiles(); unsubModelProfiles = null; modelProfilesListenerSyncId = ''; } } catch {}
+        try { if (typeof unsubGmailSettings === 'function') { unsubGmailSettings(); unsubGmailSettings = null; } } catch {}
+        try { if (typeof unsubRootBills === 'function') { unsubRootBills(); unsubRootBills = null; } } catch {}
+        try { if (typeof unsubRootTriage === 'function') { unsubRootTriage(); unsubRootTriage = null; } } catch {}
+        try { if (typeof unsubConnectorsPerms === 'function') { unsubConnectorsPerms(); unsubConnectorsPerms = null; } } catch {}
+        try { if (typeof unsubFeedPosts === 'function') { unsubFeedPosts(); unsubFeedPosts = null; } } catch {}
+        try { if (typeof unsubWebResearch === 'function') { unsubWebResearch(); unsubWebResearch = null; } } catch {}
+        try { if (typeof unsubSpaces === 'function') { unsubSpaces(); unsubSpaces = null; } } catch {}
+        try { if (typeof unsubOfficeLayout === 'function') { unsubOfficeLayout(); unsubOfficeLayout = null; } } catch {}
+        try { if (typeof unsubRootPurchases === 'function') { unsubRootPurchases(); unsubRootPurchases = null; } } catch {}
         clearTimeout(metaPushTimer);
         setSyncStatus('offline');
       }
@@ -4675,25 +4722,37 @@
         }
       }
 
-      function startCloudSync(targetSyncId) {
+      async function startCloudSync(targetSyncId) {
         stopCloudSync();
+        const myToken = cloudSyncSessionToken;
         syncId = normalizeSyncId(targetSyncId);
         syncSettingsControls();
 
         if (!syncId) {
           setSyncStatus('offline');
-          return;
+          return false;
         }
 
         if (!initFirebase()) {
           setSyncStatus('error', 'SDK offline');
-          return;
+          return false;
+        }
+
+        const activeUser = auth?.currentUser || currentAuthUser || null;
+        if (!activeUser || !activeUser.uid) {
+          setSyncStatus('offline');
+          return false;
         }
 
         if (!navigator.onLine) {
           setSyncStatus('offline');
-        } else {
-          setSyncStatus('syncing');
+          return false;
+        }
+        setSyncStatus('syncing');
+
+        const ensured = await ensureSyncOwnerUid(activeUser, syncId);
+        if (!ensured.ok || myToken !== cloudSyncSessionToken || !syncId) {
+          return false;
         }
 
         const rootDoc = db.collection(FIRESTORE_COLLECTION).doc(syncId);
@@ -4765,8 +4824,8 @@
             }
           },
           (err) => {
-            console.warn('Erro no listener Firestore (meta):', err);
-            setSyncStatus('error');
+            handleFirestoreListenerError(err, 'meta');
+            if (!isPermissionDeniedError(err)) setSyncStatus('error');
           }
         );
 
@@ -4810,8 +4869,8 @@
             }
           },
           (err) => {
-            console.warn('Erro no listener Firestore (histories):', err);
-            setSyncStatus('error');
+            handleFirestoreListenerError(err, 'histories');
+            if (!isPermissionDeniedError(err)) setSyncStatus('error');
           }
         );
 
@@ -4838,7 +4897,7 @@
             renderAgentsBar();
             if (officeViewOpen && typeof renderOfficeView === 'function') renderOfficeView();
           },
-          (err) => console.warn('Erro no listener Firestore (departments):', err)
+          (err) => handleFirestoreListenerError(err, 'departments')
         );
 
         unsubGlobalMemory = rootDoc.collection('global_memory').onSnapshot(
@@ -4858,7 +4917,7 @@
             globalMemory = list;
             try { localStorage.setItem(STORAGE_KEYS.globalMemory, JSON.stringify(globalMemory)); } catch {}
           },
-          (err) => console.warn('Erro no listener Firestore (global_memory):', err)
+          (err) => handleFirestoreListenerError(err, 'global_memory')
         );
 
         unsubIdeas = rootDoc.collection('ideas').onSnapshot(
@@ -4903,7 +4962,7 @@
             if (typeof updateIdeasCount === 'function') updateIdeasCount();
             if (ideasViewOpen && typeof renderIdeasView === 'function') renderIdeasView();
           },
-          (err) => console.warn('Erro no listener Firestore (ideas):', err)
+          (err) => handleFirestoreListenerError(err, 'ideas')
         );
 
         unsubIdeaQuotas = rootDoc.collection('usage').doc('idea_quotas').onSnapshot(
@@ -4912,7 +4971,7 @@
             const d = snap.data() || {};
             if (typeof applyRemoteIdeaQuotas === 'function') applyRemoteIdeaQuotas(d);
           },
-          (err) => console.warn('Erro no listener Firestore (idea_quotas):', err)
+          (err) => handleFirestoreListenerError(err, 'idea_quotas')
         );
 
         unsubMetrics = rootDoc.collection('metrics').onSnapshot(
@@ -4936,7 +4995,7 @@
             saveAgentMetricsLocal();
             if (officeViewOpen && typeof renderOfficeView === 'function') renderOfficeView();
           },
-          (err) => console.warn('Erro no listener Firestore (metrics):', err)
+          (err) => handleFirestoreListenerError(err, 'metrics')
         );
 
         unsubUsage = rootDoc.collection('usage').doc('stats').onSnapshot(
@@ -4964,7 +5023,7 @@
               renderUsageTab();
             }
           },
-          (err) => console.warn('Erro no listener Firestore (usage):', err)
+          (err) => handleFirestoreListenerError(err, 'usage')
         );
 
         runCloudModelsCleanMigration(syncId);
@@ -4989,7 +5048,7 @@
               renderOrchestratorUI();
             }
           },
-          (err) => console.warn('Erro no listener Firestore (orchestrator):', err)
+          (err) => handleFirestoreListenerError(err, 'orchestrator')
         );
 
         unsubContext = rootDoc.collection('usage').doc('context').onSnapshot(
@@ -5014,7 +5073,7 @@
               }
             }
           },
-          (err) => console.warn('Erro no listener Firestore (context):', err)
+          (err) => handleFirestoreListenerError(err, 'context')
         );
 
         unsubVoice = rootDoc.collection('usage').doc('voice').onSnapshot(
@@ -5034,7 +5093,7 @@
               if (typeof syncVoiceCardUI === 'function') syncVoiceCardUI();
             }
           },
-          (err) => console.warn('Erro no listener Firestore (voice):', err)
+          (err) => handleFirestoreListenerError(err, 'voice')
         );
 
         unsubPermissions = rootDoc.collection('settings').doc('permissions').onSnapshot(
@@ -5056,7 +5115,7 @@
               if (typeof syncPermissionsUI === 'function') syncPermissionsUI();
             }
           },
-          (err) => console.warn('Erro no listener Firestore (permissions):', err)
+          (err) => handleFirestoreListenerError(err, 'permissions')
         );
 
         if (typeof registerCurrentDevice === 'function') {
@@ -5093,7 +5152,7 @@
             syncedDevicesList = list;
             if (typeof renderDevicesTab === 'function') renderDevicesTab();
           },
-          (err) => console.warn('Erro no listener Firestore (devices):', err)
+          (err) => handleFirestoreListenerError(err, 'devices')
         );
 
         unsubAppearance = rootDoc.collection('usage').doc('appearance').onSnapshot(
@@ -5113,8 +5172,9 @@
               applyAppearancePrefs();
             }
           },
-          (err) => console.warn('Erro no listener Firestore (appearance):', err)
+          (err) => handleFirestoreListenerError(err, 'appearance')
         );
+        return true;
       }
 
       // Theme helpers
@@ -6467,6 +6527,7 @@
       }
 
       function startModelProfilesListener() {
+        if (!canStartFirestoreSync()) return;
         if (!syncId || !initFirebase()) return;
         if (unsubModelProfiles && modelProfilesListenerSyncId === syncId) return;
         if (unsubModelProfiles) {
@@ -13522,7 +13583,7 @@
         if (typeof updateBiometricUI === 'function') updateBiometricUI();
       }
 
-      function completeLogin() {
+      function completeLogin({ skipSyncStart = false } = {}) {
         isLoggedIn = true;
         localStorage.setItem(STORAGE_KEYS.loggedIn, 'true');
         activeAgentId = HOME_CHAT_ID;
@@ -13534,15 +13595,16 @@
         renderChat();
         updateSendButton();
         updateApiIndicators();
-        if (syncId) {
-          ensureSyncOwnerUid();
-          startCloudSync(syncId);
-        } else {
-          setSyncStatus('offline');
-          if (isDriveTokenValid() && typeof restoreSyncIdFromDrive === 'function') {
-            restoreSyncIdFromDrive().then(() => {
-              if (syncId) ensureSyncOwnerUid();
-            }).catch(() => {});
+        if (!skipSyncStart) {
+          if (syncId) {
+            startCloudSync(syncId);
+          } else {
+            setSyncStatus('offline');
+            if (isDriveTokenValid() && typeof restoreSyncIdFromDrive === 'function') {
+              restoreSyncIdFromDrive().then(() => {
+                if (syncId) startCloudSync(syncId);
+              }).catch(() => {});
+            }
           }
         }
         el.messageInput.focus();
@@ -14481,6 +14543,7 @@
       document.getElementById('saveGmailLabelsBtn')?.addEventListener('click', saveGmailLabelsFromModal);
 
       function startGmailSettingsListener() {
+        if (!canStartFirestoreSync()) return;
         if (!syncId || !initFirebase()) return;
         if (unsubGmailSettings && gmailSettingsListenerSyncId === syncId) return;
         if (unsubGmailSettings) {
@@ -14765,6 +14828,7 @@
       let gmailSyncAllRunning = false;
 
       function startRootBillsListener() {
+        if (!canStartFirestoreSync()) return;
         if (!syncId || !initFirebase()) return;
         if (unsubRootBills && rootBillsListenerSyncId === syncId) return;
         if (unsubRootBills) {
@@ -14787,6 +14851,7 @@
       }
 
       function startRootTriageListener() {
+        if (!canStartFirestoreSync()) return;
         if (!syncId || !initFirebase()) return;
         if (unsubRootTriage && rootTriageListenerSyncId === syncId) return;
         if (unsubRootTriage) {
@@ -19587,6 +19652,7 @@
       }
 
       function startConnectorsPermsListener() {
+        if (!canStartFirestoreSync()) return;
         if (!syncId || !initFirebase()) return;
         if (unsubConnectorsPerms && connectorsListenerSyncId === syncId) return;
         if (unsubConnectorsPerms) {
@@ -19700,6 +19766,7 @@
       });
 
       function startFeedPostsListener() {
+        if (!canStartFirestoreSync()) return;
         if (!syncId || !initFirebase()) return;
         if (unsubFeedPosts && feedPostsListenerSyncId === syncId) return;
         if (unsubFeedPosts) {
@@ -20475,6 +20542,7 @@
       }
 
       function startWebResearchListener() {
+        if (!canStartFirestoreSync()) return;
         if (!syncId || !initFirebase()) return;
         if (unsubWebResearch && webResearchListenerSyncId === syncId) return;
         if (unsubWebResearch) {
@@ -20981,6 +21049,7 @@
       }
 
       function startRootPurchasesListener() {
+        if (!canStartFirestoreSync()) return;
         if (!syncId || !initFirebase()) return;
         if (unsubRootPurchases && rootPurchasesListenerSyncId === syncId) return;
         if (unsubRootPurchases) {
@@ -22184,6 +22253,7 @@ window.addEventListener('DOMContentLoaded', function() {
       }
 
       function startSpacesListener() {
+        if (!canStartFirestoreSync()) return;
         if (!syncId || !initFirebase()) return;
         if (unsubSpaces && spacesListenerSyncId === syncId) return;
         if (unsubSpaces) {
@@ -23000,6 +23070,7 @@ window.addEventListener('DOMContentLoaded', function() {
       }
 
       function startOfficeLayoutListener() {
+        if (!canStartFirestoreSync()) return;
         if (!syncId || !initFirebase()) return;
         if (unsubOfficeLayout && officeLayoutSyncId === syncId) return;
         if (unsubOfficeLayout) {
@@ -24862,10 +24933,11 @@ window.addEventListener('DOMContentLoaded', function() {
       updateNeedsYouBadges();
 
       let postAuthBootDone = false;
-      function startAuthenticatedListeners() {
-        if (syncId) {
-          startCloudSync(syncId);
-        }
+      async function startAuthenticatedListeners() {
+        const activeUser = auth?.currentUser || currentAuthUser || null;
+        if (!activeUser || !activeUser.uid || !syncId) return;
+        const ok = await startCloudSync(syncId);
+        if (!ok) return;
         startWebResearchListener();
         startSpacesListener();
         startOfficeLayoutListener();
@@ -24892,11 +24964,8 @@ window.addEventListener('DOMContentLoaded', function() {
         auth.onAuthStateChanged(async (user) => {
           currentAuthUser = user || null;
           if (user) {
-            if (syncId) {
-              await ensureSyncOwnerUid(user);
-            }
-            startAuthenticatedListeners();
-            completeLogin();
+            completeLogin({ skipSyncStart: true });
+            await startAuthenticatedListeners();
             runPostAuthBootOnce();
           } else {
             stopCloudSync();
@@ -24905,8 +24974,7 @@ window.addEventListener('DOMContentLoaded', function() {
         });
       } else {
         if (isLoggedIn) {
-          startAuthenticatedListeners();
-          completeLogin();
+          completeLogin({ skipSyncStart: true });
           runPostAuthBootOnce();
         } else {
           showLoginScreen();
