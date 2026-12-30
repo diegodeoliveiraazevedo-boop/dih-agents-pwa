@@ -4311,7 +4311,10 @@
               `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFolderId)}?fields=id,name,trashed`,
               { headers: { Authorization: `Bearer ${driveAccessToken}` } }
             );
-            if (checkRes.ok) {
+            if (checkRes.status === 404) {
+              driveFolderId = '';
+              localStorage.removeItem(STORAGE_KEYS.driveFolderId);
+            } else if (checkRes.ok) {
               const info = await checkRes.json();
               if (info && info.id && !info.trashed) return info.id;
             }
@@ -23869,7 +23872,8 @@ window.addEventListener('DOMContentLoaded', function() {
           if (Array.isArray(cached)) cached.forEach((p, idx) => rawDocs.push({ id: p?.id || `local_${idx}`, data: p || {} }));
         } catch {}
 
-        if (syncId && initFirebase() && navigator.onLine) {
+        const activeUser = auth?.currentUser || currentAuthUser || null;
+        if (syncId && activeUser && activeUser.uid && initFirebase() && navigator.onLine) {
           try {
             const subSnap = await withTimeout(
               db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('purchases').get(),
@@ -23878,6 +23882,7 @@ window.addEventListener('DOMContentLoaded', function() {
             );
             subSnap.forEach((doc) => rawDocs.push({ id: doc.id, data: doc.data() || {} }));
           } catch (err) {
+            if (isPermissionDeniedError(err)) return;
             console.warn('[Migração Compras] Falha ao ler subcoleção purchases:', err?.message || err);
           }
           try {
@@ -23894,6 +23899,7 @@ window.addEventListener('DOMContentLoaded', function() {
               }
             });
           } catch (err) {
+            if (isPermissionDeniedError(err)) return;
             console.warn('[Migração Compras] Falha ao ler dih_sync raiz:', err?.message || err);
           }
         }
