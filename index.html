@@ -12206,6 +12206,8 @@
 
       const GITHUB_COMMITS_LIST_API = 'https://api.github.com/repos/diegodeoliveiraazevedo-boop/dih-agents-pwa/commits?per_page=30';
       const COMMITS_CACHE_STORAGE_KEY = 'dih_agents_commits_cache_v1';
+      const GITHUB_COMMITS_COOLDOWN_KEY = 'dih_github_commits_cooldown_until_v1';
+      const GITHUB_COMMITS_COOLDOWN_MS = 15 * 60 * 1000;
       let cachedChangelogEntries = [];
       let cachedGithubCommits = [];
       let pendingUpdateInfo = null;
@@ -12295,13 +12297,37 @@
       }
 
       async function fetchGithubCommitsList() {
-        if (!navigator.onLine) return cachedGithubCommits;
+        const fallbackToLocalChangelog = async () => {
+          try {
+            if (cachedChangelogEntries.length === 0 && typeof loadChangelog === 'function') {
+              await loadChangelog(false);
+            } else if (typeof renderChangelogTimeline === 'function') {
+              renderChangelogTimeline(cachedChangelogEntries, cachedGithubCommits);
+            }
+          } catch {}
+          return cachedGithubCommits;
+        };
+
+        if (!navigator.onLine) return fallbackToLocalChangelog();
+        try {
+          const cooldownUntil = Number(localStorage.getItem(GITHUB_COMMITS_COOLDOWN_KEY) || 0);
+          if (cooldownUntil > Date.now()) {
+            return fallbackToLocalChangelog();
+          }
+        } catch {}
+
         try {
           const res = await fetch(GITHUB_COMMITS_LIST_API, {
             cache: 'no-store',
             headers: { Accept: 'application/vnd.github+json' }
           });
-          if (!res.ok) return cachedGithubCommits;
+          if (res.status === 403 || res.status === 429) {
+            try {
+              localStorage.setItem(GITHUB_COMMITS_COOLDOWN_KEY, String(Date.now() + GITHUB_COMMITS_COOLDOWN_MS));
+            } catch {}
+            return fallbackToLocalChangelog();
+          }
+          if (!res.ok) return fallbackToLocalChangelog();
           const data = await res.json();
           if (!Array.isArray(data)) return cachedGithubCommits;
           const normalized = data.map(normalizeGithubCommit).filter(Boolean);
@@ -12313,7 +12339,7 @@
           }
           return cachedGithubCommits;
         } catch {
-          return cachedGithubCommits;
+          return fallbackToLocalChangelog();
         }
       }
 
