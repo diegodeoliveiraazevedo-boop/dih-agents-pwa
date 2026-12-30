@@ -2793,8 +2793,9 @@
 
       function updateLocalUsageRing(ringEl, pctEl, subEl, count) {
         if (ringEl) {
-          ringEl.style.strokeDasharray = `${USAGE_RING_CIRC.toFixed(2)}`;
+          ringEl.style.strokeDasharray = String(USAGE_RING_CIRCUMFERENCE);
           ringEl.style.strokeDashoffset = '0';
+          ringEl.style.stroke = 'var(--success, #34d399)';
           ringEl.classList.remove('warn', 'danger');
         }
         if (pctEl) pctEl.textContent = 'Ilimitado';
