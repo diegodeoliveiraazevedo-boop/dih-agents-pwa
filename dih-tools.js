@@ -567,6 +567,121 @@ window.DIH_TOOLS_DECLARATIONS = [
       },
       required: ['messageIds']
     }
+  },
+  {
+    name: 'gmail_manage',
+    description: 'Ferramenta unificada do Gmail (API v1) com paginação e retorno compacto: listar, ler, criar rascunho, enviar, responder, arquivar, etiquetar ou mover para Lixeira.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        action: {
+          type: 'STRING',
+          enum: ['list', 'read', 'draft', 'send', 'reply', 'archive', 'label', 'trash'],
+          description: 'Ação a executar no Gmail.'
+        },
+        query: { type: 'STRING', description: 'Filtro de busca do Gmail (ex: "from:amazon newer_than:30d") para action="list".' },
+        messageIds: { type: 'ARRAY', items: { type: 'STRING' }, description: 'ID(s) de mensagem(ns) para read, reply, archive, label ou trash.' },
+        to: { type: 'STRING', description: 'Destinatário(s) para draft/send/reply.' },
+        subject: { type: 'STRING', description: 'Assunto do e-mail para draft/send/reply.' },
+        body: { type: 'STRING', description: 'Corpo em texto puro do e-mail.' },
+        labelIds: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Marcadores a filtrar (list) ou adicionar (label).' },
+        removeLabelIds: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Marcadores a remover em action="label".' },
+        markAsRead: { type: 'BOOLEAN', description: 'Opcional em archive/label: true remove UNREAD, false adiciona UNREAD.' },
+        pageToken: { type: 'STRING', description: 'Cursor de paginação retornado pela chamada anterior.' },
+        maxResults: { type: 'NUMBER', description: 'Limite seguro por página (padrão 10, máximo 20).' }
+      },
+      required: ['action']
+    }
+  },
+  {
+    name: 'drive_manage',
+    description: 'Ferramenta unificada do Google Drive (API v3) com paginação e retorno compacto: buscar, listar, ler/baixar, criar pasta, upload, mover, renomear, copiar, compartilhar ou mover para Lixeira.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        action: {
+          type: 'STRING',
+          enum: ['search', 'list', 'read', 'create_folder', 'upload', 'download', 'move', 'rename', 'copy', 'share', 'trash'],
+          description: 'Ação a executar no Google Drive.'
+        },
+        fileId: { type: 'STRING', description: 'ID do arquivo ou pasta alvo.' },
+        folderId: { type: 'STRING', description: 'ID da pasta pai (para list, create_folder, upload, move ou copy).' },
+        query: { type: 'STRING', description: 'Texto de busca por nome/conteúdo em search.' },
+        name: { type: 'STRING', description: 'Nome do arquivo ou pasta (create_folder, upload, rename, copy).' },
+        content: { type: 'STRING', description: 'Conteúdo textual do arquivo em upload.' },
+        mimeType: { type: 'STRING', description: 'MIME type do arquivo em upload (padrão text/plain).' },
+        shareWithEmail: { type: 'STRING', description: 'E-mail para compartilhar em action="share" (vazio para link público com permissão).' },
+        role: { type: 'STRING', enum: ['reader', 'commenter', 'writer'], description: 'Papel de compartilhamento em action="share" (padrão reader).' },
+        pageToken: { type: 'STRING', description: 'Cursor de paginação retornado pela chamada anterior.' },
+        maxResults: { type: 'NUMBER', description: 'Limite seguro por página (padrão 15, máximo 25).' }
+      },
+      required: ['action']
+    }
+  },
+  {
+    name: 'calendar_manage',
+    description: 'Ferramenta unificada do Google Agenda (API v3) com paginação: listar, criar, atualizar ou excluir eventos (com suporte a Google Meet e convidados).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        action: {
+          type: 'STRING',
+          enum: ['list', 'create', 'update', 'delete'],
+          description: 'Ação a executar na Google Agenda.'
+        },
+        eventId: { type: 'STRING', description: 'ID do evento (obrigatório para update e delete).' },
+        summary: { type: 'STRING', description: 'Título do evento.' },
+        description: { type: 'STRING', description: 'Descrição/notas do evento.' },
+        start: { type: 'STRING', description: 'Data/hora de início ISO-8601 (ex: 2026-12-31T14:00:00-03:00) ou início do filtro em list.' },
+        end: { type: 'STRING', description: 'Data/hora de término ISO-8601 ou fim do filtro em list.' },
+        attendees: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Lista de e-mails dos convidados.' },
+        location: { type: 'STRING', description: 'Local físico ou link do evento.' },
+        addMeet: { type: 'BOOLEAN', description: 'Se true, gera link do Google Meet no evento.' },
+        pageToken: { type: 'STRING', description: 'Cursor de paginação retornado em list.' },
+        maxResults: { type: 'NUMBER', description: 'Limite seguro por página (padrão 15, máximo 25).' }
+      },
+      required: ['action']
+    }
+  },
+  {
+    name: 'workspace_docs_sheets',
+    description: 'Lê, cria, adiciona ou atualiza documentos do Google Docs (v1) e planilhas do Google Sheets (v4) com retorno compacto.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        action: {
+          type: 'STRING',
+          enum: ['read', 'create', 'append', 'update'],
+          description: 'Ação no documento ou planilha.'
+        },
+        docId: { type: 'STRING', description: 'ID do Google Doc (use para Docs).' },
+        sheetId: { type: 'STRING', description: 'ID do Google Spreadsheet (use para Sheets).' },
+        range: { type: 'STRING', description: 'Intervalo A1 da planilha (ex: "Página1!A1:E20").' },
+        content: { type: 'STRING', description: 'Texto para Docs ou linhas separadas por quebra de linha/vírgula para Sheets.' },
+        title: { type: 'STRING', description: 'Título ao criar novo Doc ou Planilha (se range/values informados ou title mencionar planilha, cria Sheet).' },
+        values: {
+          type: 'ARRAY',
+          items: { type: 'ARRAY', items: { type: 'STRING' } },
+          description: 'Matriz 2D opcional de células [[col1, col2], ...] para Sheets append/update.'
+        }
+      },
+      required: ['action']
+    }
+  },
+  {
+    name: 'connector_http_request',
+    description: 'Executa requisição REST autenticada (GET, POST, PUT, PATCH, DELETE) em qualquer app ou serviço cadastrado em Conectores (dih_custom_connectors_v1 / #appsModal).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        connectorId: { type: 'STRING', description: 'ID ou nome do conector cadastrado em Apps & Integrações.' },
+        method: { type: 'STRING', enum: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], description: 'Método HTTP (padrão GET).' },
+        path: { type: 'STRING', description: 'Caminho relativo opcional concatenado à URL base do conector (ex: "/issues").' },
+        query: { type: 'OBJECT', description: 'Parâmetros de query string chave/valor opcionais.' },
+        body: { type: 'OBJECT', description: 'Payload JSON opcional para POST/PUT/PATCH/DELETE.' }
+      },
+      required: ['connectorId']
+    }
   }
 ];
 

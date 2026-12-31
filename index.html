@@ -8721,7 +8721,7 @@
                 let result;
                 try {
                   const execPromise = executeDihTool(fc.name, fc.args || {}, { agentId, signal });
-                  result = shouldRequireToolApproval(fc.name)
+                  result = shouldRequireToolApproval(fc.name, fc.args || {})
                     ? await execPromise
                     : await withTimeout(execPromise, TOOL_EXEC_TIMEOUT_MS, `ferramenta ${fc.name}`);
                 } catch (toolErr) {
@@ -9119,7 +9119,7 @@
               let result;
               try {
                 const execPromise = executeDihTool(fnName, fnArgs, { agentId, signal });
-                result = shouldRequireToolApproval(fnName)
+                result = shouldRequireToolApproval(fnName, fnArgs || {})
                   ? await execPromise
                   : await withTimeout(execPromise, effectiveToolTimeoutMs, `ferramenta ${fnName}`);
               } catch (toolErr) {
@@ -9595,16 +9595,34 @@
       }
       loadConnectorsPermsLocal();
 
-      function getConnectorKeyForTool(toolName) {
+      function getConnectorKeyForTool(toolName, args = {}) {
         if ([
           'sync_gmail_purchases', 'sync_gmail_bills', 'sync_gmail_receipts_drive',
           'sync_gmail_triage', 'sync_gmail_docs',
-          'gmail_archive_or_label', 'gmail_create_draft', 'gmail_send_email', 'gmail_trash_messages'
+          'gmail_archive_or_label', 'gmail_create_draft', 'gmail_send_email', 'gmail_trash_messages',
+          'gmail_manage'
         ].includes(toolName)) return 'gmail';
-        if (['list_calendar_events', 'create_calendar_event'].includes(toolName)) return 'calendar';
-        if (['search_drive_files', 'read_drive_file'].includes(toolName)) return 'drive';
+        if (['list_calendar_events', 'create_calendar_event', 'calendar_manage'].includes(toolName)) return 'calendar';
+        if (['search_drive_files', 'read_drive_file', 'drive_manage', 'workspace_docs_sheets'].includes(toolName)) return 'drive';
+        if (toolName === 'connector_http_request') {
+          const cid = String(args?.connectorId || '').trim();
+          if (cid && connectorsPerms && connectorsPerms[cid]) return cid;
+          return 'webhooks';
+        }
         if (toolName === 'trigger_webhook') return 'webhooks';
         return '';
+      }
+
+      function getConnectorScopeForTool(toolName, args = {}) {
+        const act = String(args?.action || '').trim().toLowerCase();
+        const method = String(args?.method || 'GET').trim().toUpperCase();
+        if (toolName === 'gmail_manage') return ['list', 'read'].includes(act) ? 'read' : 'write';
+        if (toolName === 'drive_manage') return ['search', 'list', 'read', 'download'].includes(act) ? 'read' : 'write';
+        if (toolName === 'calendar_manage') return act === 'list' ? 'read' : 'write';
+        if (toolName === 'workspace_docs_sheets') return act === 'read' ? 'read' : 'write';
+        if (toolName === 'connector_http_request') return method === 'GET' ? 'read' : 'write';
+        if (['list_calendar_events', 'search_drive_files', 'read_drive_file'].includes(toolName)) return 'read';
+        return 'write';
       }
 
       function getConnectorPermission(connectorKey, scope = 'write') {
@@ -9617,12 +9635,20 @@
         return ['allow', 'ask', 'deny'].includes(val) ? val : 'ask';
       }
 
-      function shouldRequireToolApproval(toolName) {
-        // Envio de e-mail e mover para Lixeira exigem sempre aprovação explícita do usuário
+      function shouldRequireToolApproval(toolName, args = {}) {
+        const act = String(args?.action || '').trim().toLowerCase();
+        const method = String(args?.method || 'GET').trim().toUpperCase();
+        // Ações destrutivas ou externas exigem sempre aprovação explícita do usuário
         if (toolName === 'gmail_send_email' || toolName === 'gmail_trash_messages') return true;
-        const connKey = getConnectorKeyForTool(toolName);
+        if (toolName === 'gmail_manage' && ['send', 'reply', 'trash'].includes(act)) return true;
+        if (toolName === 'drive_manage' && ['share', 'trash'].includes(act)) return true;
+        if (toolName === 'calendar_manage' && act === 'delete') return true;
+        if (toolName === 'connector_http_request' && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return true;
+
+        const connKey = getConnectorKeyForTool(toolName, args);
         if (connKey) {
-          const perm = getConnectorPermission(connKey);
+          const scope = getConnectorScopeForTool(toolName, args);
+          const perm = getConnectorPermission(connKey, scope);
           if (perm === 'allow') return false;
           if (perm === 'ask') return true;
         }
@@ -9805,6 +9831,42 @@
 
       function formatToolApprovalSummary(toolName, args = {}) {
         try {
+          if (toolName === 'gmail_manage') {
+            const act = String(args.action || '').trim();
+            const parts = [`Gmail • ação: ${act}`];
+            if (args.to) parts.push(`Para: ${String(args.to).trim()}`);
+            if (args.subject) parts.push(`Assunto: ${String(args.subject).trim()}`);
+            if (Array.isArray(args.messageIds) && args.messageIds.length) {
+              parts.push(`Mensagens (${args.messageIds.length}): ${args.messageIds.slice(0, 6).join(', ')}${args.messageIds.length > 6 ? '…' : ''}`);
+            }
+            if (args.body) parts.push(`Prévia: ${String(args.body).trim().slice(0, 160)}`);
+            return parts.join('\n');
+          }
+          if (toolName === 'drive_manage') {
+            const act = String(args.action || '').trim();
+            const parts = [`Google Drive • ação: ${act}`];
+            if (args.name) parts.push(`Nome: ${String(args.name).trim()}`);
+            if (args.fileId) parts.push(`Arquivo ID: ${String(args.fileId).trim()}`);
+            if (args.shareWithEmail) parts.push(`Compartilhar com: ${String(args.shareWithEmail).trim()} (${args.role || 'reader'})`);
+            return parts.join('\n');
+          }
+          if (toolName === 'calendar_manage') {
+            const act = String(args.action || '').trim();
+            const parts = [`Google Agenda • ação: ${act}`];
+            if (args.summary) parts.push(`Evento: ${String(args.summary).trim()}`);
+            if (args.eventId) parts.push(`Evento ID: ${String(args.eventId).trim()}`);
+            if (args.start) parts.push(`Início: ${String(args.start).trim()}`);
+            return parts.join('\n');
+          }
+          if (toolName === 'workspace_docs_sheets') {
+            const act = String(args.action || '').trim();
+            const target = args.sheetId ? `Planilha ${args.sheetId}` : (args.docId ? `Doc ${args.docId}` : (args.title || 'Novo documento'));
+            return `Workspace Docs/Sheets • ação: ${act}\nAlvo: ${target}${args.range ? ` (${args.range})` : ''}`;
+          }
+          if (toolName === 'connector_http_request') {
+            const method = String(args.method || 'GET').toUpperCase();
+            return `Conector externo: ${String(args.connectorId || '').trim()}\nRequisição: ${method} ${String(args.path || '/').trim()}`;
+          }
           if (toolName === 'gmail_send_email' || toolName === 'gmail_create_draft') {
             const actionLbl = toolName === 'gmail_send_email' ? 'Enviar e-mail' : 'Criar rascunho';
             const parts = [
@@ -10012,8 +10074,9 @@
         const args = rawArgs && typeof rawArgs === 'object' ? rawArgs : {};
         const currentAgentId = ctx.agentId || (activeAgentId === HOME_CHAT_ID ? 'dih' : activeAgentId);
 
-        const _connKey = (typeof getConnectorKeyForTool === 'function') ? getConnectorKeyForTool(name) : '';
-        if (_connKey && typeof getConnectorPermission === 'function' && getConnectorPermission(_connKey) === 'deny') {
+        const _connKey = (typeof getConnectorKeyForTool === 'function') ? getConnectorKeyForTool(name, args) : '';
+        const _connScope = (typeof getConnectorScopeForTool === 'function') ? getConnectorScopeForTool(name, args) : 'write';
+        if (_connKey && typeof getConnectorPermission === 'function' && getConnectorPermission(_connKey, _connScope) === 'deny') {
           return {
             ok: false,
             blocked: true,
@@ -10021,7 +10084,7 @@
             error: `Ação bloqueada: o conector "${_connKey}" está definido como "Negar" em Configurações → Conectores.`
           };
         }
-        if (shouldRequireToolApproval(name) && !ctx.skipApproval) {
+        if (shouldRequireToolApproval(name, args) && !ctx.skipApproval) {
           const approved = await requestToolApprovalCard(currentAgentId, name, args, ctx.signal || null);
           if (!approved) {
             return {
@@ -11248,6 +11311,670 @@
             };
           } catch (err) {
             return { ok: false, error: formatGoogleToolError(err, 'Gmail') };
+          }
+        }
+
+        // Compactador de retorno de ferramentas compatível com TokenOptimizer (Automático, Enxuto, Livre, Personalizado)
+        const compactToolText = (raw, explicitLimit = 0) => {
+          const str = String(raw || '').replace(/\r\n/g, '\n').trim();
+          const mode = (typeof tokenOptimizerCfg !== 'undefined' && tokenOptimizerCfg?.mode) ? tokenOptimizerCfg.mode : 'auto';
+          const defaultCap = mode === 'lean' ? 1600 : (mode === 'off' ? 6000 : 3200);
+          const cap = explicitLimit > 0 ? Math.min(explicitLimit, defaultCap) : defaultCap;
+          if (str.length <= cap) return { text: str, truncated: false };
+          return { text: `${str.slice(0, cap).trimEnd()}\n[...truncado para economia de tokens...]`, truncated: true };
+        };
+
+        const decodeGmailBase64Url = (b64) => {
+          try {
+            const norm = String(b64 || '').replace(/-/g, '+').replace(/_/g, '/');
+            const bin = atob(norm);
+            const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+            return new TextDecoder('utf-8').decode(bytes);
+          } catch {
+            return '';
+          }
+        };
+
+        const extractGmailBodyText = (payload) => {
+          if (!payload) return '';
+          const walk = (part, preferredMime) => {
+            if (!part) return '';
+            if (part.mimeType === preferredMime && part.body?.data) {
+              return decodeGmailBase64Url(part.body.data);
+            }
+            if (Array.isArray(part.parts)) {
+              for (const sub of part.parts) {
+                const found = walk(sub, preferredMime);
+                if (found) return found;
+              }
+            }
+            return '';
+          };
+          const plain = walk(payload, 'text/plain');
+          if (plain) return plain;
+          const html = walk(payload, 'text/html');
+          if (html) return html.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+          if (payload.body?.data) return decodeGmailBase64Url(payload.body.data);
+          return '';
+        };
+
+        if (name === 'gmail_manage') {
+          try {
+            if (!isDriveTokenValid()) {
+              return { ok: false, error: 'Gmail não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
+            }
+            const action = String(args.action || '').trim().toLowerCase();
+            if (action === 'list') {
+              const maxResults = Math.max(1, Math.min(20, Number(args.maxResults) || 10));
+              const qs = new URLSearchParams({ maxResults: String(maxResults) });
+              if (args.query) qs.set('q', String(args.query).trim());
+              if (args.pageToken) qs.set('pageToken', String(args.pageToken).trim());
+              if (Array.isArray(args.labelIds)) {
+                args.labelIds.map((l) => String(l || '').trim()).filter(Boolean).forEach((l) => qs.append('labelIds', l));
+              }
+              const listData = await googleApiFetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?${qs.toString()}`);
+              const refs = Array.isArray(listData?.messages) ? listData.messages.slice(0, maxResults) : [];
+              const items = [];
+              for (const ref of refs) {
+                try {
+                  const m = await googleApiFetch(
+                    `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(ref.id)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`
+                  );
+                  const hdrs = Array.isArray(m?.payload?.headers) ? m.payload.headers : [];
+                  const getH = (k) => String(hdrs.find((h) => String(h.name || '').toLowerCase() === k)?.value || '').trim();
+                  items.push({
+                    id: m?.id || ref.id,
+                    threadId: m?.threadId || ref.threadId || '',
+                    from: getH('from').slice(0, 100),
+                    subject: getH('subject').slice(0, 140),
+                    date: getH('date').slice(0, 40),
+                    snippet: String(m?.snippet || '').slice(0, 160),
+                    labelIds: Array.isArray(m?.labelIds) ? m.labelIds : []
+                  });
+                } catch {}
+              }
+              return {
+                ok: true,
+                action,
+                count: items.length,
+                nextPageToken: listData?.nextPageToken || '',
+                messages: items
+              };
+            }
+
+            if (action === 'read') {
+              const targetId = String((Array.isArray(args.messageIds) ? args.messageIds[0] : args.messageIds) || '').trim();
+              if (!targetId) return { ok: false, error: 'Informe messageIds com o ID da mensagem para ler.' };
+              const m = await googleApiFetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(targetId)}?format=full`);
+              const hdrs = Array.isArray(m?.payload?.headers) ? m.payload.headers : [];
+              const getH = (k) => String(hdrs.find((h) => String(h.name || '').toLowerCase() === k)?.value || '').trim();
+              const rawBody = extractGmailBodyText(m?.payload);
+              const { text, truncated } = compactToolText(rawBody || m?.snippet || '');
+              return {
+                ok: true,
+                action,
+                id: m?.id || targetId,
+                threadId: m?.threadId || '',
+                from: getH('from'),
+                to: getH('to'),
+                subject: getH('subject'),
+                date: getH('date'),
+                labelIds: Array.isArray(m?.labelIds) ? m.labelIds : [],
+                body: text,
+                truncated
+              };
+            }
+
+            if (action === 'draft' || action === 'send' || action === 'reply') {
+              const replyId = String((Array.isArray(args.messageIds) ? args.messageIds[0] : '') || args.replyToMessageId || '').trim();
+              let to = sanitizeMimeHeader(args.to);
+              let subject = sanitizeMimeHeader(args.subject);
+              let replyMeta = { threadId: '', inReplyTo: '', references: '' };
+              if (replyId) {
+                replyMeta = await resolveGmailReplyMeta(replyId);
+                if (action === 'reply' && (!to || !subject)) {
+                  try {
+                    const orig = await googleApiFetch(
+                      `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(replyId)}?format=metadata&metadataHeaders=From&metadataHeaders=Reply-To&metadataHeaders=Subject`
+                    );
+                    const hdrs = Array.isArray(orig?.payload?.headers) ? orig.payload.headers : [];
+                    const getH = (k) => String(hdrs.find((h) => String(h.name || '').toLowerCase() === k)?.value || '').trim();
+                    if (!to) to = sanitizeMimeHeader(getH('reply-to') || getH('from'));
+                    if (!subject) {
+                      const origSubj = getH('subject') || 'Sem assunto';
+                      subject = /^re:/i.test(origSubj) ? origSubj : `Re: ${origSubj}`;
+                    }
+                  } catch {}
+                }
+              }
+              const body = String(args.body || '');
+              if (!to || !subject) {
+                return { ok: false, error: 'Informe destinatário (to) e assunto (subject) ou messageIds válido para reply.' };
+              }
+              const raw = buildGmailRawMime({
+                to,
+                subject,
+                body,
+                inReplyTo: replyMeta.inReplyTo,
+                references: replyMeta.references
+              });
+              if (action === 'draft') {
+                const draft = await googleApiFetch('https://gmail.googleapis.com/gmail/v1/users/me/drafts', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ message: { raw, ...(replyMeta.threadId ? { threadId: replyMeta.threadId } : {}) } })
+                });
+                return { ok: true, action, draftId: draft?.id || '', messageId: draft?.message?.id || '', threadId: draft?.message?.threadId || replyMeta.threadId || '', to, subject };
+              }
+              const sent = await googleApiFetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ raw, ...(replyMeta.threadId ? { threadId: replyMeta.threadId } : {}) })
+              });
+              return { ok: true, action, messageId: sent?.id || '', threadId: sent?.threadId || replyMeta.threadId || '', to, subject };
+            }
+
+            if (action === 'archive' || action === 'label') {
+              const ids = Array.from(new Set((Array.isArray(args.messageIds) ? args.messageIds : []).map((i) => String(i || '').trim()).filter(Boolean))).slice(0, 50);
+              if (ids.length === 0) return { ok: false, error: 'Informe messageIds para arquivar ou etiquetar.' };
+              const addSet = new Set(Array.isArray(args.labelIds) ? args.labelIds.map((l) => String(l || '').trim()).filter(Boolean) : []);
+              const remSet = new Set(Array.isArray(args.removeLabelIds) ? args.removeLabelIds.map((l) => String(l || '').trim()).filter(Boolean) : []);
+              if (action === 'archive') remSet.add('INBOX');
+              if (args.markAsRead === true) remSet.add('UNREAD');
+              if (args.markAsRead === false) addSet.add('UNREAD');
+              const addLabelIds = Array.from(addSet);
+              const removeLabelIds = Array.from(remSet);
+              if (addLabelIds.length === 0 && removeLabelIds.length === 0) {
+                return { ok: false, error: 'Informe labelIds, removeLabelIds ou markAsRead.' };
+              }
+              const updated = [];
+              for (const id of ids) {
+                const res = await googleApiFetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}/modify`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ addLabelIds, removeLabelIds })
+                });
+                updated.push({ id: res?.id || id, labelIds: Array.isArray(res?.labelIds) ? res.labelIds : [] });
+              }
+              return { ok: true, action, updatedCount: updated.length, updated };
+            }
+
+            if (action === 'trash') {
+              const ids = Array.from(new Set((Array.isArray(args.messageIds) ? args.messageIds : []).map((i) => String(i || '').trim()).filter(Boolean))).slice(0, 50);
+              if (ids.length === 0) return { ok: false, error: 'Informe messageIds para mover para a Lixeira.' };
+              const trashed = [];
+              for (const id of ids) {
+                const res = await googleApiFetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}/trash`, { method: 'POST' });
+                trashed.push({ id: res?.id || id });
+              }
+              return { ok: true, action, trashedCount: trashed.length, trashed };
+            }
+
+            return { ok: false, error: `Ação desconhecida em gmail_manage: "${action}".` };
+          } catch (err) {
+            return { ok: false, error: formatGoogleToolError(err, 'Gmail') };
+          }
+        }
+
+        if (name === 'drive_manage') {
+          try {
+            if (!isDriveTokenValid()) {
+              return { ok: false, error: 'Google Drive não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
+            }
+            const action = String(args.action || '').trim().toLowerCase();
+            if (action === 'search' || action === 'list') {
+              const pageSize = Math.max(1, Math.min(25, Number(args.maxResults) || 15));
+              const qParts = ['trashed = false'];
+              if (args.folderId) {
+                const safeF = String(args.folderId).trim().replace(/'/g, "\\'");
+                qParts.push(`'${safeF}' in parents`);
+              }
+              if (args.query) {
+                const safeQ = String(args.query).trim().replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                if (safeQ) qParts.push(`name contains '${safeQ}'`);
+              }
+              const qs = new URLSearchParams({
+                q: qParts.join(' and '),
+                pageSize: String(pageSize),
+                orderBy: 'modifiedTime desc',
+                fields: 'nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink)'
+              });
+              if (args.pageToken) qs.set('pageToken', String(args.pageToken).trim());
+              const data = await googleApiFetch(`https://www.googleapis.com/drive/v3/files?${qs.toString()}`);
+              const files = (Array.isArray(data?.files) ? data.files : []).map((f) => ({
+                id: f.id,
+                name: f.name,
+                mimeType: f.mimeType,
+                size: f.size || '',
+                modifiedTime: f.modifiedTime || '',
+                webViewLink: f.webViewLink || ''
+              }));
+              return { ok: true, action, count: files.length, nextPageToken: data?.nextPageToken || '', files };
+            }
+
+            if (action === 'read' || action === 'download') {
+              const fileId = String(args.fileId || '').trim();
+              if (!fileId) return { ok: false, error: 'Informe fileId para ler/baixar do Google Drive.' };
+              const meta = await googleApiFetch(
+                `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size,modifiedTime,webViewLink`
+              );
+              const mime = String(meta?.mimeType || '');
+              let rawText = '';
+              if (mime === 'application/vnd.google-apps.document') {
+                const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/export?mimeType=text/plain`, {
+                  headers: { Authorization: `Bearer ${driveAccessToken}` }
+                });
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                rawText = await r.text();
+              } else if (mime === 'application/vnd.google-apps.spreadsheet') {
+                const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/export?mimeType=text/csv`, {
+                  headers: { Authorization: `Bearer ${driveAccessToken}` }
+                });
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                rawText = await r.text();
+              } else if (/^text\/|json|xml|csv|markdown|javascript/i.test(mime)) {
+                const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, {
+                  headers: { Authorization: `Bearer ${driveAccessToken}` }
+                });
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                rawText = await r.text();
+              } else {
+                return {
+                  ok: true,
+                  action,
+                  id: meta?.id || fileId,
+                  name: meta?.name || '',
+                  mimeType: mime,
+                  size: meta?.size || '',
+                  webViewLink: meta?.webViewLink || '',
+                  note: 'Arquivo binário; use webViewLink para abrir ou baixar diretamente.'
+                };
+              }
+              const { text, truncated } = compactToolText(rawText);
+              return {
+                ok: true,
+                action,
+                id: meta?.id || fileId,
+                name: meta?.name || '',
+                mimeType: mime,
+                webViewLink: meta?.webViewLink || '',
+                content: text,
+                truncated
+              };
+            }
+
+            if (action === 'create_folder') {
+              const folderName = String(args.name || '').trim();
+              if (!folderName) return { ok: false, error: 'Informe name para criar a pasta.' };
+              const body = {
+                name: folderName,
+                mimeType: 'application/vnd.google-apps.folder',
+                ...(args.folderId ? { parents: [String(args.folderId).trim()] } : {})
+              };
+              const created = await googleApiFetch('https://www.googleapis.com/drive/v3/files?fields=id,name,mimeType,webViewLink', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+              });
+              return { ok: true, action, id: created?.id || '', name: created?.name || folderName, webViewLink: created?.webViewLink || '' };
+            }
+
+            if (action === 'upload') {
+              const fileName = String(args.name || '').trim();
+              const content = String(args.content || '');
+              const mimeType = String(args.mimeType || 'text/plain').trim();
+              if (!fileName) return { ok: false, error: 'Informe name para fazer upload no Google Drive.' };
+              const metadata = {
+                name: fileName,
+                mimeType,
+                ...(args.folderId ? { parents: [String(args.folderId).trim()] } : {})
+              };
+              const form = new FormData();
+              form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+              form.append('file', new Blob([content], { type: mimeType }), fileName);
+              const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,webViewLink', {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${driveAccessToken}` },
+                body: form
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+              return { ok: true, action, id: data?.id || '', name: data?.name || fileName, mimeType: data?.mimeType || mimeType, webViewLink: data?.webViewLink || '' };
+            }
+
+            if (action === 'rename') {
+              const fileId = String(args.fileId || '').trim();
+              const newName = String(args.name || '').trim();
+              if (!fileId || !newName) return { ok: false, error: 'Informe fileId e name para renomear.' };
+              const updated = await googleApiFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,name,webViewLink`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: newName })
+              });
+              return { ok: true, action, id: updated?.id || fileId, name: updated?.name || newName, webViewLink: updated?.webViewLink || '' };
+            }
+
+            if (action === 'move') {
+              const fileId = String(args.fileId || '').trim();
+              const targetFolderId = String(args.folderId || '').trim();
+              if (!fileId || !targetFolderId) return { ok: false, error: 'Informe fileId e folderId de destino para mover.' };
+              const cur = await googleApiFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=parents`);
+              const prevParents = Array.isArray(cur?.parents) ? cur.parents.join(',') : '';
+              const qs = new URLSearchParams({ addParents: targetFolderId, fields: 'id,name,parents,webViewLink' });
+              if (prevParents) qs.set('removeParents', prevParents);
+              const moved = await googleApiFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?${qs.toString()}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({})
+              });
+              return { ok: true, action, id: moved?.id || fileId, name: moved?.name || '', parents: moved?.parents || [], webViewLink: moved?.webViewLink || '' };
+            }
+
+            if (action === 'copy') {
+              const fileId = String(args.fileId || '').trim();
+              if (!fileId) return { ok: false, error: 'Informe fileId para copiar.' };
+              const body = {
+                ...(args.name ? { name: String(args.name).trim() } : {}),
+                ...(args.folderId ? { parents: [String(args.folderId).trim()] } : {})
+              };
+              const copied = await googleApiFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/copy?fields=id,name,webViewLink`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+              });
+              return { ok: true, action, id: copied?.id || '', name: copied?.name || '', webViewLink: copied?.webViewLink || '' };
+            }
+
+            if (action === 'share') {
+              const fileId = String(args.fileId || '').trim();
+              if (!fileId) return { ok: false, error: 'Informe fileId para compartilhar.' };
+              const email = String(args.shareWithEmail || '').trim();
+              const role = ['reader', 'commenter', 'writer'].includes(args.role) ? args.role : 'reader';
+              const permBody = email
+                ? { type: 'user', role, emailAddress: email }
+                : { type: 'anyone', role };
+              const perm = await googleApiFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/permissions`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(permBody)
+              });
+              return { ok: true, action, fileId, permissionId: perm?.id || '', role, sharedWith: email || 'anyone' };
+            }
+
+            if (action === 'trash') {
+              const fileId = String(args.fileId || '').trim();
+              if (!fileId) return { ok: false, error: 'Informe fileId para mover para a Lixeira.' };
+              const res = await googleApiFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,name,trashed`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ trashed: true })
+              });
+              return { ok: true, action, id: res?.id || fileId, name: res?.name || '', trashed: Boolean(res?.trashed) };
+            }
+
+            return { ok: false, error: `Ação desconhecida em drive_manage: "${action}".` };
+          } catch (err) {
+            return { ok: false, error: formatGoogleToolError(err, 'Google Drive') };
+          }
+        }
+
+        if (name === 'calendar_manage') {
+          try {
+            if (!isDriveTokenValid()) {
+              return { ok: false, error: 'Google Agenda não conectada ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
+            }
+            const action = String(args.action || '').trim().toLowerCase();
+            if (action === 'list') {
+              const maxResults = Math.max(1, Math.min(25, Number(args.maxResults) || 15));
+              const qs = new URLSearchParams({
+                singleEvents: 'true',
+                orderBy: 'startTime',
+                maxResults: String(maxResults),
+                timeMin: String(args.start || new Date().toISOString())
+              });
+              if (args.end) qs.set('timeMax', String(args.end).trim());
+              if (args.pageToken) qs.set('pageToken', String(args.pageToken).trim());
+              const data = await googleApiFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${qs.toString()}`);
+              const events = (Array.isArray(data?.items) ? data.items : []).map((ev) => ({
+                id: ev.id,
+                summary: ev.summary || '(sem título)',
+                start: ev.start?.dateTime || ev.start?.date || '',
+                end: ev.end?.dateTime || ev.end?.date || '',
+                location: ev.location || '',
+                meetLink: ev.hangoutLink || ev.conferenceData?.entryPoints?.[0]?.uri || '',
+                htmlLink: ev.htmlLink || ''
+              }));
+              return { ok: true, action, count: events.length, nextPageToken: data?.nextPageToken || '', events };
+            }
+
+            if (action === 'create') {
+              const summary = String(args.summary || '').trim();
+              const startIso = String(args.start || '').trim();
+              if (!summary || !startIso) return { ok: false, error: 'Informe summary e start (ISO-8601) para criar o evento.' };
+              const startDate = new Date(startIso);
+              const endIso = String(args.end || '').trim() || new Date((isNaN(startDate.getTime()) ? Date.now() : startDate.getTime()) + 60 * 60 * 1000).toISOString();
+              const body = {
+                summary,
+                ...(args.description ? { description: String(args.description) } : {}),
+                ...(args.location ? { location: String(args.location) } : {}),
+                start: { dateTime: startIso },
+                end: { dateTime: endIso }
+              };
+              if (Array.isArray(args.attendees) && args.attendees.length > 0) {
+                body.attendees = args.attendees.map((e) => ({ email: String(e || '').trim() })).filter((a) => a.email);
+              }
+              if (args.addMeet) {
+                body.conferenceData = { createRequest: { requestId: `dih-${Date.now()}` } };
+              }
+              const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events${args.addMeet ? '?conferenceDataVersion=1' : ''}`;
+              const ev = await googleApiFetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+              });
+              return {
+                ok: true,
+                action,
+                id: ev?.id || '',
+                summary: ev?.summary || summary,
+                start: ev?.start?.dateTime || startIso,
+                end: ev?.end?.dateTime || endIso,
+                meetLink: ev?.hangoutLink || ev?.conferenceData?.entryPoints?.[0]?.uri || '',
+                htmlLink: ev?.htmlLink || ''
+              };
+            }
+
+            if (action === 'update') {
+              const eventId = String(args.eventId || '').trim();
+              if (!eventId) return { ok: false, error: 'Informe eventId para atualizar o evento.' };
+              const body = {};
+              if (args.summary) body.summary = String(args.summary);
+              if (args.description !== undefined) body.description = String(args.description);
+              if (args.location !== undefined) body.location = String(args.location);
+              if (args.start) body.start = { dateTime: String(args.start) };
+              if (args.end) body.end = { dateTime: String(args.end) };
+              if (Array.isArray(args.attendees)) {
+                body.attendees = args.attendees.map((e) => ({ email: String(e || '').trim() })).filter((a) => a.email);
+              }
+              const ev = await googleApiFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+              });
+              return { ok: true, action, id: ev?.id || eventId, summary: ev?.summary || '', htmlLink: ev?.htmlLink || '' };
+            }
+
+            if (action === 'delete') {
+              const eventId = String(args.eventId || '').trim();
+              if (!eventId) return { ok: false, error: 'Informe eventId para excluir o evento.' };
+              await googleApiFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`, {
+                method: 'DELETE'
+              });
+              return { ok: true, action, eventId, status: 'deleted' };
+            }
+
+            return { ok: false, error: `Ação desconhecida em calendar_manage: "${action}".` };
+          } catch (err) {
+            return { ok: false, error: formatGoogleToolError(err, 'Google Agenda') };
+          }
+        }
+
+        if (name === 'workspace_docs_sheets') {
+          try {
+            if (!isDriveTokenValid()) {
+              return { ok: false, error: 'Google Workspace não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
+            }
+            const action = String(args.action || '').trim().toLowerCase();
+            const isSheet = Boolean(args.sheetId || args.range || (Array.isArray(args.values) && args.values.length > 0));
+
+            if (isSheet) {
+              if (action === 'create') {
+                const title = String(args.title || 'Nova Planilha').trim();
+                const created = await googleApiFetch('https://sheets.googleapis.com/v4/spreadsheets', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ properties: { title } })
+                });
+                return { ok: true, service: 'sheets', action, sheetId: created?.spreadsheetId || '', title, url: created?.spreadsheetUrl || '' };
+              }
+              const sheetId = String(args.sheetId || '').trim();
+              const range = String(args.range || 'A1:Z50').trim();
+              if (!sheetId) return { ok: false, error: 'Informe sheetId para acessar a planilha.' };
+              if (action === 'read') {
+                const data = await googleApiFetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent(range)}`);
+                const rows = Array.isArray(data?.values) ? data.values.slice(0, 50) : [];
+                const { text, truncated } = compactToolText(rows.map((r) => r.join(' | ')).join('\n'));
+                return { ok: true, service: 'sheets', action, sheetId, range: data?.range || range, rowCount: rows.length, preview: text, truncated };
+              }
+              const rowsToWrite = Array.isArray(args.values) && args.values.length > 0
+                ? args.values
+                : String(args.content || '').split(/\r?\n/).filter(Boolean).map((line) => line.split(',').map((c) => c.trim()));
+              if (rowsToWrite.length === 0) return { ok: false, error: 'Informe values ou content para gravar na planilha.' };
+              if (action === 'append') {
+                const res = await googleApiFetch(
+                  `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent(range)}:append?valueInputOption=USER_ENTERED`,
+                  {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ values: rowsToWrite })
+                  }
+                );
+                return { ok: true, service: 'sheets', action, sheetId, updatedRange: res?.updates?.updatedRange || range, updatedRows: res?.updates?.updatedRows || rowsToWrite.length };
+              }
+              if (action === 'update') {
+                const res = await googleApiFetch(
+                  `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`,
+                  {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ values: rowsToWrite })
+                  }
+                );
+                return { ok: true, service: 'sheets', action, sheetId, updatedRange: res?.updatedRange || range, updatedCells: res?.updatedCells || 0 };
+              }
+              return { ok: false, error: `Ação desconhecida em Sheets: "${action}".` };
+            }
+
+            // Google Docs API v1
+            if (action === 'create') {
+              const title = String(args.title || 'Novo Documento').trim();
+              const doc = await googleApiFetch('https://docs.googleapis.com/v1/documents', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title })
+              });
+              const docId = doc?.documentId || '';
+              if (docId && args.content) {
+                await googleApiFetch(`https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}:batchUpdate`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ requests: [{ insertText: { location: { index: 1 }, text: String(args.content) } }] })
+                });
+              }
+              return { ok: true, service: 'docs', action, docId, title, url: docId ? `https://docs.google.com/document/d/${docId}/edit` : '' };
+            }
+            const docId = String(args.docId || '').trim();
+            if (!docId) return { ok: false, error: 'Informe docId (ou sheetId) para workspace_docs_sheets.' };
+            if (action === 'read') {
+              const doc = await googleApiFetch(`https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}`);
+              const bodyEls = Array.isArray(doc?.body?.content) ? doc.body.content : [];
+              const rawText = bodyEls
+                .map((elItem) => (elItem.paragraph?.elements || []).map((pe) => pe.textRun?.content || '').join(''))
+                .join('');
+              const { text, truncated } = compactToolText(rawText);
+              return { ok: true, service: 'docs', action, docId, title: doc?.title || '', content: text, truncated };
+            }
+            if (action === 'append' || action === 'update') {
+              const contentStr = String(args.content || '');
+              if (!contentStr) return { ok: false, error: 'Informe content para gravar no documento.' };
+              await googleApiFetch(`https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}:batchUpdate`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  requests: [{ insertText: { endOfSegmentLocation: { segmentId: '' }, text: `\n${contentStr}` } }]
+                })
+              });
+              return { ok: true, service: 'docs', action, docId, status: 'updated' };
+            }
+            return { ok: false, error: `Ação desconhecida em Docs: "${action}".` };
+          } catch (err) {
+            return { ok: false, error: formatGoogleToolError(err, 'Google Docs / Sheets') };
+          }
+        }
+
+        if (name === 'connector_http_request') {
+          try {
+            const rawCid = String(args.connectorId || '').trim();
+            if (!rawCid) return { ok: false, error: 'Informe connectorId cadastrado em Apps & Integrações.' };
+            const lowerCid = rawCid.toLowerCase();
+            const customEntry = (typeof customConnectorsList !== 'undefined' && Array.isArray(customConnectorsList))
+              ? customConnectorsList.find((c) => String(c.id || '').toLowerCase() === lowerCid || String(c.name || '').toLowerCase() === lowerCid)
+              : null;
+            const resolvedId = customEntry?.id || rawCid;
+            const cfg = (integrationsConfig && (integrationsConfig[resolvedId] || integrationsConfig[rawCid])) || {};
+            const baseEndpoint = String(customEntry?.url || (String(cfg.value1 || '').startsWith('http') ? cfg.value1 : '') || '').trim().replace(/\/+$/, '');
+            if (!baseEndpoint) {
+              return { ok: false, error: `Conector "${rawCid}" não encontrado ou sem URL base cadastrada em Apps & Integrações.` };
+            }
+            const method = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(String(args.method || 'GET').toUpperCase())
+              ? String(args.method || 'GET').toUpperCase()
+              : 'GET';
+            const relPath = String(args.path || '').trim();
+            let finalUrl = relPath
+              ? `${baseEndpoint}${relPath.startsWith('/') ? '' : '/'}${relPath}`
+              : baseEndpoint;
+            if (args.query && typeof args.query === 'object') {
+              const u = new URL(finalUrl);
+              Object.entries(args.query).forEach(([k, v]) => {
+                if (v !== undefined && v !== null) u.searchParams.set(String(k), String(v));
+              });
+              finalUrl = u.toString();
+            }
+            const token = String(cfg.value2 || (!String(cfg.value1 || '').startsWith('http') ? cfg.value1 : '') || '').trim();
+            const headers = { Accept: 'application/json' };
+            if (token) headers.Authorization = token.startsWith('Bearer ') ? token : `Bearer ${token}`;
+            const fetchOpts = { method, headers };
+            if (method !== 'GET' && args.body !== undefined) {
+              headers['Content-Type'] = 'application/json';
+              fetchOpts.body = typeof args.body === 'string' ? args.body : JSON.stringify(args.body);
+            }
+            const res = await fetchWithTimeout(finalUrl, fetchOpts, TOOL_EXEC_TIMEOUT_MS, ctx.signal || null);
+            const rawResp = await res.text().catch(() => '');
+            let parsedData = rawResp;
+            try { parsedData = JSON.parse(rawResp); } catch {}
+            const serialized = typeof parsedData === 'string' ? parsedData : JSON.stringify(parsedData);
+            const { text, truncated } = compactToolText(serialized);
+            return {
+              ok: res.ok,
+              status: res.status,
+              connectorId: resolvedId,
+              method,
+              url: finalUrl,
+              data: truncated ? text : parsedData,
+              truncated
+            };
+          } catch (err) {
+            return { ok: false, error: `Falha na requisição do conector: ${err?.message || err}` };
           }
         }
 
