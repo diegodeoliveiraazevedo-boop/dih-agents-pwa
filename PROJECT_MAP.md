@@ -57,7 +57,7 @@
 - Não sugerir uso de Claude Code, terminal manual ou outras IDEs externas.
 
 ### 2. Regras Técnicas Obrigatórias ao alterar código
-- Sempre que modificar arquivos estáticos (`index.html`, `styles.css`, `dih-tools.js`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v154'`).
+- Sempre que modificar arquivos estáticos (`index.html`, `styles.css`, `dih-tools.js`, `manifest.json`, `icon.svg`, `changelog.json`, `token-optimizer.js`), incrementar o `CACHE_NAME` no arquivo `sw.js` (atual: `'dih-agents-v155'`).
 - **Reset estrutural (base limpa):** removidos do código-fonte todos os agentes/subagentes, departamentos, Escritório (`office.js`), Espaços, rotinas agendadas (`scripts/run-routines.mjs`, `scripts/brainstorm-agentes.mjs`, `.github/workflows/run-routines.yml`), Ideias, Apps & Integrações / Conectores / Webhooks e avatares externos (`assets/avatars/`, DiceBear). `window.DIH_TOOLS_DECLARATIONS` permanece vazio (`[]`), `buildEnrichedSystemPrompt()` envia um prompt neutro mínimo e `executeDihTool()` está desativado.
 - Preservar o funcionamento do **TokenOptimizer** universal (`token-optimizer.js`: modo configurável em `#settingsTab-context` entre **Automático**, **Enxuto**, **Desativado** e **Personalizado**, preservando `systemInstruction`, `functionCall`/`functionResponse` e `tool_calls`).
 - Mantida a base limpa do PWA: `manifest.json`, ícones (`icon.svg`, `icon-192.png`, `icon-512.png`), `styles.css` (temas AMOLED/Claro/One UI), Firebase Auth/Sync base, chat principal e configurações básicas (`Geral`, `Modelos`, `Uso & Cotas`, `Memória`, `Voz`, `Sincronização & Dados`, `Dispositivos`, `Atualizações`).

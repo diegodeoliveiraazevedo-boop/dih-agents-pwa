@@ -4408,7 +4408,7 @@
           el.driveHelperText.innerHTML = 'Envia qualquer anexo original sem perda para a pasta <strong>Dih Agents - Anexos</strong> no seu Google Drive e salva apenas o link no Firestore.';
         }
         if (el.sidebarAppsDot) {
-          el.sidebarAppsDot.style.display = valid ? 'inline-block' : 'none';
+          if (el.sidebarAppsDot) el.sidebarAppsDot.style.display = valid ? 'inline-block' : 'none';
         }
         if (typeof renderAppsCenter === 'function') {
           renderAppsCenter();
@@ -6920,7 +6920,7 @@
           el.headerName.textContent = 'Dih Agents';
           el.headerRole.textContent = 'Novo chat • Pronto para começar';
           el.headerBadge.style.display = 'none';
-          el.editAgentBtn.style.display = 'none';
+          if (el.editAgentBtn) el.editAgentBtn.style.display = 'none';
           el.messageInput.placeholder = 'Comece uma nova conversa...';
           updateAvatarStateClasses();
           if (typeof updateHeaderSpaceBtn === 'function') updateHeaderSpaceBtn();
@@ -6934,7 +6934,7 @@
         el.headerRole.textContent = roleText || (agent.age ? `${agent.age} anos` : 'Agente personalizado');
         el.headerBadge.style.display = 'inline-flex';
         el.headerBadge.textContent = agent.status === 'paused' ? 'Pausado' : (agent.id === 'dih' ? 'Diretor' : (agent.parentAgentId ? 'Subagente' : 'Agente'));
-        el.editAgentBtn.style.display = 'inline-flex';
+        if (el.editAgentBtn) el.editAgentBtn.style.display = 'inline-flex';
         el.messageInput.placeholder = `Mensagem para ${displayName}...`;
         updateAvatarStateClasses();
         if (typeof updateHeaderSpaceBtn === 'function') updateHeaderSpaceBtn();
@@ -10467,10 +10467,6 @@
       el.settingsBtn.addEventListener('click', openSettingsModal);
       el.bannerSettingsBtn.addEventListener('click', openSettingsModal);
 
-      el.editAgentBtn.addEventListener('click', () => {
-        openAgentModal(getAgent(activeAgentId));
-      });
-
       el.clearHistoryBtn.addEventListener('click', () => {
         if (activeAgentId === HOME_CHAT_ID) {
           if (freshSessionMessages.length === 0) {
@@ -10815,7 +10811,7 @@
         });
       }
 
-      el.resetDefaultsBtn.addEventListener('click', () => {
+      el.resetDefaultsBtn?.addEventListener('click', () => {
         if (confirm('Restaurar a lista de agentes padrão? Agentes personalizados serão removidos (suas configurações de API serão mantidas).')) {
           agents = DEFAULT_AGENTS.map((a) => ({ ...a }));
           saveAgents();
@@ -13335,7 +13331,7 @@
       el.sidebarToggleBtn.addEventListener('click', toggleSidebar);
       el.closeSidebarBtn.addEventListener('click', closeSidebar);
       el.sidebarBackdrop.addEventListener('click', closeSidebar);
-      el.sidebarNewAgentBtn.addEventListener('click', () => {
+      el.sidebarNewAgentBtn?.addEventListener('click', () => {
         if (isMobileViewport()) closeSidebar();
         openAgentModal();
       });
@@ -16134,7 +16130,7 @@
       });
 
       // Wire Apps & Integrações UI
-      el.appsBtn.addEventListener('click', () => {
+      el.appsBtn?.addEventListener('click', () => {
         if (isMobileViewport()) closeSidebar();
         openAppsModal();
       });
@@ -18138,7 +18134,7 @@
         if (el.officeAgentCountBadge) el.officeAgentCountBadge.textContent = badgeText;
         if (el.sidebarOfficeCount) {
           el.sidebarOfficeCount.textContent = String(total);
-          el.sidebarOfficeCount.style.display = total > 0 ? 'inline-flex' : 'none';
+          if (el.sidebarOfficeCount) el.sidebarOfficeCount.style.display = total > 0 ? 'inline-flex' : 'none';
         }
       }
 
@@ -18173,7 +18169,7 @@
       }
 
       if (el.officeBtn) {
-        el.officeBtn.addEventListener("click", () => {
+        el.officeBtn?.addEventListener("click", () => {
           if (spacesViewOpen) closeSpacesView();
           else openSpacesView();
         });
@@ -19027,7 +19023,7 @@
         const activeCount = ideas.filter((i) => i.status !== 'Concluída' && i.status !== 'Arquivada').length;
         if (el.sidebarIdeasCount) {
           el.sidebarIdeasCount.textContent = String(activeCount);
-          el.sidebarIdeasCount.style.display = activeCount > 0 ? 'inline-flex' : 'none';
+          if (el.sidebarIdeasCount) el.sidebarIdeasCount.style.display = activeCount > 0 ? 'inline-flex' : 'none';
         }
         try { if (typeof updateNeedsYouBadges === 'function') updateNeedsYouBadges(); } catch {}
         if (el.ideasActiveBadge) {
@@ -19996,7 +19992,7 @@
       }
 
       if (el.ideasBtn) {
-        el.ideasBtn.addEventListener('click', () => {
+        el.ideasBtn?.addEventListener('click', () => {
           if (ideasViewOpen) closeIdeasView();
           else openIdeasView();
         });
@@ -20644,7 +20640,7 @@
         }
         if (el.sidebarSpacesCount) {
           el.sidebarSpacesCount.textContent = String(count);
-          el.sidebarSpacesCount.style.display = count > 0 ? 'inline-flex' : 'none';
+          if (el.sidebarSpacesCount) el.sidebarSpacesCount.style.display = count > 0 ? 'inline-flex' : 'none';
         }
       }
 
@@ -22286,14 +22282,14 @@ window.addEventListener('DOMContentLoaded', function() {
       }
 
       if (el.headerSpaceBtn) {
-        el.headerSpaceBtn.addEventListener('click', () => {
+        el.headerSpaceBtn?.addEventListener('click', () => {
           const targetId = getTargetChatAgentId();
           openAgentSpace(targetId);
         });
       }
 
       if (el.spacesBtn) {
-        el.spacesBtn.addEventListener('click', () => {
+        el.spacesBtn?.addEventListener('click', () => {
           if (spacesViewOpen) closeSpacesView();
           else openSpacesView();
         });
