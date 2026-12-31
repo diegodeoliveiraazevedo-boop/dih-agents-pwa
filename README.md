@@ -6,7 +6,7 @@ Construído em **HTML, CSS e JavaScript puros** (zero build, zero dependências 
 
 ---
 
-## Principais Recursos (v1.0.0)
+## Principais Recursos (v1.1.0)
 
 - **Interface estilo Muse**: dark mode refinado, tipografia limpa, sidebar retrátil no mobile, header minimalista com status **Online/Offline** da IA local e composer fixo na base (`Enter` envia, `Shift+Enter` quebra linha).
 - **Agentes / Personas personalizáveis**: crie, edite e alterne entre agentes com nome, ícone, *system prompt* e temperatura próprios.
@@ -16,9 +16,19 @@ Construído em **HTML, CSS e JavaScript puros** (zero build, zero dependências 
   - Botão para testar conexão, medir latência e listar modelos instalados automaticamente.
 - **Streaming em tempo real**: leitura incremental via `ReadableStream` com botão de **Parar geração** (`AbortController`).
 - **Markdown seguro (Anti-XSS)**: sanitização estrita de HTML antes da renderização, suporte a blocos de código com botão **Copiar**, listas, citações, títulos e links validados.
+- **Memória de Longo Prazo & RAG Local**: armazenamento persistente em **IndexedDB** (com fallback automático para `localStorage`), upload de documentos (`.txt`, `.md`, `.json`) divididos em chunks e busca leve por relevância (TF-IDF sem dependências externas) para injetar apenas os fatos e trechos mais pertinentes no contexto.
+- **Ferramentas Seguras (Client-Side)**: execução controlada de blocos `<tool_call>{...}</tool_call>` compatível com qualquer modelo local (`save_memory` com confirmação opcional, `search_memory`, `get_datetime`, `calc` sem `eval` e `create_note` com exportação em `.md`).
 - **Resiliência**: tratamento claro de erros de rede, servidor offline, CORS, timeout e botão de **Tentar novamente** (*retry*).
-- **Privacidade & Backup**: todas as conversas, agentes e configurações ficam apenas no `localStorage`, com opção de **Exportar / Importar backup em JSON**.
-- **PWA instalável**: `manifest.json` + Service Worker (`sw.js`) com cache versionado (`dih-agents-v1.0.0`) que nunca interfere em chamadas para `localhost` ou APIs de IA.
+- **Privacidade & Backup**: todas as conversas, agentes, memórias, notas e configurações ficam exclusivamente no navegador, com opção de **Exportar / Importar backup em JSON**.
+- **PWA instalável**: `manifest.json` + Service Worker (`sw.js`) com cache versionado (`dih-agents-v1.1.0`) que nunca interfere em chamadas para `localhost` ou APIs de IA.
+
+---
+
+## Memória de Longo Prazo, RAG Local e Ferramentas Seguras
+
+- **Memória de Longo Prazo**: abra **Memória & Docs** na barra lateral para criar, editar, ativar/desativar ou apagar fatos e preferências. Apenas as memórias ativas mais relevantes para a pergunta atual são injetadas no prompt.
+- **Base de Conhecimento Local (RAG)**: envie arquivos `.txt`, `.md` ou `.json` diretamente no navegador. Os textos são divididos em chunks localmente e consultados via pontuação leve por palavras-chave/TF-IDF, sem enviar arquivos para servidores externos.
+- **Ferramentas Seguras**: modelos locais podem acionar ações estruturadas via `<tool_call>{"tool":"...","args":{...}}</tool_call>` — incluindo `save_memory`, `search_memory`, `get_datetime`, `calc` (avaliador matemático seguro sem `eval`) e `create_note` (notas rápidas baixáveis em `.md`). Cada chamada é exibida em um card minimalista no chat, com confirmação opcional antes de gravar novas memórias.
 
 ---
 

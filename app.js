@@ -31,7 +31,10 @@
     model: '',
     apiKey: '',
     timeoutSec: 60,
-    contextLimit: 24
+    contextLimit: 24,
+    ragEnabled: true,
+    toolsEnabled: true,
+    confirmToolActions: true
   };
 
   const DEFAULT_AGENTS = [
@@ -82,7 +85,8 @@
     abortController: null,
     lastFailedPrompt: null,
     searchQuery: '',
-    sidebarCollapsedDesktop: false
+    sidebarCollapsedDesktop: false,
+    activeMemoryTab: 'memories'
   };
 
   // Armazena blocos de código brutos para cópia segura (sem inline JS)
@@ -106,6 +110,8 @@
     chatList: document.getElementById('chatList'),
     chatCount: document.getElementById('chatCount'),
     chatSearchInput: document.getElementById('chatSearchInput'),
+    openMemoryBtn: document.getElementById('openMemoryBtn'),
+    sidebarMemoryCount: document.getElementById('sidebarMemoryCount'),
     openSettingsBtn: document.getElementById('openSettingsBtn'),
     sidebarProviderChip: document.getElementById('sidebarProviderChip'),
 
@@ -154,6 +160,9 @@
     timeoutInput: document.getElementById('timeoutInput'),
     contextLimitInput: document.getElementById('contextLimitInput'),
     apiKeyInput: document.getElementById('apiKeyInput'),
+    ragEnabledToggle: document.getElementById('ragEnabledToggle'),
+    toolsEnabledToggle: document.getElementById('toolsEnabledToggle'),
+    confirmToolsToggle: document.getElementById('confirmToolsToggle'),
     exportBackupBtn: document.getElementById('exportBackupBtn'),
     importBackupBtn: document.getElementById('importBackupBtn'),
     importFileInput: document.getElementById('importFileInput'),
@@ -173,6 +182,28 @@
     emojiPalette: document.getElementById('emojiPalette'),
     deleteAgentBtn: document.getElementById('deleteAgentBtn'),
     saveAgentBtn: document.getElementById('saveAgentBtn'),
+
+    // Memory & Docs Modal
+    memoryModal: document.getElementById('memoryModal'),
+    memoryStorageSubtitle: document.getElementById('memoryStorageSubtitle'),
+    tabBtnMemories: document.getElementById('tabBtnMemories'),
+    tabBtnDocuments: document.getElementById('tabBtnDocuments'),
+    tabBtnNotes: document.getElementById('tabBtnNotes'),
+    tabPanelMemories: document.getElementById('tabPanelMemories'),
+    tabPanelDocuments: document.getElementById('tabPanelDocuments'),
+    tabPanelNotes: document.getElementById('tabPanelNotes'),
+    memoryForm: document.getElementById('memoryForm'),
+    memoryIdInput: document.getElementById('memoryIdInput'),
+    memoryTitleInput: document.getElementById('memoryTitleInput'),
+    memoryTagsInput: document.getElementById('memoryTagsInput'),
+    memoryContentInput: document.getElementById('memoryContentInput'),
+    memoryResetBtn: document.getElementById('memoryResetBtn'),
+    memorySaveBtn: document.getElementById('memorySaveBtn'),
+    memoryList: document.getElementById('memoryList'),
+    uploadDocBtn: document.getElementById('uploadDocBtn'),
+    docFileInput: document.getElementById('docFileInput'),
+    docList: document.getElementById('docList'),
+    noteList: document.getElementById('noteList'),
 
     toastContainer: document.getElementById('toastContainer')
   };
@@ -455,7 +486,10 @@
         model: typeof savedSettings.model === 'string' ? savedSettings.model.slice(0, 160) : '',
         apiKey: typeof savedSettings.apiKey === 'string' ? savedSettings.apiKey.slice(0, 512) : '',
         timeoutSec: clampNumber(savedSettings.timeoutSec, 10, 300, 60),
-        contextLimit: clampNumber(savedSettings.contextLimit, 4, 60, 24)
+        contextLimit: clampNumber(savedSettings.contextLimit, 4, 60, 24),
+        ragEnabled: savedSettings.ragEnabled !== false,
+        toolsEnabled: savedSettings.toolsEnabled !== false,
+        confirmToolActions: savedSettings.confirmToolActions !== false
       };
     }
 
@@ -502,6 +536,21 @@
     };
   }
 
+  function sanitizeToolCalls(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    return rawList
+      .filter((tc) => tc && typeof tc.tool === 'string')
+      .slice(0, 12)
+      .map((tc) => ({
+        id: typeof tc.id === 'string' ? tc.id.slice(0, 64) : generateId('tc'),
+        tool: tc.tool.slice(0, 40),
+        args: tc.args && typeof tc.args === 'object' ? stripUnsafeKeys(tc.args) : {},
+        status: ['done', 'pending', 'rejected', 'error'].includes(tc.status) ? tc.status : 'done',
+        result: typeof tc.result === 'string' ? tc.result.slice(0, 4000) : '',
+        noteId: typeof tc.noteId === 'string' ? tc.noteId.slice(0, 64) : ''
+      }));
+  }
+
   function sanitizeConversation(item) {
     if (!item || typeof item !== 'object') return null;
     const messages = Array.isArray(item.messages)
@@ -512,6 +561,7 @@
             role: m.role,
             content: m.content,
             thinking: typeof m.thinking === 'string' ? m.thinking : '',
+            toolCalls: sanitizeToolCalls(m.toolCalls),
             model: typeof m.model === 'string' ? m.model.slice(0, 120) : '',
             createdAt: Number.isFinite(Number(m.createdAt)) ? Number(m.createdAt) : Date.now()
           }))
@@ -733,7 +783,294 @@
     }
   }
 
-  async function streamLocalAI({ messages, agent, signal, onToken }) {
+  /* ========================================================================
+     Ferramentas Seguras Client-Side (sem eval, sem acesso arbitrário)
+     ======================================================================== */
+
+  /**
+   * Avaliador matemático seguro (parser recursivo puro, sem eval/Function).
+   * Suporta números decimais, parênteses e operadores: + - * / % ^
+   */
+  function safeEvalMath(rawExpr) {
+    const expr = String(rawExpr || '').trim();
+    if (!expr || expr.length > 160) {
+      throw new Error('Expressão vazia ou muito longa.');
+    }
+    if (!/^[0-9+\-*/%^().\s]+$/.test(expr)) {
+      throw new Error('Apenas números, parênteses e operadores + - * / % ^ são permitidos.');
+    }
+
+    const tokens = [];
+    let i = 0;
+    while (i < expr.length) {
+      const ch = expr[i];
+      if (/\s/.test(ch)) {
+        i++;
+        continue;
+      }
+      if (/[0-9.]/.test(ch)) {
+        let numStr = '';
+        let dotCount = 0;
+        while (i < expr.length && /[0-9.]/.test(expr[i])) {
+          if (expr[i] === '.') dotCount++;
+          numStr += expr[i++];
+        }
+        if (dotCount > 1 || numStr === '.') throw new Error('Número inválido: ' + numStr);
+        tokens.push({ type: 'num', value: parseFloat(numStr) });
+        continue;
+      }
+      tokens.push({ type: 'op', value: ch });
+      i++;
+    }
+
+    let pos = 0;
+    const peek = () => tokens[pos];
+    const consume = () => tokens[pos++];
+
+    function parseExpression() {
+      let left = parseTerm();
+      while (peek() && peek().type === 'op' && (peek().value === '+' || peek().value === '-')) {
+        const op = consume().value;
+        const right = parseTerm();
+        left = op === '+' ? left + right : left - right;
+      }
+      return left;
+    }
+
+    function parseTerm() {
+      let left = parsePower();
+      while (peek() && peek().type === 'op' && (peek().value === '*' || peek().value === '/' || peek().value === '%')) {
+        const op = consume().value;
+        const right = parsePower();
+        if (op === '*') left *= right;
+        else if (op === '/') {
+          if (right === 0) throw new Error('Divisão por zero.');
+          left /= right;
+        } else {
+          if (right === 0) throw new Error('Módulo por zero.');
+          left %= right;
+        }
+      }
+      return left;
+    }
+
+    function parsePower() {
+      let base = parseUnary();
+      if (peek() && peek().type === 'op' && peek().value === '^') {
+        consume();
+        const exp = parsePower();
+        if (Math.abs(exp) > 1000) throw new Error('Expoente fora do limite seguro.');
+        base = Math.pow(base, exp);
+      }
+      return base;
+    }
+
+    function parseUnary() {
+      if (peek() && peek().type === 'op' && (peek().value === '+' || peek().value === '-')) {
+        const op = consume().value;
+        const val = parseUnary();
+        return op === '-' ? -val : val;
+      }
+      return parsePrimary();
+    }
+
+    function parsePrimary() {
+      const tok = peek();
+      if (!tok) throw new Error('Expressão incompleta.');
+      if (tok.type === 'num') {
+        consume();
+        return tok.value;
+      }
+      if (tok.type === 'op' && tok.value === '(') {
+        consume();
+        const val = parseExpression();
+        if (!peek() || peek().value !== ')') throw new Error('Parêntese não fechado.');
+        consume();
+        return val;
+      }
+      throw new Error('Token inesperado: ' + tok.value);
+    }
+
+    const result = parseExpression();
+    if (pos < tokens.length) throw new Error('Sintaxe matemática inválida.');
+    if (!Number.isFinite(result)) throw new Error('Resultado numérico inválido.');
+    return Math.round(result * 1e10) / 1e10;
+  }
+
+  function downloadNoteMarkdown(note) {
+    if (!note) return;
+    const safeSlug = String(note.title || 'nota')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 48) || 'nota';
+    const md = '# ' + note.title + '\n\n' + note.content + '\n';
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = safeSlug + '.md';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('Nota baixada em .md.');
+  }
+
+  function buildToolsSystemInstruction() {
+    return [
+      '[FERRAMENTAS LOCAIS DISPONÍVEIS]',
+      'Quando precisar executar uma ação local, emita um bloco estruturado exatamente assim:',
+      '<tool_call>{"tool":"nome_da_ferramenta","args":{...}}</tool_call>',
+      'Ferramentas permitidas:',
+      '- save_memory: {"title":"chave curta","content":"fato ou preferência","tags":["tag1"]}',
+      '- search_memory: {"query":"termos de busca na memória e documentos locais"}',
+      '- get_datetime: {} (retorna data e hora local formatada)',
+      '- calc: {"expression":"(12.5 * 4) + 10"} (apenas números e + - * / % ^)',
+      '- create_note: {"title":"título da nota","content":"conteúdo em markdown"}',
+      'Use ferramentas apenas quando realmente ajudar o usuário.'
+    ].join('\n');
+  }
+
+  function parseToolCalls(text) {
+    const found = [];
+    const regex = /<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/gi;
+    let match;
+    while ((match = regex.exec(String(text || ''))) !== null) {
+      try {
+        const parsed = stripUnsafeKeys(JSON.parse(match[1]));
+        const toolName = parsed && typeof parsed.tool === 'string' ? parsed.tool.trim() : '';
+        if (toolName) {
+          found.push({
+            id: generateId('tc'),
+            tool: toolName.slice(0, 40),
+            args: parsed.args && typeof parsed.args === 'object' ? parsed.args : {},
+            status: 'done',
+            result: '',
+            noteId: ''
+          });
+        }
+      } catch (_) {
+        // Ignora blocos malformados com segurança
+      }
+      if (found.length >= 4) break;
+    }
+    return found;
+  }
+
+  function stripToolCallTags(text) {
+    return String(text || '').replace(/<tool_call>[\s\S]*?<\/tool_call>/gi, '').trim();
+  }
+
+  const SAFE_TOOLS = {
+    async save_memory(args, options) {
+      const title = String(args.title || args.key || '').trim().slice(0, 80);
+      const content = String(args.content || args.value || '').trim().slice(0, 4000);
+      const tags = Array.isArray(args.tags) ? args.tags : (typeof args.tags === 'string' ? args.tags.split(',') : []);
+      if (!title && !content) {
+        return { status: 'error', result: 'Informe "title" ou "content" para salvar na memória.' };
+      }
+      if (options && options.requireConfirm) {
+        return {
+          status: 'pending',
+          result: 'Aguardando confirmação do usuário para salvar na memória local.'
+        };
+      }
+      if (!window.DihMemory) {
+        return { status: 'error', result: 'Módulo de memória indisponível.' };
+      }
+      const saved = await window.DihMemory.saveMemory({ title: title || content.slice(0, 48), content: content || title, tags, active: true });
+      updateMemoryBadge();
+      return {
+        status: 'done',
+        result: 'Memória salva: "' + saved.title + '" (' + (saved.tags.length ? saved.tags.join(', ') : 'sem tags') + ').'
+      };
+    },
+
+    async search_memory(args) {
+      const query = String(args.query || '').trim();
+      if (!window.DihMemory) {
+        return { status: 'error', result: 'Módulo de memória indisponível.' };
+      }
+      const res = window.DihMemory.searchRelevantContext(query, { maxMemories: 5, maxChunks: 4 });
+      if (res.memories.length === 0 && res.chunks.length === 0) {
+        return { status: 'done', result: 'Nenhum fato ou trecho de documento encontrado para "' + query + '".' };
+      }
+      const lines = [];
+      if (res.memories.length > 0) {
+        lines.push('Memórias encontradas:');
+        res.memories.forEach((m) => lines.push('- ' + m.title + ': ' + m.content));
+      }
+      if (res.chunks.length > 0) {
+        lines.push('Trechos de documentos:');
+        res.chunks.forEach((ch) => lines.push('- [' + ch.docName + ' #' + (ch.chunkIndex + 1) + '] ' + ch.text.slice(0, 280)));
+      }
+      return { status: 'done', result: lines.join('\n') };
+    },
+
+    async get_datetime() {
+      const now = new Date();
+      const formatted = new Intl.DateTimeFormat('pt-BR', {
+        dateStyle: 'full',
+        timeStyle: 'medium'
+      }).format(now);
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'local';
+      return { status: 'done', result: formatted + ' (' + tz + ')' };
+    },
+
+    async calc(args) {
+      const expr = String(args.expression || args.expr || '').trim();
+      try {
+        const value = safeEvalMath(expr);
+        return { status: 'done', result: expr + ' = ' + value };
+      } catch (err) {
+        return { status: 'error', result: 'Erro no cálculo: ' + err.message };
+      }
+    },
+
+    async create_note(args) {
+      const title = String(args.title || 'Nota rápida').trim().slice(0, 100);
+      const content = String(args.content || '').trim().slice(0, 16000);
+      if (!content) {
+        return { status: 'error', result: 'Informe "content" para criar a nota.' };
+      }
+      if (!window.DihMemory) {
+        return { status: 'error', result: 'Módulo de notas indisponível.' };
+      }
+      const saved = await window.DihMemory.saveNote({ title, content });
+      updateMemoryBadge();
+      return {
+        status: 'done',
+        noteId: saved.id,
+        result: 'Nota salva localmente: "' + saved.title + '".'
+      };
+    }
+  };
+
+  async function executeToolCall(tc) {
+    const handler = SAFE_TOOLS[tc.tool];
+    if (!handler) {
+      tc.status = 'error';
+      tc.result = 'Ferramenta desconhecida ou não permitida: ' + tc.tool;
+      return tc;
+    }
+    try {
+      const out = await handler(tc.args || {}, {
+        requireConfirm: tc.tool === 'save_memory' && state.settings.confirmToolActions
+      });
+      tc.status = out.status || 'done';
+      tc.result = out.result || '';
+      if (out.noteId) tc.noteId = out.noteId;
+    } catch (err) {
+      tc.status = 'error';
+      tc.result = 'Falha ao executar ' + tc.tool + ': ' + (err && err.message ? err.message : 'erro interno');
+    }
+    return tc;
+  }
+
+  async function streamLocalAI({ messages, agent, signal, onToken, extraMessages }) {
     const cfg = state.settings;
     const baseUrl = normalizeBaseUrl(cfg.baseUrl);
     if (!baseUrl) {
@@ -743,13 +1080,37 @@
       throw Object.assign(new Error('Nenhum modelo selecionado. Abra as Configurações para escolher um modelo.'), { httpStatus: 404 });
     }
 
-    const apiMessages = [];
+    const systemParts = [];
     if (agent.systemPrompt && agent.systemPrompt.trim()) {
-      apiMessages.push({ role: 'system', content: agent.systemPrompt.trim() });
+      systemParts.push(agent.systemPrompt.trim());
+    }
+
+    // Injeta apenas memórias ativas e chunks RAG mais relevantes
+    if (cfg.ragEnabled && window.DihMemory) {
+      const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user');
+      const ragBlock = window.DihMemory.buildContextPrompt(lastUserMsg ? lastUserMsg.content : '', {
+        maxMemories: 5,
+        maxChunks: 4
+      });
+      if (ragBlock) systemParts.push(ragBlock);
+    }
+
+    if (cfg.toolsEnabled) {
+      systemParts.push(buildToolsSystemInstruction());
+    }
+
+    const apiMessages = [];
+    if (systemParts.length > 0) {
+      apiMessages.push({ role: 'system', content: systemParts.join('\n\n') });
     }
     const recent = messages.slice(-cfg.contextLimit);
     for (const msg of recent) {
       apiMessages.push({ role: msg.role, content: msg.content });
+    }
+    if (Array.isArray(extraMessages)) {
+      for (const em of extraMessages) {
+        apiMessages.push(em);
+      }
     }
 
     const isOllama = cfg.provider === 'ollama';
@@ -859,7 +1220,7 @@
   }
 
   /* ========================================================================
-     Fluxo de Envio, Streaming e Retry
+     Fluxo de Envio, Streaming, Ferramentas e Retry
      ======================================================================== */
 
   async function sendMessage(textOverride, isRetry) {
@@ -889,6 +1250,7 @@
         role: 'user',
         content,
         thinking: '',
+        toolCalls: [],
         model: '',
         createdAt: Date.now()
       });
@@ -905,6 +1267,7 @@
       role: 'assistant',
       content: '',
       thinking: '',
+      toolCalls: [],
       model: state.settings.model,
       createdAt: Date.now()
     };
@@ -921,7 +1284,6 @@
     renderMessages();
     scrollToBottom(true);
 
-    // Referência ao elemento da mensagem em streaming para atualização incremental
     const msgEl = dom.messagesList.querySelector('[data-msg-id="' + assistantMsg.id + '"] .md-content');
     let rafPending = false;
 
@@ -937,7 +1299,6 @@
     };
 
     try {
-      // Envia histórico sem a mensagem vazia do assistente no final
       const historyForApi = chat.messages.slice(0, -1);
       await streamLocalAI({
         messages: historyForApi,
@@ -950,21 +1311,71 @@
         }
       });
 
+      // Execução segura de blocos <tool_call>{...}</tool_call> quando habilitado
+      if (state.settings.toolsEnabled) {
+        const parsedCalls = parseToolCalls(assistantMsg.content);
+        if (parsedCalls.length > 0) {
+          const executedResults = [];
+          let hasImmediateFeedback = false;
+
+          for (const tc of parsedCalls) {
+            await executeToolCall(tc);
+            assistantMsg.toolCalls.push(tc);
+            if (tc.status === 'done' || tc.status === 'error') {
+              hasImmediateFeedback = true;
+              executedResults.push('[' + tc.tool + '] ' + tc.result);
+            }
+          }
+
+          // Remove blocos brutos <tool_call> do texto visível (exibidos como cards)
+          const cleanProse = stripToolCallTags(assistantMsg.content);
+          assistantMsg.content = cleanProse;
+
+          // Se houve resultado imediato (ex.: calc, get_datetime, search_memory), solicita resposta final ao modelo
+          if (hasImmediateFeedback && !state.abortController.signal.aborted) {
+            const followUpPrefix = cleanProse ? cleanProse + '\n\n' : '';
+            let followUpText = '';
+            if (msgEl) renderAssistantMessageBody(msgEl, assistantMsg, true);
+
+            await streamLocalAI({
+              messages: historyForApi,
+              agent,
+              signal: state.abortController.signal,
+              extraMessages: [
+                { role: 'assistant', content: cleanProse || 'Executando ferramentas locais...' },
+                {
+                  role: 'user',
+                  content: '[RESULTADO DAS FERRAMENTAS LOCAIS]\n' + executedResults.join('\n') +
+                    '\n\nUse os resultados acima para responder de forma clara e direta ao usuário (não repita <tool_call>).'
+                }
+              ],
+              onToken: (deltaContent, deltaThinking) => {
+                if (deltaContent) {
+                  followUpText += deltaContent;
+                  assistantMsg.content = followUpPrefix + stripToolCallTags(followUpText);
+                }
+                if (deltaThinking) assistantMsg.thinking += deltaThinking;
+                scheduleStreamRender();
+              }
+            });
+          }
+        }
+      }
+
       setConnectionStatus('online', state.lastLatencyMs);
-      if (!assistantMsg.content && !assistantMsg.thinking) {
+      if (!assistantMsg.content && !assistantMsg.thinking && assistantMsg.toolCalls.length === 0) {
         assistantMsg.content = '_O modelo retornou uma resposta vazia._';
       }
     } catch (err) {
       if (err && err.name === 'AbortError') {
-        if (!assistantMsg.content && !assistantMsg.thinking) {
+        if (!assistantMsg.content && !assistantMsg.thinking && assistantMsg.toolCalls.length === 0) {
           chat.messages.pop();
         } else {
           assistantMsg.content += '\n\n_— geração interrompida —_';
         }
         showToast('Geração interrompida.');
       } else {
-        // Remove bolha vazia do assistente em caso de falha imediata
-        if (!assistantMsg.content && !assistantMsg.thinking) {
+        if (!assistantMsg.content && !assistantMsg.thinking && assistantMsg.toolCalls.length === 0) {
           chat.messages.pop();
         }
         state.lastFailedPrompt = content;
@@ -1130,6 +1541,60 @@
     }
   }
 
+  function renderToolCardsHtml(msg) {
+    if (!Array.isArray(msg.toolCalls) || msg.toolCalls.length === 0) return '';
+    const statusLabels = {
+      done: 'Executado',
+      pending: 'Confirmar',
+      rejected: 'Recusado',
+      error: 'Erro'
+    };
+
+    const cards = msg.toolCalls.map((tc) => {
+      const safeTool = escapeHtml(tc.tool);
+      const safeStatus = ['done', 'pending', 'rejected', 'error'].includes(tc.status) ? tc.status : 'done';
+      const safeStatusText = statusLabels[safeStatus] || 'Executado';
+      let paramsStr = '{}';
+      try {
+        paramsStr = JSON.stringify(tc.args || {});
+      } catch (_) {
+        paramsStr = '{}';
+      }
+      const safeParams = escapeHtml(paramsStr.slice(0, 320));
+      const safeResult = tc.result ? '<div class="tool-card-result">' + escapeHtml(tc.result) + '</div>' : '';
+
+      let actionsHtml = '';
+      if (safeStatus === 'pending') {
+        actionsHtml =
+          '<div class="tool-card-actions">' +
+            '<button type="button" class="btn-primary-sm" data-tool-confirm="' + escapeHtml(tc.id) + '" data-msg-ref="' + escapeHtml(msg.id) + '">Confirmar e salvar</button>' +
+            '<button type="button" class="btn-ghost-sm" data-tool-reject="' + escapeHtml(tc.id) + '" data-msg-ref="' + escapeHtml(msg.id) + '">Recusar</button>' +
+          '</div>';
+      } else if (tc.noteId && safeStatus === 'done') {
+        actionsHtml =
+          '<div class="tool-card-actions">' +
+            '<button type="button" class="btn-secondary-sm" data-download-note="' + escapeHtml(tc.noteId) + '">Baixar .md</button>' +
+          '</div>';
+      }
+
+      return (
+        '<div class="tool-card">' +
+          '<div class="tool-card-header">' +
+            '<span class="tool-card-name">⚙ ' + safeTool + '</span>' +
+            '<span class="tool-status-badge ' + safeStatus + '">' + safeStatusText + '</span>' +
+          '</div>' +
+          '<div class="tool-card-body">' +
+            '<div class="tool-card-params">' + safeParams + '</div>' +
+            safeResult +
+            actionsHtml +
+          '</div>' +
+        '</div>'
+      );
+    });
+
+    return '<div class="tool-cards-list">' + cards.join('') + '</div>';
+  }
+
   function renderAssistantMessageBody(container, msg, isStreamingThis) {
     const parsed = extractThinkingAndContent(msg.content, msg.thinking);
     let html = '';
@@ -1142,6 +1607,7 @@
         '</details>';
     }
 
+    html += renderToolCardsHtml(msg);
     html += renderSafeMarkdown(parsed.content);
 
     if (isStreamingThis) {
@@ -1369,6 +1835,9 @@
     dom.timeoutInput.value = String(state.settings.timeoutSec);
     dom.contextLimitInput.value = String(state.settings.contextLimit);
     dom.apiKeyInput.value = state.settings.apiKey;
+    dom.ragEnabledToggle.checked = state.settings.ragEnabled;
+    dom.toolsEnabledToggle.checked = state.settings.toolsEnabled;
+    dom.confirmToolsToggle.checked = state.settings.confirmToolActions;
     dom.connectionFeedback.hidden = true;
     populateModelSelect(state.availableModels, state.settings.model);
     openModal(dom.settingsModal);
@@ -1421,7 +1890,10 @@
       model: dom.modelInput.value.trim().slice(0, 160),
       apiKey: dom.apiKeyInput.value.trim().slice(0, 512),
       timeoutSec: clampNumber(dom.timeoutInput.value, 10, 300, 60),
-      contextLimit: clampNumber(dom.contextLimitInput.value, 4, 60, 24)
+      contextLimit: clampNumber(dom.contextLimitInput.value, 4, 60, 24),
+      ragEnabled: dom.ragEnabledToggle.checked,
+      toolsEnabled: dom.toolsEnabledToggle.checked,
+      confirmToolActions: dom.confirmToolsToggle.checked
     };
 
     saveSettings();
@@ -1434,13 +1906,17 @@
   function exportBackupJson() {
     // Omite apiKey por segurança ao exportar backup
     const safeSettings = { ...state.settings, apiKey: '' };
+    const memData = window.DihMemory ? window.DihMemory.exportData() : { memories: [], documents: [], notes: [] };
     const payload = {
       app: 'dih-agents-pwa',
-      version: '1.0.0',
+      version: '1.1.0',
       exportedAt: new Date().toISOString(),
       settings: safeSettings,
       agents: state.agents,
-      conversations: state.conversations
+      conversations: state.conversations,
+      memories: memData.memories,
+      documents: memData.documents,
+      notes: memData.notes
     };
 
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -1458,13 +1934,13 @@
 
   function handleImportBackupFile(file) {
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) {
-      showToast('Arquivo muito grande (limite de 10MB).');
+    if (file.size > 15 * 1024 * 1024) {
+      showToast('Arquivo muito grande (limite de 15MB).');
       return;
     }
 
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         const raw = JSON.parse(String(reader.result || ''));
         const data = stripUnsafeKeys(raw);
@@ -1477,7 +1953,10 @@
             baseUrl: normalizeBaseUrl(data.settings.baseUrl) || state.settings.baseUrl,
             model: typeof data.settings.model === 'string' ? data.settings.model.slice(0, 160) : state.settings.model,
             timeoutSec: clampNumber(data.settings.timeoutSec, 10, 300, state.settings.timeoutSec),
-            contextLimit: clampNumber(data.settings.contextLimit, 4, 60, state.settings.contextLimit)
+            contextLimit: clampNumber(data.settings.contextLimit, 4, 60, state.settings.contextLimit),
+            ragEnabled: data.settings.ragEnabled !== false,
+            toolsEnabled: data.settings.toolsEnabled !== false,
+            confirmToolActions: data.settings.confirmToolActions !== false
           };
           saveSettings();
         }
@@ -1499,6 +1978,15 @@
           saveConversations();
         }
 
+        if (window.DihMemory && (Array.isArray(data.memories) || Array.isArray(data.documents) || Array.isArray(data.notes))) {
+          await window.DihMemory.importData({
+            memories: data.memories,
+            documents: data.documents,
+            notes: data.notes
+          });
+          updateMemoryBadge();
+        }
+
         saveUi();
         renderAll();
         closeModal(dom.settingsModal);
@@ -1509,6 +1997,272 @@
       }
     };
     reader.readAsText(file);
+  }
+
+  /* ========================================================================
+     Modal Memória & Docs (Memórias, Documentos RAG e Notas)
+     ======================================================================== */
+
+  function updateMemoryBadge() {
+    if (!window.DihMemory || !dom.sidebarMemoryCount) return;
+    const counts = window.DihMemory.getCounts();
+    dom.sidebarMemoryCount.textContent = String(counts.activeMemories + counts.documents);
+  }
+
+  function switchMemoryTab(tabName) {
+    state.activeMemoryTab = tabName;
+    dom.tabBtnMemories.classList.toggle('active', tabName === 'memories');
+    dom.tabBtnDocuments.classList.toggle('active', tabName === 'documents');
+    dom.tabBtnNotes.classList.toggle('active', tabName === 'notes');
+    dom.tabPanelMemories.hidden = tabName !== 'memories';
+    dom.tabPanelDocuments.hidden = tabName !== 'documents';
+    dom.tabPanelNotes.hidden = tabName !== 'notes';
+  }
+
+  function resetMemoryForm() {
+    dom.memoryIdInput.value = '';
+    dom.memoryTitleInput.value = '';
+    dom.memoryTagsInput.value = '';
+    dom.memoryContentInput.value = '';
+    dom.memorySaveBtn.textContent = 'Salvar memória';
+    dom.memoryResetBtn.hidden = true;
+  }
+
+  function renderMemoryList() {
+    if (!window.DihMemory) return;
+    const items = window.DihMemory.listMemories();
+    dom.memoryList.textContent = '';
+
+    if (items.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'chat-list-empty';
+      empty.textContent = 'Nenhuma memória salva ainda. Adicione fatos ou preferências acima.';
+      dom.memoryList.appendChild(empty);
+      return;
+    }
+
+    for (const mem of items) {
+      const card = document.createElement('div');
+      card.className = 'memory-card' + (mem.active ? '' : ' inactive');
+      card.setAttribute('role', 'listitem');
+
+      const top = document.createElement('div');
+      top.className = 'memory-card-top';
+
+      const title = document.createElement('div');
+      title.className = 'memory-card-title';
+      title.textContent = mem.title;
+
+      const actions = document.createElement('div');
+      actions.className = 'card-actions';
+
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'btn-ghost-sm';
+      toggleBtn.dataset.toggleMemory = mem.id;
+      toggleBtn.textContent = mem.active ? 'Ativa' : 'Inativa';
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn-secondary-sm';
+      editBtn.dataset.editMemory = mem.id;
+      editBtn.textContent = 'Editar';
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn-danger-sm';
+      delBtn.dataset.deleteMemory = mem.id;
+      delBtn.textContent = 'Apagar';
+
+      actions.appendChild(toggleBtn);
+      actions.appendChild(editBtn);
+      actions.appendChild(delBtn);
+      top.appendChild(title);
+      top.appendChild(actions);
+
+      const content = document.createElement('div');
+      content.className = 'memory-card-content';
+      content.textContent = mem.content;
+
+      const meta = document.createElement('div');
+      meta.className = 'memory-card-meta';
+      for (const tag of mem.tags) {
+        const pill = document.createElement('span');
+        pill.className = 'tag-pill';
+        pill.textContent = '#' + tag;
+        meta.appendChild(pill);
+      }
+      const dateSpan = document.createElement('span');
+      dateSpan.textContent = new Date(mem.updatedAt).toLocaleDateString('pt-BR');
+      meta.appendChild(dateSpan);
+
+      card.appendChild(top);
+      card.appendChild(content);
+      card.appendChild(meta);
+      dom.memoryList.appendChild(card);
+    }
+  }
+
+  function renderDocList() {
+    if (!window.DihMemory) return;
+    const docs = window.DihMemory.listDocuments();
+    dom.docList.textContent = '';
+
+    if (docs.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'chat-list-empty';
+      empty.textContent = 'Nenhum documento indexado. Envie arquivos .txt, .md ou .json.';
+      dom.docList.appendChild(empty);
+      return;
+    }
+
+    for (const doc of docs) {
+      const card = document.createElement('div');
+      card.className = 'doc-card';
+      card.setAttribute('role', 'listitem');
+
+      const top = document.createElement('div');
+      top.className = 'doc-card-top';
+
+      const title = document.createElement('div');
+      title.className = 'doc-card-title';
+      title.textContent = doc.name;
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn-danger-sm';
+      delBtn.dataset.deleteDoc = doc.id;
+      delBtn.textContent = 'Remover';
+
+      top.appendChild(title);
+      top.appendChild(delBtn);
+
+      const meta = document.createElement('div');
+      meta.className = 'doc-card-meta';
+      const kb = Math.max(1, Math.round((doc.size || 0) / 1024));
+      meta.textContent = doc.chunks.length + ' chunks · ' + kb + ' KB · ' + new Date(doc.updatedAt).toLocaleDateString('pt-BR');
+
+      card.appendChild(top);
+      card.appendChild(meta);
+      dom.docList.appendChild(card);
+    }
+  }
+
+  function renderNoteList() {
+    if (!window.DihMemory) return;
+    const notes = window.DihMemory.listNotes();
+    dom.noteList.textContent = '';
+
+    if (notes.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'chat-list-empty';
+      empty.textContent = 'Nenhuma nota rápida criada ainda (ferramenta create_note).';
+      dom.noteList.appendChild(empty);
+      return;
+    }
+
+    for (const note of notes) {
+      const card = document.createElement('div');
+      card.className = 'note-card';
+      card.setAttribute('role', 'listitem');
+
+      const top = document.createElement('div');
+      top.className = 'note-card-top';
+
+      const title = document.createElement('div');
+      title.className = 'note-card-title';
+      title.textContent = note.title;
+
+      const actions = document.createElement('div');
+      actions.className = 'card-actions';
+
+      const dlBtn = document.createElement('button');
+      dlBtn.type = 'button';
+      dlBtn.className = 'btn-secondary-sm';
+      dlBtn.dataset.downloadNote = note.id;
+      dlBtn.textContent = 'Baixar .md';
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn-danger-sm';
+      delBtn.dataset.deleteNote = note.id;
+      delBtn.textContent = 'Apagar';
+
+      actions.appendChild(dlBtn);
+      actions.appendChild(delBtn);
+      top.appendChild(title);
+      top.appendChild(actions);
+
+      const content = document.createElement('div');
+      content.className = 'note-card-content';
+      content.textContent = note.content;
+
+      card.appendChild(top);
+      card.appendChild(content);
+      dom.noteList.appendChild(card);
+    }
+  }
+
+  function openMemoryModal() {
+    if (window.DihMemory) {
+      dom.memoryStorageSubtitle.textContent =
+        'Armazenamento local privado (' + window.DihMemory.getStorageBackend() + ')';
+    }
+    resetMemoryForm();
+    switchMemoryTab(state.activeMemoryTab || 'memories');
+    renderMemoryList();
+    renderDocList();
+    renderNoteList();
+    openModal(dom.memoryModal);
+  }
+
+  async function handleMemoryFormSubmit(e) {
+    e.preventDefault();
+    if (!window.DihMemory) return;
+    const title = dom.memoryTitleInput.value.trim();
+    const content = dom.memoryContentInput.value.trim();
+    const tags = dom.memoryTagsInput.value.trim();
+    if (!title || !content) return;
+
+    const existingId = dom.memoryIdInput.value.trim();
+    const existing = existingId ? window.DihMemory.listMemories().find((m) => m.id === existingId) : null;
+    await window.DihMemory.saveMemory({
+      id: existingId || undefined,
+      title,
+      content,
+      tags,
+      active: existing ? existing.active : true
+    });
+
+    resetMemoryForm();
+    renderMemoryList();
+    updateMemoryBadge();
+    showToast(existingId ? 'Memória atualizada.' : 'Memória salva.');
+  }
+
+  async function handleDocUpload(fileList) {
+    if (!window.DihMemory || !fileList || fileList.length === 0) return;
+    let added = 0;
+
+    for (const file of Array.from(fileList)) {
+      if (file.size > 2 * 1024 * 1024) {
+        showToast('Arquivo "' + file.name + '" excede o limite de 2MB.');
+        continue;
+      }
+      try {
+        const text = await file.text();
+        await window.DihMemory.addDocument(file.name, text, file.type || 'text/plain');
+        added++;
+      } catch (err) {
+        showToast('Falha ao indexar "' + file.name + '": ' + (err && err.message ? err.message : 'erro'));
+      }
+    }
+
+    if (added > 0) {
+      renderDocList();
+      updateMemoryBadge();
+      showToast(added + ' documento(s) indexado(s) localmente.');
+    }
   }
 
   function openAgentModal(agentId) {
@@ -1744,6 +2498,48 @@
 
       if (e.target.closest('[data-retry-last]')) {
         retryLastResponse();
+        return;
+      }
+
+      // Confirmação / recusa de ferramenta pendente (ex.: save_memory)
+      const confirmBtn = e.target.closest('[data-tool-confirm]');
+      if (confirmBtn) {
+        const chat = getActiveChat();
+        const msg = chat && chat.messages.find((m) => m.id === confirmBtn.dataset.msgRef);
+        const tc = msg && Array.isArray(msg.toolCalls) && msg.toolCalls.find((t) => t.id === confirmBtn.dataset.toolConfirm);
+        if (tc && tc.status === 'pending') {
+          const handler = SAFE_TOOLS[tc.tool];
+          if (handler) {
+            const out = await handler(tc.args || {}, { requireConfirm: false });
+            tc.status = out.status || 'done';
+            tc.result = out.result || '';
+            saveConversations();
+            renderMessages();
+            showToast('Ação confirmada e executada.');
+          }
+        }
+        return;
+      }
+
+      const rejectBtn = e.target.closest('[data-tool-reject]');
+      if (rejectBtn) {
+        const chat = getActiveChat();
+        const msg = chat && chat.messages.find((m) => m.id === rejectBtn.dataset.msgRef);
+        const tc = msg && Array.isArray(msg.toolCalls) && msg.toolCalls.find((t) => t.id === rejectBtn.dataset.toolReject);
+        if (tc && tc.status === 'pending') {
+          tc.status = 'rejected';
+          tc.result = 'Ação recusada pelo usuário.';
+          saveConversations();
+          renderMessages();
+          showToast('Ação recusada.');
+        }
+        return;
+      }
+
+      const dlNoteBtn = e.target.closest('[data-download-note]');
+      if (dlNoteBtn && window.DihMemory) {
+        const note = window.DihMemory.listNotes().find((n) => n.id === dlNoteBtn.dataset.downloadNote);
+        if (note) downloadNoteMarkdown(note);
       }
     });
 
@@ -1829,6 +2625,85 @@
     dom.saveAgentBtn.addEventListener('click', handleSaveAgent);
     dom.deleteAgentBtn.addEventListener('click', handleDeleteAgent);
 
+    // Memory & Docs Modal
+    dom.openMemoryBtn.addEventListener('click', openMemoryModal);
+    [dom.tabBtnMemories, dom.tabBtnDocuments, dom.tabBtnNotes].forEach((btn) => {
+      btn.addEventListener('click', () => switchMemoryTab(btn.dataset.memoryTab));
+    });
+    dom.memoryForm.addEventListener('submit', handleMemoryFormSubmit);
+    dom.memoryResetBtn.addEventListener('click', resetMemoryForm);
+
+    dom.memoryList.addEventListener('click', async (e) => {
+      if (!window.DihMemory) return;
+      const toggleBtn = e.target.closest('[data-toggle-memory]');
+      if (toggleBtn) {
+        const mem = window.DihMemory.listMemories().find((m) => m.id === toggleBtn.dataset.toggleMemory);
+        if (mem) {
+          await window.DihMemory.toggleMemory(mem.id, !mem.active);
+          renderMemoryList();
+          updateMemoryBadge();
+        }
+        return;
+      }
+
+      const editBtn = e.target.closest('[data-edit-memory]');
+      if (editBtn) {
+        const mem = window.DihMemory.listMemories().find((m) => m.id === editBtn.dataset.editMemory);
+        if (mem) {
+          dom.memoryIdInput.value = mem.id;
+          dom.memoryTitleInput.value = mem.title;
+          dom.memoryTagsInput.value = mem.tags.join(', ');
+          dom.memoryContentInput.value = mem.content;
+          dom.memorySaveBtn.textContent = 'Atualizar memória';
+          dom.memoryResetBtn.hidden = false;
+          dom.memoryTitleInput.focus();
+        }
+        return;
+      }
+
+      const delBtn = e.target.closest('[data-delete-memory]');
+      if (delBtn) {
+        await window.DihMemory.deleteMemory(delBtn.dataset.deleteMemory);
+        if (dom.memoryIdInput.value === delBtn.dataset.deleteMemory) resetMemoryForm();
+        renderMemoryList();
+        updateMemoryBadge();
+        showToast('Memória removida.');
+      }
+    });
+
+    dom.uploadDocBtn.addEventListener('click', () => dom.docFileInput.click());
+    dom.docFileInput.addEventListener('change', async (e) => {
+      await handleDocUpload(e.target.files);
+      dom.docFileInput.value = '';
+    });
+
+    dom.docList.addEventListener('click', async (e) => {
+      if (!window.DihMemory) return;
+      const delBtn = e.target.closest('[data-delete-doc]');
+      if (delBtn) {
+        await window.DihMemory.deleteDocument(delBtn.dataset.deleteDoc);
+        renderDocList();
+        updateMemoryBadge();
+        showToast('Documento removido.');
+      }
+    });
+
+    dom.noteList.addEventListener('click', async (e) => {
+      if (!window.DihMemory) return;
+      const dlBtn = e.target.closest('[data-download-note]');
+      if (dlBtn) {
+        const note = window.DihMemory.listNotes().find((n) => n.id === dlBtn.dataset.downloadNote);
+        if (note) downloadNoteMarkdown(note);
+        return;
+      }
+      const delBtn = e.target.closest('[data-delete-note]');
+      if (delBtn) {
+        await window.DihMemory.deleteNote(delBtn.dataset.deleteNote);
+        renderNoteList();
+        showToast('Nota removida.');
+      }
+    });
+
     // Fechar modais via botão, backdrop ou ESC
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1837,7 +2712,7 @@
       });
     });
 
-    [dom.settingsModal, dom.agentModal].forEach((overlay) => {
+    [dom.settingsModal, dom.agentModal, dom.memoryModal].forEach((overlay) => {
       overlay.addEventListener('click', (e) => {
         if (e.target === overlay) closeModal(overlay);
       });
@@ -1847,6 +2722,7 @@
       if (e.key === 'Escape') {
         if (!dom.settingsModal.hidden) closeModal(dom.settingsModal);
         if (!dom.agentModal.hidden) closeModal(dom.agentModal);
+        if (!dom.memoryModal.hidden) closeModal(dom.memoryModal);
         closeMobileSidebar();
       }
     });
@@ -1864,12 +2740,16 @@
     }
   }
 
-  function init() {
+  async function init() {
     loadState();
     bindEvents();
     renderAll();
     updateSendButtonState();
     registerServiceWorker();
+    if (window.DihMemory) {
+      await window.DihMemory.init();
+      updateMemoryBadge();
+    }
     testConnectionAndListModels();
   }
 
