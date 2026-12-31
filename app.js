@@ -37,7 +37,12 @@
     confirmToolActions: true,
     bridgeEnabled: false,
     bridgeUrl: 'http://127.0.0.1:47821',
-    bridgeToken: ''
+    bridgeToken: '',
+    voiceLang: 'pt-BR',
+    voiceAutoSend: false,
+    ttsAutoRead: false,
+    ttsVoiceURI: '',
+    ttsRate: 1.0
   };
 
   const DEFAULT_AGENTS = [
@@ -92,7 +97,11 @@
     activeMemoryTab: 'memories',
     pendingImages: [], // [{ id, name, dataUrl, base64, thumbUrl }]
     teamMode: false,
-    teamAgentIds: ['agent-dev', 'agent-editor', 'agent-muse']
+    teamAgentIds: ['agent-dev', 'agent-editor', 'agent-muse'],
+    isListening: false,
+    recognition: null,
+    speakingMsgId: null,
+    availableVoices: []
   };
 
   // Armazena blocos de código brutos { code, lang } para cópia/download/preview seguros
@@ -158,6 +167,7 @@
     imagePreviewStrip: document.getElementById('imagePreviewStrip'),
     attachImageBtn: document.getElementById('attachImageBtn'),
     imageFileInput: document.getElementById('imageFileInput'),
+    voiceInputBtn: document.getElementById('voiceInputBtn'),
 
     composerForm: document.getElementById('composerForm'),
     messageInput: document.getElementById('messageInput'),
@@ -181,6 +191,12 @@
     ragEnabledToggle: document.getElementById('ragEnabledToggle'),
     toolsEnabledToggle: document.getElementById('toolsEnabledToggle'),
     confirmToolsToggle: document.getElementById('confirmToolsToggle'),
+    voiceLangSelect: document.getElementById('voiceLangSelect'),
+    ttsVoiceSelect: document.getElementById('ttsVoiceSelect'),
+    ttsRateInput: document.getElementById('ttsRateInput'),
+    ttsRateValue: document.getElementById('ttsRateValue'),
+    voiceAutoSendToggle: document.getElementById('voiceAutoSendToggle'),
+    ttsAutoReadToggle: document.getElementById('ttsAutoReadToggle'),
     bridgeEnabledToggle: document.getElementById('bridgeEnabledToggle'),
     bridgeUrlInput: document.getElementById('bridgeUrlInput'),
     bridgeTokenInput: document.getElementById('bridgeTokenInput'),
@@ -527,7 +543,12 @@
         confirmToolActions: savedSettings.confirmToolActions !== false,
         bridgeEnabled: Boolean(savedSettings.bridgeEnabled),
         bridgeUrl: normalizeBaseUrl(savedSettings.bridgeUrl) || DEFAULT_SETTINGS.bridgeUrl,
-        bridgeToken: typeof savedSettings.bridgeToken === 'string' ? savedSettings.bridgeToken.slice(0, 256) : ''
+        bridgeToken: typeof savedSettings.bridgeToken === 'string' ? savedSettings.bridgeToken.slice(0, 256) : '',
+        voiceLang: ['pt-BR', 'en-US', 'es-ES'].includes(savedSettings.voiceLang) ? savedSettings.voiceLang : 'pt-BR',
+        voiceAutoSend: Boolean(savedSettings.voiceAutoSend),
+        ttsAutoRead: Boolean(savedSettings.ttsAutoRead),
+        ttsVoiceURI: typeof savedSettings.ttsVoiceURI === 'string' ? savedSettings.ttsVoiceURI.slice(0, 200) : '',
+        ttsRate: clampNumber(savedSettings.ttsRate, 0.8, 1.5, 1.0)
       };
     }
 
@@ -1912,8 +1933,269 @@
     return assistantMsg;
   }
 
+  /* ========================================================================
+     Voz Nativa (STT & TTS · Web Speech API, zero dependências)
+     ======================================================================== */
+
+  function sanitizeTextForSpeech(rawText) {
+    let text = String(rawText || '');
+    if (!text) return '';
+
+    // 1. Remove blocos de raciocínio e chamadas de ferramentas
+    text = text.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, ' ');
+    text = text.replace(/<tool_call>[\s\S]*?<\/tool_call>/gi, ' ');
+
+    // 2. Substitui blocos de código cercados por aviso falado
+    text = text.replace(/```[\s\S]*?(?:```|$)/g, ' bloco de código omitido. ');
+
+    // 3. Converte links Markdown [texto](url) em apenas texto e remove URLs brutas
+    text = text.replace(/\[([^\]]+)\]\((?:[^)\s]+)\)/g, '$1');
+    text = text.replace(/https?:\/\/[^\s<>)]+/gi, ' ');
+
+    // 4. Remove inline code backticks e marcadores Markdown
+    text = text.replace(/`([^`]+)`/g, '$1');
+    text = text.replace(/^#{1,6}\s+/gm, '');
+    text = text.replace(/^>\s?/gm, '');
+    text = text.replace(/^[-*+]\s+/gm, '');
+    text = text.replace(/^\d+\.\s+/gm, '');
+    text = text.replace(/^([-*_])\1{2,}$/gm, ' ');
+    text = text.replace(/(\*\*|__|~~|\*|_)/g, '');
+
+    // 5. Normaliza espaços
+    return text.replace(/\s+/g, ' ').trim();
+  }
+
+  function loadTtsVoices() {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      const voices = window.speechSynthesis.getVoices() || [];
+      // Prioriza vozes pt-BR e português no topo
+      state.availableVoices = [...voices].sort((a, b) => {
+        const aPtBr = (a.lang || '').toLowerCase() === 'pt-br' ? 2 : ((a.lang || '').toLowerCase().startsWith('pt') ? 1 : 0);
+        const bPtBr = (b.lang || '').toLowerCase() === 'pt-br' ? 2 : ((b.lang || '').toLowerCase().startsWith('pt') ? 1 : 0);
+        if (aPtBr !== bPtBr) return bPtBr - aPtBr;
+        return (a.name || '').localeCompare(b.name || '');
+      });
+      populateTtsVoiceSelect();
+    } catch (_) {
+      // Ignora falhas de acesso em ambientes restritos
+    }
+  }
+
+  function populateTtsVoiceSelect() {
+    if (!dom.ttsVoiceSelect) return;
+    const selectedURI = state.settings.ttsVoiceURI || '';
+    dom.ttsVoiceSelect.textContent = '';
+
+    const defaultOpt = document.createElement('option');
+    defaultOpt.value = '';
+    defaultOpt.textContent = state.availableVoices.length > 0 ? 'Automática (prioriza pt-BR)' : 'Padrão do navegador';
+    dom.ttsVoiceSelect.appendChild(defaultOpt);
+
+    for (const v of state.availableVoices) {
+      const opt = document.createElement('option');
+      opt.value = v.voiceURI;
+      opt.textContent = v.name + ' (' + v.lang + ')';
+      if (v.voiceURI === selectedURI) opt.selected = true;
+      dom.ttsVoiceSelect.appendChild(opt);
+    }
+  }
+
+  function updateSpeakingButtons() {
+    if (!dom.messagesList) return;
+    dom.messagesList.querySelectorAll('[data-speak-message]').forEach((btn) => {
+      const isThis = Boolean(state.speakingMsgId && btn.dataset.speakMessage === state.speakingMsgId);
+      btn.classList.toggle('is-speaking', isThis);
+      btn.textContent = isThis ? 'Parar' : 'Ouvir';
+    });
+  }
+
+  function stopSpeaking() {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (_) {
+        // Ignora erro ao cancelar fala
+      }
+    }
+    state.speakingMsgId = null;
+    updateSpeakingButtons();
+  }
+
+  function speakMessage(msgId, rawText) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      showToast('Leitura em voz alta (TTS) não suportada neste navegador.');
+      return;
+    }
+
+    // Se já está lendo esta mensagem, apenas para
+    if (state.speakingMsgId && state.speakingMsgId === msgId) {
+      stopSpeaking();
+      return;
+    }
+
+    stopSpeaking();
+    const clean = sanitizeTextForSpeech(rawText);
+    if (!clean) {
+      showToast('Nada legível para reproduzir em voz alta.');
+      return;
+    }
+
+    try {
+      const utter = new SpeechSynthesisUtterance(clean);
+      utter.rate = clampNumber(state.settings.ttsRate, 0.8, 1.5, 1.0);
+      utter.lang = state.settings.voiceLang || 'pt-BR';
+
+      if (state.availableVoices.length === 0) loadTtsVoices();
+      const chosenVoice = state.settings.ttsVoiceURI
+        ? state.availableVoices.find((v) => v.voiceURI === state.settings.ttsVoiceURI)
+        : state.availableVoices.find((v) => (v.lang || '').toLowerCase() === 'pt-br') ||
+          state.availableVoices.find((v) => (v.lang || '').toLowerCase().startsWith('pt'));
+
+      if (chosenVoice) {
+        utter.voice = chosenVoice;
+        utter.lang = chosenVoice.lang;
+      }
+
+      state.speakingMsgId = msgId;
+      updateSpeakingButtons();
+
+      const finish = () => {
+        if (state.speakingMsgId === msgId) {
+          state.speakingMsgId = null;
+          updateSpeakingButtons();
+        }
+      };
+      utter.onend = finish;
+      utter.onerror = finish;
+
+      window.speechSynthesis.speak(utter);
+    } catch (_) {
+      state.speakingMsgId = null;
+      updateSpeakingButtons();
+      showToast('Não foi possível iniciar a leitura em voz alta.');
+    }
+  }
+
+  function getSpeechRecognitionCtor() {
+    if (typeof window === 'undefined') return null;
+    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  }
+
+  function updateListeningUI(listening) {
+    state.isListening = listening;
+    if (!dom.voiceInputBtn) return;
+    dom.voiceInputBtn.classList.toggle('is-listening', listening);
+    dom.voiceInputBtn.setAttribute('aria-pressed', String(listening));
+    dom.voiceInputBtn.title = listening ? 'Ouvindo... clique para parar' : 'Entrada por voz (STT)';
+  }
+
+  function stopVoiceInput() {
+    if (state.recognition) {
+      try {
+        state.recognition.stop();
+      } catch (_) {
+        // Ignora erro se já encerrado
+      }
+    }
+    updateListeningUI(false);
+  }
+
+  function toggleVoiceInput() {
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) {
+      showToast('Entrada por voz (STT) não suportada neste navegador.');
+      return;
+    }
+
+    if (state.isListening) {
+      stopVoiceInput();
+      return;
+    }
+
+    // Cancela qualquer TTS em andamento ao ativar o microfone
+    stopSpeaking();
+
+    try {
+      const rec = new Ctor();
+      rec.lang = state.settings.voiceLang || 'pt-BR';
+      rec.interimResults = true;
+      rec.continuous = false;
+
+      const basePrefix = dom.messageInput.value.trim();
+      let finalTranscript = '';
+
+      rec.onstart = () => {
+        updateListeningUI(true);
+      };
+
+      rec.onresult = (event) => {
+        let interim = '';
+        finalTranscript = '';
+        for (let i = 0; i < event.results.length; i++) {
+          const piece = event.results[i][0] ? event.results[i][0].transcript : '';
+          if (event.results[i].isFinal) {
+            finalTranscript += piece;
+          } else {
+            interim += piece;
+          }
+        }
+        const combined = (finalTranscript + interim).trim();
+        dom.messageInput.value = basePrefix ? (combined ? basePrefix + ' ' + combined : basePrefix) : combined;
+        autoResizeTextarea();
+        updateSendButtonState();
+      };
+
+      rec.onerror = (event) => {
+        const code = event && event.error ? event.error : '';
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+          showToast('Permissão de microfone negada pelo navegador.');
+        } else if (code === 'no-speech') {
+          showToast('Nenhuma fala detectada no microfone.');
+        } else if (code && code !== 'aborted') {
+          showToast('Erro no reconhecimento de voz (' + code + ').');
+        }
+        updateListeningUI(false);
+      };
+
+      rec.onend = () => {
+        state.recognition = null;
+        updateListeningUI(false);
+        const textToSend = dom.messageInput.value.trim();
+        if (state.settings.voiceAutoSend && finalTranscript.trim() && textToSend && !state.isStreaming) {
+          sendMessage();
+        }
+      };
+
+      state.recognition = rec;
+      rec.start();
+    } catch (_) {
+      state.recognition = null;
+      updateListeningUI(false);
+      showToast('Não foi possível iniciar o microfone.');
+    }
+  }
+
+  function initVoiceCapabilities() {
+    if (!getSpeechRecognitionCtor() && dom.voiceInputBtn) {
+      dom.voiceInputBtn.title = 'Entrada por voz não suportada neste navegador';
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      loadTtsVoices();
+      if (typeof window.speechSynthesis.addEventListener === 'function') {
+        window.speechSynthesis.addEventListener('voiceschanged', loadTtsVoices);
+      } else {
+        window.speechSynthesis.onvoiceschanged = loadTtsVoices;
+      }
+    }
+  }
+
   async function sendMessage(textOverride, isRetry) {
     if (state.isStreaming) return;
+
+    // Cancela qualquer fala TTS ou gravação STT ao enviar nova mensagem
+    stopSpeaking();
+    if (state.isListening) stopVoiceInput();
 
     const rawText = typeof textOverride === 'string' ? textOverride : dom.messageInput.value;
     const content = rawText.trim();
@@ -1968,6 +2250,8 @@
     updateStreamingUI(true);
     renderChatList();
 
+    let lastAssistantMsg = null;
+
     try {
       const baseHistory = [...chat.messages];
       const teamSummaries = [];
@@ -1996,6 +2280,7 @@
           signal: state.abortController.signal
         });
 
+        lastAssistantMsg = resultMsg;
         teamSummaries.push(turnAgent.icon + ' ' + turnAgent.name + ':\n' + resultMsg.content);
       }
 
@@ -2020,6 +2305,7 @@
         if (!err.httpStatus) setConnectionStatus('offline');
         showErrorBanner(info.title, info.detail);
       }
+      lastAssistantMsg = null;
     } finally {
       state.isStreaming = false;
       state.abortController = null;
@@ -2028,10 +2314,16 @@
       updateStreamingUI(false);
       renderMessages();
       scrollToBottom(false);
+
+      // Auto-TTS se habilitado nas Configurações
+      if (state.settings.ttsAutoRead && lastAssistantMsg && lastAssistantMsg.content) {
+        speakMessage(lastAssistantMsg.id, lastAssistantMsg.content);
+      }
     }
   }
 
   function stopStreaming() {
+    stopSpeaking();
     if (state.abortController) {
       state.abortController.abort();
     }
@@ -2386,6 +2678,14 @@
           copyBtn.textContent = 'Copiar';
           footer.appendChild(copyBtn);
 
+          const isSpeakingThis = state.speakingMsgId === msg.id;
+          const speakBtn = document.createElement('button');
+          speakBtn.type = 'button';
+          speakBtn.className = 'msg-action-btn' + (isSpeakingThis ? ' is-speaking' : '');
+          speakBtn.dataset.speakMessage = msg.id;
+          speakBtn.textContent = isSpeakingThis ? 'Parar' : 'Ouvir';
+          footer.appendChild(speakBtn);
+
           if (idx === lastIdx) {
             const regenBtn = document.createElement('button');
             regenBtn.type = 'button';
@@ -2541,6 +2841,12 @@
     dom.ragEnabledToggle.checked = state.settings.ragEnabled;
     dom.toolsEnabledToggle.checked = state.settings.toolsEnabled;
     dom.confirmToolsToggle.checked = state.settings.confirmToolActions;
+    dom.voiceLangSelect.value = state.settings.voiceLang || 'pt-BR';
+    dom.voiceAutoSendToggle.checked = state.settings.voiceAutoSend;
+    dom.ttsAutoReadToggle.checked = state.settings.ttsAutoRead;
+    dom.ttsRateInput.value = String(state.settings.ttsRate);
+    dom.ttsRateValue.textContent = Number(state.settings.ttsRate).toFixed(1) + 'x';
+    loadTtsVoices();
     dom.bridgeEnabledToggle.checked = state.settings.bridgeEnabled;
     dom.bridgeUrlInput.value = state.settings.bridgeUrl;
     dom.bridgeTokenInput.value = state.settings.bridgeToken;
@@ -2565,7 +2871,7 @@
       dom.bridgeFeedback.hidden = false;
       dom.bridgeFeedback.className = 'connection-feedback success';
       dom.bridgeFeedback.textContent =
-        'Conectada (v' + (health.version || '1.3.0') + ') · Pasta raiz: ' + (health.rootName || '.') + '.';
+        'Conectada (v' + (health.version || '1.4.0') + ') · Pasta raiz: ' + (health.rootName || '.') + '.';
     } catch (err) {
       dom.bridgeFeedback.hidden = false;
       dom.bridgeFeedback.className = 'connection-feedback error';
@@ -2630,6 +2936,11 @@
       ragEnabled: dom.ragEnabledToggle.checked,
       toolsEnabled: dom.toolsEnabledToggle.checked,
       confirmToolActions: dom.confirmToolsToggle.checked,
+      voiceLang: ['pt-BR', 'en-US', 'es-ES'].includes(dom.voiceLangSelect.value) ? dom.voiceLangSelect.value : 'pt-BR',
+      voiceAutoSend: dom.voiceAutoSendToggle.checked,
+      ttsAutoRead: dom.ttsAutoReadToggle.checked,
+      ttsVoiceURI: String(dom.ttsVoiceSelect.value || '').slice(0, 200),
+      ttsRate: clampNumber(dom.ttsRateInput.value, 0.8, 1.5, 1.0),
       bridgeEnabled: dom.bridgeEnabledToggle.checked,
       bridgeUrl: normalizedBridgeUrl,
       bridgeToken: dom.bridgeTokenInput.value.trim().slice(0, 256)
@@ -2648,7 +2959,7 @@
     const memData = window.DihMemory ? window.DihMemory.exportData() : { memories: [], documents: [], notes: [] };
     const payload = {
       app: 'dih-agents-pwa',
-      version: '1.3.0',
+      version: '1.5.0',
       exportedAt: new Date().toISOString(),
       settings: safeSettings,
       agents: state.agents,
@@ -2696,6 +3007,11 @@
             ragEnabled: data.settings.ragEnabled !== false,
             toolsEnabled: data.settings.toolsEnabled !== false,
             confirmToolActions: data.settings.confirmToolActions !== false,
+            voiceLang: ['pt-BR', 'en-US', 'es-ES'].includes(data.settings.voiceLang) ? data.settings.voiceLang : state.settings.voiceLang,
+            voiceAutoSend: Boolean(data.settings.voiceAutoSend),
+            ttsAutoRead: Boolean(data.settings.ttsAutoRead),
+            ttsVoiceURI: typeof data.settings.ttsVoiceURI === 'string' ? data.settings.ttsVoiceURI.slice(0, 200) : state.settings.ttsVoiceURI,
+            ttsRate: clampNumber(data.settings.ttsRate, 0.8, 1.5, state.settings.ttsRate),
             bridgeEnabled: Boolean(data.settings.bridgeEnabled),
             bridgeUrl: normalizeBaseUrl(data.settings.bridgeUrl) || state.settings.bridgeUrl
           };
@@ -3106,6 +3422,7 @@
   }
 
   function startNewChat() {
+    stopSpeaking();
     if (state.isStreaming) stopStreaming();
     state.activeChatId = null;
     hideErrorBanner();
@@ -3178,6 +3495,7 @@
         const id = delBtn.dataset.deleteChat;
         state.conversations = state.conversations.filter((c) => c.id !== id);
         if (state.activeChatId === id) {
+          stopSpeaking();
           state.activeChatId = null;
         }
         saveConversations();
@@ -3190,6 +3508,7 @@
 
       const item = e.target.closest('[data-chat-id]');
       if (!item) return;
+      stopSpeaking();
       if (state.isStreaming) stopStreaming();
       state.activeChatId = item.dataset.chatId;
       const chat = getActiveChat();
@@ -3212,7 +3531,7 @@
       sendMessage();
     });
 
-    // Ações dentro das mensagens (copiar/baixar/visualizar código, copiar mensagem, regenerar, ferramentas)
+    // Ações dentro das mensagens (copiar/baixar/visualizar código, copiar/ouvir mensagem, regenerar, ferramentas)
     dom.messagesList.addEventListener('click', async (e) => {
       const copyCodeBtn = e.target.closest('[data-copy-code]');
       if (copyCodeBtn) {
@@ -3250,6 +3569,14 @@
         if (msg && await copyToClipboard(msg.content)) {
           showToast('Resposta copiada.');
         }
+        return;
+      }
+
+      const speakMsgBtn = e.target.closest('[data-speak-message]');
+      if (speakMsgBtn) {
+        const chat = getActiveChat();
+        const msg = chat && chat.messages.find((m) => m.id === speakMsgBtn.dataset.speakMessage);
+        if (msg) speakMessage(msg.id, msg.content);
         return;
       }
 
@@ -3298,6 +3625,12 @@
         const note = window.DihMemory.listNotes().find((n) => n.id === dlNoteBtn.dataset.downloadNote);
         if (note) downloadNoteMarkdown(note);
       }
+    });
+
+    // Voz Nativa (STT microfone + slider de velocidade TTS)
+    dom.voiceInputBtn.addEventListener('click', toggleVoiceInput);
+    dom.ttsRateInput.addEventListener('input', () => {
+      dom.ttsRateValue.textContent = Number(dom.ttsRateInput.value).toFixed(1) + 'x';
     });
 
     // Multimodalidade: clipe, remoção de preview, Ctrl+V e Drag & Drop
@@ -3575,6 +3908,7 @@
     bindEvents();
     renderAll();
     updateSendButtonState();
+    initVoiceCapabilities();
     registerServiceWorker();
     if (window.DihMemory) {
       await window.DihMemory.init();

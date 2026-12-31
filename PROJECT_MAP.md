@@ -1,6 +1,6 @@
-# PROJECT_MAP · dih-agents-pwa (v1.4.0)
+# PROJECT_MAP · dih-agents-pwa (v1.5.0)
 
-Mapa arquitetural do repositório **dih-agents-pwa**, construído em HTML/CSS/JS puro (zero build), compatível com GitHub Pages e focado em **IA Local** (Ollama e OpenAI-Compatible / LM Studio), com **Ponte Local Opcional e Segura** (`bridge/dih-bridge.mjs`) incluindo **escrita atômica com diff visual** e **criação de pastas** sob aprovação explícita.
+Mapa arquitetural do repositório **dih-agents-pwa**, construído em HTML/CSS/JS puro (zero build), compatível com GitHub Pages e focado em **IA Local** (Ollama e OpenAI-Compatible / LM Studio), com **Voz Nativa (STT & TTS)**, **Ponte Local Opcional e Segura** (`bridge/dih-bridge.mjs`), **Memória/RAG Local**, **Multimodalidade**, **Modo Equipe** e **Preview Seguro**.
 
 ---
 
@@ -8,20 +8,28 @@ Mapa arquitetural do repositório **dih-agents-pwa**, construído em HTML/CSS/JS
 
 | Arquivo | Responsabilidade |
 | :--- | :--- |
-| [`index.html`](index.html) | Interface estilo Muse: sidebar retrátil, header com status Online/Offline, área de mensagens, barra **Modo Equipe** (3 slots), composer multimodal, modal de Configurações (incluindo **Ponte Local Opcional**), modal de Agentes, modal **Memória & Docs** e modal de **Preview Seguro** (`<iframe sandbox="allow-scripts">`). |
-| [`styles.css`](styles.css) | Design system dark mode minimalista (*mobile-first*), estilos para multimodalidade, accordion de raciocínio, Modo Equipe, cards de ferramentas, **bloco de diff visual** (`.diff-view`, `.diff-add`, `.diff-del`) e preview isolado. |
+| [`index.html`](index.html) | Interface estilo Muse: sidebar retrátil, header com status Online/Offline, área de mensagens, barra **Modo Equipe** (3 slots), composer multimodal com **microfone STT** (`#voiceInputBtn`), modal de Configurações (incluindo **Voz STT & TTS** e **Ponte Local Opcional**), modal de Agentes, modal **Memória & Docs** e modal de **Preview Seguro** (`<iframe sandbox="allow-scripts">`). |
+| [`styles.css`](styles.css) | Design system dark mode minimalista (*mobile-first*), estilos para microfone pulsante (`.is-listening`), botão TTS ativo (`.is-speaking`), multimodalidade, accordion de raciocínio, Modo Equipe, cards de ferramentas, bloco de diff visual e preview isolado. |
 | [`memory.js`](memory.js) | Módulo `window.DihMemory`: persistência em **IndexedDB** (`dih_agents_db_v1`: `memories`, `documents`, `notes`) com fallback para `localStorage`, chunking de `.txt`/`.md`/`.json` e busca TF-IDF sem dependências. |
-| [`app.js`](app.js) | Motor principal: estado/persistência leve, cliente Ollama/OpenAI multimodal, encadeamento **Modo Equipe** (máx. 3 agentes), timer de raciocínio, registro `SAFE_TOOLS` (`save_memory`, `search_memory`, `get_datetime`, `calc`, `create_note` + ferramentas condicionais da Ponte: `bridge_list_files`, `bridge_read_file`, `bridge_write_file` com diff visual, `bridge_mkdir` e `bridge_run_command`), renderizador Markdown anti-XSS, download de snippets e preview isolado. |
+| [`app.js`](app.js) | Motor principal: estado/persistência leve, **Voz Nativa STT & TTS** (`SpeechRecognition`/`webkitSpeechRecognition`, `speechSynthesis`, `sanitizeTextForSpeech`, Auto-TTS e envio automático opcional), cliente Ollama/OpenAI multimodal, encadeamento **Modo Equipe** (máx. 3 agentes), timer de raciocínio, registro `SAFE_TOOLS`, renderizador Markdown anti-XSS, download de snippets e preview isolado. |
 | [`bridge/dih-bridge.mjs`](bridge/dih-bridge.mjs) | Ponte local opcional em ES Module (Node.js puro), escutando estritamente em `127.0.0.1:47821`, com autenticação Bearer (`timingSafeEqual`), defesa contra *path traversal*/symlinks, lista de bloqueio de escrita (`isWriteAllowed`), escrita atômica (`renameSync`) e execução de comandos apenas em allowlist via `execFile` sem shell. |
-| [`sw.js`](sw.js) | Service Worker com cache versionado (`CACHE_NAME = 'dih-agents-v1.4.0'`), *network-first* para HTML, *cache-first* para estáticos e **bypass explícito para `127.0.0.1`, `localhost` e `[::1]` em qualquer porta**, cross-origin, não-`GET`, `sw.js`, `/api/` e `/v1/`. |
+| [`sw.js`](sw.js) | Service Worker com cache versionado (`CACHE_NAME = 'dih-agents-v1.5.0'`), *network-first* para HTML, *cache-first* para estáticos e **bypass explícito para `127.0.0.1`, `localhost` e `[::1]` em qualquer porta**, cross-origin, não-`GET`, `sw.js`, `/api/` e `/v1/`. |
 | [`manifest.json`](manifest.json) | Manifesto PWA (`dih-agents-pwa`, tema escuro `#09090b`, `display: standalone`). |
 | [`icons/icon.svg`](icons/icon.svg) | Ícone vetorial minimalista dark mode. |
-| [`README.md`](README.md) | Documentação completa de uso, CORS no Ollama/LM Studio, Ponte Local e GitHub Pages. |
+| [`README.md`](README.md) | Documentação completa de uso, Voz Nativa, CORS no Ollama/LM Studio, Ponte Local e GitHub Pages. |
 | [`PROJECT_MAP.md`](PROJECT_MAP.md) | Este documento de referência arquitetural. |
 
 ---
 
-## 2. Ponte Local (`bridge/dih-bridge.mjs`) — Endpoints e Fluxo de Diff Visual
+## 2. Voz Nativa (STT & TTS · Web Speech API)
+
+- **STT (`toggleVoiceInput`)**: utiliza `window.SpeechRecognition || window.webkitSpeechRecognition` com `interimResults = true` e idioma configurável (`pt-BR`, `en-US`, `es-ES`). Cancela automaticamente qualquer TTS ativo ao iniciar e suporta envio automático opcional (`voiceAutoSend`) ao finalizar a fala.
+- **TTS (`speakMessage` / `sanitizeTextForSpeech`)**: utiliza `window.speechSynthesis` com carregamento dinâmico de vozes (`getVoices()` + `voiceschanged`, priorizando `pt-BR`), controle de velocidade (`0.8x`–`1.5x`), toggle **Auto-TTS** (`ttsAutoRead`) e botão **Ouvir / Parar** em cada mensagem do assistente. Remove `<think>`, `<tool_call>`, links brutos/Markdown e substitui blocos de código por *"bloco de código omitido"*.
+- **Cancelamento automático**: qualquer fala em andamento é interrompida ao clicar em **Parar**, iniciar o microfone, enviar nova mensagem, iniciar nova conversa ou alternar de conversa.
+
+---
+
+## 3. Ponte Local (`bridge/dih-bridge.mjs`) — Endpoints e Fluxo de Diff Visual
 
 ### Endpoints (todos exigem `Authorization: Bearer <token>`, exceto `OPTIONS`)
 
@@ -55,8 +63,8 @@ Modelo emite <tool_call>{"tool":"bridge_write_file","args":{"path":"...","conten
 
 ---
 
-## 3. Cache do Service Worker (`sw.js`)
+## 4. Cache do Service Worker (`sw.js`)
 
-- Versão atual: `dih-agents-v1.4.0`
+- Versão atual: `dih-agents-v1.5.0`
 - Pré-cache: `./`, `./index.html`, `./styles.css`, `./memory.js`, `./app.js`, `./manifest.json`, `./icons/icon.svg`
 - Bypass explícito para `127.0.0.1`, `localhost`, `[::1]` em qualquer porta, cross-origin, não-`GET`, `sw.js`, `/api/` e `/v1/`.

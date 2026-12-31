@@ -6,9 +6,10 @@ Construído em **HTML, CSS e JavaScript puros** (zero build, zero dependências 
 
 ---
 
-## Principais Recursos (v1.4.0)
+## Principais Recursos (v1.5.0)
 
 - **Interface estilo Muse**: dark mode refinado, tipografia limpa, sidebar retrátil no mobile, header minimalista com status **Online/Offline** da IA local e composer fixo na base (`Enter` envia, `Shift+Enter` quebra linha).
+- **Voz Nativa (STT & TTS · Web Speech API)**: botão de microfone no composer (`SpeechRecognition` / `webkitSpeechRecognition`) com transcrição incremental e indicador pulsante, além de botão **Ouvir / Parar** em cada resposta do assistente (`speechSynthesis`) com sanitização de Markdown/código, seleção de voz (`pt-BR` priorizado), velocidade (`0.8x`–`1.5x`) e toggles opcionais de envio automático e Auto-TTS.
 - **Agentes / Personas personalizáveis**: crie, edite e alterne entre agentes com nome, ícone, *system prompt* e temperatura próprios.
 - **Modo Equipe / Multi-Agentes**: encadeie até **3 agentes em sequência** na mesma pergunta (ex.: *Arquiteto Dev → Revisor → Muse*), respeitando o botão **Parar** (`AbortController`) e identificando claramente cada agente na conversa.
 - **Multimodalidade Nativa**: anexe imagens pelo botão de clipe, *drag & drop* ou `Ctrl+V` com mini-preview removível e compressão automática no cliente (`canvas`, máx. `1280px`). Envio adaptado automaticamente para **Ollama** (`images: [base64]`) e **OpenAI / LM Studio** (`image_url`), armazenando apenas thumbnails leves no `localStorage`.
@@ -20,7 +21,15 @@ Construído em **HTML, CSS e JavaScript puros** (zero build, zero dependências 
 - **Markdown seguro (Anti-XSS)**: sanitização estrita de HTML antes da renderização e links com protocolos validados.
 - **Memória de Longo Prazo & RAG Local**: persistência em **IndexedDB** (fallback `localStorage`), upload de documentos (`.txt`, `.md`, `.json`) em chunks e busca TF-IDF local sem dependências externas.
 - **Ferramentas Seguras (Client-Side)**: `<tool_call>{...}</tool_call>` compatível com qualquer modelo local (`save_memory`, `search_memory`, `get_datetime`, `calc` sem `eval`, `create_note` e, com a Ponte Local ativa, `bridge_list_files`, `bridge_read_file`, `bridge_write_file`, `bridge_mkdir` e `bridge_run_command`).
-- **PWA instalável**: `manifest.json` + Service Worker (`sw.js`) com cache versionado (`dih-agents-v1.4.0`) com bypass explícito para `localhost` e `127.0.0.1` em qualquer porta.
+- **PWA instalável**: `manifest.json` + Service Worker (`sw.js`) com cache versionado (`dih-agents-v1.5.0`) com bypass explícito para `localhost` e `127.0.0.1` em qualquer porta.
+
+---
+
+## Voz Nativa (STT & TTS)
+
+- **Entrada por Voz (STT)**: clique no ícone de microfone no composer para ditar (usa `SpeechRecognition` / `webkitSpeechRecognition` nativo do navegador com resultados parciais em tempo real). Ao iniciar o microfone, qualquer leitura TTS em andamento é interrompida automaticamente.
+- **Leitura de Respostas (TTS)**: clique em **Ouvir / Parar** no rodapé de qualquer resposta do assistente. Blocos `<think>` são omitidos e blocos de código são anunciados como *"bloco de código omitido"* para uma leitura natural.
+- **Configurações de Voz**: em **Configurações → Voz (STT & TTS)**, escolha o idioma do microfone (`pt-BR`, `en-US`, `es-ES`), a voz de leitura (`speechSynthesis.getVoices()`), a velocidade (`0.8x` a `1.5x`) e os toggles opcionais **Enviar automaticamente após ditar** e **Ler respostas automaticamente (Auto-TTS)**.
 
 ---
 

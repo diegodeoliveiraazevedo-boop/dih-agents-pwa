@@ -26,7 +26,7 @@
         <div class="brand">
           <img src="./icons/icon.svg" alt="" class="brand-icon" width="24" height="24">
           <span class="brand-name">dih-agents</span>
-          <span class="brand-version">v1.4.0</span>
+          <span class="brand-version">v1.5.0</span>
         </div>
         <button type="button" class="icon-btn sidebar-close-btn" id="sidebarCloseBtn" aria-label="Fechar menu">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -208,6 +208,10 @@
                 </button>
                 <input type="file" id="imageFileInput" accept="image/*" multiple hidden>
 
+                <button type="button" class="icon-btn-sm voice-btn" id="voiceInputBtn" title="Entrada por voz (STT)" aria-label="Entrada por voz" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                </button>
+
                 <button type="button" class="team-toggle-btn" id="teamModeBtn" aria-pressed="false" title="Encadear até 3 agentes em sequência">
                   <span>Modo Equipe</span>
                 </button>
@@ -327,6 +331,59 @@
                 <span class="toggle-row-desc">Exibe card de confirmação antes de salvar novas memórias.</span>
               </div>
               <input type="checkbox" id="confirmToolsToggle" class="toggle-checkbox" checked>
+            </label>
+          </div>
+        </div>
+
+        <hr class="modal-divider">
+
+        <div class="form-group">
+          <label class="form-label">Voz (STT &amp; TTS · Web Speech API)</label>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="voiceLangSelect">Idioma do Microfone (STT)</label>
+              <select id="voiceLangSelect" class="form-input">
+                <option value="pt-BR">Português (pt-BR)</option>
+                <option value="en-US">English (en-US)</option>
+                <option value="es-ES">Español (es-ES)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="ttsVoiceSelect">Voz de Leitura (TTS)</label>
+              <select id="ttsVoiceSelect" class="form-input">
+                <option value="">Padrão do navegador</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="range-header">
+              <label class="form-label" for="ttsRateInput">Velocidade da Fala (rate)</label>
+              <span class="range-value" id="ttsRateValue">1.0x</span>
+            </div>
+            <input type="range" id="ttsRateInput" class="form-range" min="0.8" max="1.5" step="0.1" value="1.0">
+            <div class="range-labels">
+              <span>0.8x · Mais lento</span>
+              <span>1.0x · Normal</span>
+              <span>1.5x · Rápido</span>
+            </div>
+          </div>
+
+          <div class="toggle-list">
+            <label class="toggle-row" for="voiceAutoSendToggle">
+              <div class="toggle-row-text">
+                <span class="toggle-row-title">Enviar automaticamente após ditar</span>
+                <span class="toggle-row-desc">Dispara a mensagem ao finalizar a fala no microfone.</span>
+              </div>
+              <input type="checkbox" id="voiceAutoSendToggle" class="toggle-checkbox">
+            </label>
+
+            <label class="toggle-row" for="ttsAutoReadToggle">
+              <div class="toggle-row-text">
+                <span class="toggle-row-title">Ler respostas automaticamente (Auto-TTS)</span>
+                <span class="toggle-row-desc">Lê em voz alta a resposta final do assistente automaticamente.</span>
+              </div>
+              <input type="checkbox" id="ttsAutoReadToggle" class="toggle-checkbox">
             </label>
           </div>
         </div>

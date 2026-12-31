@@ -2270,5 +2270,32 @@ code {
   color: var(--text-muted);
 }
 
+/* ==========================================================================
+   v1.5.0 · Voz Nativa (STT Microfone Pulsante & TTS)
+   ========================================================================== */
+
+.voice-btn {
+  transition: background var(--transition), color var(--transition), box-shadow var(--transition);
+}
+
+.voice-btn.is-listening {
+  background: var(--danger-soft);
+  color: #fda4af;
+  box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.55);
+  animation: pulseMic 1.4s ease-out infinite;
+}
+
+@keyframes pulseMic {
+  0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.55); }
+  70% { box-shadow: 0 0 0 8px rgba(244, 63, 94, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); }
+}
+
+.msg-action-btn.is-speaking {
+  background: var(--accent-soft);
+  color: var(--accent-light);
+}
+
+
 
 
