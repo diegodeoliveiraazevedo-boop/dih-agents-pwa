@@ -8762,6 +8762,40 @@
             .join('')
             .trim();
 
+          if (text && enableTools && !forceNoToolsNext && step < maxLoops - 1) {
+            const leaked = extractLeakedToolCall(text);
+            if (leaked) {
+              console.warn('[callGemini] Tool call vazada em bloco JSON detectada; executando via executeDihTool:', leaked.name);
+              const roundRepeated = loopDetector.checkRound([{ name: leaked.name, args: leaked.args }]);
+              if (roundRepeated) {
+                forceNoToolsNext = true;
+                workingContents.push({ role: 'model', parts: [{ text: leaked.cleanText || `Executando ${leaked.name}...` }] });
+                workingContents.push({
+                  role: 'user',
+                  parts: [{ text: `[Resultado de ${leaked.name}]: LOOP_DETECTADO. Não repita esta chamada; responda ao usuário agora sem blocos JSON.` }]
+                });
+                continue;
+              }
+              updateTypingLabel(`⚙️ Executando ${leaked.name}...`);
+              let leakedRes;
+              try {
+                const execPromise = executeDihTool(leaked.name, leaked.args || {}, { agentId, signal });
+                leakedRes = shouldRequireToolApproval(leaked.name, leaked.args || {})
+                  ? await execPromise
+                  : await withTimeout(execPromise, TOOL_EXEC_TIMEOUT_MS, `ferramenta ${leaked.name}`);
+              } catch (toolErr) {
+                console.warn(`[Dih Tool] Falha/timeout em "${leaked.name}" (fallback JSON):`, toolErr?.message || toolErr);
+                leakedRes = { ok: false, error: toolErr?.message || `Erro ao executar ${leaked.name}.` };
+              }
+              workingContents.push({ role: 'model', parts: [{ text: leaked.cleanText || `Vou executar ${leaked.name}.` }] });
+              workingContents.push({
+                role: 'user',
+                parts: [{ text: `[Resultado da ferramenta ${leaked.name}]:\n${JSON.stringify(leakedRes)}\n\nResponda ao usuário de forma natural em português com base nesse resultado (não emita blocos JSON de ferramenta).` }]
+              });
+              continue;
+            }
+          }
+
           if (!text) {
             const reason = candidate?.finishReason || 'sem conteúdo';
             throw new Error(`Resposta vazia do modelo (${reason}).`);
@@ -8769,6 +8803,61 @@
           return text;
         }
         throw new Error('Limite de chamadas de ferramentas excedido.');
+      }
+
+      function extractLeakedToolCall(rawText) {
+        const src = String(rawText || '');
+        if (!src || !src.includes('```')) return null;
+
+        const knownTools = new Set(
+          Array.isArray(window.DIH_TOOLS_DECLARATIONS)
+            ? window.DIH_TOOLS_DECLARATIONS.map((t) => String(t?.name || '').trim()).filter(Boolean)
+            : []
+        );
+
+        const fenceRe = /```(?:json)?\s*([\s\S]*?)```/gi;
+        let match;
+        while ((match = fenceRe.exec(src)) !== null) {
+          const fullBlock = match[0];
+          const inner = String(match[1] || '').trim();
+          if (!inner || (!inner.startsWith('{') && !inner.startsWith('['))) continue;
+
+          let parsed;
+          try {
+            parsed = JSON.parse(inner);
+          } catch {
+            continue;
+          }
+
+          const candidate = Array.isArray(parsed)
+            ? parsed.find((item) => item && typeof item === 'object' && typeof item.name === 'string')
+            : (parsed && typeof parsed === 'object' ? parsed : null);
+
+          if (!candidate || typeof candidate.name !== 'string') continue;
+
+          const fnName = candidate.name.trim();
+          if (!fnName) continue;
+          const hasArgsField = Object.prototype.hasOwnProperty.call(candidate, 'arguments')
+            || Object.prototype.hasOwnProperty.call(candidate, 'args');
+          if (!hasArgsField) continue;
+
+          if (knownTools.size > 0 && !knownTools.has(fnName)) continue;
+
+          let rawArgs = Object.prototype.hasOwnProperty.call(candidate, 'arguments')
+            ? candidate.arguments
+            : candidate.args;
+          if (typeof rawArgs === 'string') {
+            try { rawArgs = JSON.parse(rawArgs); } catch { rawArgs = {}; }
+          }
+          const fnArgs = (rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs)) ? rawArgs : {};
+
+          const cleanText = (src.slice(0, match.index) + src.slice(match.index + fullBlock.length))
+            .replace(/\n{3,}/g, '\n\n')
+            .trim();
+
+          return { name: fnName, args: fnArgs, cleanText, matchedBlock: fullBlock };
+        }
+        return null;
       }
 
       function convertContentsToOpenAIMessages(systemPrompt, contents) {
@@ -9191,6 +9280,38 @@
                 rawSnippet
               });
               throw new Error(finishReason ? `Resposta vazia do modelo (finish_reason: ${finishReason}).` : 'Resposta vazia do modelo.');
+            }
+          }
+          if (replyText && enableTools && !forceNoToolsNext && step < maxLoops - 1) {
+            const leaked = extractLeakedToolCall(replyText);
+            if (leaked) {
+              console.warn('[callOpenAICompatible] Tool call vazada em bloco JSON detectada; executando via executeDihTool:', leaked.name);
+              const roundRepeated = loopDetector.checkRound([{ name: leaked.name, args: leaked.args }]);
+              messages.push({ role: 'assistant', content: leaked.cleanText || `Executando ${leaked.name}...` });
+              if (roundRepeated) {
+                forceNoToolsNext = true;
+                messages.push({
+                  role: 'user',
+                  content: `[Resultado de ${leaked.name}]: LOOP_DETECTADO. Não repita esta chamada; responda ao usuário agora sem blocos JSON.`
+                });
+                continue;
+              }
+              updateTypingLabel(`⚙️ Executando ${leaked.name}...`);
+              let leakedRes;
+              try {
+                const execPromise = executeDihTool(leaked.name, leaked.args || {}, { agentId, signal });
+                leakedRes = shouldRequireToolApproval(leaked.name, leaked.args || {})
+                  ? await execPromise
+                  : await withTimeout(execPromise, effectiveToolTimeoutMs, `ferramenta ${leaked.name}`);
+              } catch (toolErr) {
+                console.warn(`[Dih Tool] Falha/timeout em "${leaked.name}" (fallback JSON):`, toolErr?.message || toolErr);
+                leakedRes = { ok: false, error: toolErr?.message || `Erro ao executar ${leaked.name}.` };
+              }
+              messages.push({
+                role: 'user',
+                content: `[Resultado da ferramenta ${leaked.name}]:\n${JSON.stringify(leakedRes)}\n\nResponda ao usuário de forma natural em português com base nesse resultado (não emita blocos JSON de ferramenta).`
+              });
+              continue;
             }
           }
           return replyText;
@@ -12576,7 +12697,25 @@
             showToast(`Tema atualizado (${theme.base === 'light' ? 'Claro' : 'Escuro'} • ${theme.accent})`);
           }
 
-          const finalReplyText = reply || (themeApplied ? 'Tema atualizado!' : rawReply);
+          let finalReplyText = reply || (themeApplied ? 'Tema atualizado!' : rawReply);
+          const leakedFinal = extractLeakedToolCall(finalReplyText);
+          if (leakedFinal) {
+            console.warn('[sendMessage] Tool call vazada antes da bolha; removendo JSON e executando:', leakedFinal.name);
+            let leakedFinalRes;
+            try {
+              leakedFinalRes = await executeDihTool(leakedFinal.name, leakedFinal.args || {}, { agentId: targetAgentId, signal: controller.signal });
+            } catch (toolErr) {
+              leakedFinalRes = { ok: false, error: toolErr?.message || `Erro ao executar ${leakedFinal.name}.` };
+            }
+            const cleanBubbleText = leakedFinal.cleanText;
+            if (cleanBubbleText) {
+              finalReplyText = cleanBubbleText;
+            } else if (leakedFinalRes && leakedFinalRes.ok === false) {
+              finalReplyText = `⚠️ Falha ao executar \`${leakedFinal.name}\`: ${leakedFinalRes.error || 'erro desconhecido'}.`;
+            } else {
+              finalReplyText = `✅ Ação \`${leakedFinal.name}\` executada com sucesso.`;
+            }
+          }
           const promptChars = (enrichedPrompt ? enrichedPrompt.length : 0) + (text ? text.length : 0);
           const tokensUsed = actualTokens > 0 ? actualTokens : estimateTokensChars(promptChars, finalReplyText.length);
           recordAgentResponseMetric(responder.id, tokensUsed);
