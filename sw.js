@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dih-agents-v1.3.0';
+const CACHE_NAME = 'dih-agents-v1.4.0';
 
 const CORE_ASSETS = [
   './',

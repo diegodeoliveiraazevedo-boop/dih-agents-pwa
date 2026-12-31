@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * dih-bridge.mjs · v1.3.0
+ * dih-bridge.mjs · v1.4.0
  * Ponte local opcional e segura (Node.js puro, zero dependências) para o dih-agents-pwa.
  *
  * Segurança:
@@ -8,6 +8,8 @@
  * - Token aleatório de 24 bytes (hex) exigido via Authorization: Bearer <token>
  * - CORS restrito ao GitHub Pages oficial e localhost/127.0.0.1
  * - Validação rigorosa de caminho (realpath + prefixo) contra path traversal e symlinks
+ * - Bloqueio de escrita em .git/, node_modules/, dih-bridge.mjs e extensões executáveis
+ * - Escrita atômica (arquivo temporário + renameSync) com limite de 200 KB UTF-8
  * - Execução de comandos exclusivamente via allowlist com execFile (sem shell)
  */
 
@@ -16,18 +18,24 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const HOST = '127.0.0.1';
 const DEFAULT_PORT = 47821;
-const MAX_BODY_BYTES = 64 * 1024;
+const MAX_BODY_BYTES = 300 * 1024;
 const MAX_READ_BYTES = 200 * 1024;
+const MAX_WRITE_BYTES = 200 * 1024;
 const MAX_LIST_ITEMS = 300;
 const CMD_TIMEOUT_MS = 10_000;
 const CMD_MAX_BUFFER = 256 * 1024;
 const CMD_OUTPUT_TRUNCATE = 16_000;
 
 const IGNORED_DIRS = new Set(['node_modules', '.git']);
+const BLOCKED_WRITE_SEGMENTS = new Set(['.git', 'node_modules']);
+const BLOCKED_WRITE_EXTS = new Set(['.exe', '.bat', '.cmd', '.ps1', '.dll', '.so', '.dylib']);
+
+const SELF_SCRIPT_PATH = fs.realpathSync(fileURLToPath(import.meta.url));
 
 const ALLOWED_COMMANDS_DESC = [
   'git status',
@@ -84,7 +92,7 @@ const config = parseArgs(process.argv.slice(2));
 const TOKEN_BUFFER = Buffer.from(config.token, 'utf8');
 
 /* ==========================================================================
-   Segurança: CORS, Auth e Validação de Caminhos
+   Segurança: CORS, Auth, Validação de Caminhos e Bloqueios de Escrita
    ========================================================================== */
 
 function isAllowedOrigin(origin) {
@@ -139,6 +147,78 @@ function resolveSafePath(subPath) {
   return realCandidate;
 }
 
+function resolveSafeWritePath(subPath) {
+  const rel = String(subPath || '').trim();
+  if (!rel || rel.includes('\0')) {
+    throw Object.assign(new Error('Informe um caminho relativo válido.'), { statusCode: 400 });
+  }
+  const candidate = path.resolve(config.rootDir, rel);
+  if (!isInsideRoot(candidate) || candidate === config.rootDir) {
+    throw Object.assign(new Error('Acesso negado: caminho fora do diretório raiz permitido.'), { statusCode: 403 });
+  }
+
+  // Valida o ancestral existente mais próximo para bloquear fuga por symlink em diretórios pais
+  let ancestor = candidate;
+  while (!fs.existsSync(ancestor)) {
+    const parent = path.dirname(ancestor);
+    if (parent === ancestor) break;
+    ancestor = parent;
+  }
+  const realAncestor = fs.realpathSync(ancestor);
+  if (!isInsideRoot(realAncestor)) {
+    throw Object.assign(new Error('Acesso negado: symlink aponta para fora do diretório raiz.'), { statusCode: 403 });
+  }
+
+  if (fs.existsSync(candidate)) {
+    const realCandidate = fs.realpathSync(candidate);
+    if (!isInsideRoot(realCandidate)) {
+      throw Object.assign(new Error('Acesso negado: symlink aponta para fora do diretório raiz.'), { statusCode: 403 });
+    }
+    return realCandidate;
+  }
+
+  const tail = path.relative(ancestor, candidate);
+  return path.join(realAncestor, tail);
+}
+
+function isWriteAllowed(resolvedPath, isDir) {
+  const rel = path.relative(config.rootDir, resolvedPath).replace(/\\/g, '/');
+  if (!rel || rel === '.' || rel.startsWith('..')) {
+    return { allowed: false, reason: 'Caminho fora do diretório raiz permitido.' };
+  }
+
+  const segments = rel.split('/');
+  for (const seg of segments) {
+    if (BLOCKED_WRITE_SEGMENTS.has(seg)) {
+      return { allowed: false, reason: 'Escrita bloqueada em "' + seg + '/".' };
+    }
+  }
+
+  if (
+    rel.toLowerCase() === 'bridge/dih-bridge.mjs' ||
+    path.resolve(resolvedPath) === SELF_SCRIPT_PATH
+  ) {
+    return { allowed: false, reason: 'Escrita bloqueada: não é permitido sobrescrever bridge/dih-bridge.mjs.' };
+  }
+
+  if (!isDir) {
+    const ext = path.extname(resolvedPath).toLowerCase();
+    if (BLOCKED_WRITE_EXTS.has(ext)) {
+      return { allowed: false, reason: 'Extensão "' + ext + '" bloqueada por segurança.' };
+    }
+  }
+
+  return { allowed: true, relPath: rel };
+}
+
+function assertWriteAllowed(resolvedPath, isDir) {
+  const check = isWriteAllowed(resolvedPath, isDir);
+  if (!check.allowed) {
+    throw Object.assign(new Error(check.reason), { statusCode: 403 });
+  }
+  return check.relPath;
+}
+
 /* ==========================================================================
    Helpers HTTP & JSON
    ========================================================================== */
@@ -160,7 +240,7 @@ function readJsonBody(req) {
     req.on('data', (chunk) => {
       total += chunk.length;
       if (total > MAX_BODY_BYTES) {
-        reject(Object.assign(new Error('Corpo da requisição excede 64 KB.'), { statusCode: 413 }));
+        reject(Object.assign(new Error('Corpo da requisição excede o limite permitido.'), { statusCode: 413 }));
         req.destroy();
         return;
       }
@@ -267,7 +347,7 @@ function runExecFile(bin, args) {
 }
 
 /* ==========================================================================
-   Handlers de Endpoints
+   Handlers de Endpoints (Leitura, Escrita Segura Atômica, Mkdir e Comandos)
    ========================================================================== */
 
 async function handleListFiles(body) {
@@ -344,6 +424,107 @@ async function handleReadFile(body) {
   };
 }
 
+function validateWritePayload(body) {
+  if (!body.path || typeof body.path !== 'string') {
+    throw Object.assign(new Error('Informe o campo "path".'), { statusCode: 400 });
+  }
+  if (typeof body.content !== 'string') {
+    throw Object.assign(new Error('Informe o campo "content" (texto UTF-8).'), { statusCode: 400 });
+  }
+  const byteSize = Buffer.byteLength(body.content, 'utf8');
+  if (byteSize > MAX_WRITE_BYTES) {
+    throw Object.assign(
+      new Error('Conteúdo excede o limite de 200 KB (' + Math.round(byteSize / 1024) + ' KB).'),
+      { statusCode: 413 }
+    );
+  }
+  const targetPath = resolveSafeWritePath(body.path);
+  const relPath = assertWriteAllowed(targetPath, false);
+  return { targetPath, relPath, content: body.content, byteSize };
+}
+
+async function handlePreviewWrite(body) {
+  const { targetPath, relPath, byteSize } = validateWritePayload(body);
+
+  let exists = false;
+  let previousContent = '';
+
+  if (fs.existsSync(targetPath)) {
+    const stat = fs.statSync(targetPath);
+    if (!stat.isFile()) {
+      throw Object.assign(new Error('O caminho de destino já existe e é um diretório.'), { statusCode: 400 });
+    }
+    if (stat.size > MAX_READ_BYTES) {
+      throw Object.assign(new Error('Arquivo existente excede 200 KB para pré-visualização.'), { statusCode: 413 });
+    }
+    const prevBuf = fs.readFileSync(targetPath);
+    if (prevBuf.includes(0)) {
+      throw Object.assign(new Error('Arquivo existente é binário e não pode ser sobrescrito como texto.'), { statusCode: 415 });
+    }
+    exists = true;
+    previousContent = prevBuf.toString('utf8');
+  }
+
+  return {
+    ok: true,
+    path: relPath,
+    exists,
+    previousContent,
+    size: byteSize
+  };
+}
+
+async function handleWriteFile(body) {
+  const { targetPath, relPath, content, byteSize } = validateWritePayload(body);
+  const existed = fs.existsSync(targetPath);
+
+  if (existed && !fs.statSync(targetPath).isFile()) {
+    throw Object.assign(new Error('O caminho de destino já existe e é um diretório.'), { statusCode: 400 });
+  }
+
+  const parentDir = path.dirname(targetPath);
+  fs.mkdirSync(parentDir, { recursive: true });
+
+  // Escrita atômica: arquivo temporário no mesmo diretório + renameSync
+  const tmpPath = path.join(parentDir, '.dih-tmp-' + crypto.randomBytes(8).toString('hex'));
+  try {
+    fs.writeFileSync(tmpPath, content, 'utf8');
+    fs.renameSync(tmpPath, targetPath);
+  } catch (err) {
+    try {
+      if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+    } catch (_) {
+      // Ignora erro na limpeza do arquivo temporário
+    }
+    throw err;
+  }
+
+  return {
+    ok: true,
+    path: relPath,
+    size: byteSize,
+    created: !existed
+  };
+}
+
+async function handleMkdir(body) {
+  if (!body.path || typeof body.path !== 'string') {
+    throw Object.assign(new Error('Informe o campo "path".'), { statusCode: 400 });
+  }
+  const targetPath = resolveSafeWritePath(body.path);
+  const relPath = assertWriteAllowed(targetPath, true);
+
+  if (fs.existsSync(targetPath) && !fs.statSync(targetPath).isDirectory()) {
+    throw Object.assign(new Error('Já existe um arquivo com este caminho.'), { statusCode: 409 });
+  }
+
+  fs.mkdirSync(targetPath, { recursive: true });
+  return {
+    ok: true,
+    path: relPath
+  };
+}
+
 async function handleRunCommand(body) {
   const parsed = parseAllowedCommand(body.command);
   const result = await runExecFile(parsed.bin, parsed.args);
@@ -403,6 +584,24 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && pathname === '/files/read') {
       const body = await readJsonBody(req);
       sendJson(res, 200, await handleReadFile(body));
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/files/preview-write') {
+      const body = await readJsonBody(req);
+      sendJson(res, 200, await handlePreviewWrite(body));
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/files/write') {
+      const body = await readJsonBody(req);
+      sendJson(res, 200, await handleWriteFile(body));
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/files/mkdir') {
+      const body = await readJsonBody(req);
+      sendJson(res, 200, await handleMkdir(body));
       return;
     }
 

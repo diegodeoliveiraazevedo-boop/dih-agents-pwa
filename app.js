@@ -583,14 +583,29 @@
     return rawList
       .filter((tc) => tc && typeof tc.tool === 'string')
       .slice(0, 12)
-      .map((tc) => ({
-        id: typeof tc.id === 'string' ? tc.id.slice(0, 64) : generateId('tc'),
-        tool: tc.tool.slice(0, 40),
-        args: tc.args && typeof tc.args === 'object' ? stripUnsafeKeys(tc.args) : {},
-        status: ['done', 'pending', 'rejected', 'error'].includes(tc.status) ? tc.status : 'done',
-        result: typeof tc.result === 'string' ? tc.result.slice(0, 4000) : '',
-        noteId: typeof tc.noteId === 'string' ? tc.noteId.slice(0, 64) : ''
-      }));
+      .map((tc) => {
+        let diff = null;
+        if (tc.diff && typeof tc.diff === 'object' && Array.isArray(tc.diff.lines)) {
+          diff = {
+            path: String(tc.diff.path || '').slice(0, 180),
+            exists: Boolean(tc.diff.exists),
+            truncated: Boolean(tc.diff.truncated),
+            lines: tc.diff.lines
+              .filter((l) => l && typeof l.text === 'string' && ['add', 'del', 'ctx'].includes(l.type))
+              .slice(0, 120)
+              .map((l) => ({ type: l.type, text: l.text.slice(0, 300) }))
+          };
+        }
+        return {
+          id: typeof tc.id === 'string' ? tc.id.slice(0, 64) : generateId('tc'),
+          tool: tc.tool.slice(0, 40),
+          args: tc.args && typeof tc.args === 'object' ? stripUnsafeKeys(tc.args) : {},
+          status: ['done', 'pending', 'rejected', 'error'].includes(tc.status) ? tc.status : 'done',
+          result: typeof tc.result === 'string' ? tc.result.slice(0, 4000) : '',
+          noteId: typeof tc.noteId === 'string' ? tc.noteId.slice(0, 64) : '',
+          diff
+        };
+      });
   }
 
   function sanitizeMessageImages(rawList) {
@@ -1009,6 +1024,8 @@
       lines.push(
         '- bridge_list_files: {"path":"."} (lista arquivos/pastas dentro do root da Ponte Local)',
         '- bridge_read_file: {"path":"caminho/arquivo.txt"} (lê arquivo texto UTF-8 até 200 KB via Ponte Local)',
+        '- bridge_write_file: {"path":"caminho/arquivo.txt","content":"conteúdo UTF-8"} (exibe diff visual e grava após confirmação explícita do usuário)',
+        '- bridge_mkdir: {"path":"caminho/nova-pasta"} (cria pasta dentro do root após confirmação explícita do usuário)',
         '- bridge_run_command: {"command":"git status | git log -n 5 --oneline | node --check <arquivo.js> | node -v"} (executa comando em allowlist após confirmação explícita do usuário)'
       );
     }
@@ -1218,8 +1235,143 @@
         status: data.ok ? 'done' : 'error',
         result: '$ ' + (data.command || command) + ' (exit ' + data.exitCode + ')\n' + output.slice(0, 3600)
       };
+    },
+
+    async bridge_write_file(args, options) {
+      if (!state.settings.bridgeEnabled) {
+        return { status: 'error', result: 'Ponte Local desativada nas Configurações.' };
+      }
+      const filePath = String(args.path || '').trim();
+      if (!filePath) {
+        return { status: 'error', result: 'Informe "path" do arquivo a gravar.' };
+      }
+      if (typeof args.content !== 'string') {
+        return { status: 'error', result: 'Informe "content" (texto UTF-8) para gravar.' };
+      }
+      // Confirmação explícita obrigatória com diff visual via POST /files/preview-write
+      if (options && options.requireConfirm) {
+        const preview = await callBridge('/files/preview-write', 'POST', {
+          path: filePath,
+          content: args.content
+        });
+        const diff = computeSimpleLineDiff(preview.previousContent || '', args.content, preview.path, Boolean(preview.exists));
+        return {
+          status: 'pending',
+          diff,
+          result: preview.exists
+            ? 'Prévia de alteração em "' + preview.path + '" (' + preview.size + ' bytes). Revise o diff antes de gravar.'
+            : 'Prévia de novo arquivo "' + preview.path + '" (' + preview.size + ' bytes). Confirme para gravar.'
+        };
+      }
+      const written = await callBridge('/files/write', 'POST', {
+        path: filePath,
+        content: args.content
+      });
+      return {
+        status: 'done',
+        result: (written.created ? 'Arquivo criado: ' : 'Arquivo atualizado: ') + written.path + ' (' + written.size + ' bytes).'
+      };
+    },
+
+    async bridge_mkdir(args, options) {
+      if (!state.settings.bridgeEnabled) {
+        return { status: 'error', result: 'Ponte Local desativada nas Configurações.' };
+      }
+      const dirPath = String(args.path || '').trim();
+      if (!dirPath) {
+        return { status: 'error', result: 'Informe "path" da pasta a criar.' };
+      }
+      // Confirmação explícita obrigatória antes de disparar POST /files/mkdir
+      if (options && options.requireConfirm) {
+        return {
+          status: 'pending',
+          result: 'Aguardando aprovação explícita para criar pasta na Ponte Local: "' + dirPath + '".'
+        };
+      }
+      const created = await callBridge('/files/mkdir', 'POST', { path: dirPath });
+      return {
+        status: 'done',
+        result: 'Pasta criada: ' + created.path
+      };
     }
   };
+
+  function computeSimpleLineDiff(oldText, newText, filePath, exists) {
+    const MAX_DIFF_LINES = 120;
+    const newLines = String(newText || '').replace(/\r\n/g, '\n').split('\n');
+
+    if (!exists) {
+      const sliced = newLines.slice(0, MAX_DIFF_LINES).map((line) => ({ type: 'add', text: '+ ' + line }));
+      return {
+        path: filePath,
+        exists: false,
+        truncated: newLines.length > MAX_DIFF_LINES,
+        lines: sliced
+      };
+    }
+
+    const oldLines = String(oldText || '').replace(/\r\n/g, '\n').split('\n');
+    const diffLines = [];
+
+    // Diff linha a linha com lookahead leve para manter performance em arquivos grandes
+    let i = 0;
+    let j = 0;
+    while ((i < oldLines.length || j < newLines.length) && diffLines.length < MAX_DIFF_LINES) {
+      if (i < oldLines.length && j < newLines.length && oldLines[i] === newLines[j]) {
+        // Inclui contexto apenas se adjacente a uma alteração
+        if (diffLines.length > 0 && diffLines[diffLines.length - 1].type !== 'ctx') {
+          diffLines.push({ type: 'ctx', text: '  ' + oldLines[i] });
+        }
+        i++;
+        j++;
+        continue;
+      }
+
+      // Procura correspondência próxima (janela de 6 linhas)
+      let matchInNew = -1;
+      for (let k = j + 1; k < Math.min(newLines.length, j + 7); k++) {
+        if (i < oldLines.length && oldLines[i] === newLines[k]) {
+          matchInNew = k;
+          break;
+        }
+      }
+      let matchInOld = -1;
+      for (let k = i + 1; k < Math.min(oldLines.length, i + 7); k++) {
+        if (j < newLines.length && oldLines[k] === newLines[j]) {
+          matchInOld = k;
+          break;
+        }
+      }
+
+      if (matchInNew !== -1 && (matchInOld === -1 || matchInNew - j <= matchInOld - i)) {
+        while (j < matchInNew && diffLines.length < MAX_DIFF_LINES) {
+          diffLines.push({ type: 'add', text: '+ ' + newLines[j++] });
+        }
+      } else if (matchInOld !== -1) {
+        while (i < matchInOld && diffLines.length < MAX_DIFF_LINES) {
+          diffLines.push({ type: 'del', text: '- ' + oldLines[i++] });
+        }
+      } else {
+        if (i < oldLines.length && diffLines.length < MAX_DIFF_LINES) {
+          diffLines.push({ type: 'del', text: '- ' + oldLines[i++] });
+        }
+        if (j < newLines.length && diffLines.length < MAX_DIFF_LINES) {
+          diffLines.push({ type: 'add', text: '+ ' + newLines[j++] });
+        }
+      }
+    }
+
+    if (diffLines.length === 0) {
+      diffLines.push({ type: 'ctx', text: '  (sem alterações de conteúdo)' });
+    }
+
+    return {
+      path: filePath,
+      exists: true,
+      truncated: i < oldLines.length || j < newLines.length,
+      lines: diffLines
+    };
+  }
 
   async function executeToolCall(tc) {
     const handler = SAFE_TOOLS[tc.tool];
@@ -1231,11 +1383,14 @@
     try {
       const mustConfirm =
         tc.tool === 'bridge_run_command' ||
+        tc.tool === 'bridge_write_file' ||
+        tc.tool === 'bridge_mkdir' ||
         (tc.tool === 'save_memory' && state.settings.confirmToolActions);
       const out = await handler(tc.args || {}, { requireConfirm: mustConfirm });
       tc.status = out.status || 'done';
       tc.result = out.result || '';
       if (out.noteId) tc.noteId = out.noteId;
+      if (out.diff) tc.diff = out.diff;
     } catch (err) {
       tc.status = 'error';
       tc.result = 'Falha ao executar ' + tc.tool + ': ' + (err && err.message ? err.message : 'erro interno');
@@ -2045,9 +2200,40 @@
       const safeParams = escapeHtml(paramsStr.slice(0, 320));
       const safeResult = tc.result ? '<div class="tool-card-result">' + escapeHtml(tc.result) + '</div>' : '';
 
+      let diffHtml = '';
+      if (tc.diff && Array.isArray(tc.diff.lines) && tc.diff.lines.length > 0) {
+        const badgeHtml = tc.diff.exists
+          ? '<span class="diff-badge-mod">Modificação</span>'
+          : '<span class="diff-badge-new">Arquivo novo</span>';
+        const linesHtml = tc.diff.lines
+          .map((l) => {
+            const cls = l.type === 'add' ? 'diff-add' : (l.type === 'del' ? 'diff-del' : 'diff-ctx');
+            return '<div class="diff-line ' + cls + '">' + escapeHtml(l.text) + '</div>';
+          })
+          .join('');
+        const truncNote = tc.diff.truncated
+          ? '<div class="diff-line diff-ctx">... (diff truncado em 120 linhas)</div>'
+          : '';
+        diffHtml =
+          '<div class="diff-view">' +
+            '<div class="diff-header">' +
+              '<span>' + escapeHtml(tc.diff.path || '') + '</span>' +
+              badgeHtml +
+            '</div>' +
+            '<div class="diff-lines">' + linesHtml + truncNote + '</div>' +
+          '</div>';
+      }
+
+      const confirmLabels = {
+        bridge_run_command: 'Confirmar e executar',
+        bridge_write_file: 'Confirmar e gravar',
+        bridge_mkdir: 'Confirmar e criar pasta',
+        save_memory: 'Confirmar e salvar'
+      };
+
       let actionsHtml = '';
       if (safeStatus === 'pending') {
-        const confirmLabel = tc.tool === 'bridge_run_command' ? 'Confirmar e executar' : 'Confirmar e salvar';
+        const confirmLabel = confirmLabels[tc.tool] || 'Confirmar';
         actionsHtml =
           '<div class="tool-card-actions">' +
             '<button type="button" class="btn-primary-sm" data-tool-confirm="' + escapeHtml(tc.id) + '" data-msg-ref="' + escapeHtml(msg.id) + '">' + confirmLabel + '</button>' +
@@ -2069,6 +2255,7 @@
           '<div class="tool-card-body">' +
             '<div class="tool-card-params">' + safeParams + '</div>' +
             safeResult +
+            diffHtml +
             actionsHtml +
           '</div>' +
         '</div>'
