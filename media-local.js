@@ -1,0 +1,536 @@
+(function (global) {
+  'use strict';
+
+  /* ========================================================================
+     dih-agents-pwa · media-local.js (v1.6.0)
+     Conectores locais opcionais (zero dependências):
+     - Voz de IA Local (Piper / OpenAI Speech API)
+     - Imagem Local (Automatic1111 / Forge / ComfyUI)
+     - Vídeo Local (ComfyUI / Workflow)
+     ======================================================================== */
+
+  let activeAudio = null;
+  let activeAudioUrl = null;
+
+  function normalizeUrl(raw) {
+    const trimmed = String(raw || '').trim().replace(/\/+$/, '');
+    if (!trimmed) return '';
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+      return parsed.href.replace(/\/+$/, '');
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function fetchWithSignalTimeout(url, options, timeoutMs, externalSignal) {
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+
+    const onAbort = () => controller.abort();
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        clearTimeout(timer);
+        return Promise.reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+      }
+      externalSignal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    return fetch(url, { ...options, signal: controller.signal })
+      .then((res) => {
+        clearTimeout(timer);
+        if (externalSignal) externalSignal.removeEventListener('abort', onAbort);
+        return res;
+      })
+      .catch((err) => {
+        clearTimeout(timer);
+        if (externalSignal) externalSignal.removeEventListener('abort', onAbort);
+        if (timedOut) {
+          const tErr = new Error('Tempo limite excedido (' + Math.round(timeoutMs / 1000) + 's).');
+          tErr.code = 'TIMEOUT';
+          throw tErr;
+        }
+        throw err;
+      });
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Falha ao converter mídia recebida.'));
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function sleepAbortable(ms, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal && signal.aborted) {
+        reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+        return;
+      }
+      const timer = setTimeout(() => {
+        if (signal) signal.removeEventListener('abort', onAbort);
+        resolve();
+      }, ms);
+      function onAbort() {
+        clearTimeout(timer);
+        reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+      }
+      if (signal) signal.addEventListener('abort', onAbort, { once: true });
+    });
+  }
+
+  /* ========================================================================
+     1. Voz de IA Local (Piper / OpenAI Speech API)
+     ======================================================================== */
+
+  function stopLocalAudio() {
+    if (activeAudio) {
+      try {
+        activeAudio.pause();
+        activeAudio.currentTime = 0;
+        activeAudio.src = '';
+      } catch (_) {
+        // Ignora erro ao pausar áudio
+      }
+      activeAudio = null;
+    }
+    if (activeAudioUrl) {
+      try {
+        URL.revokeObjectURL(activeAudioUrl);
+      } catch (_) {
+        // Ignora erro ao revogar URL
+      }
+      activeAudioUrl = null;
+    }
+  }
+
+  async function requestLocalTTSBlob(text, config, signal) {
+    const baseUrl = normalizeUrl(config && config.url);
+    if (!baseUrl) {
+      throw new Error('URL do servidor de Voz Local inválida.');
+    }
+
+    const voice = String((config && config.voice) || 'pt_BR-faber-medium').trim();
+    const rate = Number(config && config.rate) || 1.0;
+    const isOpenAISpeech = /\/audio\/speech$/i.test(baseUrl);
+
+    const payload = isOpenAISpeech
+      ? {
+          model: 'tts-1',
+          voice,
+          input: text,
+          response_format: 'mp3',
+          speed: rate
+        }
+      : {
+          text,
+          voice
+        };
+
+    const res = await fetchWithSignalTimeout(
+      baseUrl,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      },
+      30000,
+      signal
+    );
+
+    if (!res.ok) {
+      const httpErr = new Error('Servidor de Voz Local retornou HTTP ' + res.status);
+      httpErr.httpStatus = res.status;
+      throw httpErr;
+    }
+
+    const blob = await res.blob();
+    if (!blob || blob.size === 0) {
+      throw new Error('Servidor de Voz Local retornou áudio vazio.');
+    }
+    return blob;
+  }
+
+  async function speakWithLocalTTS(text, config, callbacks) {
+    stopLocalAudio();
+    const blob = await requestLocalTTSBlob(text, config);
+    const objectUrl = URL.createObjectURL(blob);
+    const audio = new Audio(objectUrl);
+
+    activeAudio = audio;
+    activeAudioUrl = objectUrl;
+
+    const cleanup = () => {
+      if (activeAudio === audio) activeAudio = null;
+      if (activeAudioUrl === objectUrl) activeAudioUrl = null;
+      try {
+        URL.revokeObjectURL(objectUrl);
+      } catch (_) {
+        // Ignora
+      }
+      if (callbacks && typeof callbacks.onEnd === 'function') {
+        callbacks.onEnd();
+      }
+    };
+
+    audio.addEventListener('ended', cleanup, { once: true });
+    audio.addEventListener('error', cleanup, { once: true });
+    await audio.play();
+    return true;
+  }
+
+  async function testLocalTTS(config) {
+    const started = performance.now();
+    const blob = await requestLocalTTSBlob('Teste de voz local.', config);
+    return {
+      ok: true,
+      bytes: blob.size,
+      type: blob.type || 'audio/wav',
+      latencyMs: Math.round(performance.now() - started)
+    };
+  }
+
+  /* ========================================================================
+     2. Imagem Local (Automatic1111 / Forge & ComfyUI)
+     ======================================================================== */
+
+  function buildDefaultComfyImageWorkflow(prompt, width, height, steps) {
+    const seed = Math.floor(Math.random() * 1e9);
+    return {
+      '3': {
+        class_type: 'KSampler',
+        inputs: {
+          seed,
+          steps,
+          cfg: 7,
+          sampler_name: 'euler',
+          scheduler: 'normal',
+          denoise: 1,
+          model: ['4', 0],
+          positive: ['6', 0],
+          negative: ['7', 0],
+          latent_image: ['5', 0]
+        }
+      },
+      '4': {
+        class_type: 'CheckpointLoaderSimple',
+        inputs: { ckpt_name: 'v1-5-pruned-emaonly.safetensors' }
+      },
+      '5': {
+        class_type: 'EmptyLatentImage',
+        inputs: { width, height, batch_size: 1 }
+      },
+      '6': {
+        class_type: 'CLIPTextEncode',
+        inputs: { text: prompt, clip: ['4', 1] }
+      },
+      '7': {
+        class_type: 'CLIPTextEncode',
+        inputs: { text: 'blurry, low quality, watermark', clip: ['4', 1] }
+      },
+      '8': {
+        class_type: 'VAEDecode',
+        inputs: { samples: ['3', 0], vae: ['4', 2] }
+      },
+      '9': {
+        class_type: 'SaveImage',
+        inputs: { filename_prefix: 'dih_agents', images: ['8', 0] }
+      }
+    };
+  }
+
+  async function pollComfyHistory(baseUrl, promptId, { signal, timeoutMs, onProgress }) {
+    const deadline = Date.now() + (timeoutMs || 180000);
+    const started = Date.now();
+
+    while (Date.now() < deadline) {
+      await sleepAbortable(1500, signal);
+      if (typeof onProgress === 'function') {
+        onProgress(Math.round((Date.now() - started) / 1000));
+      }
+
+      const res = await fetchWithSignalTimeout(
+        baseUrl + '/history/' + encodeURIComponent(promptId),
+        { method: 'GET' },
+        15000,
+        signal
+      );
+
+      if (!res.ok) continue;
+      const hist = await res.json();
+      const entry = hist && hist[promptId];
+      if (!entry) continue;
+
+      if (entry.status && entry.status.status_str === 'error') {
+        throw new Error('O workflow ComfyUI falhou durante a execução.');
+      }
+
+      if (entry.outputs && Object.keys(entry.outputs).length > 0) {
+        return entry.outputs;
+      }
+    }
+
+    const timeoutErr = new Error('Tempo limite excedido aguardando geração no ComfyUI.');
+    timeoutErr.code = 'TIMEOUT';
+    throw timeoutErr;
+  }
+
+  async function generateLocalImage(prompt, config, signal) {
+    const engine = (config && config.engine) === 'comfyui' ? 'comfyui' : 'a1111';
+    const baseUrl = normalizeUrl(config && config.url);
+    if (!baseUrl) {
+      throw new Error('URL do servidor de Imagem Local inválida.');
+    }
+
+    const width = Math.min(1536, Math.max(256, Number(config && config.width) || 768));
+    const height = Math.min(1536, Math.max(256, Number(config && config.height) || 768));
+    const steps = Math.min(80, Math.max(1, Number(config && config.steps) || 20));
+
+    if (engine === 'a1111') {
+      const res = await fetchWithSignalTimeout(
+        baseUrl + '/sdapi/v1/txt2img',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            prompt,
+            width,
+            height,
+            steps,
+            negative_prompt: ''
+          })
+        },
+        180000,
+        signal
+      );
+
+      if (!res.ok) {
+        const httpErr = new Error('Automatic1111 / Forge retornou HTTP ' + res.status);
+        httpErr.httpStatus = res.status;
+        throw httpErr;
+      }
+
+      const data = await res.json();
+      const rawB64 = data && Array.isArray(data.images) && data.images[0];
+      if (!rawB64) {
+        throw new Error('O servidor de imagem não retornou nenhuma imagem.');
+      }
+
+      const dataUrl = rawB64.startsWith('data:') ? rawB64 : 'data:image/png;base64,' + rawB64;
+      return {
+        kind: 'image',
+        dataUrl,
+        width,
+        height,
+        engine: 'Automatic1111 / Forge',
+        filename: 'dih-image-' + Date.now().toString(36) + '.png'
+      };
+    }
+
+    // ComfyUI (/prompt + polling /history/{prompt_id} + /view)
+    const workflow = buildDefaultComfyImageWorkflow(prompt, width, height, steps);
+    const submitRes = await fetchWithSignalTimeout(
+      baseUrl + '/prompt',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: workflow })
+      },
+      30000,
+      signal
+    );
+
+    if (!submitRes.ok) {
+      const httpErr = new Error('ComfyUI retornou HTTP ' + submitRes.status);
+      httpErr.httpStatus = submitRes.status;
+      throw httpErr;
+    }
+
+    const submitData = await submitRes.json();
+    const promptId = submitData && submitData.prompt_id;
+    if (!promptId) {
+      throw new Error('ComfyUI não retornou prompt_id.');
+    }
+
+    const outputs = await pollComfyHistory(baseUrl, promptId, { signal, timeoutMs: 180000 });
+    let imageMeta = null;
+    for (const nodeOut of Object.values(outputs)) {
+      if (nodeOut && Array.isArray(nodeOut.images) && nodeOut.images.length > 0) {
+        imageMeta = nodeOut.images[0];
+        break;
+      }
+    }
+
+    if (!imageMeta || !imageMeta.filename) {
+      throw new Error('Nenhuma imagem encontrada na saída do ComfyUI.');
+    }
+
+    const viewUrl =
+      baseUrl + '/view?filename=' + encodeURIComponent(imageMeta.filename) +
+      '&subfolder=' + encodeURIComponent(imageMeta.subfolder || '') +
+      '&type=' + encodeURIComponent(imageMeta.type || 'output');
+
+    const imgRes = await fetchWithSignalTimeout(viewUrl, { method: 'GET' }, 30000, signal);
+    if (!imgRes.ok) {
+      const httpErr = new Error('Falha ao baixar imagem do ComfyUI (HTTP ' + imgRes.status + ').');
+      httpErr.httpStatus = imgRes.status;
+      throw httpErr;
+    }
+
+    const blob = await imgRes.blob();
+    const dataUrl = await blobToDataUrl(blob);
+    return {
+      kind: 'image',
+      dataUrl,
+      width,
+      height,
+      engine: 'ComfyUI',
+      filename: imageMeta.filename || ('dih-image-' + Date.now().toString(36) + '.png')
+    };
+  }
+
+  async function testImageServer(config) {
+    const engine = (config && config.engine) === 'comfyui' ? 'comfyui' : 'a1111';
+    const baseUrl = normalizeUrl(config && config.url);
+    if (!baseUrl) throw new Error('URL do servidor de imagem inválida.');
+
+    const started = performance.now();
+    const endpoint = engine === 'comfyui' ? baseUrl + '/system_stats' : baseUrl + '/sdapi/v1/sd-models';
+    const res = await fetchWithSignalTimeout(endpoint, { method: 'GET' }, 10000);
+    if (!res.ok) {
+      const httpErr = new Error('Servidor retornou HTTP ' + res.status);
+      httpErr.httpStatus = res.status;
+      throw httpErr;
+    }
+    return { ok: true, latencyMs: Math.round(performance.now() - started), engine };
+  }
+
+  /* ========================================================================
+     3. Vídeo Local (ComfyUI / Workflow com {{PROMPT}})
+     ======================================================================== */
+
+  function injectPromptIntoWorkflow(workflowJsonStr, prompt) {
+    const escapedPrompt = JSON.stringify(String(prompt || '')).slice(1, -1);
+    const replaced = String(workflowJsonStr || '').replace(/\{\{PROMPT\}\}/g, escapedPrompt);
+    const parsed = JSON.parse(replaced);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Workflow ComfyUI deve ser um objeto JSON válido.');
+    }
+    return parsed;
+  }
+
+  async function generateLocalVideo(prompt, config, options) {
+    const opts = options || {};
+    const baseUrl = normalizeUrl(config && config.url);
+    if (!baseUrl) {
+      throw new Error('URL do servidor de Vídeo Local (ComfyUI) inválida.');
+    }
+
+    const rawTemplate = String((config && config.workflowJson) || '').trim();
+    if (!rawTemplate) {
+      throw new Error('Configure o JSON do workflow ComfyUI com {{PROMPT}} em Configurações → Mídia & Voz Local.');
+    }
+
+    let workflow;
+    try {
+      workflow = injectPromptIntoWorkflow(rawTemplate, prompt);
+    } catch (err) {
+      throw new Error('Workflow JSON inválido: ' + (err && err.message ? err.message : 'erro de sintaxe'));
+    }
+
+    const submitRes = await fetchWithSignalTimeout(
+      baseUrl + '/prompt',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: workflow })
+      },
+      30000,
+      opts.signal
+    );
+
+    if (!submitRes.ok) {
+      const httpErr = new Error('ComfyUI (Vídeo) retornou HTTP ' + submitRes.status);
+      httpErr.httpStatus = submitRes.status;
+      throw httpErr;
+    }
+
+    const submitData = await submitRes.json();
+    const promptId = submitData && submitData.prompt_id;
+    if (!promptId) {
+      throw new Error('ComfyUI não retornou prompt_id para o vídeo.');
+    }
+
+    const outputs = await pollComfyHistory(baseUrl, promptId, {
+      signal: opts.signal,
+      timeoutMs: 300000,
+      onProgress: opts.onProgress
+    });
+
+    let videoMeta = null;
+    for (const nodeOut of Object.values(outputs)) {
+      if (!nodeOut || typeof nodeOut !== 'object') continue;
+      const list = nodeOut.gifs || nodeOut.videos || nodeOut.images;
+      if (Array.isArray(list) && list.length > 0) {
+        videoMeta = list[0];
+        break;
+      }
+    }
+
+    if (!videoMeta || !videoMeta.filename) {
+      throw new Error('Nenhum arquivo de vídeo encontrado na saída do ComfyUI.');
+    }
+
+    const viewUrl =
+      baseUrl + '/view?filename=' + encodeURIComponent(videoMeta.filename) +
+      '&subfolder=' + encodeURIComponent(videoMeta.subfolder || '') +
+      '&type=' + encodeURIComponent(videoMeta.type || 'output');
+
+    const vidRes = await fetchWithSignalTimeout(viewUrl, { method: 'GET' }, 60000, opts.signal);
+    if (!vidRes.ok) {
+      const httpErr = new Error('Falha ao baixar vídeo do ComfyUI (HTTP ' + vidRes.status + ').');
+      httpErr.httpStatus = vidRes.status;
+      throw httpErr;
+    }
+
+    const blob = await vidRes.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    return {
+      kind: 'video',
+      blobUrl,
+      mimeType: blob.type || 'video/mp4',
+      filename: videoMeta.filename || ('dih-video-' + Date.now().toString(36) + '.mp4'),
+      engine: 'ComfyUI'
+    };
+  }
+
+  async function testVideoServer(config) {
+    const baseUrl = normalizeUrl(config && config.url);
+    if (!baseUrl) throw new Error('URL do servidor de vídeo inválida.');
+    const started = performance.now();
+    const res = await fetchWithSignalTimeout(baseUrl + '/system_stats', { method: 'GET' }, 10000);
+    if (!res.ok) {
+      const httpErr = new Error('ComfyUI retornou HTTP ' + res.status);
+      httpErr.httpStatus = res.status;
+      throw httpErr;
+    }
+    return { ok: true, latencyMs: Math.round(performance.now() - started) };
+  }
+
+  global.DihMediaLocal = {
+    speakWithLocalTTS,
+    stopLocalAudio,
+    testLocalTTS,
+    generateLocalImage,
+    testImageServer,
+    generateLocalVideo,
+    testVideoServer
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

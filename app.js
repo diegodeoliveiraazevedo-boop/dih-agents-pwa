@@ -42,7 +42,19 @@
     voiceAutoSend: false,
     ttsAutoRead: false,
     ttsVoiceURI: '',
-    ttsRate: 1.0
+    ttsRate: 1.0,
+    localTtsEnabled: false,
+    localTtsUrl: 'http://127.0.0.1:8880/v1/audio/speech',
+    localTtsVoice: 'pt_BR-faber-medium',
+    localImageEnabled: false,
+    localImageEngine: 'a1111',
+    localImageUrl: 'http://127.0.0.1:7860',
+    localImageWidth: 768,
+    localImageHeight: 768,
+    localImageSteps: 20,
+    localVideoEnabled: false,
+    localVideoUrl: 'http://127.0.0.1:8188',
+    localVideoWorkflow: ''
   };
 
   const DEFAULT_AGENTS = [
@@ -110,6 +122,9 @@
 
   // Mantém imagens redimensionadas em memória na sessão atual (não grava blobs grandes no localStorage)
   const sessionImageMap = new Map();
+
+  // Mantém imagens/vídeos gerados localmente em memória na sessão atual
+  const sessionMediaMap = new Map();
 
   /* ========================================================================
      Referências DOM
@@ -197,6 +212,24 @@
     ttsRateValue: document.getElementById('ttsRateValue'),
     voiceAutoSendToggle: document.getElementById('voiceAutoSendToggle'),
     ttsAutoReadToggle: document.getElementById('ttsAutoReadToggle'),
+    localTtsEnabledToggle: document.getElementById('localTtsEnabledToggle'),
+    localTtsUrlInput: document.getElementById('localTtsUrlInput'),
+    localTtsVoiceInput: document.getElementById('localTtsVoiceInput'),
+    testLocalTtsBtn: document.getElementById('testLocalTtsBtn'),
+    localTtsFeedback: document.getElementById('localTtsFeedback'),
+    localImageEnabledToggle: document.getElementById('localImageEnabledToggle'),
+    localImageEngineSelect: document.getElementById('localImageEngineSelect'),
+    localImageUrlInput: document.getElementById('localImageUrlInput'),
+    localImageWidthInput: document.getElementById('localImageWidthInput'),
+    localImageHeightInput: document.getElementById('localImageHeightInput'),
+    localImageStepsInput: document.getElementById('localImageStepsInput'),
+    testLocalImageBtn: document.getElementById('testLocalImageBtn'),
+    localImageFeedback: document.getElementById('localImageFeedback'),
+    localVideoEnabledToggle: document.getElementById('localVideoEnabledToggle'),
+    localVideoUrlInput: document.getElementById('localVideoUrlInput'),
+    localVideoWorkflowInput: document.getElementById('localVideoWorkflowInput'),
+    testLocalVideoBtn: document.getElementById('testLocalVideoBtn'),
+    localVideoFeedback: document.getElementById('localVideoFeedback'),
     bridgeEnabledToggle: document.getElementById('bridgeEnabledToggle'),
     bridgeUrlInput: document.getElementById('bridgeUrlInput'),
     bridgeTokenInput: document.getElementById('bridgeTokenInput'),
@@ -548,7 +581,19 @@
         voiceAutoSend: Boolean(savedSettings.voiceAutoSend),
         ttsAutoRead: Boolean(savedSettings.ttsAutoRead),
         ttsVoiceURI: typeof savedSettings.ttsVoiceURI === 'string' ? savedSettings.ttsVoiceURI.slice(0, 200) : '',
-        ttsRate: clampNumber(savedSettings.ttsRate, 0.8, 1.5, 1.0)
+        ttsRate: clampNumber(savedSettings.ttsRate, 0.8, 1.5, 1.0),
+        localTtsEnabled: Boolean(savedSettings.localTtsEnabled),
+        localTtsUrl: normalizeBaseUrl(savedSettings.localTtsUrl) || DEFAULT_SETTINGS.localTtsUrl,
+        localTtsVoice: typeof savedSettings.localTtsVoice === 'string' ? savedSettings.localTtsVoice.slice(0, 120) : DEFAULT_SETTINGS.localTtsVoice,
+        localImageEnabled: Boolean(savedSettings.localImageEnabled),
+        localImageEngine: savedSettings.localImageEngine === 'comfyui' ? 'comfyui' : 'a1111',
+        localImageUrl: normalizeBaseUrl(savedSettings.localImageUrl) || DEFAULT_SETTINGS.localImageUrl,
+        localImageWidth: clampNumber(savedSettings.localImageWidth, 256, 1536, 768),
+        localImageHeight: clampNumber(savedSettings.localImageHeight, 256, 1536, 768),
+        localImageSteps: clampNumber(savedSettings.localImageSteps, 1, 80, 20),
+        localVideoEnabled: Boolean(savedSettings.localVideoEnabled),
+        localVideoUrl: normalizeBaseUrl(savedSettings.localVideoUrl) || DEFAULT_SETTINGS.localVideoUrl,
+        localVideoWorkflow: typeof savedSettings.localVideoWorkflow === 'string' ? savedSettings.localVideoWorkflow.slice(0, 64000) : ''
       };
     }
 
@@ -643,6 +688,20 @@
       }));
   }
 
+  function sanitizeGeneratedMedia(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    return rawList
+      .filter((m) => m && typeof m === 'object' && (m.kind === 'image' || m.kind === 'video'))
+      .slice(0, 4)
+      .map((m) => ({
+        id: typeof m.id === 'string' ? m.id.slice(0, 64) : generateId('med'),
+        kind: m.kind,
+        filename: String(m.filename || (m.kind === 'video' ? 'video.mp4' : 'imagem.png')).slice(0, 120),
+        engine: String(m.engine || '').slice(0, 40),
+        prompt: String(m.prompt || '').slice(0, 240)
+      }));
+  }
+
   function sanitizeConversation(item) {
     if (!item || typeof item !== 'object') return null;
     const messages = Array.isArray(item.messages)
@@ -656,6 +715,7 @@
             thinkingMs: Number.isFinite(Number(m.thinkingMs)) ? Number(m.thinkingMs) : 0,
             toolCalls: sanitizeToolCalls(m.toolCalls),
             images: sanitizeMessageImages(m.images),
+            media: sanitizeGeneratedMedia(m.media),
             agentId: typeof m.agentId === 'string' ? m.agentId.slice(0, 64) : '',
             agentName: typeof m.agentName === 'string' ? m.agentName.slice(0, 40) : '',
             agentIcon: typeof m.agentIcon === 'string' ? m.agentIcon.slice(0, 4) : '',
@@ -1051,6 +1111,14 @@
       );
     }
 
+    if (state.settings.localImageEnabled) {
+      lines.push('- generate_local_image: {"prompt":"descrição visual detalhada"} (gera imagem localmente via Stable Diffusion / Forge / ComfyUI)');
+    }
+
+    if (state.settings.localVideoEnabled) {
+      lines.push('- generate_local_video: {"prompt":"descrição da cena em movimento"} (gera vídeo localmente via ComfyUI)');
+    }
+
     lines.push('Use ferramentas apenas quando realmente ajudar o usuário.');
     return lines.join('\n');
   }
@@ -1314,6 +1382,85 @@
         status: 'done',
         result: 'Pasta criada: ' + created.path
       };
+    },
+
+    async generate_local_image(args, options) {
+      if (!state.settings.localImageEnabled) {
+        return { status: 'error', result: 'Imagem Local desativada nas Configurações.' };
+      }
+      if (!window.DihMediaLocal) {
+        return { status: 'error', result: 'Módulo media-local.js indisponível.' };
+      }
+      const prompt = String(args.prompt || '').trim();
+      if (!prompt) {
+        return { status: 'error', result: 'Informe "prompt" para gerar a imagem.' };
+      }
+      const generated = await window.DihMediaLocal.generateLocalImage(
+        prompt,
+        {
+          engine: state.settings.localImageEngine,
+          url: state.settings.localImageUrl,
+          width: state.settings.localImageWidth,
+          height: state.settings.localImageHeight,
+          steps: state.settings.localImageSteps
+        },
+        options && options.signal
+      );
+      const mediaId = generateId('med');
+      sessionMediaMap.set(mediaId, {
+        kind: 'image',
+        url: generated.dataUrl,
+        filename: generated.filename
+      });
+      return {
+        status: 'done',
+        media: {
+          id: mediaId,
+          kind: 'image',
+          filename: generated.filename,
+          engine: generated.engine,
+          prompt: prompt.slice(0, 240)
+        },
+        result: 'Imagem gerada (' + generated.width + 'x' + generated.height + ' · ' + generated.engine + ').'
+      };
+    },
+
+    async generate_local_video(args, options) {
+      if (!state.settings.localVideoEnabled) {
+        return { status: 'error', result: 'Vídeo Local desativado nas Configurações.' };
+      }
+      if (!window.DihMediaLocal) {
+        return { status: 'error', result: 'Módulo media-local.js indisponível.' };
+      }
+      const prompt = String(args.prompt || '').trim();
+      if (!prompt) {
+        return { status: 'error', result: 'Informe "prompt" para gerar o vídeo.' };
+      }
+      const generated = await window.DihMediaLocal.generateLocalVideo(
+        prompt,
+        {
+          url: state.settings.localVideoUrl,
+          workflowJson: state.settings.localVideoWorkflow
+        },
+        { signal: options && options.signal }
+      );
+      const mediaId = generateId('med');
+      sessionMediaMap.set(mediaId, {
+        kind: 'video',
+        url: generated.blobUrl,
+        filename: generated.filename
+      });
+      return {
+        status: 'done',
+        media: {
+          id: mediaId,
+          kind: 'video',
+          filename: generated.filename,
+          engine: generated.engine,
+          prompt: prompt.slice(0, 240)
+        },
+        result: 'Vídeo gerado via ' + generated.engine + ' (' + generated.filename + ').'
+      };
     }
   };
 
@@ -1394,7 +1541,7 @@
     };
   }
 
-  async function executeToolCall(tc) {
+  async function executeToolCall(tc, signal) {
     const handler = SAFE_TOOLS[tc.tool];
     if (!handler) {
       tc.status = 'error';
@@ -1407,12 +1554,14 @@
         tc.tool === 'bridge_write_file' ||
         tc.tool === 'bridge_mkdir' ||
         (tc.tool === 'save_memory' && state.settings.confirmToolActions);
-      const out = await handler(tc.args || {}, { requireConfirm: mustConfirm });
+      const out = await handler(tc.args || {}, { requireConfirm: mustConfirm, signal });
       tc.status = out.status || 'done';
       tc.result = out.result || '';
       if (out.noteId) tc.noteId = out.noteId;
       if (out.diff) tc.diff = out.diff;
+      if (out.media) tc._media = out.media;
     } catch (err) {
+      if (err && err.name === 'AbortError') throw err;
       tc.status = 'error';
       tc.result = 'Falha ao executar ' + tc.tool + ': ' + (err && err.message ? err.message : 'erro interno');
     }
@@ -1819,6 +1968,7 @@
       thinkingMs: 0,
       toolCalls: [],
       images: [],
+      media: [],
       agentId: agent.id,
       agentName: agent.name,
       agentIcon: agent.icon,
@@ -1884,7 +2034,11 @@
         let hasImmediateFeedback = false;
 
         for (const tc of parsedCalls) {
-          await executeToolCall(tc);
+          await executeToolCall(tc, signal);
+          if (tc._media) {
+            assistantMsg.media.push(tc._media);
+            delete tc._media;
+          }
           assistantMsg.toolCalls.push(tc);
           if (tc.status === 'done' || tc.status === 'error') {
             hasImmediateFeedback = true;
@@ -2011,6 +2165,9 @@
   }
 
   function stopSpeaking() {
+    if (window.DihMediaLocal) {
+      window.DihMediaLocal.stopLocalAudio();
+    }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -2022,12 +2179,7 @@
     updateSpeakingButtons();
   }
 
-  function speakMessage(msgId, rawText) {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      showToast('Leitura em voz alta (TTS) não suportada neste navegador.');
-      return;
-    }
-
+  async function speakMessage(msgId, rawText) {
     // Se já está lendo esta mensagem, apenas para
     if (state.speakingMsgId && state.speakingMsgId === msgId) {
       stopSpeaking();
@@ -2038,6 +2190,44 @@
     const clean = sanitizeTextForSpeech(rawText);
     if (!clean) {
       showToast('Nada legível para reproduzir em voz alta.');
+      return;
+    }
+
+    // 1. Tenta Voz de IA Local (Piper / OpenAI Speech API) se ativada
+    if (state.settings.localTtsEnabled && window.DihMediaLocal) {
+      state.speakingMsgId = msgId;
+      updateSpeakingButtons();
+      try {
+        await window.DihMediaLocal.speakWithLocalTTS(
+          clean,
+          {
+            url: state.settings.localTtsUrl,
+            voice: state.settings.localTtsVoice,
+            rate: state.settings.ttsRate
+          },
+          {
+            onEnd: () => {
+              if (state.speakingMsgId === msgId) {
+                state.speakingMsgId = null;
+                updateSpeakingButtons();
+              }
+            }
+          }
+        );
+        return;
+      } catch (_) {
+        // Fallback automático para speechSynthesis nativo se servidor local estiver offline
+        if (state.speakingMsgId === msgId) {
+          state.speakingMsgId = null;
+          updateSpeakingButtons();
+        }
+        showToast('Voz local offline — usando voz nativa do navegador.');
+      }
+    }
+
+    // 2. Fallback nativo: window.speechSynthesis
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      showToast('Leitura em voz alta (TTS) não suportada neste navegador.');
       return;
     }
 
@@ -2190,6 +2380,142 @@
     }
   }
 
+  async function handleDirectMediaCommand(kind, promptText, rawCommand) {
+    if (!window.DihMediaLocal) {
+      showErrorBanner('Módulo de mídia indisponível', 'Verifique se media-local.js foi carregado corretamente.');
+      return;
+    }
+
+    const isVideo = kind === 'video';
+    if (!promptText) {
+      showErrorBanner(
+        isVideo ? 'Informe um prompt para /video' : 'Informe um prompt para /imagem',
+        isVideo ? 'Exemplo: /video câmera lenta de chuva em rua neon à noite' : 'Exemplo: /imagem paisagem minimalista noturna estilo Muse'
+      );
+      return;
+    }
+
+    const targetUrl = isVideo ? state.settings.localVideoUrl : state.settings.localImageUrl;
+    const chat = ensureActiveChat(rawCommand);
+    chat.messages.push({
+      id: generateId('msg'),
+      role: 'user',
+      content: rawCommand,
+      thinking: '',
+      thinkingMs: 0,
+      toolCalls: [],
+      images: [],
+      media: [],
+      model: '',
+      createdAt: Date.now()
+    });
+    dom.messageInput.value = '';
+    clearPendingImages();
+    autoResizeTextarea();
+    updateSendButtonState();
+
+    const assistantMsg = {
+      id: generateId('msg'),
+      role: 'assistant',
+      content: isVideo ? '_Gerando vídeo local via ComfyUI..._' : '_Gerando imagem local..._',
+      thinking: '',
+      thinkingMs: 0,
+      toolCalls: [],
+      images: [],
+      media: [],
+      agentId: state.activeAgentId,
+      agentName: isVideo ? 'Vídeo Local' : 'Imagem Local',
+      agentIcon: isVideo ? '🎬' : '🎨',
+      model: isVideo ? 'ComfyUI' : (state.settings.localImageEngine === 'comfyui' ? 'ComfyUI' : 'A1111 / Forge'),
+      createdAt: Date.now()
+    };
+
+    chat.messages.push(assistantMsg);
+    chat.updatedAt = Date.now();
+    saveConversations();
+
+    state.isStreaming = true;
+    state.abortController = new AbortController();
+    updateStreamingUI(true);
+    renderChatList();
+    renderMessages();
+    scrollToBottom(true);
+
+    try {
+      if (isVideo) {
+        const generated = await window.DihMediaLocal.generateLocalVideo(
+          promptText,
+          {
+            url: state.settings.localVideoUrl,
+            workflowJson: state.settings.localVideoWorkflow
+          },
+          {
+            signal: state.abortController.signal,
+            onProgress: (sec) => {
+              assistantMsg.content = '_Gerando vídeo local via ComfyUI (' + sec + 's)..._';
+              const msgEl = dom.messagesList.querySelector('[data-msg-id="' + assistantMsg.id + '"] .md-content');
+              if (msgEl) renderAssistantMessageBody(msgEl, assistantMsg, true);
+            }
+          }
+        );
+        const mediaId = generateId('med');
+        sessionMediaMap.set(mediaId, { kind: 'video', url: generated.blobUrl, filename: generated.filename });
+        assistantMsg.media.push({
+          id: mediaId,
+          kind: 'video',
+          filename: generated.filename,
+          engine: generated.engine,
+          prompt: promptText.slice(0, 240)
+        });
+        assistantMsg.content = 'Vídeo gerado localmente via **' + generated.engine + '**.';
+      } else {
+        const generated = await window.DihMediaLocal.generateLocalImage(
+          promptText,
+          {
+            engine: state.settings.localImageEngine,
+            url: state.settings.localImageUrl,
+            width: state.settings.localImageWidth,
+            height: state.settings.localImageHeight,
+            steps: state.settings.localImageSteps
+          },
+          state.abortController.signal
+        );
+        const mediaId = generateId('med');
+        sessionMediaMap.set(mediaId, { kind: 'image', url: generated.dataUrl, filename: generated.filename });
+        assistantMsg.media.push({
+          id: mediaId,
+          kind: 'image',
+          filename: generated.filename,
+          engine: generated.engine,
+          prompt: promptText.slice(0, 240)
+        });
+        assistantMsg.content = 'Imagem gerada localmente (' + generated.width + '×' + generated.height + ' · **' + generated.engine + '**).';
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        assistantMsg.content = '_Geração de mídia interrompida._';
+        showToast('Geração interrompida.');
+      } else {
+        chat.messages.pop();
+        const info = classifyError(err, {
+          provider: 'openai',
+          baseUrl: targetUrl || 'http://127.0.0.1:7860',
+          model: isVideo ? 'ComfyUI' : state.settings.localImageEngine,
+          timeoutSec: isVideo ? 300 : 180
+        });
+        showErrorBanner(info.title, (err && err.message && err.message.includes('Workflow')) ? err.message : info.detail);
+      }
+    } finally {
+      state.isStreaming = false;
+      state.abortController = null;
+      chat.updatedAt = Date.now();
+      saveConversations();
+      updateStreamingUI(false);
+      renderMessages();
+      scrollToBottom(false);
+    }
+  }
+
   async function sendMessage(textOverride, isRetry) {
     if (state.isStreaming) return;
 
@@ -2203,6 +2529,20 @@
     if (!content && attachedNow.length === 0) return;
 
     hideErrorBanner();
+
+    // Comandos rápidos de mídia local: /imagem <prompt> e /video <prompt>
+    if (!isRetry) {
+      const imgCmd = content.match(/^\/imagem(?:\s+([\s\S]+))?$/i);
+      if (imgCmd) {
+        await handleDirectMediaCommand('image', (imgCmd[1] || '').trim(), content);
+        return;
+      }
+      const vidCmd = content.match(/^\/v[ií]deo(?:\s+([\s\S]+))?$/i);
+      if (vidCmd) {
+        await handleDirectMediaCommand('video', (vidCmd[1] || '').trim(), content);
+        return;
+      }
+    }
 
     if (!state.settings.model) {
       showErrorBanner(
@@ -2580,6 +2920,7 @@
     }
 
     html += renderToolCardsHtml(msg);
+    html += renderGeneratedMediaHtml(msg);
     html += renderSafeMarkdown(parsed.content);
 
     if (isStreamingThis) {
@@ -2587,6 +2928,48 @@
     }
 
     container.innerHTML = html;
+  }
+
+  function renderGeneratedMediaHtml(msg) {
+    if (!Array.isArray(msg.media) || msg.media.length === 0) return '';
+    return msg.media
+      .map((item) => {
+        const mem = sessionMediaMap.get(item.id);
+        const safeMeta = escapeHtml((item.engine || 'Local') + (item.filename ? ' · ' + item.filename : ''));
+        if (!mem || !mem.url) {
+          return (
+            '<div class="media-result-card">' +
+              '<div class="media-result-footer">' +
+                '<span class="media-result-meta">' + safeMeta + ' (mídia da sessão anterior)</span>' +
+              '</div>' +
+            '</div>'
+          );
+        }
+
+        const safeUrl = escapeHtml(mem.url);
+        if (item.kind === 'video') {
+          return (
+            '<div class="media-result-card">' +
+              '<video class="media-result-video" controls playsinline src="' + safeUrl + '"></video>' +
+              '<div class="media-result-footer">' +
+                '<span class="media-result-meta">' + safeMeta + '</span>' +
+                '<button type="button" class="btn-secondary-sm" data-download-media="' + escapeHtml(item.id) + '">Baixar</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }
+
+        return (
+          '<div class="media-result-card">' +
+            '<img class="media-result-image" src="' + safeUrl + '" alt="' + escapeHtml(item.prompt || 'Imagem gerada localmente') + '">' +
+            '<div class="media-result-footer">' +
+              '<span class="media-result-meta">' + safeMeta + '</span>' +
+              '<button type="button" class="btn-secondary-sm" data-download-media="' + escapeHtml(item.id) + '">Baixar PNG</button>' +
+            '</div>' +
+          '</div>'
+        );
+      })
+      .join('');
   }
 
   function renderMessages() {
@@ -2847,13 +3230,96 @@
     dom.ttsRateInput.value = String(state.settings.ttsRate);
     dom.ttsRateValue.textContent = Number(state.settings.ttsRate).toFixed(1) + 'x';
     loadTtsVoices();
+    dom.localTtsEnabledToggle.checked = state.settings.localTtsEnabled;
+    dom.localTtsUrlInput.value = state.settings.localTtsUrl;
+    dom.localTtsVoiceInput.value = state.settings.localTtsVoice;
+    dom.localImageEnabledToggle.checked = state.settings.localImageEnabled;
+    dom.localImageEngineSelect.value = state.settings.localImageEngine;
+    dom.localImageUrlInput.value = state.settings.localImageUrl;
+    dom.localImageWidthInput.value = String(state.settings.localImageWidth);
+    dom.localImageHeightInput.value = String(state.settings.localImageHeight);
+    dom.localImageStepsInput.value = String(state.settings.localImageSteps);
+    dom.localVideoEnabledToggle.checked = state.settings.localVideoEnabled;
+    dom.localVideoUrlInput.value = state.settings.localVideoUrl;
+    dom.localVideoWorkflowInput.value = state.settings.localVideoWorkflow;
     dom.bridgeEnabledToggle.checked = state.settings.bridgeEnabled;
     dom.bridgeUrlInput.value = state.settings.bridgeUrl;
     dom.bridgeTokenInput.value = state.settings.bridgeToken;
     dom.connectionFeedback.hidden = true;
     dom.bridgeFeedback.hidden = true;
+    dom.localTtsFeedback.hidden = true;
+    dom.localImageFeedback.hidden = true;
+    dom.localVideoFeedback.hidden = true;
     populateModelSelect(state.availableModels, state.settings.model);
     openModal(dom.settingsModal);
+  }
+
+  async function handleTestLocalTts() {
+    if (!window.DihMediaLocal) return;
+    const url = dom.localTtsUrlInput.value.trim() || DEFAULT_SETTINGS.localTtsUrl;
+    const voice = dom.localTtsVoiceInput.value.trim() || DEFAULT_SETTINGS.localTtsVoice;
+    dom.testLocalTtsBtn.disabled = true;
+    dom.testLocalTtsBtn.textContent = 'Testando...';
+    dom.localTtsFeedback.hidden = true;
+    try {
+      const res = await window.DihMediaLocal.testLocalTTS({ url, voice, rate: Number(dom.ttsRateInput.value) || 1.0 });
+      dom.localTtsFeedback.hidden = false;
+      dom.localTtsFeedback.className = 'connection-feedback success';
+      dom.localTtsFeedback.textContent = 'Conectado em ' + res.latencyMs + 'ms · Áudio recebido (' + Math.round(res.bytes / 1024) + ' KB).';
+    } catch (err) {
+      const info = classifyError(err, { provider: 'openai', baseUrl: url, model: voice, timeoutSec: 30 });
+      dom.localTtsFeedback.hidden = false;
+      dom.localTtsFeedback.className = 'connection-feedback error';
+      dom.localTtsFeedback.textContent = info.title + ': ' + info.detail;
+    } finally {
+      dom.testLocalTtsBtn.disabled = false;
+      dom.testLocalTtsBtn.textContent = 'Testar Voz Local';
+    }
+  }
+
+  async function handleTestLocalImage() {
+    if (!window.DihMediaLocal) return;
+    const engine = dom.localImageEngineSelect.value === 'comfyui' ? 'comfyui' : 'a1111';
+    const url = dom.localImageUrlInput.value.trim() || (engine === 'comfyui' ? 'http://127.0.0.1:8188' : 'http://127.0.0.1:7860');
+    dom.testLocalImageBtn.disabled = true;
+    dom.testLocalImageBtn.textContent = 'Testando...';
+    dom.localImageFeedback.hidden = true;
+    try {
+      const res = await window.DihMediaLocal.testImageServer({ engine, url });
+      dom.localImageFeedback.hidden = false;
+      dom.localImageFeedback.className = 'connection-feedback success';
+      dom.localImageFeedback.textContent = 'Servidor de Imagem online (' + (engine === 'comfyui' ? 'ComfyUI' : 'A1111/Forge') + ') em ' + res.latencyMs + 'ms.';
+    } catch (err) {
+      const info = classifyError(err, { provider: 'openai', baseUrl: url, model: engine, timeoutSec: 10 });
+      dom.localImageFeedback.hidden = false;
+      dom.localImageFeedback.className = 'connection-feedback error';
+      dom.localImageFeedback.textContent = info.title + ': ' + info.detail;
+    } finally {
+      dom.testLocalImageBtn.disabled = false;
+      dom.testLocalImageBtn.textContent = 'Testar Imagem';
+    }
+  }
+
+  async function handleTestLocalVideo() {
+    if (!window.DihMediaLocal) return;
+    const url = dom.localVideoUrlInput.value.trim() || DEFAULT_SETTINGS.localVideoUrl;
+    dom.testLocalVideoBtn.disabled = true;
+    dom.testLocalVideoBtn.textContent = 'Testando...';
+    dom.localVideoFeedback.hidden = true;
+    try {
+      const res = await window.DihMediaLocal.testVideoServer({ url });
+      dom.localVideoFeedback.hidden = false;
+      dom.localVideoFeedback.className = 'connection-feedback success';
+      dom.localVideoFeedback.textContent = 'Servidor de Vídeo (ComfyUI) online em ' + res.latencyMs + 'ms.';
+    } catch (err) {
+      const info = classifyError(err, { provider: 'openai', baseUrl: url, model: 'ComfyUI', timeoutSec: 10 });
+      dom.localVideoFeedback.hidden = false;
+      dom.localVideoFeedback.className = 'connection-feedback error';
+      dom.localVideoFeedback.textContent = info.title + ': ' + info.detail;
+    } finally {
+      dom.testLocalVideoBtn.disabled = false;
+      dom.testLocalVideoBtn.textContent = 'Testar Vídeo';
+    }
   }
 
   async function handleTestBridgeInModal() {
@@ -2941,6 +3407,18 @@
       ttsAutoRead: dom.ttsAutoReadToggle.checked,
       ttsVoiceURI: String(dom.ttsVoiceSelect.value || '').slice(0, 200),
       ttsRate: clampNumber(dom.ttsRateInput.value, 0.8, 1.5, 1.0),
+      localTtsEnabled: dom.localTtsEnabledToggle.checked,
+      localTtsUrl: normalizeBaseUrl(dom.localTtsUrlInput.value) || DEFAULT_SETTINGS.localTtsUrl,
+      localTtsVoice: dom.localTtsVoiceInput.value.trim().slice(0, 120) || DEFAULT_SETTINGS.localTtsVoice,
+      localImageEnabled: dom.localImageEnabledToggle.checked,
+      localImageEngine: dom.localImageEngineSelect.value === 'comfyui' ? 'comfyui' : 'a1111',
+      localImageUrl: normalizeBaseUrl(dom.localImageUrlInput.value) || DEFAULT_SETTINGS.localImageUrl,
+      localImageWidth: clampNumber(dom.localImageWidthInput.value, 256, 1536, 768),
+      localImageHeight: clampNumber(dom.localImageHeightInput.value, 256, 1536, 768),
+      localImageSteps: clampNumber(dom.localImageStepsInput.value, 1, 80, 20),
+      localVideoEnabled: dom.localVideoEnabledToggle.checked,
+      localVideoUrl: normalizeBaseUrl(dom.localVideoUrlInput.value) || DEFAULT_SETTINGS.localVideoUrl,
+      localVideoWorkflow: dom.localVideoWorkflowInput.value.trim().slice(0, 64000),
       bridgeEnabled: dom.bridgeEnabledToggle.checked,
       bridgeUrl: normalizedBridgeUrl,
       bridgeToken: dom.bridgeTokenInput.value.trim().slice(0, 256)
@@ -2959,7 +3437,7 @@
     const memData = window.DihMemory ? window.DihMemory.exportData() : { memories: [], documents: [], notes: [] };
     const payload = {
       app: 'dih-agents-pwa',
-      version: '1.5.0',
+      version: '1.6.0',
       exportedAt: new Date().toISOString(),
       settings: safeSettings,
       agents: state.agents,
@@ -3012,6 +3490,18 @@
             ttsAutoRead: Boolean(data.settings.ttsAutoRead),
             ttsVoiceURI: typeof data.settings.ttsVoiceURI === 'string' ? data.settings.ttsVoiceURI.slice(0, 200) : state.settings.ttsVoiceURI,
             ttsRate: clampNumber(data.settings.ttsRate, 0.8, 1.5, state.settings.ttsRate),
+            localTtsEnabled: Boolean(data.settings.localTtsEnabled),
+            localTtsUrl: normalizeBaseUrl(data.settings.localTtsUrl) || state.settings.localTtsUrl,
+            localTtsVoice: typeof data.settings.localTtsVoice === 'string' ? data.settings.localTtsVoice.slice(0, 120) : state.settings.localTtsVoice,
+            localImageEnabled: Boolean(data.settings.localImageEnabled),
+            localImageEngine: data.settings.localImageEngine === 'comfyui' ? 'comfyui' : 'a1111',
+            localImageUrl: normalizeBaseUrl(data.settings.localImageUrl) || state.settings.localImageUrl,
+            localImageWidth: clampNumber(data.settings.localImageWidth, 256, 1536, state.settings.localImageWidth),
+            localImageHeight: clampNumber(data.settings.localImageHeight, 256, 1536, state.settings.localImageHeight),
+            localImageSteps: clampNumber(data.settings.localImageSteps, 1, 80, state.settings.localImageSteps),
+            localVideoEnabled: Boolean(data.settings.localVideoEnabled),
+            localVideoUrl: normalizeBaseUrl(data.settings.localVideoUrl) || state.settings.localVideoUrl,
+            localVideoWorkflow: typeof data.settings.localVideoWorkflow === 'string' ? data.settings.localVideoWorkflow.slice(0, 64000) : state.settings.localVideoWorkflow,
             bridgeEnabled: Boolean(data.settings.bridgeEnabled),
             bridgeUrl: normalizeBaseUrl(data.settings.bridgeUrl) || state.settings.bridgeUrl
           };
@@ -3624,6 +4114,21 @@
       if (dlNoteBtn && window.DihMemory) {
         const note = window.DihMemory.listNotes().find((n) => n.id === dlNoteBtn.dataset.downloadNote);
         if (note) downloadNoteMarkdown(note);
+        return;
+      }
+
+      const dlMediaBtn = e.target.closest('[data-download-media]');
+      if (dlMediaBtn) {
+        const mem = sessionMediaMap.get(dlMediaBtn.dataset.downloadMedia);
+        if (mem && mem.url) {
+          const a = document.createElement('a');
+          a.href = mem.url;
+          a.download = mem.filename || (mem.kind === 'video' ? 'video.mp4' : 'imagem.png');
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          showToast('Download iniciado.');
+        }
       }
     });
 
@@ -3723,6 +4228,17 @@
     dom.providerOllamaBtn.addEventListener('click', () => syncProviderUI('ollama', true));
     dom.providerOpenaiBtn.addEventListener('click', () => syncProviderUI('openai', true));
     dom.testConnectionBtn.addEventListener('click', handleTestConnectionInModal);
+    dom.testLocalTtsBtn.addEventListener('click', handleTestLocalTts);
+    dom.testLocalImageBtn.addEventListener('click', handleTestLocalImage);
+    dom.testLocalVideoBtn.addEventListener('click', handleTestLocalVideo);
+    dom.localImageEngineSelect.addEventListener('change', () => {
+      const current = dom.localImageUrlInput.value.trim();
+      if (dom.localImageEngineSelect.value === 'comfyui' && (!current || current === 'http://127.0.0.1:7860')) {
+        dom.localImageUrlInput.value = 'http://127.0.0.1:8188';
+      } else if (dom.localImageEngineSelect.value === 'a1111' && (!current || current === 'http://127.0.0.1:8188')) {
+        dom.localImageUrlInput.value = 'http://127.0.0.1:7860';
+      }
+    });
     dom.testBridgeBtn.addEventListener('click', handleTestBridgeInModal);
     dom.modelSelect.addEventListener('change', () => {
       if (dom.modelSelect.value) {

@@ -1,10 +1,11 @@
-const CACHE_NAME = 'dih-agents-v1.5.0';
+const CACHE_NAME = 'dih-agents-v1.6.0';
 
 const CORE_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './memory.js',
+  './media-local.js',
   './app.js',
   './manifest.json',
   './icons/icon.svg'

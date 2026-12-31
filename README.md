@@ -6,22 +6,30 @@ Construído em **HTML, CSS e JavaScript puros** (zero build, zero dependências 
 
 ---
 
-## Principais Recursos (v1.5.0)
+## Principais Recursos (v1.6.0)
 
 - **Interface estilo Muse**: dark mode refinado, tipografia limpa, sidebar retrátil no mobile, header minimalista com status **Online/Offline** da IA local e composer fixo na base (`Enter` envia, `Shift+Enter` quebra linha).
-- **Voz Nativa (STT & TTS · Web Speech API)**: botão de microfone no composer (`SpeechRecognition` / `webkitSpeechRecognition`) com transcrição incremental e indicador pulsante, além de botão **Ouvir / Parar** em cada resposta do assistente (`speechSynthesis`) com sanitização de Markdown/código, seleção de voz (`pt-BR` priorizado), velocidade (`0.8x`–`1.5x`) e toggles opcionais de envio automático e Auto-TTS.
+- **Voz Nativa & Voz de IA Local (STT & TTS)**: microfone no composer (`SpeechRecognition`), leitura em voz alta (`speechSynthesis`) e conector opcional para **TTS Neural Local** (**Piper** / **OpenAI Speech API**) com fallback automático para a voz nativa do navegador caso o servidor local esteja offline.
+- **Criação de Imagem Local & Vídeo Local (`media-local.js`)**: conectores opcionais para **Automatic1111 / Forge** (`/sdapi/v1/txt2img`) e **ComfyUI** (`/prompt`, `/history`, `/view`) para imagens e vídeos (com template JSON `{{PROMPT}}`). Use `/imagem <prompt>` e `/video <prompt>` direto no composer ou via ferramentas seguras (`generate_local_image`, `generate_local_video`), com cards minimalistas e botão de download.
 - **Agentes / Personas personalizáveis**: crie, edite e alterne entre agentes com nome, ícone, *system prompt* e temperatura próprios.
 - **Modo Equipe / Multi-Agentes**: encadeie até **3 agentes em sequência** na mesma pergunta (ex.: *Arquiteto Dev → Revisor → Muse*), respeitando o botão **Parar** (`AbortController`) e identificando claramente cada agente na conversa.
-- **Multimodalidade Nativa**: anexe imagens pelo botão de clipe, *drag & drop* ou `Ctrl+V` com mini-preview removível e compressão automática no cliente (`canvas`, máx. `1280px`). Envio adaptado automaticamente para **Ollama** (`images: [base64]`) e **OpenAI / LM Studio** (`image_url`), armazenando apenas thumbnails leves no `localStorage`.
-- **Raciocínio Aprimorado**: blocos `<think>` e `reasoning_content` exibidos em accordion colapsável com rótulo **Raciocínio** e tempo decorrido, fechado por padrão após finalizar e expansível em 1 clique.
-- **Estúdio de Programação & Preview Seguro**: blocos de código com botões **Copiar**, **Baixar** (extensão automática `.html`, `.css`, `.js`, `.py`, `.json`, `.md`, `.svg`, `.txt`) e **Visualizar** para `html`/`svg` em `<iframe sandbox="allow-scripts">` (estritamente sem `allow-same-origin`).
-- **Ponte Local Opcional e Segura (`bridge/dih-bridge.mjs`)**: servidor Node.js puro (zero dependências) escutando apenas em `127.0.0.1` com token aleatório por sessão, leitura/listagem, **escrita atômica com diff visual** (`bridge_write_file`), criação de pastas (`bridge_mkdir`) e comandos em allowlist — todas as ações de escrita/execução exigem aprovação explícita em 1 clique no chat.
-- **Provedores de IA Local**: **Ollama** (`http://localhost:11434`) e **OpenAI-Compatible / LM Studio** (`http://localhost:1234/v1`), com teste de conexão, latência e listagem automática de modelos.
-- **Streaming em tempo real**: leitura incremental via `ReadableStream` com botão de **Parar geração** (`AbortController`).
-- **Markdown seguro (Anti-XSS)**: sanitização estrita de HTML antes da renderização e links com protocolos validados.
-- **Memória de Longo Prazo & RAG Local**: persistência em **IndexedDB** (fallback `localStorage`), upload de documentos (`.txt`, `.md`, `.json`) em chunks e busca TF-IDF local sem dependências externas.
-- **Ferramentas Seguras (Client-Side)**: `<tool_call>{...}</tool_call>` compatível com qualquer modelo local (`save_memory`, `search_memory`, `get_datetime`, `calc` sem `eval`, `create_note` e, com a Ponte Local ativa, `bridge_list_files`, `bridge_read_file`, `bridge_write_file`, `bridge_mkdir` e `bridge_run_command`).
-- **PWA instalável**: `manifest.json` + Service Worker (`sw.js`) com cache versionado (`dih-agents-v1.5.0`) com bypass explícito para `localhost` e `127.0.0.1` em qualquer porta.
+- **Multimodalidade Nativa**: anexe imagens pelo botão de clipe, *drag & drop* ou `Ctrl+V` com mini-preview removível e compressão automática no cliente (`canvas`, máx. `1280px`).
+- **Raciocínio Aprimorado**: blocos `<think>` e `reasoning_content` exibidos em accordion colapsável com rótulo **Raciocínio** e tempo decorrido.
+- **Estúdio de Programação & Preview Seguro**: blocos de código com **Copiar**, **Baixar** e **Visualizar** (`html`/`svg`) em `<iframe sandbox="allow-scripts">` (sem `allow-same-origin`).
+- **Ponte Local Opcional e Segura (`bridge/dih-bridge.mjs`)**: servidor Node.js puro em `127.0.0.1` com token aleatório, leitura/listagem, **escrita atômica com diff visual**, criação de pastas e comandos em allowlist com aprovação explícita.
+- **Provedores de IA Local**: **Ollama** (`http://localhost:11434`) e **OpenAI-Compatible / LM Studio** (`http://localhost:1234/v1`).
+- **Memória de Longo Prazo & RAG Local**: persistência em **IndexedDB** (fallback `localStorage`), upload de `.txt`/`.md`/`.json` em chunks e busca TF-IDF local.
+- **PWA instalável**: `manifest.json` + Service Worker (`sw.js`) com cache versionado (`dih-agents-v1.6.0`) e bypass explícito para `localhost` e `127.0.0.1` em qualquer porta.
+
+---
+
+## Mídia & Voz Local (Opcional)
+
+Em **Configurações → Mídia & Voz Local (Opcional)**:
+
+- **Voz de IA Local (TTS Neural)**: ative **Preferir TTS Local** apontando para **Piper** (`http://127.0.0.1:5000`) ou **OpenAI Speech API / Kokoro** (`http://127.0.0.1:8880/v1/audio/speech`) e defina o modelo/voz (ex.: `pt_BR-faber-medium` ou `af_heart`). Se o servidor estiver offline, o app faz fallback automático para `window.speechSynthesis`.
+- **Imagem Local**: selecione **Automatic1111 / Forge** (`http://127.0.0.1:7860`) ou **ComfyUI** (`http://127.0.0.1:8188`), ajuste largura, altura e *steps* e digite `/imagem <descrição>` no composer (ou deixe o agente acionar `generate_local_image`). As imagens aparecem em card estilo Muse com botão **Baixar PNG**.
+- **Vídeo Local**: aponte para o **ComfyUI** (`http://127.0.0.1:8188`), cole o JSON do workflow de API usando `{{PROMPT}}` no campo de texto positivo e digite `/video <descrição>` no composer (ou via `generate_local_video`). Os vídeos são exibidos em `<video controls>` com botão **Baixar**.
 
 ---
 

@@ -26,7 +26,7 @@
         <div class="brand">
           <img src="./icons/icon.svg" alt="" class="brand-icon" width="24" height="24">
           <span class="brand-name">dih-agents</span>
-          <span class="brand-version">v1.5.0</span>
+          <span class="brand-version">v1.6.0</span>
         </div>
         <button type="button" class="icon-btn sidebar-close-btn" id="sidebarCloseBtn" aria-label="Fechar menu">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -391,6 +391,105 @@
         <hr class="modal-divider">
 
         <div class="form-group">
+          <label class="form-label">Mídia &amp; Voz Local (Opcional)</label>
+
+          <!-- a) Voz de IA Local (TTS Neural) -->
+          <div class="media-subsection">
+            <div class="media-subsection-title">Voz de IA Local (TTS Neural)</div>
+            <label class="toggle-row" for="localTtsEnabledToggle">
+              <div class="toggle-row-text">
+                <span class="toggle-row-title">Preferir TTS Local (Piper / OpenAI Speech API)</span>
+                <span class="toggle-row-desc">Faz fallback automático para <code>speechSynthesis</code> se offline.</span>
+              </div>
+              <input type="checkbox" id="localTtsEnabledToggle" class="toggle-checkbox">
+            </label>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="localTtsUrlInput">URL Base TTS Local</label>
+                <input type="url" id="localTtsUrlInput" class="form-input" placeholder="http://127.0.0.1:8880/v1/audio/speech" spellcheck="false" autocomplete="off">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="localTtsVoiceInput">Modelo / Voz</label>
+                <div class="input-with-action">
+                  <input type="text" id="localTtsVoiceInput" class="form-input" placeholder="pt_BR-faber-medium ou af_heart" spellcheck="false" autocomplete="off">
+                  <button type="button" class="btn-secondary-sm" id="testLocalTtsBtn">Testar Voz Local</button>
+                </div>
+              </div>
+            </div>
+            <div class="connection-feedback" id="localTtsFeedback" hidden></div>
+          </div>
+
+          <!-- b) Imagem Local (Stable Diffusion / Forge / ComfyUI) -->
+          <div class="media-subsection">
+            <div class="media-subsection-title">Imagem Local (Stable Diffusion / Forge / ComfyUI)</div>
+            <label class="toggle-row" for="localImageEnabledToggle">
+              <div class="toggle-row-text">
+                <span class="toggle-row-title">Ativar Imagem Local</span>
+                <span class="toggle-row-desc">Habilita <code>/imagem &lt;prompt&gt;</code> e ferramenta <code>generate_local_image</code>.</span>
+              </div>
+              <input type="checkbox" id="localImageEnabledToggle" class="toggle-checkbox">
+            </label>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="localImageEngineSelect">Motor de Imagem</label>
+                <select id="localImageEngineSelect" class="form-input">
+                  <option value="a1111">Automatic1111 / Forge</option>
+                  <option value="comfyui">ComfyUI</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="localImageUrlInput">URL Base</label>
+                <div class="input-with-action">
+                  <input type="url" id="localImageUrlInput" class="form-input" placeholder="http://127.0.0.1:7860" spellcheck="false" autocomplete="off">
+                  <button type="button" class="btn-secondary-sm" id="testLocalImageBtn">Testar Imagem</button>
+                </div>
+              </div>
+            </div>
+            <div class="form-row-3">
+              <div class="form-group">
+                <label class="form-label" for="localImageWidthInput">Largura</label>
+                <input type="number" id="localImageWidthInput" class="form-input" min="256" max="1536" step="64" value="768">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="localImageHeightInput">Altura</label>
+                <input type="number" id="localImageHeightInput" class="form-input" min="256" max="1536" step="64" value="768">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="localImageStepsInput">Steps</label>
+                <input type="number" id="localImageStepsInput" class="form-input" min="1" max="80" step="1" value="20">
+              </div>
+            </div>
+            <div class="connection-feedback" id="localImageFeedback" hidden></div>
+          </div>
+
+          <!-- c) Vídeo Local (ComfyUI / Workflow) -->
+          <div class="media-subsection">
+            <div class="media-subsection-title">Vídeo Local (ComfyUI / Workflow)</div>
+            <label class="toggle-row" for="localVideoEnabledToggle">
+              <div class="toggle-row-text">
+                <span class="toggle-row-title">Ativar Vídeo Local</span>
+                <span class="toggle-row-desc">Habilita <code>/video &lt;prompt&gt;</code> e ferramenta <code>generate_local_video</code>.</span>
+              </div>
+              <input type="checkbox" id="localVideoEnabledToggle" class="toggle-checkbox">
+            </label>
+            <div class="form-group">
+              <label class="form-label" for="localVideoUrlInput">URL Base ComfyUI</label>
+              <div class="input-with-action">
+                <input type="url" id="localVideoUrlInput" class="form-input" placeholder="http://127.0.0.1:8188" spellcheck="false" autocomplete="off">
+                <button type="button" class="btn-secondary-sm" id="testLocalVideoBtn">Testar Vídeo</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="localVideoWorkflowInput">Template Workflow JSON (use <code>{{PROMPT}}</code>)</label>
+              <textarea id="localVideoWorkflowInput" class="form-input form-textarea" rows="3" placeholder='Cole o JSON de API do ComfyUI com {{PROMPT}} no nó de texto positivo...' spellcheck="false"></textarea>
+            </div>
+            <div class="connection-feedback" id="localVideoFeedback" hidden></div>
+          </div>
+        </div>
+
+        <hr class="modal-divider">
+
+        <div class="form-group">
           <label class="form-label">Ponte Local (Opcional · Node.js)</label>
           <label class="toggle-row" for="bridgeEnabledToggle">
             <div class="toggle-row-text">
@@ -607,6 +706,7 @@
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
   <script src="./memory.js" defer></script>
+  <script src="./media-local.js" defer></script>
   <script src="./app.js" defer></script>
 </body>
 </html>
