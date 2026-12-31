@@ -34,7 +34,10 @@
     contextLimit: 24,
     ragEnabled: true,
     toolsEnabled: true,
-    confirmToolActions: true
+    confirmToolActions: true,
+    bridgeEnabled: false,
+    bridgeUrl: 'http://127.0.0.1:47821',
+    bridgeToken: ''
   };
 
   const DEFAULT_AGENTS = [
@@ -178,6 +181,11 @@
     ragEnabledToggle: document.getElementById('ragEnabledToggle'),
     toolsEnabledToggle: document.getElementById('toolsEnabledToggle'),
     confirmToolsToggle: document.getElementById('confirmToolsToggle'),
+    bridgeEnabledToggle: document.getElementById('bridgeEnabledToggle'),
+    bridgeUrlInput: document.getElementById('bridgeUrlInput'),
+    bridgeTokenInput: document.getElementById('bridgeTokenInput'),
+    testBridgeBtn: document.getElementById('testBridgeBtn'),
+    bridgeFeedback: document.getElementById('bridgeFeedback'),
     exportBackupBtn: document.getElementById('exportBackupBtn'),
     importBackupBtn: document.getElementById('importBackupBtn'),
     importFileInput: document.getElementById('importFileInput'),
@@ -516,7 +524,10 @@
         contextLimit: clampNumber(savedSettings.contextLimit, 4, 60, 24),
         ragEnabled: savedSettings.ragEnabled !== false,
         toolsEnabled: savedSettings.toolsEnabled !== false,
-        confirmToolActions: savedSettings.confirmToolActions !== false
+        confirmToolActions: savedSettings.confirmToolActions !== false,
+        bridgeEnabled: Boolean(savedSettings.bridgeEnabled),
+        bridgeUrl: normalizeBaseUrl(savedSettings.bridgeUrl) || DEFAULT_SETTINGS.bridgeUrl,
+        bridgeToken: typeof savedSettings.bridgeToken === 'string' ? savedSettings.bridgeToken.slice(0, 256) : ''
       };
     }
 
@@ -982,7 +993,7 @@
   }
 
   function buildToolsSystemInstruction() {
-    return [
+    const lines = [
       '[FERRAMENTAS LOCAIS DISPONÍVEIS]',
       'Quando precisar executar uma ação local, emita um bloco estruturado exatamente assim:',
       '<tool_call>{"tool":"nome_da_ferramenta","args":{...}}</tool_call>',
@@ -991,9 +1002,52 @@
       '- search_memory: {"query":"termos de busca na memória e documentos locais"}',
       '- get_datetime: {} (retorna data e hora local formatada)',
       '- calc: {"expression":"(12.5 * 4) + 10"} (apenas números e + - * / % ^)',
-      '- create_note: {"title":"título da nota","content":"conteúdo em markdown"}',
-      'Use ferramentas apenas quando realmente ajudar o usuário.'
-    ].join('\n');
+      '- create_note: {"title":"título da nota","content":"conteúdo em markdown"}'
+    ];
+
+    if (state.settings.bridgeEnabled) {
+      lines.push(
+        '- bridge_list_files: {"path":"."} (lista arquivos/pastas dentro do root da Ponte Local)',
+        '- bridge_read_file: {"path":"caminho/arquivo.txt"} (lê arquivo texto UTF-8 até 200 KB via Ponte Local)',
+        '- bridge_run_command: {"command":"git status | git log -n 5 --oneline | node --check <arquivo.js> | node -v"} (executa comando em allowlist após confirmação explícita do usuário)'
+      );
+    }
+
+    lines.push('Use ferramentas apenas quando realmente ajudar o usuário.');
+    return lines.join('\n');
+  }
+
+  async function callBridge(endpoint, method, bodyObj, customCfg) {
+    const cfg = customCfg || state.settings;
+    const baseUrl = normalizeBaseUrl(cfg.bridgeUrl);
+    if (!baseUrl) {
+      throw new Error('URL da Ponte Local inválida.');
+    }
+    const token = String(cfg.bridgeToken || '').trim();
+    if (!token) {
+      throw new Error('Informe o Token Bearer da Ponte Local nas Configurações.');
+    }
+
+    const headers = { Authorization: 'Bearer ' + token };
+    const options = { method: method || 'GET', headers };
+    if (bodyObj !== undefined && method !== 'GET') {
+      headers['Content-Type'] = 'application/json';
+      options.body = JSON.stringify(bodyObj);
+    }
+
+    const res = await fetchWithTimeout(baseUrl + endpoint, options, 12000);
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (_) {
+      data = null;
+    }
+
+    if (!res.ok || (data && data.ok === false)) {
+      const msg = (data && data.error) || ('HTTP ' + res.status);
+      throw new Error(msg);
+    }
+    return data || { ok: true };
   }
 
   function parseToolCalls(text) {
@@ -1108,6 +1162,62 @@
         noteId: saved.id,
         result: 'Nota salva localmente: "' + saved.title + '".'
       };
+    },
+
+    async bridge_list_files(args) {
+      if (!state.settings.bridgeEnabled) {
+        return { status: 'error', result: 'Ponte Local desativada nas Configurações.' };
+      }
+      const subPath = String(args.path || '.').trim();
+      const data = await callBridge('/files/list', 'POST', { path: subPath });
+      const items = Array.isArray(data.items) ? data.items : [];
+      if (items.length === 0) {
+        return { status: 'done', result: 'Pasta vazia (' + (data.path || '.') + ').' };
+      }
+      const lines = items.slice(0, 80).map((it) => (it.type === 'dir' ? '[dir] ' : '[file] ') + it.path);
+      return {
+        status: 'done',
+        result: 'Arquivos em ' + (data.path || '.') + ' (' + items.length + '):\n' + lines.join('\n')
+      };
+    },
+
+    async bridge_read_file(args) {
+      if (!state.settings.bridgeEnabled) {
+        return { status: 'error', result: 'Ponte Local desativada nas Configurações.' };
+      }
+      const filePath = String(args.path || '').trim();
+      if (!filePath) {
+        return { status: 'error', result: 'Informe "path" do arquivo a ler.' };
+      }
+      const data = await callBridge('/files/read', 'POST', { path: filePath });
+      const preview = String(data.content || '').slice(0, 3600);
+      return {
+        status: 'done',
+        result: 'Conteúdo de ' + data.path + ' (' + data.size + ' bytes):\n' + preview
+      };
+    },
+
+    async bridge_run_command(args, options) {
+      if (!state.settings.bridgeEnabled) {
+        return { status: 'error', result: 'Ponte Local desativada nas Configurações.' };
+      }
+      const command = String(args.command || '').trim();
+      if (!command) {
+        return { status: 'error', result: 'Informe "command" da allowlist para executar.' };
+      }
+      // Confirmação explícita obrigatória antes de disparar POST /cmd/run
+      if (options && options.requireConfirm) {
+        return {
+          status: 'pending',
+          result: 'Aguardando aprovação explícita para executar na Ponte Local: "' + command + '".'
+        };
+      }
+      const data = await callBridge('/cmd/run', 'POST', { command });
+      const output = [data.stdout, data.stderr].filter(Boolean).join('\n').trim() || '(sem saída)';
+      return {
+        status: data.ok ? 'done' : 'error',
+        result: '$ ' + (data.command || command) + ' (exit ' + data.exitCode + ')\n' + output.slice(0, 3600)
+      };
     }
   };
 
@@ -1119,9 +1229,10 @@
       return tc;
     }
     try {
-      const out = await handler(tc.args || {}, {
-        requireConfirm: tc.tool === 'save_memory' && state.settings.confirmToolActions
-      });
+      const mustConfirm =
+        tc.tool === 'bridge_run_command' ||
+        (tc.tool === 'save_memory' && state.settings.confirmToolActions);
+      const out = await handler(tc.args || {}, { requireConfirm: mustConfirm });
       tc.status = out.status || 'done';
       tc.result = out.result || '';
       if (out.noteId) tc.noteId = out.noteId;
@@ -1936,9 +2047,10 @@
 
       let actionsHtml = '';
       if (safeStatus === 'pending') {
+        const confirmLabel = tc.tool === 'bridge_run_command' ? 'Confirmar e executar' : 'Confirmar e salvar';
         actionsHtml =
           '<div class="tool-card-actions">' +
-            '<button type="button" class="btn-primary-sm" data-tool-confirm="' + escapeHtml(tc.id) + '" data-msg-ref="' + escapeHtml(msg.id) + '">Confirmar e salvar</button>' +
+            '<button type="button" class="btn-primary-sm" data-tool-confirm="' + escapeHtml(tc.id) + '" data-msg-ref="' + escapeHtml(msg.id) + '">' + confirmLabel + '</button>' +
             '<button type="button" class="btn-ghost-sm" data-tool-reject="' + escapeHtml(tc.id) + '" data-msg-ref="' + escapeHtml(msg.id) + '">Recusar</button>' +
           '</div>';
       } else if (tc.noteId && safeStatus === 'done') {
@@ -2242,9 +2354,40 @@
     dom.ragEnabledToggle.checked = state.settings.ragEnabled;
     dom.toolsEnabledToggle.checked = state.settings.toolsEnabled;
     dom.confirmToolsToggle.checked = state.settings.confirmToolActions;
+    dom.bridgeEnabledToggle.checked = state.settings.bridgeEnabled;
+    dom.bridgeUrlInput.value = state.settings.bridgeUrl;
+    dom.bridgeTokenInput.value = state.settings.bridgeToken;
     dom.connectionFeedback.hidden = true;
+    dom.bridgeFeedback.hidden = true;
     populateModelSelect(state.availableModels, state.settings.model);
     openModal(dom.settingsModal);
+  }
+
+  async function handleTestBridgeInModal() {
+    const draft = {
+      bridgeUrl: dom.bridgeUrlInput.value.trim() || DEFAULT_SETTINGS.bridgeUrl,
+      bridgeToken: dom.bridgeTokenInput.value.trim()
+    };
+
+    dom.testBridgeBtn.disabled = true;
+    dom.testBridgeBtn.textContent = 'Testando...';
+    dom.bridgeFeedback.hidden = true;
+
+    try {
+      const health = await callBridge('/health', 'GET', undefined, draft);
+      dom.bridgeFeedback.hidden = false;
+      dom.bridgeFeedback.className = 'connection-feedback success';
+      dom.bridgeFeedback.textContent =
+        'Conectada (v' + (health.version || '1.3.0') + ') · Pasta raiz: ' + (health.rootName || '.') + '.';
+    } catch (err) {
+      dom.bridgeFeedback.hidden = false;
+      dom.bridgeFeedback.className = 'connection-feedback error';
+      dom.bridgeFeedback.textContent =
+        'Offline: ' + (err && err.message ? err.message : 'não foi possível conectar à Ponte Local.');
+    } finally {
+      dom.testBridgeBtn.disabled = false;
+      dom.testBridgeBtn.textContent = 'Testar Ponte';
+    }
   }
 
   async function handleTestConnectionInModal() {
@@ -2288,6 +2431,8 @@
       return;
     }
 
+    const normalizedBridgeUrl = normalizeBaseUrl(dom.bridgeUrlInput.value) || DEFAULT_SETTINGS.bridgeUrl;
+
     state.settings = {
       provider: modalProviderDraft,
       baseUrl: normalizedUrl,
@@ -2297,7 +2442,10 @@
       contextLimit: clampNumber(dom.contextLimitInput.value, 4, 60, 24),
       ragEnabled: dom.ragEnabledToggle.checked,
       toolsEnabled: dom.toolsEnabledToggle.checked,
-      confirmToolActions: dom.confirmToolsToggle.checked
+      confirmToolActions: dom.confirmToolsToggle.checked,
+      bridgeEnabled: dom.bridgeEnabledToggle.checked,
+      bridgeUrl: normalizedBridgeUrl,
+      bridgeToken: dom.bridgeTokenInput.value.trim().slice(0, 256)
     };
 
     saveSettings();
@@ -2308,12 +2456,12 @@
   }
 
   function exportBackupJson() {
-    // Omite apiKey por segurança ao exportar backup
-    const safeSettings = { ...state.settings, apiKey: '' };
+    // Omite apiKey e bridgeToken por segurança ao exportar backup
+    const safeSettings = { ...state.settings, apiKey: '', bridgeToken: '' };
     const memData = window.DihMemory ? window.DihMemory.exportData() : { memories: [], documents: [], notes: [] };
     const payload = {
       app: 'dih-agents-pwa',
-      version: '1.1.0',
+      version: '1.3.0',
       exportedAt: new Date().toISOString(),
       settings: safeSettings,
       agents: state.agents,
@@ -2333,7 +2481,7 @@
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    showToast('Backup JSON exportado (sem chaves sensíveis).');
+    showToast('Backup JSON exportado (sem chaves ou tokens sensíveis).');
   }
 
   function handleImportBackupFile(file) {
@@ -2360,7 +2508,9 @@
             contextLimit: clampNumber(data.settings.contextLimit, 4, 60, state.settings.contextLimit),
             ragEnabled: data.settings.ragEnabled !== false,
             toolsEnabled: data.settings.toolsEnabled !== false,
-            confirmToolActions: data.settings.confirmToolActions !== false
+            confirmToolActions: data.settings.confirmToolActions !== false,
+            bridgeEnabled: Boolean(data.settings.bridgeEnabled),
+            bridgeUrl: normalizeBaseUrl(data.settings.bridgeUrl) || state.settings.bridgeUrl
           };
           saveSettings();
         }
@@ -3053,6 +3203,7 @@
     dom.providerOllamaBtn.addEventListener('click', () => syncProviderUI('ollama', true));
     dom.providerOpenaiBtn.addEventListener('click', () => syncProviderUI('openai', true));
     dom.testConnectionBtn.addEventListener('click', handleTestConnectionInModal);
+    dom.testBridgeBtn.addEventListener('click', handleTestBridgeInModal);
     dom.modelSelect.addEventListener('change', () => {
       if (dom.modelSelect.value) {
         dom.modelInput.value = dom.modelSelect.value;

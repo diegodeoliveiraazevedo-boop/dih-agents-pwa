@@ -6,7 +6,7 @@ Construído em **HTML, CSS e JavaScript puros** (zero build, zero dependências 
 
 ---
 
-## Principais Recursos (v1.2.0)
+## Principais Recursos (v1.3.0)
 
 - **Interface estilo Muse**: dark mode refinado, tipografia limpa, sidebar retrátil no mobile, header minimalista com status **Online/Offline** da IA local e composer fixo na base (`Enter` envia, `Shift+Enter` quebra linha).
 - **Agentes / Personas personalizáveis**: crie, edite e alterne entre agentes com nome, ícone, *system prompt* e temperatura próprios.
@@ -14,12 +14,28 @@ Construído em **HTML, CSS e JavaScript puros** (zero build, zero dependências 
 - **Multimodalidade Nativa**: anexe imagens pelo botão de clipe, *drag & drop* ou `Ctrl+V` com mini-preview removível e compressão automática no cliente (`canvas`, máx. `1280px`). Envio adaptado automaticamente para **Ollama** (`images: [base64]`) e **OpenAI / LM Studio** (`image_url`), armazenando apenas thumbnails leves no `localStorage`.
 - **Raciocínio Aprimorado**: blocos `<think>` e `reasoning_content` exibidos em accordion colapsável com rótulo **Raciocínio** e tempo decorrido, fechado por padrão após finalizar e expansível em 1 clique.
 - **Estúdio de Programação & Preview Seguro**: blocos de código com botões **Copiar**, **Baixar** (extensão automática `.html`, `.css`, `.js`, `.py`, `.json`, `.md`, `.svg`, `.txt`) e **Visualizar** para `html`/`svg` em `<iframe sandbox="allow-scripts">` (estritamente sem `allow-same-origin`).
+- **Ponte Local Opcional e Segura (`bridge/dih-bridge.mjs`)**: servidor Node.js puro (zero dependências) escutando apenas em `127.0.0.1` com token aleatório por sessão, proteção contra *path traversal* e execução de comandos apenas em allowlist com aprovação explícita em 1 clique no chat.
 - **Provedores de IA Local**: **Ollama** (`http://localhost:11434`) e **OpenAI-Compatible / LM Studio** (`http://localhost:1234/v1`), com teste de conexão, latência e listagem automática de modelos.
 - **Streaming em tempo real**: leitura incremental via `ReadableStream` com botão de **Parar geração** (`AbortController`).
 - **Markdown seguro (Anti-XSS)**: sanitização estrita de HTML antes da renderização e links com protocolos validados.
 - **Memória de Longo Prazo & RAG Local**: persistência em **IndexedDB** (fallback `localStorage`), upload de documentos (`.txt`, `.md`, `.json`) em chunks e busca TF-IDF local sem dependências externas.
-- **Ferramentas Seguras (Client-Side)**: `<tool_call>{...}</tool_call>` compatível com qualquer modelo local (`save_memory`, `search_memory`, `get_datetime`, `calc` sem `eval` e `create_note` com download `.md`).
-- **PWA instalável**: `manifest.json` + Service Worker (`sw.js`) com cache versionado (`dih-agents-v1.2.0`) sem interferir em chamadas locais.
+- **Ferramentas Seguras (Client-Side)**: `<tool_call>{...}</tool_call>` compatível com qualquer modelo local (`save_memory`, `search_memory`, `get_datetime`, `calc` sem `eval`, `create_note` com download `.md` e, quando a Ponte Local estiver ativa, `bridge_list_files`, `bridge_read_file` e `bridge_run_command`).
+- **PWA instalável**: `manifest.json` + Service Worker (`sw.js`) com cache versionado (`dih-agents-v1.3.0`) com bypass explícito para `localhost` e `127.0.0.1` em qualquer porta.
+
+---
+
+## Ponte Local Opcional (`bridge/dih-bridge.mjs`)
+
+Para permitir que os agentes listem/leiam arquivos de uma pasta escolhida e executem comandos seguros da allowlist (`git status`, `git log -n 5 --oneline`, `node --check <arquivo.js>`, `node -v`) no Windows, Linux ou macOS:
+
+1. No terminal, inicie a ponte apontando para a pasta desejada (requer apenas Node.js, sem `npm install`):
+   ```bash
+   node bridge/dih-bridge.mjs --root /caminho/do/projeto
+   ```
+   *(Opcional: `--port 47821` e `--token <hex>`.)*
+2. Copie o **Token Bearer** aleatório exibido no terminal.
+3. No **dih-agents-pwa**, abra **Configurações → Ponte Local (Opcional)**, ative **Ativar Ponte Local**, cole a URL (`http://127.0.0.1:47821`) e o Token, clique em **Testar Ponte** e salve.
+4. O token fica apenas no `localStorage` do navegador e é **sempre omitido** ao exportar backups JSON. Todo comando `bridge_run_command` exige clique explícito em **Confirmar e executar** no chat.
 
 ---
 

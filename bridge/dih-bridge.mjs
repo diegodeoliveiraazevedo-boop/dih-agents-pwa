@@ -1,0 +1,435 @@
+#!/usr/bin/env node
+/**
+ * dih-bridge.mjs · v1.3.0
+ * Ponte local opcional e segura (Node.js puro, zero dependências) para o dih-agents-pwa.
+ *
+ * Segurança:
+ * - Escuta estritamente em 127.0.0.1
+ * - Token aleatório de 24 bytes (hex) exigido via Authorization: Bearer <token>
+ * - CORS restrito ao GitHub Pages oficial e localhost/127.0.0.1
+ * - Validação rigorosa de caminho (realpath + prefixo) contra path traversal e symlinks
+ * - Execução de comandos exclusivamente via allowlist com execFile (sem shell)
+ */
+
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { execFile } from 'node:child_process';
+
+const VERSION = '1.3.0';
+const HOST = '127.0.0.1';
+const DEFAULT_PORT = 47821;
+const MAX_BODY_BYTES = 64 * 1024;
+const MAX_READ_BYTES = 200 * 1024;
+const MAX_LIST_ITEMS = 300;
+const CMD_TIMEOUT_MS = 10_000;
+const CMD_MAX_BUFFER = 256 * 1024;
+const CMD_OUTPUT_TRUNCATE = 16_000;
+
+const IGNORED_DIRS = new Set(['node_modules', '.git']);
+
+const ALLOWED_COMMANDS_DESC = [
+  'git status',
+  'git log -n 5 --oneline',
+  'node --check <arquivo.js>',
+  'node -v'
+];
+
+/* ==========================================================================
+   CLI Args & Configuração
+   ========================================================================== */
+
+function parseArgs(argv) {
+  let port = DEFAULT_PORT;
+  let root = process.cwd();
+  let token = '';
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--port' && argv[i + 1]) {
+      const parsed = Number(argv[++i]);
+      if (Number.isInteger(parsed) && parsed >= 1024 && parsed <= 65535) {
+        port = parsed;
+      } else {
+        console.error('[dih-bridge] Porta inválida (use 1024-65535).');
+        process.exit(1);
+      }
+    } else if (arg === '--root' && argv[i + 1]) {
+      root = argv[++i];
+    } else if (arg === '--token' && argv[i + 1]) {
+      token = String(argv[++i]).trim();
+    } else if (arg === '--help' || arg === '-h') {
+      console.log(
+        'Uso: node bridge/dih-bridge.mjs [--port 47821] [--root ./pasta] [--token <hex>]\n' +
+        'Escuta estritamente em 127.0.0.1 com autenticacao Bearer obrigatoria.'
+      );
+      process.exit(0);
+    }
+  }
+
+  const resolvedRoot = path.resolve(root);
+  if (!fs.existsSync(resolvedRoot) || !fs.statSync(resolvedRoot).isDirectory()) {
+    console.error('[dih-bridge] Diretório --root inválido ou inexistente:', resolvedRoot);
+    process.exit(1);
+  }
+
+  const realRoot = fs.realpathSync(resolvedRoot);
+  const authToken = token || crypto.randomBytes(24).toString('hex');
+
+  return { port, rootDir: realRoot, token: authToken };
+}
+
+const config = parseArgs(process.argv.slice(2));
+const TOKEN_BUFFER = Buffer.from(config.token, 'utf8');
+
+/* ==========================================================================
+   Segurança: CORS, Auth e Validação de Caminhos
+   ========================================================================== */
+
+function isAllowedOrigin(origin) {
+  if (!origin) return false;
+  if (origin === 'https://diegodeoliveiraazevedo-boop.github.io') return true;
+  if (/^http:\/\/localhost(?::\d{1,5})?$/i.test(origin)) return true;
+  if (/^http:\/\/127\.0\.0\.1(?::\d{1,5})?$/i.test(origin)) return true;
+  return false;
+}
+
+function applyCorsHeaders(req, res) {
+  const origin = req.headers.origin;
+  if (origin && isAllowedOrigin(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  }
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  res.setHeader('Access-Control-Allow-Private-Network', 'true');
+  res.setHeader('Access-Control-Max-Age', '600');
+}
+
+function isAuthorized(req) {
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) return false;
+  const provided = header.slice(7).trim();
+  const providedBuf = Buffer.from(provided, 'utf8');
+  if (providedBuf.length !== TOKEN_BUFFER.length) return false;
+  return crypto.timingSafeEqual(providedBuf, TOKEN_BUFFER);
+}
+
+function isInsideRoot(targetPath) {
+  return targetPath === config.rootDir || targetPath.startsWith(config.rootDir + path.sep);
+}
+
+function resolveSafePath(subPath) {
+  const rel = String(subPath || '').trim();
+  if (rel.includes('\0')) {
+    throw Object.assign(new Error('Caminho inválido.'), { statusCode: 400 });
+  }
+  const candidate = path.resolve(config.rootDir, rel || '.');
+  if (!isInsideRoot(candidate)) {
+    throw Object.assign(new Error('Acesso negado: caminho fora do diretório raiz permitido.'), { statusCode: 403 });
+  }
+  if (!fs.existsSync(candidate)) {
+    throw Object.assign(new Error('Caminho não encontrado.'), { statusCode: 404 });
+  }
+  const realCandidate = fs.realpathSync(candidate);
+  if (!isInsideRoot(realCandidate)) {
+    throw Object.assign(new Error('Acesso negado: symlink aponta para fora do diretório raiz.'), { statusCode: 403 });
+  }
+  return realCandidate;
+}
+
+/* ==========================================================================
+   Helpers HTTP & JSON
+   ========================================================================== */
+
+function sendJson(res, statusCode, data) {
+  const body = JSON.stringify(data);
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  res.end(body);
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let total = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > MAX_BODY_BYTES) {
+        reject(Object.assign(new Error('Corpo da requisição excede 64 KB.'), { statusCode: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8').trim();
+      if (!raw) {
+        resolve({});
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          reject(Object.assign(new Error('JSON deve ser um objeto.'), { statusCode: 400 }));
+          return;
+        }
+        resolve(parsed);
+      } catch (_) {
+        reject(Object.assign(new Error('JSON inválido.'), { statusCode: 400 }));
+      }
+    });
+    req.on('error', (err) => reject(err));
+  });
+}
+
+/* ==========================================================================
+   Allowlist Estrita de Comandos (execFile sem shell)
+   ========================================================================== */
+
+function parseAllowedCommand(rawCommand) {
+  const cmd = String(rawCommand || '').trim();
+  if (!cmd) {
+    throw Object.assign(new Error('Informe o campo "command".'), { statusCode: 400 });
+  }
+
+  if (cmd === 'git status') {
+    return { bin: 'git', args: ['status'], display: 'git status' };
+  }
+
+  if (cmd === 'git log -n 5 --oneline') {
+    return { bin: 'git', args: ['log', '-n', '5', '--oneline'], display: 'git log -n 5 --oneline' };
+  }
+
+  if (cmd === 'node -v') {
+    return { bin: process.execPath, args: ['-v'], display: 'node -v' };
+  }
+
+  const nodeCheckMatch = cmd.match(/^node\s+--check\s+([^\s;&|`$<>]+)$/);
+  if (nodeCheckMatch) {
+    const fileArg = nodeCheckMatch[1];
+    if (!/\.(?:js|mjs|cjs)$/i.test(fileArg)) {
+      throw Object.assign(new Error('node --check aceita apenas arquivos .js, .mjs ou .cjs.'), { statusCode: 400 });
+    }
+    const safeFile = resolveSafePath(fileArg);
+    if (!fs.statSync(safeFile).isFile()) {
+      throw Object.assign(new Error('O alvo de node --check não é um arquivo.'), { statusCode: 400 });
+    }
+    const relPath = path.relative(config.rootDir, safeFile);
+    return { bin: process.execPath, args: ['--check', safeFile], display: 'node --check ' + relPath };
+  }
+
+  throw Object.assign(
+    new Error('Comando não permitido. Allowlist: ' + ALLOWED_COMMANDS_DESC.join(' | ')),
+    { statusCode: 403 }
+  );
+}
+
+function runExecFile(bin, args) {
+  return new Promise((resolve) => {
+    execFile(
+      bin,
+      args,
+      {
+        cwd: config.rootDir,
+        shell: false,
+        timeout: CMD_TIMEOUT_MS,
+        maxBuffer: CMD_MAX_BUFFER,
+        windowsHide: true
+      },
+      (error, stdout, stderr) => {
+        const outStr = String(stdout || '').slice(0, CMD_OUTPUT_TRUNCATE);
+        const errStr = String(stderr || '').slice(0, CMD_OUTPUT_TRUNCATE);
+        if (error) {
+          resolve({
+            ok: false,
+            exitCode: typeof error.code === 'number' ? error.code : 1,
+            timedOut: Boolean(error.killed),
+            stdout: outStr,
+            stderr: errStr || error.message
+          });
+          return;
+        }
+        resolve({
+          ok: true,
+          exitCode: 0,
+          timedOut: false,
+          stdout: outStr,
+          stderr: errStr
+        });
+      }
+    );
+  });
+}
+
+/* ==========================================================================
+   Handlers de Endpoints
+   ========================================================================== */
+
+async function handleListFiles(body) {
+  const dirPath = resolveSafePath(body.path || '.');
+  const stat = fs.statSync(dirPath);
+  if (!stat.isDirectory()) {
+    throw Object.assign(new Error('O caminho informado não é um diretório.'), { statusCode: 400 });
+  }
+
+  const entries = fs.readdirSync(dirPath, { withFileTypes: true });
+  const items = [];
+
+  for (const entry of entries) {
+    if (IGNORED_DIRS.has(entry.name)) continue;
+    const full = path.join(dirPath, entry.name);
+    const rel = path.relative(config.rootDir, full).replace(/\\/g, '/');
+    let size = 0;
+    if (entry.isFile()) {
+      try {
+        size = fs.statSync(full).size;
+      } catch (_) {
+        size = 0;
+      }
+    }
+    items.push({
+      name: entry.name,
+      path: rel,
+      type: entry.isDirectory() ? 'dir' : 'file',
+      size
+    });
+    if (items.length >= MAX_LIST_ITEMS) break;
+  }
+
+  items.sort((a, b) => {
+    if (a.type !== b.type) return a.type === 'dir' ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+
+  return {
+    ok: true,
+    path: path.relative(config.rootDir, dirPath).replace(/\\/g, '/') || '.',
+    count: items.length,
+    truncated: entries.length > MAX_LIST_ITEMS,
+    items
+  };
+}
+
+async function handleReadFile(body) {
+  if (!body.path || typeof body.path !== 'string') {
+    throw Object.assign(new Error('Informe o campo "path".'), { statusCode: 400 });
+  }
+  const filePath = resolveSafePath(body.path);
+  const stat = fs.statSync(filePath);
+  if (!stat.isFile()) {
+    throw Object.assign(new Error('O caminho informado não é um arquivo.'), { statusCode: 400 });
+  }
+  if (stat.size > MAX_READ_BYTES) {
+    throw Object.assign(
+      new Error('Arquivo excede o limite de 200 KB (' + Math.round(stat.size / 1024) + ' KB).'),
+      { statusCode: 413 }
+    );
+  }
+
+  const buf = fs.readFileSync(filePath);
+  if (buf.includes(0)) {
+    throw Object.assign(new Error('Arquivo binário não suportado (apenas texto UTF-8).'), { statusCode: 415 });
+  }
+
+  return {
+    ok: true,
+    path: path.relative(config.rootDir, filePath).replace(/\\/g, '/'),
+    size: stat.size,
+    content: buf.toString('utf8')
+  };
+}
+
+async function handleRunCommand(body) {
+  const parsed = parseAllowedCommand(body.command);
+  const result = await runExecFile(parsed.bin, parsed.args);
+  return {
+    ok: result.ok,
+    command: parsed.display,
+    exitCode: result.exitCode,
+    timedOut: result.timedOut,
+    stdout: result.stdout,
+    stderr: result.stderr
+  };
+}
+
+/* ==========================================================================
+   Servidor HTTP (estritamente 127.0.0.1)
+   ========================================================================== */
+
+const server = http.createServer(async (req, res) => {
+  applyCorsHeaders(req, res);
+
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+
+  if (req.headers.origin && !isAllowedOrigin(req.headers.origin)) {
+    sendJson(res, 403, { ok: false, error: 'Origem CORS não autorizada.' });
+    return;
+  }
+
+  if (!isAuthorized(req)) {
+    sendJson(res, 401, { ok: false, error: 'Não autorizado. Envie Authorization: Bearer <token>.' });
+    return;
+  }
+
+  const url = new URL(req.url || '/', 'http://' + HOST + ':' + config.port);
+  const pathname = url.pathname;
+
+  try {
+    if (req.method === 'GET' && pathname === '/health') {
+      sendJson(res, 200, {
+        ok: true,
+        version: VERSION,
+        rootName: path.basename(config.rootDir),
+        allowedCommands: ALLOWED_COMMANDS_DESC
+      });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/files/list') {
+      const body = await readJsonBody(req);
+      sendJson(res, 200, await handleListFiles(body));
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/files/read') {
+      const body = await readJsonBody(req);
+      sendJson(res, 200, await handleReadFile(body));
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/cmd/run') {
+      const body = await readJsonBody(req);
+      sendJson(res, 200, await handleRunCommand(body));
+      return;
+    }
+
+    sendJson(res, 404, { ok: false, error: 'Endpoint não encontrado.' });
+  } catch (err) {
+    const status = err && Number.isInteger(err.statusCode) ? err.statusCode : 500;
+    sendJson(res, status, { ok: false, error: err && err.message ? err.message : 'Erro interno na ponte.' });
+  }
+});
+
+server.listen(config.port, HOST, () => {
+  console.log('');
+  console.log('==============================================================');
+  console.log('  dih-bridge v' + VERSION + ' (Ponte Local Segura · Node.js puro)');
+  console.log('==============================================================');
+  console.log('  URL:    http://' + HOST + ':' + config.port);
+  console.log('  Root:   ' + config.rootDir);
+  console.log('  Token:  ' + config.token);
+  console.log('  Allow:  ' + ALLOWED_COMMANDS_DESC.join(' | '));
+  console.log('==============================================================');
+  console.log('  Cole a URL e o Token em Configuracoes > Ponte Local no PWA.');
+  console.log('  Pressione Ctrl+C para encerrar.');
+  console.log('');
+});

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dih-agents-v1.2.0';
+const CACHE_NAME = 'dih-agents-v1.3.0';
 
 const CORE_ASSETS = [
   './',
@@ -13,10 +13,19 @@ const CORE_ASSETS = [
 const STATIC_EXT_REGEX = /\.(?:css|js|svg|png|jpg|jpeg|webp|ico|woff2?)$/i;
 
 function isLocalAiOrBypassRequest(request, url) {
-  // Nunca interceptar métodos que não sejam GET (POST /api/chat, /v1/chat/completions, etc.)
+  // Nunca interceptar métodos que não sejam GET (POST /api/chat, /v1/chat/completions, ponte local, etc.)
   if (request.method !== 'GET') return true;
 
-  // Nunca interceptar requisições cross-origin (ex.: GitHub Pages -> localhost:11434 ou localhost:1234)
+  // Bypass explícito para localhost e 127.0.0.1 em qualquer porta (IA local e dih-bridge)
+  if (
+    url.hostname === '127.0.0.1' ||
+    url.hostname === 'localhost' ||
+    url.hostname === '[::1]'
+  ) {
+    return true;
+  }
+
+  // Nunca interceptar requisições cross-origin (ex.: GitHub Pages -> servidor local)
   if (url.origin !== self.location.origin) return true;
 
   // Nunca interceptar o próprio sw.js nem endpoints de API de IA mesmo se proxied na mesma origem
