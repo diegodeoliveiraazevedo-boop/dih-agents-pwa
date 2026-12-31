@@ -26,7 +26,7 @@
         <div class="brand">
           <img src="./icons/icon.svg" alt="" class="brand-icon" width="24" height="24">
           <span class="brand-name">dih-agents</span>
-          <span class="brand-version">v1.8.0</span>
+          <span class="brand-version">v1.9.0</span>
         </div>
         <button type="button" class="icon-btn sidebar-close-btn" id="sidebarCloseBtn" aria-label="Fechar menu">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -59,13 +59,22 @@
         </div>
         <div class="search-box">
           <svg class="search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <input type="search" id="chatSearchInput" placeholder="Filtrar conversas..." autocomplete="off" aria-label="Filtrar conversas">
+          <input type="search" id="sidebarSearchInput" placeholder="Buscar título, pasta ou mensagem..." autocomplete="off" aria-label="Buscar conversas">
         </div>
+        <div class="folder-filter-bar" id="folderFilterBar" role="tablist" aria-label="Filtrar por pasta"></div>
         <div class="chat-list" id="chatList" role="list"></div>
       </div>
 
       <!-- Rodapé da Sidebar -->
       <div class="sidebar-footer">
+        <button type="button" class="sidebar-settings-btn" id="openGalleryBtn">
+          <div class="settings-btn-left">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+            <span>Galeria</span>
+          </div>
+          <span class="provider-chip" id="sidebarGalleryCount">0</span>
+        </button>
+
         <button type="button" class="sidebar-settings-btn" id="openMemoryBtn">
           <div class="settings-btn-left">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>
@@ -97,6 +106,8 @@
             <span class="active-agent-icon" id="headerAgentIcon">✨</span>
             <span class="active-agent-name" id="headerAgentName">Muse</span>
           </button>
+
+          <select id="headerProfileSelect" class="header-profile-select" aria-label="Trocar perfil de IA local" title="Perfil rápido de servidor/modelo"></select>
 
           <button type="button" class="model-pill" id="headerModelBtn" title="Alterar provedor ou modelo">
             <span class="model-pill-text" id="headerModelName">Sem modelo</span>
@@ -189,6 +200,9 @@
           </div>
 
           <form class="composer-form" id="composerForm">
+            <!-- Popup discreto de atalhos / -->
+            <div class="slash-menu" id="slashMenu" role="listbox" aria-label="Atalhos de prompt" hidden></div>
+
             <!-- Mini-preview removível de imagens anexadas -->
             <div class="image-preview-strip" id="imagePreviewStrip" hidden></div>
 
@@ -247,163 +261,189 @@
     </main>
   </div>
 
-  <!-- Modal de Configurações (Provedor Local + Backup) -->
+  <!-- Modal de Configurações em 5 Abas -->
   <div class="modal-overlay" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle" hidden>
-    <div class="modal-card">
+    <div class="modal-card modal-card-settings">
       <div class="modal-header">
         <div>
           <h2 class="modal-title" id="settingsModalTitle">Configurações</h2>
-          <p class="modal-subtitle">Conexão com IA local e gerenciamento de dados no navegador</p>
+          <p class="modal-subtitle">IA local, voz, mídia, ponte e dados — 100% no seu navegador</p>
         </div>
         <button type="button" class="icon-btn" data-close-modal="settingsModal" aria-label="Fechar configurações">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
       </div>
 
+      <!-- Barra de 5 Abas Horizontais -->
+      <div class="settings-tabs" id="settingsTabs" role="tablist" aria-label="Seções de configurações">
+        <button type="button" class="settings-tab-btn active" role="tab" aria-selected="true" data-settings-tab="ai">IA &amp; Geral</button>
+        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="voice">Voz (STT/TTS)</button>
+        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="media">Mídia Local</button>
+        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="bridge">Ponte &amp; Sync</button>
+        <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="data">Dados &amp; Backup</button>
+      </div>
+
       <div class="modal-body">
-        <div class="form-group">
-          <label class="form-label">Provedor de IA Local</label>
-          <div class="segmented-control" role="radiogroup" aria-label="Tipo de provedor">
-            <button type="button" class="segmented-btn active" data-provider="ollama" id="providerOllamaBtn">Ollama</button>
-            <button type="button" class="segmented-btn" data-provider="openai" id="providerOpenaiBtn">OpenAI / LM Studio</button>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="baseUrlInput">URL do Servidor Local</label>
-          <div class="input-with-action">
-            <input type="url" id="baseUrlInput" class="form-input" placeholder="http://localhost:11434" spellcheck="false" autocomplete="off">
-            <button type="button" class="btn-secondary-sm" id="testConnectionBtn">Testar e Listar</button>
-          </div>
-          <p class="form-hint" id="providerUrlHint">Padrão Ollama: <code>http://localhost:11434</code> (requer <code>OLLAMA_ORIGINS</code>).</p>
-        </div>
-
-        <div class="connection-feedback" id="connectionFeedback" hidden></div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label" for="modelSelect">Modelos Detectados</label>
-            <select id="modelSelect" class="form-input">
-              <option value="">Clique em "Testar e Listar"</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="modelInput">Nome do Modelo Ativo</label>
-            <input type="text" id="modelInput" class="form-input" placeholder="ex.: llama3.2, qwen2.5, mistral" spellcheck="false" autocomplete="off">
-          </div>
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label" for="timeoutInput">Timeout (segundos)</label>
-            <input type="number" id="timeoutInput" class="form-input" min="10" max="300" step="5" value="60">
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="contextLimitInput">Janela de Histórico (msgs)</label>
-            <input type="number" id="contextLimitInput" class="form-input" min="4" max="60" step="2" value="24">
-          </div>
-        </div>
-
-        <div class="form-group" id="apiKeyGroup">
-          <label class="form-label" for="apiKeyInput">API Key Local (opcional)</label>
-          <input type="password" id="apiKeyInput" class="form-input" placeholder="Deixe vazio se o servidor local não exigir" autocomplete="off">
-          <p class="form-hint">Armazenada apenas no <code>localStorage</code> deste dispositivo e omitida nos backups exportados.</p>
-        </div>
-
-        <hr class="modal-divider">
-
-        <div class="form-group">
-          <label class="form-label">Memória Local, RAG &amp; Ferramentas Seguras</label>
-          <div class="toggle-list">
-            <label class="toggle-row" for="ragEnabledToggle">
-              <div class="toggle-row-text">
-                <span class="toggle-row-title">Injetar Memória &amp; Docs (RAG)</span>
-                <span class="toggle-row-desc">Busca memórias ativas e chunks relevantes por TF-IDF local.</span>
+        <!-- Aba 1: IA & Geral -->
+        <section class="settings-tab-panel" data-settings-panel="ai" role="tabpanel">
+          <!-- Perfis de Servidor/Modelo salvos -->
+          <div class="media-subsection">
+            <div class="media-subsection-title">Perfis Rápidos de Servidor / Modelo</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="settingsProfileSelect">Perfil Salvo</label>
+                <select id="settingsProfileSelect" class="form-input"></select>
               </div>
-              <input type="checkbox" id="ragEnabledToggle" class="toggle-checkbox" checked>
-            </label>
-
-            <label class="toggle-row" for="toolsEnabledToggle">
-              <div class="toggle-row-text">
-                <span class="toggle-row-title">Habilitar ferramentas seguras</span>
-                <span class="toggle-row-desc">Permite <code>&lt;tool_call&gt;</code> (memória, data/hora, calc, notas).</span>
+              <div class="form-group">
+                <label class="form-label" for="profileNameInput">Nome do Perfil</label>
+                <div class="input-with-action">
+                  <input type="text" id="profileNameInput" class="form-input" placeholder="ex.: Ollama PC, LM Studio" maxlength="40" autocomplete="off">
+                  <button type="button" class="btn-secondary-sm" id="saveProfileBtn">Salvar</button>
+                  <button type="button" class="btn-ghost-sm" id="deleteProfileBtn" title="Excluir perfil selecionado">Excluir</button>
+                </div>
               </div>
-              <input type="checkbox" id="toolsEnabledToggle" class="toggle-checkbox" checked>
-            </label>
-
-            <label class="toggle-row" for="confirmToolsToggle">
-              <div class="toggle-row-text">
-                <span class="toggle-row-title">Confirmar ações de escrita</span>
-                <span class="toggle-row-desc">Exibe card de confirmação antes de salvar novas memórias.</span>
-              </div>
-              <input type="checkbox" id="confirmToolsToggle" class="toggle-checkbox" checked>
-            </label>
+            </div>
           </div>
-        </div>
 
-        <hr class="modal-divider">
+          <div class="form-group">
+            <label class="form-label">Provedor de IA Local</label>
+            <div class="segmented-control" role="radiogroup" aria-label="Tipo de provedor">
+              <button type="button" class="segmented-btn active" data-provider="ollama" id="providerOllamaBtn">Ollama</button>
+              <button type="button" class="segmented-btn" data-provider="openai" id="providerOpenaiBtn">OpenAI / LM Studio</button>
+            </div>
+          </div>
 
-        <div class="form-group">
-          <label class="form-label">Voz (STT &amp; TTS · Web Speech API)</label>
+          <div class="form-group">
+            <label class="form-label" for="baseUrlInput">URL do Servidor Local</label>
+            <div class="input-with-action">
+              <input type="url" id="baseUrlInput" class="form-input" placeholder="http://localhost:11434" spellcheck="false" autocomplete="off">
+              <button type="button" class="btn-secondary-sm" id="testConnectionBtn">Testar e Listar</button>
+            </div>
+            <p class="form-hint" id="providerUrlHint">Padrão Ollama: <code>http://localhost:11434</code> (requer <code>OLLAMA_ORIGINS</code>).</p>
+          </div>
+
+          <div class="connection-feedback" id="connectionFeedback" hidden></div>
+
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label" for="voiceLangSelect">Idioma do Microfone (STT)</label>
-              <select id="voiceLangSelect" class="form-input">
-                <option value="pt-BR">Português (pt-BR)</option>
-                <option value="en-US">English (en-US)</option>
-                <option value="es-ES">Español (es-ES)</option>
+              <label class="form-label" for="modelSelect">Modelos Detectados</label>
+              <select id="modelSelect" class="form-input">
+                <option value="">Clique em "Testar e Listar"</option>
               </select>
             </div>
+
             <div class="form-group">
-              <label class="form-label" for="ttsVoiceSelect">Voz de Leitura (TTS)</label>
-              <select id="ttsVoiceSelect" class="form-input">
-                <option value="">Padrão do navegador</option>
-              </select>
+              <label class="form-label" for="modelInput">Nome do Modelo Ativo</label>
+              <input type="text" id="modelInput" class="form-input" placeholder="ex.: llama3.2, qwen2.5, mistral" spellcheck="false" autocomplete="off">
             </div>
           </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="timeoutInput">Timeout (segundos)</label>
+              <input type="number" id="timeoutInput" class="form-input" min="10" max="300" step="5" value="60">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="contextLimitInput">Janela de Histórico (msgs)</label>
+              <input type="number" id="contextLimitInput" class="form-input" min="4" max="60" step="2" value="24">
+            </div>
+          </div>
+
+          <div class="form-group" id="apiKeyGroup">
+            <label class="form-label" for="apiKeyInput">API Key Local (opcional)</label>
+            <input type="password" id="apiKeyInput" class="form-input" placeholder="Deixe vazio se o servidor local não exigir" autocomplete="off">
+            <p class="form-hint">Armazenada apenas no <code>localStorage</code> deste dispositivo e omitida nos backups exportados.</p>
+          </div>
+
+          <hr class="modal-divider">
 
           <div class="form-group">
-            <div class="range-header">
-              <label class="form-label" for="ttsRateInput">Velocidade da Fala (rate)</label>
-              <span class="range-value" id="ttsRateValue">1.0x</span>
+            <label class="form-label">Memória Local, RAG &amp; Ferramentas Seguras</label>
+            <div class="toggle-list">
+              <label class="toggle-row" for="ragEnabledToggle">
+                <div class="toggle-row-text">
+                  <span class="toggle-row-title">Injetar Memória &amp; Docs (RAG)</span>
+                  <span class="toggle-row-desc">Busca memórias ativas e chunks relevantes por TF-IDF local.</span>
+                </div>
+                <input type="checkbox" id="ragEnabledToggle" class="toggle-checkbox" checked>
+              </label>
+
+              <label class="toggle-row" for="toolsEnabledToggle">
+                <div class="toggle-row-text">
+                  <span class="toggle-row-title">Habilitar ferramentas seguras</span>
+                  <span class="toggle-row-desc">Permite <code>&lt;tool_call&gt;</code> (memória, data/hora, calc, notas).</span>
+                </div>
+                <input type="checkbox" id="toolsEnabledToggle" class="toggle-checkbox" checked>
+              </label>
+
+              <label class="toggle-row" for="confirmToolsToggle">
+                <div class="toggle-row-text">
+                  <span class="toggle-row-title">Confirmar ações de escrita</span>
+                  <span class="toggle-row-desc">Exibe card de confirmação antes de salvar novas memórias.</span>
+                </div>
+                <input type="checkbox" id="confirmToolsToggle" class="toggle-checkbox" checked>
+              </label>
             </div>
-            <input type="range" id="ttsRateInput" class="form-range" min="0.8" max="1.5" step="0.1" value="1.0">
-            <div class="range-labels">
-              <span>0.8x · Mais lento</span>
-              <span>1.0x · Normal</span>
-              <span>1.5x · Rápido</span>
+          </div>
+        </section>
+
+        <!-- Aba 2: Voz (STT/TTS) -->
+        <section class="settings-tab-panel" data-settings-panel="voice" role="tabpanel" hidden>
+          <div class="form-group">
+            <label class="form-label">Voz Nativa do Navegador (Web Speech API)</label>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="voiceLangSelect">Idioma do Microfone (STT)</label>
+                <select id="voiceLangSelect" class="form-input">
+                  <option value="pt-BR">Português (pt-BR)</option>
+                  <option value="en-US">English (en-US)</option>
+                  <option value="es-ES">Español (es-ES)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="ttsVoiceSelect">Voz de Leitura (TTS)</label>
+                <select id="ttsVoiceSelect" class="form-input">
+                  <option value="">Padrão do navegador</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <div class="range-header">
+                <label class="form-label" for="ttsRateInput">Velocidade da Fala (rate)</label>
+                <span class="range-value" id="ttsRateValue">1.0x</span>
+              </div>
+              <input type="range" id="ttsRateInput" class="form-range" min="0.8" max="1.5" step="0.1" value="1.0">
+              <div class="range-labels">
+                <span>0.8x · Mais lento</span>
+                <span>1.0x · Normal</span>
+                <span>1.5x · Rápido</span>
+              </div>
+            </div>
+
+            <div class="toggle-list">
+              <label class="toggle-row" for="voiceAutoSendToggle">
+                <div class="toggle-row-text">
+                  <span class="toggle-row-title">Enviar automaticamente após ditar</span>
+                  <span class="toggle-row-desc">Dispara a mensagem ao finalizar a fala no microfone.</span>
+                </div>
+                <input type="checkbox" id="voiceAutoSendToggle" class="toggle-checkbox">
+              </label>
+
+              <label class="toggle-row" for="ttsAutoReadToggle">
+                <div class="toggle-row-text">
+                  <span class="toggle-row-title">Ler respostas automaticamente (Auto-TTS)</span>
+                  <span class="toggle-row-desc">Lê em voz alta a resposta final do assistente automaticamente.</span>
+                </div>
+                <input type="checkbox" id="ttsAutoReadToggle" class="toggle-checkbox">
+              </label>
             </div>
           </div>
 
-          <div class="toggle-list">
-            <label class="toggle-row" for="voiceAutoSendToggle">
-              <div class="toggle-row-text">
-                <span class="toggle-row-title">Enviar automaticamente após ditar</span>
-                <span class="toggle-row-desc">Dispara a mensagem ao finalizar a fala no microfone.</span>
-              </div>
-              <input type="checkbox" id="voiceAutoSendToggle" class="toggle-checkbox">
-            </label>
-
-            <label class="toggle-row" for="ttsAutoReadToggle">
-              <div class="toggle-row-text">
-                <span class="toggle-row-title">Ler respostas automaticamente (Auto-TTS)</span>
-                <span class="toggle-row-desc">Lê em voz alta a resposta final do assistente automaticamente.</span>
-              </div>
-              <input type="checkbox" id="ttsAutoReadToggle" class="toggle-checkbox">
-            </label>
-          </div>
-        </div>
-
-        <hr class="modal-divider">
-
-        <div class="form-group">
-          <label class="form-label">Mídia &amp; Voz Local (Opcional)</label>
-
-          <!-- a) Voz de IA Local (TTS Neural) -->
+          <!-- Voz de IA Local (TTS Neural) -->
           <div class="media-subsection">
-            <div class="media-subsection-title">Voz de IA Local (TTS Neural)</div>
+            <div class="media-subsection-title">Voz de IA Local (TTS Neural · Piper / OpenAI Speech)</div>
             <label class="toggle-row" for="localTtsEnabledToggle">
               <div class="toggle-row-text">
                 <span class="toggle-row-title">Preferir TTS Local (Piper / OpenAI Speech API)</span>
@@ -427,7 +467,36 @@
             <div class="connection-feedback" id="localTtsFeedback" hidden></div>
           </div>
 
-          <!-- b) Imagem Local (Stable Diffusion / Forge / ComfyUI) -->
+          <!-- STT Local Opcional (Whisper / /v1/audio/transcriptions) -->
+          <div class="media-subsection">
+            <div class="media-subsection-title">STT Local Opcional (Whisper · /v1/audio/transcriptions)</div>
+            <label class="toggle-row" for="localSttEnabledToggle">
+              <div class="toggle-row-text">
+                <span class="toggle-row-title">Preferir Whisper Local (MediaRecorder)</span>
+                <span class="toggle-row-desc">Faz fallback automático para <code>SpeechRecognition</code> nativo se offline.</span>
+              </div>
+              <input type="checkbox" id="localSttEnabledToggle" class="toggle-checkbox">
+            </label>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="localSttUrlInput">Endpoint Whisper STT</label>
+                <input type="url" id="localSttUrlInput" class="form-input" placeholder="http://127.0.0.1:8000/v1/audio/transcriptions" spellcheck="false" autocomplete="off">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="localSttModelInput">Modelo Whisper</label>
+                <div class="input-with-action">
+                  <input type="text" id="localSttModelInput" class="form-input" placeholder="whisper-1 ou faster-whisper" spellcheck="false" autocomplete="off">
+                  <button type="button" class="btn-secondary-sm" id="testLocalSttBtn">Testar STT</button>
+                </div>
+              </div>
+            </div>
+            <div class="connection-feedback" id="localSttFeedback" hidden></div>
+          </div>
+        </section>
+
+        <!-- Aba 3: Mídia Local -->
+        <section class="settings-tab-panel" data-settings-panel="media" role="tabpanel" hidden>
+          <!-- Imagem Local (Stable Diffusion / Forge / ComfyUI) -->
           <div class="media-subsection">
             <div class="media-subsection-title">Imagem Local (Stable Diffusion / Forge / ComfyUI)</div>
             <label class="toggle-row" for="localImageEnabledToggle">
@@ -470,7 +539,7 @@
             <div class="connection-feedback" id="localImageFeedback" hidden></div>
           </div>
 
-          <!-- c) Vídeo Local (ComfyUI / Workflow) -->
+          <!-- Vídeo Local (ComfyUI / Workflow) -->
           <div class="media-subsection">
             <div class="media-subsection-title">Vídeo Local (ComfyUI / Workflow)</div>
             <label class="toggle-row" for="localVideoEnabledToggle">
@@ -493,65 +562,77 @@
             </div>
             <div class="connection-feedback" id="localVideoFeedback" hidden></div>
           </div>
-        </div>
+        </section>
 
-        <hr class="modal-divider">
-
-        <div class="form-group">
-          <label class="form-label">Ponte Local (Opcional · Node.js)</label>
-          <label class="toggle-row" for="bridgeEnabledToggle">
-            <div class="toggle-row-text">
-              <span class="toggle-row-title">Ativar Ponte Local</span>
-              <span class="toggle-row-desc">Habilita leitura de arquivos e comandos em allowlist via <code>dih-bridge.mjs</code>.</span>
-            </div>
-            <input type="checkbox" id="bridgeEnabledToggle" class="toggle-checkbox">
-          </label>
-        </div>
-
-        <div class="form-row">
+        <!-- Aba 4: Ponte & Sync -->
+        <section class="settings-tab-panel" data-settings-panel="bridge" role="tabpanel" hidden>
           <div class="form-group">
-            <label class="form-label" for="bridgeUrlInput">URL da Ponte</label>
-            <input type="url" id="bridgeUrlInput" class="form-input" placeholder="http://127.0.0.1:47821" spellcheck="false" autocomplete="off">
+            <label class="form-label">Ponte Local (Opcional · Node.js)</label>
+            <label class="toggle-row" for="bridgeEnabledToggle">
+              <div class="toggle-row-text">
+                <span class="toggle-row-title">Ativar Ponte Local</span>
+                <span class="toggle-row-desc">Habilita leitura/escrita segura e comandos em allowlist via <code>dih-bridge.mjs</code>.</span>
+              </div>
+              <input type="checkbox" id="bridgeEnabledToggle" class="toggle-checkbox">
+            </label>
           </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="bridgeUrlInput">URL da Ponte</label>
+              <input type="url" id="bridgeUrlInput" class="form-input" placeholder="http://127.0.0.1:47821" spellcheck="false" autocomplete="off">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="bridgeTokenInput">Token Bearer</label>
+              <div class="input-with-action">
+                <input type="password" id="bridgeTokenInput" class="form-input" placeholder="Token do terminal" autocomplete="off">
+                <button type="button" class="btn-secondary-sm" id="testBridgeBtn">Testar Ponte</button>
+              </div>
+            </div>
+          </div>
+          <p class="form-hint">Token salvo apenas no <code>localStorage</code> local e sempre omitido no Exportar JSON.</p>
+          <div class="connection-feedback" id="bridgeFeedback" hidden></div>
+
+          <div class="bridge-sync-controls">
+            <label class="toggle-row" for="bridgeSyncEnabledToggle">
+              <div class="toggle-row-text">
+                <span class="toggle-row-title">Sincronizar automaticamente via Ponte</span>
+                <span class="toggle-row-desc">Merge idempotente (PC ↔ celular) com tombstones <code>deletedAt</code>, sem chaves ou mídias pesadas.</span>
+              </div>
+              <input type="checkbox" id="bridgeSyncEnabledToggle" class="toggle-checkbox">
+            </label>
+
+            <div class="bridge-sync-bar">
+              <span class="bridge-sync-status" id="bridgeSyncStatus">Última sincronização: nunca</span>
+              <button type="button" class="btn-secondary-sm" id="syncNowBtn">Sincronizar agora</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Aba 5: Dados & Backup -->
+        <section class="settings-tab-panel" data-settings-panel="data" role="tabpanel" hidden>
+          <div class="form-group">
+            <label class="form-label">Backup &amp; Dados (localStorage + IndexedDB)</label>
+            <div class="backup-actions">
+              <button type="button" class="btn-secondary-sm" id="exportBackupBtn">Exportar JSON</button>
+              <button type="button" class="btn-secondary-sm" id="importBackupBtn">Importar JSON</button>
+              <button type="button" class="btn-danger-sm" id="clearHistoryBtn">Limpar conversas</button>
+              <input type="file" id="importFileInput" accept="application/json,.json" hidden>
+            </div>
+            <p class="form-hint">Exporte agentes, conversas, memórias, notas e preferências em JSON (sem chaves sensíveis).</p>
+          </div>
+
+          <hr class="modal-divider">
 
           <div class="form-group">
-            <label class="form-label" for="bridgeTokenInput">Token Bearer</label>
-            <div class="input-with-action">
-              <input type="password" id="bridgeTokenInput" class="form-input" placeholder="Token do terminal" autocomplete="off">
-              <button type="button" class="btn-secondary-sm" id="testBridgeBtn">Testar Ponte</button>
+            <label class="form-label">Base de Conhecimento &amp; Memória Local</label>
+            <div class="backup-actions">
+              <button type="button" class="btn-secondary-sm" id="settingsOpenMemoryBtn">Abrir Memória &amp; Docs</button>
             </div>
+            <p class="form-hint">Gerencie memórias de longo prazo, documentos RAG indexados no IndexedDB e notas rápidas.</p>
           </div>
-        </div>
-        <p class="form-hint">Token salvo apenas no <code>localStorage</code> local e sempre omitido no Exportar JSON.</p>
-        <div class="connection-feedback" id="bridgeFeedback" hidden></div>
-
-        <div class="bridge-sync-controls">
-          <label class="toggle-row" for="bridgeSyncEnabledToggle">
-            <div class="toggle-row-text">
-              <span class="toggle-row-title">Sincronizar automaticamente via Ponte</span>
-              <span class="toggle-row-desc">Merge idempotente (PC ↔ celular) com tombstones <code>deletedAt</code>, sem chaves ou mídias pesadas.</span>
-            </div>
-            <input type="checkbox" id="bridgeSyncEnabledToggle" class="toggle-checkbox">
-          </label>
-
-          <div class="bridge-sync-bar">
-            <span class="bridge-sync-status" id="bridgeSyncStatus">Última sincronização: nunca</span>
-            <button type="button" class="btn-secondary-sm" id="syncNowBtn">Sincronizar agora</button>
-          </div>
-        </div>
-
-        <hr class="modal-divider">
-
-        <div class="form-group">
-          <label class="form-label">Backup &amp; Dados (localStorage + IndexedDB)</label>
-          <div class="backup-actions">
-            <button type="button" class="btn-secondary-sm" id="exportBackupBtn">Exportar JSON</button>
-            <button type="button" class="btn-secondary-sm" id="importBackupBtn">Importar JSON</button>
-            <button type="button" class="btn-danger-sm" id="clearHistoryBtn">Limpar conversas</button>
-            <input type="file" id="importFileInput" accept="application/json,.json" hidden>
-          </div>
-          <p class="form-hint">Exporte agentes, conversas, memórias, notas e preferências em JSON (sem chaves sensíveis).</p>
-        </div>
+        </section>
       </div>
 
       <div class="modal-footer">
@@ -721,6 +802,40 @@
       </div>
       <div class="preview-body">
         <iframe id="codePreviewFrame" class="preview-iframe" title="Preview isolado de código" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Galeria de Mídias Locais da Sessão -->
+  <div class="modal-overlay" id="galleryModal" role="dialog" aria-modal="true" aria-labelledby="galleryModalTitle" hidden>
+    <div class="modal-card modal-card-lg">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="galleryModalTitle">Galeria de Mídias Locais</h2>
+          <p class="modal-subtitle">Imagens e vídeos gerados localmente nesta sessão</p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="galleryModal" aria-label="Fechar galeria">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="gallery-empty" id="galleryEmpty">
+          Nenhuma imagem ou vídeo gerado nesta sessão ainda. Use <code>/imagem</code> ou <code>/video</code> no chat.
+        </div>
+        <div class="gallery-grid" id="galleryGrid" hidden></div>
+        <div class="gallery-lightbox" id="galleryLightbox" hidden>
+          <div class="gallery-lightbox-bar">
+            <span class="gallery-lightbox-title" id="galleryLightboxTitle"></span>
+            <div class="gallery-lightbox-actions">
+              <button type="button" class="btn-secondary-sm" id="galleryLightboxDownload">Baixar</button>
+              <button type="button" class="btn-ghost-sm" id="galleryLightboxClose">Voltar à grade</button>
+            </div>
+          </div>
+          <div class="gallery-lightbox-stage" id="galleryLightboxStage"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-primary" data-close-modal="galleryModal">Fechar</button>
       </div>
     </div>
   </div>

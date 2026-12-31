@@ -11,8 +11,37 @@
     conversations: 'dih_agents_v1_conversations',
     ui: 'dih_agents_v1_ui',
     tombstones: 'dih_agents_v1_tombstones',
-    syncMeta: 'dih_agents_v1_sync_meta'
+    syncMeta: 'dih_agents_v1_sync_meta',
+    profiles: 'dih_agents_v1_profiles'
   };
+
+  const DEFAULT_FOLDERS = ['Geral', 'Trabalho', 'Estudos', 'Código'];
+
+  const DEFAULT_PROFILES = [
+    {
+      id: 'prof-ollama-local',
+      name: 'Ollama Local',
+      provider: 'ollama',
+      baseUrl: 'http://localhost:11434',
+      model: ''
+    },
+    {
+      id: 'prof-lmstudio-local',
+      name: 'LM Studio',
+      provider: 'openai',
+      baseUrl: 'http://localhost:1234/v1',
+      model: ''
+    }
+  ];
+
+  const SLASH_COMMANDS = [
+    { cmd: '/resumir', desc: 'Resume o texto ou contexto em tópicos objetivos' },
+    { cmd: '/revisar', desc: 'Revisa clareza, gramática e estilo preservando o sentido' },
+    { cmd: '/explicar', desc: 'Explica passo a passo de forma didática e direta' },
+    { cmd: '/traduzir', desc: 'Traduz com naturalidade (pt-BR ou idioma informado)' },
+    { cmd: '/imagem', desc: 'Gera imagem localmente (A1111 / Forge / ComfyUI)' },
+    { cmd: '/video', desc: 'Gera vídeo localmente (ComfyUI workflow)' }
+  ];
 
   const DEFAULT_PROVIDERS = {
     ollama: {
@@ -49,6 +78,9 @@
     localTtsEnabled: false,
     localTtsUrl: 'http://127.0.0.1:8880/v1/audio/speech',
     localTtsVoice: 'pt_BR-faber-medium',
+    localSttEnabled: false,
+    localSttUrl: 'http://127.0.0.1:8000/v1/audio/transcriptions',
+    localSttModel: 'whisper-1',
     localImageEnabled: false,
     localImageEngine: 'a1111',
     localImageUrl: 'http://127.0.0.1:7860',
@@ -97,6 +129,8 @@
 
   const state = {
     settings: { ...DEFAULT_SETTINGS },
+    profiles: [],
+    activeProfileId: '',
     agents: [],
     conversations: [],
     tombstones: { conversations: {}, agents: {}, memories: {}, notes: {} },
@@ -105,6 +139,8 @@
     lastSyncError: '',
     activeAgentId: 'agent-muse',
     activeChatId: null,
+    activeFolder: 'Todas',
+    activeSettingsTab: 'ai',
     availableModels: [],
     connectionStatus: 'checking', // 'checking' | 'online' | 'offline'
     lastLatencyMs: null,
@@ -120,8 +156,11 @@
     teamAgentIds: ['agent-dev', 'agent-editor', 'agent-muse'],
     isListening: false,
     recognition: null,
+    mediaRecorder: null,
+    mediaStream: null,
     speakingMsgId: null,
-    availableVoices: []
+    availableVoices: [],
+    slashIndex: 0
   };
 
   // Armazena blocos de código brutos { code, lang } para cópia/download/preview seguros
@@ -150,7 +189,10 @@
     agentList: document.getElementById('agentList'),
     chatList: document.getElementById('chatList'),
     chatCount: document.getElementById('chatCount'),
-    chatSearchInput: document.getElementById('chatSearchInput'),
+    sidebarSearchInput: document.getElementById('sidebarSearchInput'),
+    folderFilterBar: document.getElementById('folderFilterBar'),
+    openGalleryBtn: document.getElementById('openGalleryBtn'),
+    sidebarGalleryCount: document.getElementById('sidebarGalleryCount'),
     openMemoryBtn: document.getElementById('openMemoryBtn'),
     sidebarMemoryCount: document.getElementById('sidebarMemoryCount'),
     openSettingsBtn: document.getElementById('openSettingsBtn'),
@@ -159,6 +201,7 @@
     headerAgentBtn: document.getElementById('headerAgentBtn'),
     headerAgentIcon: document.getElementById('headerAgentIcon'),
     headerAgentName: document.getElementById('headerAgentName'),
+    headerProfileSelect: document.getElementById('headerProfileSelect'),
     headerModelBtn: document.getElementById('headerModelBtn'),
     headerModelName: document.getElementById('headerModelName'),
     statusPill: document.getElementById('statusPill'),
@@ -187,6 +230,7 @@
     teamSlot2: document.getElementById('teamSlot2'),
     teamSlot3: document.getElementById('teamSlot3'),
     teamModeBtn: document.getElementById('teamModeBtn'),
+    slashMenu: document.getElementById('slashMenu'),
     imagePreviewStrip: document.getElementById('imagePreviewStrip'),
     attachedDocsBar: document.getElementById('attachedDocsBar'),
     attachDocBtn: document.getElementById('attachDocBtn'),
@@ -201,8 +245,13 @@
     sendBtn: document.getElementById('sendBtn'),
     stopBtn: document.getElementById('stopBtn'),
 
-    // Settings Modal
+    // Settings Modal (5 Abas)
     settingsModal: document.getElementById('settingsModal'),
+    settingsTabs: document.getElementById('settingsTabs'),
+    settingsProfileSelect: document.getElementById('settingsProfileSelect'),
+    profileNameInput: document.getElementById('profileNameInput'),
+    saveProfileBtn: document.getElementById('saveProfileBtn'),
+    deleteProfileBtn: document.getElementById('deleteProfileBtn'),
     providerOllamaBtn: document.getElementById('providerOllamaBtn'),
     providerOpenaiBtn: document.getElementById('providerOpenaiBtn'),
     baseUrlInput: document.getElementById('baseUrlInput'),
@@ -228,6 +277,11 @@
     localTtsVoiceInput: document.getElementById('localTtsVoiceInput'),
     testLocalTtsBtn: document.getElementById('testLocalTtsBtn'),
     localTtsFeedback: document.getElementById('localTtsFeedback'),
+    localSttEnabledToggle: document.getElementById('localSttEnabledToggle'),
+    localSttUrlInput: document.getElementById('localSttUrlInput'),
+    localSttModelInput: document.getElementById('localSttModelInput'),
+    testLocalSttBtn: document.getElementById('testLocalSttBtn'),
+    localSttFeedback: document.getElementById('localSttFeedback'),
     localImageEnabledToggle: document.getElementById('localImageEnabledToggle'),
     localImageEngineSelect: document.getElementById('localImageEngineSelect'),
     localImageUrlInput: document.getElementById('localImageUrlInput'),
@@ -253,6 +307,7 @@
     importBackupBtn: document.getElementById('importBackupBtn'),
     importFileInput: document.getElementById('importFileInput'),
     clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+    settingsOpenMemoryBtn: document.getElementById('settingsOpenMemoryBtn'),
     saveSettingsBtn: document.getElementById('saveSettingsBtn'),
 
     // Agent Modal
@@ -295,6 +350,16 @@
     codePreviewModal: document.getElementById('codePreviewModal'),
     codePreviewTitle: document.getElementById('codePreviewTitle'),
     codePreviewFrame: document.getElementById('codePreviewFrame'),
+
+    // Gallery Modal
+    galleryModal: document.getElementById('galleryModal'),
+    galleryEmpty: document.getElementById('galleryEmpty'),
+    galleryGrid: document.getElementById('galleryGrid'),
+    galleryLightbox: document.getElementById('galleryLightbox'),
+    galleryLightboxTitle: document.getElementById('galleryLightboxTitle'),
+    galleryLightboxDownload: document.getElementById('galleryLightboxDownload'),
+    galleryLightboxClose: document.getElementById('galleryLightboxClose'),
+    galleryLightboxStage: document.getElementById('galleryLightboxStage'),
 
     toastContainer: document.getElementById('toastContainer')
   };
@@ -600,6 +665,9 @@
         localTtsEnabled: Boolean(savedSettings.localTtsEnabled),
         localTtsUrl: normalizeBaseUrl(savedSettings.localTtsUrl) || DEFAULT_SETTINGS.localTtsUrl,
         localTtsVoice: typeof savedSettings.localTtsVoice === 'string' ? savedSettings.localTtsVoice.slice(0, 120) : DEFAULT_SETTINGS.localTtsVoice,
+        localSttEnabled: Boolean(savedSettings.localSttEnabled),
+        localSttUrl: normalizeBaseUrl(savedSettings.localSttUrl) || DEFAULT_SETTINGS.localSttUrl,
+        localSttModel: typeof savedSettings.localSttModel === 'string' ? savedSettings.localSttModel.slice(0, 120) : DEFAULT_SETTINGS.localSttModel,
         localImageEnabled: Boolean(savedSettings.localImageEnabled),
         localImageEngine: savedSettings.localImageEngine === 'comfyui' ? 'comfyui' : 'a1111',
         localImageUrl: normalizeBaseUrl(savedSettings.localImageUrl) || DEFAULT_SETTINGS.localImageUrl,
@@ -610,6 +678,14 @@
         localVideoUrl: normalizeBaseUrl(savedSettings.localVideoUrl) || DEFAULT_SETTINGS.localVideoUrl,
         localVideoWorkflow: typeof savedSettings.localVideoWorkflow === 'string' ? savedSettings.localVideoWorkflow.slice(0, 64000) : ''
       };
+    }
+
+    const savedProfiles = safeStorageGet(STORAGE_KEYS.profiles, null);
+    if (Array.isArray(savedProfiles) && savedProfiles.length > 0) {
+      state.profiles = savedProfiles.map(sanitizeProfile).filter(Boolean);
+    }
+    if (state.profiles.length === 0) {
+      state.profiles = DEFAULT_PROFILES.map((p) => ({ ...p }));
     }
 
     const savedAgents = safeStorageGet(STORAGE_KEYS.agents, null);
@@ -763,6 +839,21 @@
       }));
   }
 
+  function sanitizeProfile(item) {
+    if (!item || typeof item !== 'object') return null;
+    const name = String(item.name || '').trim().slice(0, 40);
+    const provider = item.provider === 'openai' ? 'openai' : 'ollama';
+    const baseUrl = normalizeBaseUrl(item.baseUrl) || DEFAULT_PROVIDERS[provider].defaultUrl;
+    if (!name) return null;
+    return {
+      id: typeof item.id === 'string' && item.id.trim() ? item.id.slice(0, 64) : generateId('prof'),
+      name,
+      provider,
+      baseUrl,
+      model: typeof item.model === 'string' ? item.model.trim().slice(0, 160) : ''
+    };
+  }
+
   function sanitizeConversation(item) {
     if (!item || typeof item !== 'object') return null;
     const messages = Array.isArray(item.messages)
@@ -789,6 +880,8 @@
       id: typeof item.id === 'string' && item.id.trim() ? item.id.slice(0, 64) : generateId('chat'),
       title: String(item.title || 'Nova conversa').trim().slice(0, 80) || 'Nova conversa',
       agentId: typeof item.agentId === 'string' ? item.agentId.slice(0, 64) : 'agent-muse',
+      pinned: Boolean(item.pinned),
+      folder: String(item.folder || 'Geral').trim().slice(0, 24) || 'Geral',
       updatedAt: Number.isFinite(Number(item.updatedAt)) ? Number(item.updatedAt) : Date.now(),
       messages
     };
@@ -796,6 +889,10 @@
 
   function saveSettings() {
     safeStorageSet(STORAGE_KEYS.settings, state.settings);
+  }
+
+  function saveProfiles() {
+    safeStorageSet(STORAGE_KEYS.profiles, state.profiles);
   }
 
   function saveAgents() {
@@ -1341,7 +1438,7 @@
       .sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
 
     return {
-      version: '1.8.0',
+      version: '1.9.0',
       settings: safeSettings,
       agents: safeAgents,
       conversations: safeConversations,
@@ -1867,6 +1964,7 @@
         url: generated.dataUrl,
         filename: generated.filename
       });
+      updateGalleryBadge();
       return {
         status: 'done',
         media: {
@@ -1905,6 +2003,7 @@
         url: generated.blobUrl,
         filename: generated.filename
       });
+      updateGalleryBadge();
       return {
         status: 'done',
         media: {
@@ -2840,6 +2939,13 @@
   }
 
   function stopVoiceInput() {
+    if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+      try {
+        state.mediaRecorder.stop();
+      } catch (_) {
+        // Ignora erro se já encerrado
+      }
+    }
     if (state.recognition) {
       try {
         state.recognition.stop();
@@ -2850,13 +2956,64 @@
     updateListeningUI(false);
   }
 
-  function toggleVoiceInput() {
-    const Ctor = getSpeechRecognitionCtor();
-    if (!Ctor) {
-      showToast('Entrada por voz (STT) não suportada neste navegador.');
-      return;
+  async function startWhisperRecording() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+      return false;
     }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const chunks = [];
+      const recorder = new MediaRecorder(stream);
+      state.mediaStream = stream;
+      state.mediaRecorder = recorder;
 
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+
+      recorder.onstop = async () => {
+        const tracks = state.mediaStream ? state.mediaStream.getTracks() : [];
+        tracks.forEach((t) => t.stop());
+        state.mediaStream = null;
+        state.mediaRecorder = null;
+        updateListeningUI(false);
+
+        if (chunks.length === 0) return;
+        const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+        showToast('Transcrevendo áudio no Whisper local...');
+        try {
+          const res = await window.DihMediaLocal.transcribeWithLocalWhisper(blob, {
+            url: state.settings.localSttUrl,
+            model: state.settings.localSttModel,
+            lang: state.settings.voiceLang
+          });
+          const transcript = (res && res.text) ? res.text.trim() : '';
+          if (transcript) {
+            const basePrefix = dom.messageInput.value.trim();
+            dom.messageInput.value = basePrefix ? basePrefix + ' ' + transcript : transcript;
+            autoResizeTextarea();
+            updateSendButtonState();
+            if (state.settings.voiceAutoSend && !state.isStreaming) {
+              sendMessage();
+            }
+          } else {
+            showToast('Whisper não retornou texto.');
+          }
+        } catch (_) {
+          showToast('Whisper local offline — use novamente para fallback nativo.');
+        }
+      };
+
+      recorder.start();
+      updateListeningUI(true);
+      showToast('Gravando áudio (Whisper local)... clique no microfone para parar.');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function toggleVoiceInput() {
     if (state.isListening) {
       stopVoiceInput();
       return;
@@ -2864,6 +3021,18 @@
 
     // Cancela qualquer TTS em andamento ao ativar o microfone
     stopSpeaking();
+
+    // Tenta Whisper local (MediaRecorder) quando habilitado; fallback automático para Web Speech API
+    if (state.settings.localSttEnabled && window.DihMediaLocal) {
+      const started = await startWhisperRecording();
+      if (started) return;
+    }
+
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) {
+      showToast('Entrada por voz (STT) não suportada neste navegador.');
+      return;
+    }
 
     try {
       const rec = new Ctor();
@@ -3071,9 +3240,33 @@
       saveConversations();
       updateStreamingUI(false);
       renderMessages();
+      updateGalleryBadge();
       scrollToBottom(false);
       scheduleAutoSync();
     }
+  }
+
+  function expandPromptSlashCommand(text) {
+    const trimmed = String(text || '').trim();
+    const match = trimmed.match(/^\/(resumir|revisar|explicar|traduzir)(?:\s+([\s\S]+))?$/i);
+    if (!match) return trimmed;
+    const cmd = match[1].toLowerCase();
+    const body = (match[2] || '').trim();
+    const templates = {
+      resumir: body
+        ? 'Resuma de forma clara, objetiva e em tópicos o conteúdo abaixo:\n\n' + body
+        : 'Resuma de forma clara, objetiva e em tópicos os pontos principais da conversa ou documentos anexados.',
+      revisar: body
+        ? 'Revise o texto abaixo melhorando clareza, gramática e fluidez, preservando o sentido original:\n\n' + body
+        : 'Revise a última resposta ou texto anexado destacando melhorias de clareza e precisão.',
+      explicar: body
+        ? 'Explique de forma didática, passo a passo e com exemplos práticos:\n\n' + body
+        : 'Explique o tópico anterior de forma mais didática e passo a passo.',
+      traduzir: body
+        ? 'Traduza com naturalidade para o português do Brasil (ou para o idioma indicado no texto):\n\n' + body
+        : 'Traduza o conteúdo anterior para o português do Brasil com naturalidade.'
+    };
+    return templates[cmd] || trimmed;
   }
 
   async function sendMessage(textOverride, isRetry) {
@@ -3082,6 +3275,7 @@
     // Cancela qualquer fala TTS ou gravação STT ao enviar nova mensagem
     stopSpeaking();
     if (state.isListening) stopVoiceInput();
+    hideSlashMenu();
 
     const rawText = typeof textOverride === 'string' ? textOverride : dom.messageInput.value;
     const trimmed = rawText.trim();
@@ -3095,23 +3289,25 @@
     }));
     if (!trimmed && attachedNow.length === 0 && docsNow.length === 0) return;
 
-    const content = trimmed || (docsNow.length > 0 ? 'Resuma os pontos principais dos documentos anexados.' : '');
+    const rawContent = trimmed || (docsNow.length > 0 ? 'Resuma os pontos principais dos documentos anexados.' : '');
 
     hideErrorBanner();
 
     // Comandos rápidos de mídia local: /imagem <prompt> e /video <prompt>
     if (!isRetry) {
-      const imgCmd = content.match(/^\/imagem(?:\s+([\s\S]+))?$/i);
+      const imgCmd = rawContent.match(/^\/imagem(?:\s+([\s\S]+))?$/i);
       if (imgCmd) {
-        await handleDirectMediaCommand('image', (imgCmd[1] || '').trim(), content);
+        await handleDirectMediaCommand('image', (imgCmd[1] || '').trim(), rawContent);
         return;
       }
-      const vidCmd = content.match(/^\/v[ií]deo(?:\s+([\s\S]+))?$/i);
+      const vidCmd = rawContent.match(/^\/v[ií]deo(?:\s+([\s\S]+))?$/i);
       if (vidCmd) {
-        await handleDirectMediaCommand('video', (vidCmd[1] || '').trim(), content);
+        await handleDirectMediaCommand('video', (vidCmd[1] || '').trim(), rawContent);
         return;
       }
     }
+
+    const content = isRetry ? rawContent : expandPromptSlashCommand(rawContent);
 
     if (!state.settings.model) {
       showErrorBanner(
@@ -3328,56 +3524,159 @@
     }
   }
 
+  function getAllFolders() {
+    const set = new Set(DEFAULT_FOLDERS);
+    for (const c of state.conversations) {
+      if (c && c.folder && c.folder.trim()) set.add(c.folder.trim());
+    }
+    return ['Todas', ...Array.from(set)];
+  }
+
+  function renderFolderFilterBar() {
+    if (!dom.folderFilterBar) return;
+    const folders = getAllFolders();
+    if (!folders.includes(state.activeFolder)) {
+      state.activeFolder = 'Todas';
+    }
+    dom.folderFilterBar.textContent = '';
+    for (const folder of folders) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'folder-chip' + (state.activeFolder === folder ? ' active' : '');
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-selected', String(state.activeFolder === folder));
+      btn.dataset.filterFolder = folder;
+      btn.textContent = folder;
+      dom.folderFilterBar.appendChild(btn);
+    }
+  }
+
+  function createChatListRow(chat) {
+    const item = document.createElement('div');
+    item.className =
+      'chat-item' +
+      (chat.id === state.activeChatId ? ' active' : '') +
+      (chat.pinned ? ' is-pinned' : '');
+    item.setAttribute('role', 'listitem');
+    item.dataset.chatId = chat.id;
+
+    const info = document.createElement('div');
+    info.className = 'chat-item-info';
+
+    const title = document.createElement('div');
+    title.className = 'chat-item-title';
+    title.textContent = chat.title;
+
+    const metaRow = document.createElement('div');
+    metaRow.className = 'chat-item-meta-row';
+
+    const agent = state.agents.find((a) => a.id === chat.agentId);
+    const meta = document.createElement('div');
+    meta.className = 'chat-item-meta';
+    meta.textContent = (agent ? agent.icon + ' ' + agent.name : '✨ Muse') + ' · ' + chat.messages.length + ' msgs';
+    metaRow.appendChild(meta);
+
+    if (chat.folder && chat.folder !== 'Geral') {
+      const tag = document.createElement('span');
+      tag.className = 'chat-folder-tag';
+      tag.textContent = chat.folder;
+      metaRow.appendChild(tag);
+    }
+
+    info.appendChild(title);
+    info.appendChild(metaRow);
+
+    const actions = document.createElement('div');
+    actions.className = 'chat-item-actions';
+
+    const pinBtn = document.createElement('button');
+    pinBtn.type = 'button';
+    pinBtn.className = 'chat-action-btn' + (chat.pinned ? ' is-pinned' : '');
+    pinBtn.title = chat.pinned ? 'Desafixar conversa' : 'Fixar conversa';
+    pinBtn.setAttribute('aria-label', pinBtn.title);
+    pinBtn.dataset.pinChat = chat.id;
+    pinBtn.textContent = '📌';
+
+    const folderBtn = document.createElement('button');
+    folderBtn.type = 'button';
+    folderBtn.className = 'chat-action-btn';
+    folderBtn.title = 'Alterar pasta/tag (' + (chat.folder || 'Geral') + ')';
+    folderBtn.setAttribute('aria-label', 'Alterar pasta de ' + chat.title);
+    folderBtn.dataset.folderChat = chat.id;
+    folderBtn.textContent = '🏷️';
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'chat-delete-btn';
+    delBtn.title = 'Excluir conversa';
+    delBtn.setAttribute('aria-label', 'Excluir conversa ' + chat.title);
+    delBtn.dataset.deleteChat = chat.id;
+    delBtn.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>';
+
+    actions.appendChild(pinBtn);
+    actions.appendChild(folderBtn);
+    actions.appendChild(delBtn);
+
+    item.appendChild(info);
+    item.appendChild(actions);
+    return item;
+  }
+
   function renderChatList() {
+    renderFolderFilterBar();
     dom.chatList.textContent = '';
     const query = state.searchQuery.trim().toLowerCase();
     const sorted = [...state.conversations].sort((a, b) => b.updatedAt - a.updatedAt);
-    const filtered = query
-      ? sorted.filter((c) => c.title.toLowerCase().includes(query))
-      : sorted;
+
+    const filtered = sorted.filter((c) => {
+      const folder = c.folder || 'Geral';
+      if (state.activeFolder !== 'Todas' && folder !== state.activeFolder) {
+        return false;
+      }
+      if (!query) return true;
+      if (c.title.toLowerCase().includes(query)) return true;
+      if (folder.toLowerCase().includes(query)) return true;
+      if (Array.isArray(c.messages)) {
+        return c.messages.some((m) => typeof m.content === 'string' && m.content.toLowerCase().includes(query));
+      }
+      return false;
+    });
 
     dom.chatCount.textContent = String(state.conversations.length);
 
     if (filtered.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'chat-list-empty';
-      empty.textContent = query ? 'Nenhuma conversa encontrada.' : 'Nenhuma conversa ainda.';
+      empty.textContent = query || state.activeFolder !== 'Todas'
+        ? 'Nenhuma conversa encontrada.'
+        : 'Nenhuma conversa ainda.';
       dom.chatList.appendChild(empty);
       return;
     }
 
-    for (const chat of filtered) {
-      const item = document.createElement('div');
-      item.className = 'chat-item' + (chat.id === state.activeChatId ? ' active' : '');
-      item.setAttribute('role', 'listitem');
-      item.dataset.chatId = chat.id;
+    const pinned = filtered.filter((c) => c.pinned);
+    const recent = filtered.filter((c) => !c.pinned);
 
-      const info = document.createElement('div');
-      info.className = 'chat-item-info';
+    if (pinned.length > 0) {
+      const lbl = document.createElement('div');
+      lbl.className = 'chat-group-label';
+      lbl.textContent = 'Fixadas';
+      dom.chatList.appendChild(lbl);
+      for (const chat of pinned) {
+        dom.chatList.appendChild(createChatListRow(chat));
+      }
+    }
 
-      const title = document.createElement('div');
-      title.className = 'chat-item-title';
-      title.textContent = chat.title;
-
-      const agent = state.agents.find((a) => a.id === chat.agentId);
-      const meta = document.createElement('div');
-      meta.className = 'chat-item-meta';
-      meta.textContent = (agent ? agent.icon + ' ' + agent.name : '✨ Muse') + ' · ' + chat.messages.length + ' msgs';
-
-      info.appendChild(title);
-      info.appendChild(meta);
-
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'chat-delete-btn';
-      delBtn.title = 'Excluir conversa';
-      delBtn.setAttribute('aria-label', 'Excluir conversa ' + chat.title);
-      delBtn.dataset.deleteChat = chat.id;
-      delBtn.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>';
-
-      item.appendChild(info);
-      item.appendChild(delBtn);
-      dom.chatList.appendChild(item);
+    if (recent.length > 0) {
+      if (pinned.length > 0) {
+        const lbl = document.createElement('div');
+        lbl.className = 'chat-group-label';
+        lbl.textContent = 'Recentes';
+        dom.chatList.appendChild(lbl);
+      }
+      for (const chat of recent) {
+        dom.chatList.appendChild(createChatListRow(chat));
+      }
     }
   }
 
@@ -3800,7 +4099,347 @@
     }
   }
 
+  function switchSettingsTab(tabKey) {
+    const valid = ['ai', 'voice', 'media', 'bridge', 'data'];
+    const target = valid.includes(tabKey) ? tabKey : 'ai';
+    state.activeSettingsTab = target;
+    if (dom.settingsTabs) {
+      dom.settingsTabs.querySelectorAll('[data-settings-tab]').forEach((btn) => {
+        const active = btn.dataset.settingsTab === target;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', String(active));
+      });
+    }
+    dom.settingsModal.querySelectorAll('[data-settings-panel]').forEach((panel) => {
+      panel.hidden = panel.dataset.settingsPanel !== target;
+    });
+  }
+
+  function findMatchingProfileId() {
+    const match = state.profiles.find(
+      (p) =>
+        p.provider === state.settings.provider &&
+        normalizeBaseUrl(p.baseUrl) === normalizeBaseUrl(state.settings.baseUrl) &&
+        (!p.model || p.model === state.settings.model)
+    );
+    return match ? match.id : '';
+  }
+
+  function renderProfilesUI() {
+    const matchedId = findMatchingProfileId();
+    state.activeProfileId = matchedId;
+
+    if (dom.headerProfileSelect) {
+      dom.headerProfileSelect.textContent = '';
+      if (!matchedId) {
+        const customOpt = document.createElement('option');
+        customOpt.value = '';
+        customOpt.textContent = 'Perfil atual';
+        dom.headerProfileSelect.appendChild(customOpt);
+      }
+      for (const prof of state.profiles) {
+        const opt = document.createElement('option');
+        opt.value = prof.id;
+        opt.textContent = prof.name;
+        dom.headerProfileSelect.appendChild(opt);
+      }
+      dom.headerProfileSelect.value = matchedId;
+    }
+
+    if (dom.settingsProfileSelect) {
+      dom.settingsProfileSelect.textContent = '';
+      for (const prof of state.profiles) {
+        const opt = document.createElement('option');
+        opt.value = prof.id;
+        opt.textContent = prof.name + (prof.model ? ' (' + prof.model + ')' : '');
+        dom.settingsProfileSelect.appendChild(opt);
+      }
+      if (matchedId) {
+        dom.settingsProfileSelect.value = matchedId;
+      }
+    }
+  }
+
+  function applyProfileById(profileId, fromModal) {
+    const prof = state.profiles.find((p) => p.id === profileId);
+    if (!prof) return;
+    if (fromModal) {
+      syncProviderUI(prof.provider, false);
+      dom.baseUrlInput.value = prof.baseUrl;
+      dom.modelInput.value = prof.model || '';
+      dom.profileNameInput.value = prof.name;
+      return;
+    }
+    state.settings.provider = prof.provider;
+    state.settings.baseUrl = prof.baseUrl;
+    if (prof.model) state.settings.model = prof.model;
+    saveSettings();
+    renderHeader();
+    renderProfilesUI();
+    showToast('Perfil "' + prof.name + '" ativado.');
+    testConnectionAndListModels();
+  }
+
+  function handleSaveProfile() {
+    const name = dom.profileNameInput.value.trim().slice(0, 40);
+    if (!name) {
+      showToast('Informe um nome para salvar o perfil.');
+      dom.profileNameInput.focus();
+      return;
+    }
+    const url = normalizeBaseUrl(dom.baseUrlInput.value) || DEFAULT_PROVIDERS[modalProviderDraft].defaultUrl;
+    const model = dom.modelInput.value.trim().slice(0, 160);
+    const existing = state.profiles.find((p) => p.name.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      existing.provider = modalProviderDraft;
+      existing.baseUrl = url;
+      existing.model = model;
+    } else {
+      state.profiles.push({
+        id: generateId('prof'),
+        name,
+        provider: modalProviderDraft,
+        baseUrl: url,
+        model
+      });
+    }
+    saveProfiles();
+    renderProfilesUI();
+    showToast('Perfil "' + name + '" salvo.');
+  }
+
+  function handleDeleteProfile() {
+    if (state.profiles.length <= 1) {
+      showToast('Mantenha ao menos 1 perfil salvo.');
+      return;
+    }
+    const id = dom.settingsProfileSelect.value;
+    const target = state.profiles.find((p) => p.id === id);
+    if (!target) return;
+    state.profiles = state.profiles.filter((p) => p.id !== id);
+    saveProfiles();
+    renderProfilesUI();
+    dom.profileNameInput.value = '';
+    showToast('Perfil "' + target.name + '" removido.');
+  }
+
+  async function handleTestLocalStt() {
+    if (!window.DihMediaLocal) return;
+    const url = dom.localSttUrlInput.value.trim() || DEFAULT_SETTINGS.localSttUrl;
+    dom.testLocalSttBtn.disabled = true;
+    dom.testLocalSttBtn.textContent = 'Testando...';
+    dom.localSttFeedback.hidden = true;
+    try {
+      const res = await window.DihMediaLocal.testLocalStt({ url });
+      dom.localSttFeedback.hidden = false;
+      dom.localSttFeedback.className = 'connection-feedback success';
+      dom.localSttFeedback.textContent = 'Servidor Whisper STT acessível em ' + res.latencyMs + 'ms.';
+    } catch (err) {
+      const info = classifyError(err, { provider: 'openai', baseUrl: url, model: 'Whisper', timeoutSec: 10 });
+      dom.localSttFeedback.hidden = false;
+      dom.localSttFeedback.className = 'connection-feedback error';
+      dom.localSttFeedback.textContent = info.title + ': ' + info.detail;
+    } finally {
+      dom.testLocalSttBtn.disabled = false;
+      dom.testLocalSttBtn.textContent = 'Testar STT';
+    }
+  }
+
+  /* ========================================================================
+     Menu Popup de Atalhos / no Composer (v1.9.0)
+     ======================================================================== */
+
+  function getFilteredSlashCommands(val) {
+    const text = String(val || '');
+    if (!text.startsWith('/') || /\s/.test(text)) return [];
+    const needle = text.toLowerCase();
+    return SLASH_COMMANDS.filter((item) => item.cmd.startsWith(needle));
+  }
+
+  function hideSlashMenu() {
+    if (!dom.slashMenu) return;
+    dom.slashMenu.hidden = true;
+    dom.slashMenu.textContent = '';
+    state.slashIndex = 0;
+  }
+
+  function updateSlashMenu() {
+    if (!dom.slashMenu) return;
+    const matches = getFilteredSlashCommands(dom.messageInput.value);
+    if (matches.length === 0) {
+      hideSlashMenu();
+      return;
+    }
+    if (state.slashIndex >= matches.length) state.slashIndex = 0;
+    dom.slashMenu.textContent = '';
+    dom.slashMenu.hidden = false;
+
+    matches.forEach((item, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'slash-item' + (idx === state.slashIndex ? ' active' : '');
+      btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-selected', String(idx === state.slashIndex));
+      btn.dataset.slashCmd = item.cmd;
+
+      const cmdSpan = document.createElement('span');
+      cmdSpan.className = 'slash-item-cmd';
+      cmdSpan.textContent = item.cmd;
+
+      const descSpan = document.createElement('span');
+      descSpan.className = 'slash-item-desc';
+      descSpan.textContent = item.desc;
+
+      btn.appendChild(cmdSpan);
+      btn.appendChild(descSpan);
+      dom.slashMenu.appendChild(btn);
+    });
+  }
+
+  function applySlashCommand(cmd) {
+    dom.messageInput.value = cmd + ' ';
+    hideSlashMenu();
+    autoResizeTextarea();
+    updateSendButtonState();
+    dom.messageInput.focus();
+  }
+
+  /* ========================================================================
+     Galeria de Mídias Locais da Sessão (v1.9.0)
+     ======================================================================== */
+
+  function collectSessionGalleryItems() {
+    const metaById = new Map();
+    for (const chat of state.conversations) {
+      for (const msg of chat.messages || []) {
+        for (const m of msg.media || []) {
+          if (m && m.id) metaById.set(m.id, m);
+        }
+      }
+    }
+    const items = [];
+    for (const [id, entry] of sessionMediaMap.entries()) {
+      const meta = metaById.get(id) || {};
+      items.push({
+        id,
+        kind: entry.kind,
+        url: entry.url,
+        filename: entry.filename || meta.filename || (entry.kind === 'video' ? 'video.mp4' : 'imagem.png'),
+        engine: meta.engine || 'Local',
+        prompt: meta.prompt || ''
+      });
+    }
+    return items.reverse();
+  }
+
+  function updateGalleryBadge() {
+    if (dom.sidebarGalleryCount) {
+      dom.sidebarGalleryCount.textContent = String(sessionMediaMap.size);
+    }
+  }
+
+  function closeGalleryLightbox() {
+    if (!dom.galleryLightbox) return;
+    dom.galleryLightbox.hidden = true;
+    dom.galleryLightboxStage.textContent = '';
+    if (dom.galleryGrid) dom.galleryGrid.hidden = sessionMediaMap.size === 0;
+  }
+
+  function openGalleryLightbox(item) {
+    if (!item || !dom.galleryLightbox) return;
+    dom.galleryGrid.hidden = true;
+    dom.galleryLightbox.hidden = false;
+    dom.galleryLightboxTitle.textContent = item.prompt || item.filename;
+    dom.galleryLightboxDownload.dataset.downloadGalleryId = item.id;
+    dom.galleryLightboxStage.textContent = '';
+
+    if (item.kind === 'video') {
+      const vid = document.createElement('video');
+      vid.src = item.url;
+      vid.controls = true;
+      vid.playsInline = true;
+      dom.galleryLightboxStage.appendChild(vid);
+    } else {
+      const img = document.createElement('img');
+      img.src = item.url;
+      img.alt = item.prompt || item.filename;
+      dom.galleryLightboxStage.appendChild(img);
+    }
+  }
+
+  function renderGalleryModal() {
+    if (!dom.galleryGrid || !dom.galleryEmpty) return;
+    closeGalleryLightbox();
+    const items = collectSessionGalleryItems();
+    dom.galleryGrid.textContent = '';
+
+    if (items.length === 0) {
+      dom.galleryEmpty.hidden = false;
+      dom.galleryGrid.hidden = true;
+      return;
+    }
+
+    dom.galleryEmpty.hidden = true;
+    dom.galleryGrid.hidden = false;
+
+    for (const item of items) {
+      const card = document.createElement('div');
+      card.className = 'gallery-card';
+
+      if (item.kind === 'video') {
+        const vid = document.createElement('video');
+        vid.className = 'gallery-card-thumb';
+        vid.src = item.url;
+        vid.muted = true;
+        vid.playsInline = true;
+        vid.dataset.openGalleryId = item.id;
+        card.appendChild(vid);
+      } else {
+        const img = document.createElement('img');
+        img.className = 'gallery-card-thumb';
+        img.src = item.url;
+        img.alt = item.prompt || item.filename;
+        img.dataset.openGalleryId = item.id;
+        card.appendChild(img);
+      }
+
+      const footer = document.createElement('div');
+      footer.className = 'gallery-card-footer';
+
+      const promptEl = document.createElement('div');
+      promptEl.className = 'gallery-card-prompt';
+      promptEl.textContent = item.prompt || item.filename;
+
+      const actions = document.createElement('div');
+      actions.className = 'gallery-card-actions';
+
+      const kindSpan = document.createElement('span');
+      kindSpan.textContent = (item.kind === 'video' ? 'Vídeo' : 'Imagem') + ' · ' + item.engine;
+
+      const dlBtn = document.createElement('button');
+      dlBtn.type = 'button';
+      dlBtn.className = 'btn-ghost-sm';
+      dlBtn.dataset.downloadGalleryId = item.id;
+      dlBtn.textContent = 'Baixar';
+
+      actions.appendChild(kindSpan);
+      actions.appendChild(dlBtn);
+      footer.appendChild(promptEl);
+      footer.appendChild(actions);
+      card.appendChild(footer);
+      dom.galleryGrid.appendChild(card);
+    }
+  }
+
+  function openGalleryModal() {
+    renderGalleryModal();
+    openModal(dom.galleryModal);
+  }
+
   function openSettingsModal() {
+    switchSettingsTab(state.activeSettingsTab || 'ai');
+    renderProfilesUI();
+    dom.profileNameInput.value = '';
     syncProviderUI(state.settings.provider, false);
     dom.baseUrlInput.value = state.settings.baseUrl;
     dom.modelInput.value = state.settings.model;
@@ -3819,6 +4458,9 @@
     dom.localTtsEnabledToggle.checked = state.settings.localTtsEnabled;
     dom.localTtsUrlInput.value = state.settings.localTtsUrl;
     dom.localTtsVoiceInput.value = state.settings.localTtsVoice;
+    dom.localSttEnabledToggle.checked = state.settings.localSttEnabled;
+    dom.localSttUrlInput.value = state.settings.localSttUrl;
+    dom.localSttModelInput.value = state.settings.localSttModel;
     dom.localImageEnabledToggle.checked = state.settings.localImageEnabled;
     dom.localImageEngineSelect.value = state.settings.localImageEngine;
     dom.localImageUrlInput.value = state.settings.localImageUrl;
@@ -3836,6 +4478,7 @@
     dom.connectionFeedback.hidden = true;
     dom.bridgeFeedback.hidden = true;
     dom.localTtsFeedback.hidden = true;
+    dom.localSttFeedback.hidden = true;
     dom.localImageFeedback.hidden = true;
     dom.localVideoFeedback.hidden = true;
     populateModelSelect(state.availableModels, state.settings.model);
@@ -4013,6 +4656,9 @@
       localTtsEnabled: dom.localTtsEnabledToggle.checked,
       localTtsUrl: normalizeBaseUrl(dom.localTtsUrlInput.value) || DEFAULT_SETTINGS.localTtsUrl,
       localTtsVoice: dom.localTtsVoiceInput.value.trim().slice(0, 120) || DEFAULT_SETTINGS.localTtsVoice,
+      localSttEnabled: dom.localSttEnabledToggle.checked,
+      localSttUrl: normalizeBaseUrl(dom.localSttUrlInput.value) || DEFAULT_SETTINGS.localSttUrl,
+      localSttModel: dom.localSttModelInput.value.trim().slice(0, 120) || DEFAULT_SETTINGS.localSttModel,
       localImageEnabled: dom.localImageEnabledToggle.checked,
       localImageEngine: dom.localImageEngineSelect.value === 'comfyui' ? 'comfyui' : 'a1111',
       localImageUrl: normalizeBaseUrl(dom.localImageUrlInput.value) || DEFAULT_SETTINGS.localImageUrl,
@@ -4030,6 +4676,7 @@
 
     saveSettings();
     renderHeader();
+    renderProfilesUI();
     closeModal(dom.settingsModal);
     showToast('Configurações salvas.');
     testConnectionAndListModels();
@@ -4044,9 +4691,10 @@
     const memData = window.DihMemory ? window.DihMemory.exportData() : { memories: [], documents: [], notes: [] };
     const payload = {
       app: 'dih-agents-pwa',
-      version: '1.8.0',
+      version: '1.9.0',
       exportedAt: new Date().toISOString(),
       settings: safeSettings,
+      profiles: state.profiles,
       agents: state.agents,
       conversations: state.conversations,
       memories: memData.memories,
@@ -4101,6 +4749,9 @@
             localTtsEnabled: Boolean(data.settings.localTtsEnabled),
             localTtsUrl: normalizeBaseUrl(data.settings.localTtsUrl) || state.settings.localTtsUrl,
             localTtsVoice: typeof data.settings.localTtsVoice === 'string' ? data.settings.localTtsVoice.slice(0, 120) : state.settings.localTtsVoice,
+            localSttEnabled: Boolean(data.settings.localSttEnabled),
+            localSttUrl: normalizeBaseUrl(data.settings.localSttUrl) || state.settings.localSttUrl,
+            localSttModel: typeof data.settings.localSttModel === 'string' ? data.settings.localSttModel.slice(0, 120) : state.settings.localSttModel,
             localImageEnabled: Boolean(data.settings.localImageEnabled),
             localImageEngine: data.settings.localImageEngine === 'comfyui' ? 'comfyui' : 'a1111',
             localImageUrl: normalizeBaseUrl(data.settings.localImageUrl) || state.settings.localImageUrl,
@@ -4115,6 +4766,15 @@
             bridgeSyncEnabled: Boolean(data.settings.bridgeSyncEnabled)
           };
           saveSettings();
+        }
+
+        if (Array.isArray(data.profiles) && data.profiles.length > 0) {
+          const validProfiles = data.profiles.map(sanitizeProfile).filter(Boolean);
+          if (validProfiles.length > 0) {
+            state.profiles = validProfiles;
+            saveProfiles();
+            renderProfilesUI();
+          }
         }
 
         if (data.tombstones && typeof data.tombstones === 'object') {
@@ -4593,13 +5253,57 @@
       closeMobileSidebar();
     });
 
-    // Busca, seleção e exclusão de conversas
-    dom.chatSearchInput.addEventListener('input', (e) => {
+    // Busca instantânea, filtro por pastas, fixar e exclusão de conversas
+    dom.sidebarSearchInput.addEventListener('input', (e) => {
       state.searchQuery = e.target.value;
       renderChatList();
     });
 
+    dom.folderFilterBar.addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-filter-folder]');
+      if (!chip) return;
+      state.activeFolder = chip.dataset.filterFolder || 'Todas';
+      renderChatList();
+    });
+
     dom.chatList.addEventListener('click', (e) => {
+      const pinBtn = e.target.closest('[data-pin-chat]');
+      if (pinBtn) {
+        e.stopPropagation();
+        const chat = state.conversations.find((c) => c.id === pinBtn.dataset.pinChat);
+        if (chat) {
+          chat.pinned = !chat.pinned;
+          chat.updatedAt = Date.now();
+          saveConversations();
+          renderChatList();
+          showToast(chat.pinned ? 'Conversa fixada.' : 'Conversa desafixada.');
+          scheduleAutoSync();
+        }
+        return;
+      }
+
+      const folderBtn = e.target.closest('[data-folder-chat]');
+      if (folderBtn) {
+        e.stopPropagation();
+        const chat = state.conversations.find((c) => c.id === folderBtn.dataset.folderChat);
+        if (chat) {
+          const current = chat.folder || 'Geral';
+          const input = window.prompt(
+            'Pasta / Tag da conversa (ex.: Geral, Trabalho, Estudos, Código ou personalizada):',
+            current
+          );
+          if (input !== null) {
+            chat.folder = input.trim().slice(0, 24) || 'Geral';
+            chat.updatedAt = Date.now();
+            saveConversations();
+            renderChatList();
+            showToast('Pasta atualizada para "' + chat.folder + '".');
+            scheduleAutoSync();
+          }
+        }
+        return;
+      }
+
       const delBtn = e.target.closest('[data-delete-chat]');
       if (delBtn) {
         e.stopPropagation();
@@ -4850,23 +5554,23 @@
       }
     });
 
-    dom.chatScroll.addEventListener('dragover', (e) => {
+    dom.messagesViewport.addEventListener('dragover', (e) => {
       if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
         e.preventDefault();
-        dom.chatScroll.classList.add('drag-over-docs');
+        dom.messagesViewport.classList.add('drag-over-docs');
       }
     });
 
-    dom.chatScroll.addEventListener('dragleave', (e) => {
-      if (!dom.chatScroll.contains(e.relatedTarget)) {
-        dom.chatScroll.classList.remove('drag-over-docs');
+    dom.messagesViewport.addEventListener('dragleave', (e) => {
+      if (!dom.messagesViewport.contains(e.relatedTarget)) {
+        dom.messagesViewport.classList.remove('drag-over-docs');
       }
     });
 
-    dom.chatScroll.addEventListener('drop', async (e) => {
+    dom.messagesViewport.addEventListener('drop', async (e) => {
       if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
         e.preventDefault();
-        dom.chatScroll.classList.remove('drag-over-docs');
+        dom.messagesViewport.classList.remove('drag-over-docs');
         await routeDroppedFiles(e.dataTransfer.files);
       }
     });
@@ -4885,13 +5589,47 @@
       });
     });
 
-    // Composer: Enter envia, Shift+Enter quebra linha
+    // Menu popup de atalhos / no composer
+    dom.slashMenu.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-slash-cmd]');
+      if (btn) applySlashCommand(btn.dataset.slashCmd);
+    });
+
+    // Composer: Enter envia, Shift+Enter quebra linha, setas navegam no popup /
     dom.messageInput.addEventListener('input', () => {
       autoResizeTextarea();
       updateSendButtonState();
+      updateSlashMenu();
     });
 
     dom.messageInput.addEventListener('keydown', (e) => {
+      if (dom.slashMenu && !dom.slashMenu.hidden) {
+        const matches = getFilteredSlashCommands(dom.messageInput.value);
+        if (matches.length > 0) {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            state.slashIndex = (state.slashIndex + 1) % matches.length;
+            updateSlashMenu();
+            return;
+          }
+          if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            state.slashIndex = (state.slashIndex - 1 + matches.length) % matches.length;
+            updateSlashMenu();
+            return;
+          }
+          if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !e.isComposing)) {
+            e.preventDefault();
+            applySlashCommand(matches[state.slashIndex].cmd);
+            return;
+          }
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            hideSlashMenu();
+            return;
+          }
+        }
+      }
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
         if (!dom.sendBtn.disabled) {
@@ -4907,11 +5645,32 @@
 
     dom.stopBtn.addEventListener('click', stopStreaming);
 
+    // Perfis rápidos no Header & Abas das Configurações
+    dom.headerProfileSelect.addEventListener('change', () => {
+      if (dom.headerProfileSelect.value) {
+        applyProfileById(dom.headerProfileSelect.value, false);
+      }
+    });
+
+    dom.settingsTabs.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-settings-tab]');
+      if (btn) switchSettingsTab(btn.dataset.settingsTab);
+    });
+
+    dom.settingsProfileSelect.addEventListener('change', () => {
+      if (dom.settingsProfileSelect.value) {
+        applyProfileById(dom.settingsProfileSelect.value, true);
+      }
+    });
+    dom.saveProfileBtn.addEventListener('click', handleSaveProfile);
+    dom.deleteProfileBtn.addEventListener('click', handleDeleteProfile);
+
     // Settings Modal
     dom.providerOllamaBtn.addEventListener('click', () => syncProviderUI('ollama', true));
     dom.providerOpenaiBtn.addEventListener('click', () => syncProviderUI('openai', true));
     dom.testConnectionBtn.addEventListener('click', handleTestConnectionInModal);
     dom.testLocalTtsBtn.addEventListener('click', handleTestLocalTts);
+    dom.testLocalSttBtn.addEventListener('click', handleTestLocalStt);
     dom.testLocalImageBtn.addEventListener('click', handleTestLocalImage);
     dom.testLocalVideoBtn.addEventListener('click', handleTestLocalVideo);
     dom.localImageEngineSelect.addEventListener('change', () => {
@@ -4924,6 +5683,10 @@
     });
     dom.testBridgeBtn.addEventListener('click', handleTestBridgeInModal);
     dom.syncNowBtn.addEventListener('click', handleSyncNowInModal);
+    dom.settingsOpenMemoryBtn.addEventListener('click', () => {
+      closeModal(dom.settingsModal);
+      openMemoryModal();
+    });
     dom.modelSelect.addEventListener('change', () => {
       if (dom.modelSelect.value) {
         dom.modelInput.value = dom.modelSelect.value;
@@ -5070,6 +5833,44 @@
       }
     });
 
+    // Galeria de Mídias Locais da Sessão
+    dom.openGalleryBtn.addEventListener('click', openGalleryModal);
+    dom.galleryLightboxClose.addEventListener('click', closeGalleryLightbox);
+    dom.galleryLightboxDownload.addEventListener('click', () => {
+      const id = dom.galleryLightboxDownload.dataset.downloadGalleryId;
+      const mem = id && sessionMediaMap.get(id);
+      if (mem && mem.url) {
+        const a = document.createElement('a');
+        a.href = mem.url;
+        a.download = mem.filename || (mem.kind === 'video' ? 'video.mp4' : 'imagem.png');
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        showToast('Download iniciado.');
+      }
+    });
+    dom.galleryGrid.addEventListener('click', (e) => {
+      const dlBtn = e.target.closest('[data-download-gallery-id]');
+      if (dlBtn) {
+        const mem = sessionMediaMap.get(dlBtn.dataset.downloadGalleryId);
+        if (mem && mem.url) {
+          const a = document.createElement('a');
+          a.href = mem.url;
+          a.download = mem.filename || (mem.kind === 'video' ? 'video.mp4' : 'imagem.png');
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          showToast('Download iniciado.');
+        }
+        return;
+      }
+      const openEl = e.target.closest('[data-open-gallery-id]');
+      if (openEl) {
+        const item = collectSessionGalleryItems().find((it) => it.id === openEl.dataset.openGalleryId);
+        if (item) openGalleryLightbox(item);
+      }
+    });
+
     // Fechar modais via botão, backdrop ou ESC
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -5077,16 +5878,22 @@
           closeCodePreview();
           return;
         }
+        if (btn.dataset.closeModal === 'galleryModal') {
+          closeGalleryLightbox();
+        }
         const target = document.getElementById(btn.dataset.closeModal);
         if (target) closeModal(target);
       });
     });
 
-    [dom.settingsModal, dom.agentModal, dom.memoryModal, dom.codePreviewModal].forEach((overlay) => {
+    [dom.settingsModal, dom.agentModal, dom.memoryModal, dom.codePreviewModal, dom.galleryModal].forEach((overlay) => {
       overlay.addEventListener('click', (e) => {
         if (e.target === overlay) {
           if (overlay === dom.codePreviewModal) closeCodePreview();
-          else closeModal(overlay);
+          else {
+            if (overlay === dom.galleryModal) closeGalleryLightbox();
+            closeModal(overlay);
+          }
         }
       });
     });
@@ -5097,6 +5904,11 @@
         if (!dom.agentModal.hidden) closeModal(dom.agentModal);
         if (!dom.memoryModal.hidden) closeModal(dom.memoryModal);
         if (!dom.codePreviewModal.hidden) closeCodePreview();
+        if (!dom.galleryModal.hidden) {
+          closeGalleryLightbox();
+          closeModal(dom.galleryModal);
+        }
+        hideSlashMenu();
         closeMobileSidebar();
       }
     });
@@ -5118,6 +5930,8 @@
     loadState();
     bindEvents();
     renderAll();
+    renderProfilesUI();
+    updateGalleryBadge();
     updateSendButtonState();
     initVoiceCapabilities();
     registerServiceWorker();

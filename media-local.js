@@ -524,6 +524,68 @@
     return { ok: true, latencyMs: Math.round(performance.now() - started) };
   }
 
+  /* ========================================================================
+     4. STT Local Opcional (Whisper / OpenAI-compatible /v1/audio/transcriptions)
+     ======================================================================== */
+
+  async function transcribeWithLocalWhisper(audioBlob, config, signal) {
+    const endpoint = normalizeUrl(config && config.url);
+    if (!endpoint) {
+      throw new Error('URL do servidor Whisper STT inválida.');
+    }
+    if (!audioBlob || audioBlob.size === 0) {
+      throw new Error('Áudio vazio para transcrição.');
+    }
+
+    const model = String((config && config.model) || 'whisper-1').trim() || 'whisper-1';
+    const lang = String((config && config.lang) || 'pt').split('-')[0].toLowerCase();
+    const form = new FormData();
+    const ext = (audioBlob.type || '').includes('mp4') ? 'm4a' : ((audioBlob.type || '').includes('ogg') ? 'ogg' : 'webm');
+    form.append('file', audioBlob, 'gravacao.' + ext);
+    form.append('model', model);
+    if (lang) form.append('language', lang);
+
+    const res = await fetchWithSignalTimeout(
+      endpoint,
+      { method: 'POST', body: form },
+      45000,
+      signal
+    );
+
+    if (!res.ok) {
+      const httpErr = new Error('Servidor Whisper retornou HTTP ' + res.status);
+      httpErr.httpStatus = res.status;
+      throw httpErr;
+    }
+
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    if (contentType.includes('application/json')) {
+      const data = await res.json();
+      const text = String((data && (data.text || data.transcript)) || '').trim();
+      return { text };
+    }
+    const plain = String(await res.text()).trim();
+    return { text: plain };
+  }
+
+  async function testLocalStt(config) {
+    const endpoint = normalizeUrl(config && config.url);
+    if (!endpoint) throw new Error('URL do servidor Whisper STT inválida.');
+    const started = performance.now();
+    // Testa /models ou raiz do servidor para validar conectividade sem precisar enviar áudio
+    const parsed = new URL(endpoint);
+    const probeUrl = endpoint.includes('/v1/')
+      ? parsed.origin + '/v1/models'
+      : parsed.origin + '/health';
+    const res = await fetchWithSignalTimeout(probeUrl, { method: 'GET' }, 8000);
+    if (!res.ok && res.status !== 404 && res.status !== 405) {
+      const httpErr = new Error('Servidor Whisper retornou HTTP ' + res.status);
+      httpErr.httpStatus = res.status;
+      throw httpErr;
+    }
+    return { ok: true, latencyMs: Math.round(performance.now() - started) };
+  }
+
   global.DihMediaLocal = {
     speakWithLocalTTS,
     stopLocalAudio,
@@ -531,6 +593,8 @@
     generateLocalImage,
     testImageServer,
     generateLocalVideo,
-    testVideoServer
+    testVideoServer,
+    transcribeWithLocalWhisper,
+    testLocalStt
   };
 })(typeof window !== 'undefined' ? window : globalThis);

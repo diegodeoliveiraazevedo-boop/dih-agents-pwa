@@ -6,22 +6,17 @@ Construído em **HTML, CSS e JavaScript puros** (zero build, zero dependências 
 
 ---
 
-## Principais Recursos (v1.8.0)
+## Principais Recursos (v1.9.0)
 
-- **Interface estilo Muse**: dark mode refinado, tipografia limpa, sidebar retrátil no mobile, header minimalista com status **Online/Offline** da IA local e composer fixo na base (`Enter` envia, `Shift+Enter` quebra linha).
-- **Documentos Locais no Chat (TXT, MD e PDF com RAG · `docs-local.js`)**: anexe arquivos `.txt`, `.md` (até **5 MB**) e `.pdf` (até **10 MB**) pelo botão de documento no composer ou via *drag & drop* sobre o chat. Extração 100% local (incluindo PDFs com `FlateDecode` via `DecompressionStream`), *chunking* com *overlap*, busca lexical/TF-IDF local injetando apenas os trechos mais relevantes (`[Documento: nome • Trecho N]`) e opção `+ RAG` para salvar na Memória permanente.
-- **Sincronização Segura via Ponte Local (PC ↔ Celular)**: sincronização leve, idempotente e 100% local via `.dih-sync.json` (`GET /sync` e `POST /sync`, limite 5 MB), com suporte a **tombstones (`deletedAt`)** para nunca ressuscitar itens apagados e remoção automática de segredos (`apiKey`, `bridgeToken`) e mídias/anexos pesados.
-- **Voz Nativa & Voz de IA Local (STT & TTS)**: microfone no composer (`SpeechRecognition`), leitura em voz alta (`speechSynthesis`) e conector opcional para **TTS Neural Local** (**Piper** / **OpenAI Speech API**) com fallback automático para a voz nativa do navegador caso o servidor local esteja offline.
-- **Criação de Imagem Local & Vídeo Local (`media-local.js`)**: conectores opcionais para **Automatic1111 / Forge** (`/sdapi/v1/txt2img`) e **ComfyUI** (`/prompt`, `/history`, `/view`) para imagens e vídeos (com template JSON `{{PROMPT}}`). Use `/imagem <prompt>` e `/video <prompt>` direto no composer ou via ferramentas seguras (`generate_local_image`, `generate_local_video`), com cards minimalistas e botão de download.
-- **Agentes / Personas personalizáveis**: crie, edite e alterne entre agentes com nome, ícone, *system prompt* e temperatura próprios.
-- **Modo Equipe / Multi-Agentes**: encadeie até **3 agentes em sequência** na mesma pergunta (ex.: *Arquiteto Dev → Revisor → Muse*), respeitando o botão **Parar** (`AbortController`) e identificando claramente cada agente na conversa.
-- **Multimodalidade Nativa**: anexe imagens pelo botão de clipe, *drag & drop* ou `Ctrl+V` com mini-preview removível e compressão automática no cliente (`canvas`, máx. `1280px`).
-- **Raciocínio Aprimorado**: blocos `<think>` e `reasoning_content` exibidos em accordion colapsável com rótulo **Raciocínio** e tempo decorrido.
-- **Estúdio de Programação & Preview Seguro**: blocos de código com **Copiar**, **Baixar** e **Visualizar** (`html`/`svg`) em `<iframe sandbox="allow-scripts">` (sem `allow-same-origin`).
-- **Ponte Local Opcional e Segura (`bridge/dih-bridge.mjs`)**: servidor Node.js puro em `127.0.0.1` (ou `--host` opcional para LAN) com token aleatório, leitura/listagem, **escrita atômica com diff visual**, criação de pastas, comandos em allowlist com aprovação explícita e sincronização local (`/sync`).
-- **Provedores de IA Local**: **Ollama** (`http://localhost:11434`) e **OpenAI-Compatible / LM Studio** (`http://localhost:1234/v1`).
-- **Memória de Longo Prazo & RAG Local**: persistência em **IndexedDB** (fallback `localStorage`), upload de `.txt`/`.md`/`.json` em chunks e busca TF-IDF local.
-- **PWA instalável**: `manifest.json` + Service Worker (`sw.js`) com cache versionado (`dih-agents-v1.8.0`) e bypass explícito para `localhost`, `127.0.0.1` e endpoints `/sync`.
+- **Interface estilo Muse & Configurações em 5 Abas**: dark mode refinado, sidebar retrátil no mobile e modal de Configurações organizado em 5 abas horizontais (**IA & Geral**, **Voz (STT/TTS)**, **Mídia Local**, **Ponte & Sync**, **Dados & Backup**) com rodapé fixo.
+- **Sidebar Organizada (Busca, Fixadas e Pastas/Tags)**: busca instantânea por título, pasta ou trecho das mensagens (`#sidebarSearchInput`), seção **Fixadas** acima de **Recentes** e chips clicáveis de pastas/tags (`Geral`, `Trabalho`, `Estudos`, `Código` ou personalizada) preservados no sync da ponte.
+- **Perfis Rápidos de IA & Atalhos `/`**: salve e alterne em 1 clique entre perfis de servidor/modelo (`Ollama Local`, `LM Studio`, etc.) pelo header ou Configurações, e use o menu popup ao digitar **`/`** no composer (`/resumir`, `/revisar`, `/explicar`, `/traduzir`, `/imagem`, `/video`).
+- **Documentos Locais no Chat (TXT, MD e PDF com RAG · `docs-local.js`)**: anexe arquivos `.txt`, `.md` (até **5 MB**) e `.pdf` (até **10 MB**) pelo botão de documento ou via *drag & drop*, com extração 100% local, *chunking*, busca TF-IDF (`[Documento: nome • Trecho N]`) e botão `+ RAG`.
+- **Sincronização Segura via Ponte Local (PC ↔ Celular)**: sincronização leve, idempotente e 100% local via `.dih-sync.json` (`GET /sync` e `POST /sync`, limite 5 MB), preservando `pinned` e `folder`, com **tombstones (`deletedAt`)** e remoção automática de segredos (`apiKey`, `bridgeToken`) e mídias/anexos pesados.
+- **Voz Nativa, TTS Neural & STT Local (Whisper)**: microfone no composer com suporte opcional a **Whisper local (`/v1/audio/transcriptions`)** via `MediaRecorder` e fallback automático para `SpeechRecognition` nativo; leitura em voz alta via **Piper / OpenAI Speech API** com fallback para `speechSynthesis`.
+- **Criação de Imagem/Vídeo Local & Galeria da Sessão (`media-local.js`)**: conectores opcionais para **Automatic1111 / Forge** e **ComfyUI** (`/imagem`, `/video`) e modal **Galeria** na sidebar exibindo em grade todas as mídias geradas na sessão com visualização ampliada e download.
+- **Agentes / Personas, Modo Equipe & Multimodalidade**: até **3 agentes em sequência**, anexo de imagens (`canvas` máx. `1280px`), raciocínio `<think>` colapsável e preview seguro de `html`/`svg` em `<iframe sandbox="allow-scripts">`.
+- **PWA instalável**: `manifest.json` + Service Worker (`sw.js`) com cache versionado (`dih-agents-v1.9.0`) e bypass explícito para `localhost`, `127.0.0.1` e endpoints `/sync`.
 
 ---
 
