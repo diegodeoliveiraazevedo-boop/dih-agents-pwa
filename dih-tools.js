@@ -467,6 +467,106 @@ window.DIH_TOOLS_DECLARATIONS = [
       },
       required: ['acao']
     }
+  },
+  {
+    name: 'gmail_archive_or_label',
+    description: 'Arquiva mensagens (remove INBOX), marca como lida/não lida ou aplica/remove marcadores em uma ou mais mensagens do Gmail por messageIds.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        messageIds: {
+          type: 'ARRAY',
+          items: { type: 'STRING' },
+          description: 'Lista de IDs das mensagens do Gmail a modificar.'
+        },
+        archive: {
+          type: 'BOOLEAN',
+          description: 'Se true, arquiva as mensagens removendo o marcador INBOX.'
+        },
+        markAsRead: {
+          type: 'BOOLEAN',
+          description: 'Se true, marca como lida (remove UNREAD); se false, marca como não lida (adiciona UNREAD).'
+        },
+        addLabelIds: {
+          type: 'ARRAY',
+          items: { type: 'STRING' },
+          description: 'IDs de marcadores adicionais a aplicar nas mensagens.'
+        },
+        removeLabelIds: {
+          type: 'ARRAY',
+          items: { type: 'STRING' },
+          description: 'IDs de marcadores adicionais a remover das mensagens.'
+        }
+      },
+      required: ['messageIds']
+    }
+  },
+  {
+    name: 'gmail_create_draft',
+    description: 'Cria um rascunho de e-mail no Gmail (opcionalmente respondendo a uma mensagem existente via replyToMessageId).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        to: {
+          type: 'STRING',
+          description: 'Endereço(s) de e-mail do(s) destinatário(s).'
+        },
+        subject: {
+          type: 'STRING',
+          description: 'Assunto do e-mail.'
+        },
+        body: {
+          type: 'STRING',
+          description: 'Corpo em texto puro do e-mail.'
+        },
+        replyToMessageId: {
+          type: 'STRING',
+          description: 'ID opcional de uma mensagem do Gmail para vincular o rascunho na mesma conversa (thread).'
+        }
+      },
+      required: ['to', 'subject', 'body']
+    }
+  },
+  {
+    name: 'gmail_send_email',
+    description: 'Envia um e-mail pelo Gmail em nome do usuário (exige confirmação explícita do usuário antes de executar).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        to: {
+          type: 'STRING',
+          description: 'Endereço(s) de e-mail do(s) destinatário(s).'
+        },
+        subject: {
+          type: 'STRING',
+          description: 'Assunto do e-mail.'
+        },
+        body: {
+          type: 'STRING',
+          description: 'Corpo em texto puro do e-mail.'
+        },
+        replyToMessageId: {
+          type: 'STRING',
+          description: 'ID opcional de uma mensagem do Gmail para responder na mesma conversa (thread).'
+        }
+      },
+      required: ['to', 'subject', 'body']
+    }
+  },
+  {
+    name: 'gmail_trash_messages',
+    description: 'Move uma ou mais mensagens do Gmail para a Lixeira (nunca executa exclusão definitiva; exige confirmação explícita do usuário).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        messageIds: {
+          type: 'ARRAY',
+          items: { type: 'STRING' },
+          description: 'Lista de IDs das mensagens do Gmail a mover para a Lixeira.'
+        }
+      },
+      required: ['messageIds']
+    }
   }
 ];
 

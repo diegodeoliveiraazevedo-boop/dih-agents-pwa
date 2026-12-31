@@ -9394,7 +9394,11 @@
       loadConnectorsPermsLocal();
 
       function getConnectorKeyForTool(toolName) {
-        if (['sync_gmail_purchases', 'sync_gmail_bills', 'sync_gmail_receipts_drive', 'sync_gmail_triage', 'sync_gmail_docs'].includes(toolName)) return 'gmail';
+        if ([
+          'sync_gmail_purchases', 'sync_gmail_bills', 'sync_gmail_receipts_drive',
+          'sync_gmail_triage', 'sync_gmail_docs',
+          'gmail_archive_or_label', 'gmail_create_draft', 'gmail_send_email', 'gmail_trash_messages'
+        ].includes(toolName)) return 'gmail';
         if (['list_calendar_events', 'create_calendar_event'].includes(toolName)) return 'calendar';
         if (['search_drive_files', 'read_drive_file'].includes(toolName)) return 'drive';
         if (toolName === 'trigger_webhook') return 'webhooks';
@@ -9412,6 +9416,8 @@
       }
 
       function shouldRequireToolApproval(toolName) {
+        // Envio de e-mail e mover para Lixeira exigem sempre aprovação explícita do usuário
+        if (toolName === 'gmail_send_email' || toolName === 'gmail_trash_messages') return true;
         const connKey = getConnectorKeyForTool(toolName);
         if (connKey) {
           const perm = getConnectorPermission(connKey);
@@ -9590,11 +9596,38 @@
         'delete_department',
         'queue_web_research',
         'create_calendar_event',
-        'add_video_to_playlist'
+        'add_video_to_playlist',
+        'gmail_send_email',
+        'gmail_trash_messages'
       ]);
 
       function formatToolApprovalSummary(toolName, args = {}) {
         try {
+          if (toolName === 'gmail_send_email' || toolName === 'gmail_create_draft') {
+            const actionLbl = toolName === 'gmail_send_email' ? 'Enviar e-mail' : 'Criar rascunho';
+            const parts = [
+              `Ação: ${actionLbl}`,
+              `Para: ${String(args.to || '(não informado)').trim()}`,
+              `Assunto: ${String(args.subject || '(sem assunto)').trim()}`
+            ];
+            if (args.replyToMessageId) parts.push(`Responder mensagem: ${String(args.replyToMessageId).trim()}`);
+            if (args.body) parts.push(`Prévia: ${String(args.body).trim().slice(0, 180)}`);
+            return parts.join('\n');
+          }
+          if (toolName === 'gmail_trash_messages') {
+            const ids = Array.isArray(args.messageIds) ? args.messageIds.filter(Boolean) : [];
+            return `Mover ${ids.length} mensagem(ns) do Gmail para a Lixeira (recuperável por 30 dias)\nIDs: ${ids.slice(0, 8).join(', ')}${ids.length > 8 ? '…' : ''}`;
+          }
+          if (toolName === 'gmail_archive_or_label') {
+            const ids = Array.isArray(args.messageIds) ? args.messageIds.filter(Boolean) : [];
+            const ops = [];
+            if (args.archive === true) ops.push('Arquivar (remover INBOX)');
+            if (args.markAsRead === true) ops.push('Marcar como lida');
+            if (args.markAsRead === false) ops.push('Marcar como não lida');
+            if (Array.isArray(args.addLabelIds) && args.addLabelIds.length) ops.push(`+Labels: ${args.addLabelIds.join(', ')}`);
+            if (Array.isArray(args.removeLabelIds) && args.removeLabelIds.length) ops.push(`-Labels: ${args.removeLabelIds.join(', ')}`);
+            return `Modificar ${ids.length} mensagem(ns) no Gmail\n${ops.join(' • ') || 'Atualizar marcadores'}`;
+          }
           if (toolName === 'create_calendar_event') {
             const parts = [`Evento: ${String(args.summary || '(sem título)').trim()}`];
             if (args.startDateTime) parts.push(`Início: ${String(args.startDateTime).trim()}`);
@@ -10805,6 +10838,216 @@
           }
           return msg || `Falha ao acessar ${serviceLabel}.`;
         };
+
+        const sanitizeMimeHeader = (val) => String(val || '').replace(/[\r\n]+/g, ' ').trim();
+        const encodeMimeSubject = (rawSubj) => {
+          const clean = sanitizeMimeHeader(rawSubj);
+          if (!/[^\x20-\x7E]/.test(clean)) return clean;
+          const bytes = new TextEncoder().encode(clean);
+          let bin = '';
+          bytes.forEach((b) => { bin += String.fromCharCode(b); });
+          return `=?UTF-8?B?${btoa(bin)}?=`;
+        };
+        const buildGmailRawMime = ({ to, subject, body, inReplyTo = '', references = '' }) => {
+          const headerLines = [
+            `To: ${sanitizeMimeHeader(to)}`,
+            `Subject: ${encodeMimeSubject(subject)}`,
+            'MIME-Version: 1.0',
+            'Content-Type: text/plain; charset=utf-8'
+          ];
+          if (inReplyTo) headerLines.push(`In-Reply-To: ${sanitizeMimeHeader(inReplyTo)}`);
+          if (references) headerLines.push(`References: ${sanitizeMimeHeader(references)}`);
+          return toBase64Url(`${headerLines.join('\r\n')}\r\n\r\n${String(body || '')}`);
+        };
+        const resolveGmailReplyMeta = async (replyToMessageId) => {
+          const cleanId = String(replyToMessageId || '').trim();
+          if (!cleanId) return { threadId: '', inReplyTo: '', references: '' };
+          try {
+            const meta = await googleApiFetch(
+              `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(cleanId)}?format=metadata&metadataHeaders=Message-ID&metadataHeaders=References`
+            );
+            const hdrs = Array.isArray(meta?.payload?.headers) ? meta.payload.headers : [];
+            const findH = (k) => String(hdrs.find((h) => String(h.name || '').toLowerCase() === k)?.value || '').trim();
+            const msgIdHeader = findH('message-id');
+            const prevRefs = findH('references');
+            const references = [prevRefs, msgIdHeader].filter(Boolean).join(' ').trim();
+            return {
+              threadId: String(meta?.threadId || '').trim(),
+              inReplyTo: msgIdHeader,
+              references
+            };
+          } catch {
+            return { threadId: '', inReplyTo: '', references: '' };
+          }
+        };
+
+        if (name === 'gmail_archive_or_label') {
+          try {
+            if (!isDriveTokenValid()) {
+              return { ok: false, error: 'Gmail não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
+            }
+            const rawIds = Array.isArray(args.messageIds) ? args.messageIds : [];
+            const messageIds = Array.from(new Set(rawIds.map((id) => String(id || '').trim()).filter(Boolean))).slice(0, 50);
+            if (messageIds.length === 0) {
+              return { ok: false, error: 'Informe ao menos um messageId em messageIds.' };
+            }
+            const addSet = new Set(Array.isArray(args.addLabelIds) ? args.addLabelIds.map((l) => String(l || '').trim()).filter(Boolean) : []);
+            const removeSet = new Set(Array.isArray(args.removeLabelIds) ? args.removeLabelIds.map((l) => String(l || '').trim()).filter(Boolean) : []);
+            if (args.archive === true) removeSet.add('INBOX');
+            if (args.markAsRead === true) removeSet.add('UNREAD');
+            if (args.markAsRead === false) addSet.add('UNREAD');
+            const addLabelIds = Array.from(addSet);
+            const removeLabelIds = Array.from(removeSet);
+            if (addLabelIds.length === 0 && removeLabelIds.length === 0) {
+              return { ok: false, error: 'Informe archive, markAsRead, addLabelIds ou removeLabelIds.' };
+            }
+
+            const updated = [];
+            const failed = [];
+            for (const msgId of messageIds) {
+              try {
+                const res = await googleApiFetch(
+                  `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(msgId)}/modify`,
+                  {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ addLabelIds, removeLabelIds })
+                  }
+                );
+                updated.push({ id: res?.id || msgId, labelIds: Array.isArray(res?.labelIds) ? res.labelIds : [] });
+              } catch (itemErr) {
+                failed.push({ id: msgId, error: formatGoogleToolError(itemErr, 'Gmail') });
+              }
+            }
+            return {
+              ok: updated.length > 0,
+              updatedCount: updated.length,
+              failedCount: failed.length,
+              updated,
+              ...(failed.length ? { failed } : {})
+            };
+          } catch (err) {
+            return { ok: false, error: formatGoogleToolError(err, 'Gmail') };
+          }
+        }
+
+        if (name === 'gmail_create_draft') {
+          try {
+            if (!isDriveTokenValid()) {
+              return { ok: false, error: 'Gmail não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
+            }
+            const to = sanitizeMimeHeader(args.to);
+            const subject = sanitizeMimeHeader(args.subject);
+            const body = String(args.body || '');
+            if (!to || !subject) {
+              return { ok: false, error: 'Informe destinatário (to) e assunto (subject) para criar o rascunho.' };
+            }
+            const replyMeta = await resolveGmailReplyMeta(args.replyToMessageId);
+            const raw = buildGmailRawMime({
+              to,
+              subject,
+              body,
+              inReplyTo: replyMeta.inReplyTo,
+              references: replyMeta.references
+            });
+            const payload = {
+              message: {
+                raw,
+                ...(replyMeta.threadId ? { threadId: replyMeta.threadId } : {})
+              }
+            };
+            const draft = await googleApiFetch('https://gmail.googleapis.com/gmail/v1/users/me/drafts', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            return {
+              ok: true,
+              draftId: draft?.id || '',
+              messageId: draft?.message?.id || '',
+              threadId: draft?.message?.threadId || replyMeta.threadId || '',
+              to,
+              subject
+            };
+          } catch (err) {
+            return { ok: false, error: formatGoogleToolError(err, 'Gmail') };
+          }
+        }
+
+        if (name === 'gmail_send_email') {
+          try {
+            if (!isDriveTokenValid()) {
+              return { ok: false, error: 'Gmail não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
+            }
+            const to = sanitizeMimeHeader(args.to);
+            const subject = sanitizeMimeHeader(args.subject);
+            const body = String(args.body || '');
+            if (!to || !subject) {
+              return { ok: false, error: 'Informe destinatário (to) e assunto (subject) para enviar o e-mail.' };
+            }
+            const replyMeta = await resolveGmailReplyMeta(args.replyToMessageId);
+            const raw = buildGmailRawMime({
+              to,
+              subject,
+              body,
+              inReplyTo: replyMeta.inReplyTo,
+              references: replyMeta.references
+            });
+            const payload = {
+              raw,
+              ...(replyMeta.threadId ? { threadId: replyMeta.threadId } : {})
+            };
+            const sent = await googleApiFetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            return {
+              ok: true,
+              messageId: sent?.id || '',
+              threadId: sent?.threadId || replyMeta.threadId || '',
+              to,
+              subject
+            };
+          } catch (err) {
+            return { ok: false, error: formatGoogleToolError(err, 'Gmail') };
+          }
+        }
+
+        if (name === 'gmail_trash_messages') {
+          try {
+            if (!isDriveTokenValid()) {
+              return { ok: false, error: 'Gmail não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
+            }
+            const rawIds = Array.isArray(args.messageIds) ? args.messageIds : [];
+            const messageIds = Array.from(new Set(rawIds.map((id) => String(id || '').trim()).filter(Boolean))).slice(0, 50);
+            if (messageIds.length === 0) {
+              return { ok: false, error: 'Informe ao menos um messageId em messageIds.' };
+            }
+            const trashed = [];
+            const failed = [];
+            for (const msgId of messageIds) {
+              try {
+                const res = await googleApiFetch(
+                  `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(msgId)}/trash`,
+                  { method: 'POST' }
+                );
+                trashed.push({ id: res?.id || msgId });
+              } catch (itemErr) {
+                failed.push({ id: msgId, error: formatGoogleToolError(itemErr, 'Gmail') });
+              }
+            }
+            return {
+              ok: trashed.length > 0,
+              trashedCount: trashed.length,
+              failedCount: failed.length,
+              trashed,
+              ...(failed.length ? { failed } : {})
+            };
+          } catch (err) {
+            return { ok: false, error: formatGoogleToolError(err, 'Gmail') };
+          }
+        }
 
         const extractYoutubeVideoId = (raw) => {
           const str = String(raw || '').trim();
