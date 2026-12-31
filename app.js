@@ -115,6 +115,7 @@
     sidebarCollapsedDesktop: false,
     activeMemoryTab: 'memories',
     pendingImages: [], // [{ id, name, dataUrl, base64, thumbUrl }]
+    pendingDocs: [], // [{ id, fileName, ext, size, textLength, chunks, rawText, savedToMemory }]
     teamMode: false,
     teamAgentIds: ['agent-dev', 'agent-editor', 'agent-muse'],
     isListening: false,
@@ -187,6 +188,9 @@
     teamSlot3: document.getElementById('teamSlot3'),
     teamModeBtn: document.getElementById('teamModeBtn'),
     imagePreviewStrip: document.getElementById('imagePreviewStrip'),
+    attachedDocsBar: document.getElementById('attachedDocsBar'),
+    attachDocBtn: document.getElementById('attachDocBtn'),
+    docFileInput: document.getElementById('docFileInput'),
     attachImageBtn: document.getElementById('attachImageBtn'),
     imageFileInput: document.getElementById('imageFileInput'),
     voiceInputBtn: document.getElementById('voiceInputBtn'),
@@ -283,7 +287,7 @@
     memorySaveBtn: document.getElementById('memorySaveBtn'),
     memoryList: document.getElementById('memoryList'),
     uploadDocBtn: document.getElementById('uploadDocBtn'),
-    docFileInput: document.getElementById('docFileInput'),
+    memoryDocFileInput: document.getElementById('memoryDocFileInput'),
     docList: document.getElementById('docList'),
     noteList: document.getElementById('noteList'),
 
@@ -745,6 +749,20 @@
       }));
   }
 
+  function sanitizeAttachedDocsMeta(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    return rawList
+      .filter((d) => d && typeof d === 'object' && typeof d.fileName === 'string' && d.fileName.trim())
+      .slice(0, 8)
+      .map((d) => ({
+        id: typeof d.id === 'string' ? d.id.slice(0, 64) : generateId('cdoc'),
+        fileName: d.fileName.trim().slice(0, 120),
+        ext: String(d.ext || 'txt').slice(0, 12),
+        size: Number.isFinite(Number(d.size)) ? Number(d.size) : 0,
+        chunkCount: Number.isFinite(Number(d.chunkCount)) ? Number(d.chunkCount) : 0
+      }));
+  }
+
   function sanitizeConversation(item) {
     if (!item || typeof item !== 'object') return null;
     const messages = Array.isArray(item.messages)
@@ -759,6 +777,7 @@
             toolCalls: sanitizeToolCalls(m.toolCalls),
             images: sanitizeMessageImages(m.images),
             media: sanitizeGeneratedMedia(m.media),
+            docs: sanitizeAttachedDocsMeta(m.docs),
             agentId: typeof m.agentId === 'string' ? m.agentId.slice(0, 64) : '',
             agentName: typeof m.agentName === 'string' ? m.agentName.slice(0, 40) : '',
             agentIcon: typeof m.agentIcon === 'string' ? m.agentIcon.slice(0, 4) : '',
@@ -1287,7 +1306,8 @@
                   engine: med.engine,
                   prompt: med.prompt
                 }))
-              : []
+              : [],
+            docs: sanitizeAttachedDocsMeta(m.docs)
           }))
         };
       })
@@ -1321,7 +1341,7 @@
       .sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
 
     return {
-      version: '1.7.0',
+      version: '1.8.0',
       settings: safeSettings,
       agents: safeAgents,
       conversations: safeConversations,
@@ -2117,6 +2137,102 @@
     renderImagePreviews();
   }
 
+  /* ========================================================================
+     Documentos Locais Anexados no Chat (v1.8.0: TXT, MD e PDF)
+     ======================================================================== */
+
+  async function handleAttachDocFiles(fileList) {
+    if (!window.DihDocsLocal || !fileList || fileList.length === 0) return;
+    let added = 0;
+
+    for (const file of Array.from(fileList)) {
+      if (state.pendingDocs.length >= 6) {
+        showToast('Máximo de 6 documentos anexados simultaneamente.');
+        break;
+      }
+      try {
+        const processed = await window.DihDocsLocal.processAttachedFile(file);
+        state.pendingDocs.push({ ...processed, savedToMemory: false });
+        added++;
+      } catch (err) {
+        showToast(err && err.message ? err.message : 'Não foi possível ler o documento.');
+      }
+    }
+
+    if (added > 0) {
+      renderAttachedDocsBar();
+      updateSendButtonState();
+      showToast(added === 1 ? 'Documento anexado para RAG local.' : added + ' documentos anexados para RAG local.');
+    }
+  }
+
+  function renderAttachedDocsBar() {
+    if (!dom.attachedDocsBar) return;
+    dom.attachedDocsBar.innerHTML = '';
+    if (state.pendingDocs.length === 0) {
+      dom.attachedDocsBar.hidden = true;
+      return;
+    }
+
+    dom.attachedDocsBar.hidden = false;
+    for (const doc of state.pendingDocs) {
+      const chip = document.createElement('div');
+      chip.className = 'doc-chip';
+
+      const extBadge = document.createElement('span');
+      extBadge.className = 'doc-chip-ext';
+      extBadge.textContent = (doc.ext || 'txt').toUpperCase();
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'doc-chip-name';
+      nameEl.textContent = doc.fileName;
+      nameEl.title = doc.fileName;
+
+      const sizeStr = window.DihDocsLocal ? window.DihDocsLocal.formatFileSize(doc.size) : '';
+      const metaEl = document.createElement('span');
+      metaEl.className = 'doc-chip-meta';
+      metaEl.textContent = sizeStr + ' · ' + doc.chunks.length + (doc.chunks.length === 1 ? ' trecho' : ' trechos');
+
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'doc-chip-save' + (doc.savedToMemory ? ' is-saved' : '');
+      saveBtn.dataset.savePendingDoc = doc.id;
+      saveBtn.disabled = Boolean(doc.savedToMemory);
+      saveBtn.title = 'Salvar texto extraído na Memória RAG permanente';
+      saveBtn.textContent = doc.savedToMemory ? 'No RAG ✓' : '+ RAG';
+
+      const rmBtn = document.createElement('button');
+      rmBtn.type = 'button';
+      rmBtn.className = 'doc-chip-remove';
+      rmBtn.dataset.removePendingDoc = doc.id;
+      rmBtn.setAttribute('aria-label', 'Remover ' + doc.fileName);
+      rmBtn.textContent = '×';
+
+      chip.appendChild(extBadge);
+      chip.appendChild(nameEl);
+      chip.appendChild(metaEl);
+      chip.appendChild(saveBtn);
+      chip.appendChild(rmBtn);
+      dom.attachedDocsBar.appendChild(chip);
+    }
+  }
+
+  async function savePendingDocToMemory(docId) {
+    if (!window.DihMemory) return;
+    const doc = state.pendingDocs.find((d) => d.id === docId);
+    if (!doc || doc.savedToMemory) return;
+    try {
+      await window.DihMemory.addDocument(doc.fileName, doc.rawText, 'text/plain');
+      doc.savedToMemory = true;
+      renderAttachedDocsBar();
+      updateMemoryBadge();
+      if (!dom.memoryModal.hidden) renderDocList();
+      showToast('"' + doc.fileName + '" salvo na Memória RAG permanente.');
+    } catch (err) {
+      showToast(err && err.message ? err.message : 'Erro ao salvar documento na Memória RAG.');
+    }
+  }
+
   function downloadCodeSnippet(code, lang) {
     const extMap = {
       html: 'html', htm: 'html', css: 'css', js: 'js', javascript: 'js',
@@ -2256,14 +2372,22 @@
       systemParts.push(agent.systemPrompt.trim());
     }
 
+    const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user');
+    const queryText = lastUserMsg ? lastUserMsg.content : '';
+
     // Injeta apenas memórias ativas e chunks RAG mais relevantes
     if (cfg.ragEnabled && window.DihMemory) {
-      const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user');
-      const ragBlock = window.DihMemory.buildContextPrompt(lastUserMsg ? lastUserMsg.content : '', {
+      const ragBlock = window.DihMemory.buildContextPrompt(queryText, {
         maxMemories: 5,
         maxChunks: 4
       });
       if (ragBlock) systemParts.push(ragBlock);
+    }
+
+    // Injeta trechos mais relevantes dos documentos anexados diretamente no chat (TXT, MD, PDF)
+    if (state.pendingDocs.length > 0 && window.DihDocsLocal) {
+      const docsBlock = window.DihDocsLocal.buildAttachedDocsPrompt(queryText, state.pendingDocs, 4);
+      if (docsBlock) systemParts.push(docsBlock);
     }
 
     if (cfg.toolsEnabled) {
@@ -2960,9 +3084,18 @@
     if (state.isListening) stopVoiceInput();
 
     const rawText = typeof textOverride === 'string' ? textOverride : dom.messageInput.value;
-    const content = rawText.trim();
+    const trimmed = rawText.trim();
     const attachedNow = isRetry ? [] : [...state.pendingImages];
-    if (!content && attachedNow.length === 0) return;
+    const docsNow = isRetry ? [] : state.pendingDocs.map((d) => ({
+      id: d.id,
+      fileName: d.fileName,
+      ext: d.ext,
+      size: d.size,
+      chunkCount: d.chunks.length
+    }));
+    if (!trimmed && attachedNow.length === 0 && docsNow.length === 0) return;
+
+    const content = trimmed || (docsNow.length > 0 ? 'Resuma os pontos principais dos documentos anexados.' : '');
 
     hideErrorBanner();
 
@@ -2989,7 +3122,7 @@
     }
 
     const agentsChain = state.teamMode ? getTeamChain() : [getActiveAgent()];
-    const chat = ensureActiveChat(content || 'Análise de imagem');
+    const chat = ensureActiveChat(content || (docsNow[0] ? docsNow[0].fileName : 'Análise de imagem'));
 
     // Evita duplicar a mensagem do usuário em caso de retry
     if (!isRetry) {
@@ -3005,6 +3138,7 @@
         thinkingMs: 0,
         toolCalls: [],
         images: msgImages,
+        docs: docsNow,
         model: '',
         createdAt: Date.now()
       });
@@ -3449,6 +3583,19 @@
           if (grid.childNodes.length > 0) bubble.appendChild(grid);
         }
 
+        if (Array.isArray(msg.docs) && msg.docs.length > 0) {
+          const docsStrip = document.createElement('div');
+          docsStrip.className = 'message-docs-strip';
+          for (const d of msg.docs) {
+            const pill = document.createElement('span');
+            pill.className = 'message-doc-pill';
+            const chunksLabel = d.chunkCount ? ' · ' + d.chunkCount + ' trecho(s)' : '';
+            pill.textContent = '📄 ' + d.fileName + chunksLabel;
+            docsStrip.appendChild(pill);
+          }
+          bubble.appendChild(docsStrip);
+        }
+
         if (msg.content) {
           const textDiv = document.createElement('div');
           textDiv.textContent = msg.content;
@@ -3531,7 +3678,9 @@
   }
 
   function updateSendButtonState() {
-    dom.sendBtn.disabled = state.isStreaming || (!dom.messageInput.value.trim() && state.pendingImages.length === 0);
+    dom.sendBtn.disabled =
+      state.isStreaming ||
+      (!dom.messageInput.value.trim() && state.pendingImages.length === 0 && state.pendingDocs.length === 0);
   }
 
   function showErrorBanner(title, detail) {
@@ -3895,7 +4044,7 @@
     const memData = window.DihMemory ? window.DihMemory.exportData() : { memories: [], documents: [], notes: [] };
     const payload = {
       app: 'dih-agents-pwa',
-      version: '1.7.0',
+      version: '1.8.0',
       exportedAt: new Date().toISOString(),
       settings: safeSettings,
       agents: state.agents,
@@ -4612,6 +4761,27 @@
       dom.ttsRateValue.textContent = Number(dom.ttsRateInput.value).toFixed(1) + 'x';
     });
 
+    // Anexos locais no chat (TXT, MD e PDF)
+    dom.attachDocBtn.addEventListener('click', () => dom.docFileInput.click());
+    dom.docFileInput.addEventListener('change', async (e) => {
+      await handleAttachDocFiles(e.target.files);
+      dom.docFileInput.value = '';
+    });
+
+    dom.attachedDocsBar.addEventListener('click', async (e) => {
+      const rmBtn = e.target.closest('[data-remove-pending-doc]');
+      if (rmBtn) {
+        state.pendingDocs = state.pendingDocs.filter((d) => d.id !== rmBtn.dataset.removePendingDoc);
+        renderAttachedDocsBar();
+        updateSendButtonState();
+        return;
+      }
+      const saveBtn = e.target.closest('[data-save-pending-doc]');
+      if (saveBtn) {
+        await savePendingDocToMemory(saveBtn.dataset.savePendingDoc);
+      }
+    });
+
     // Multimodalidade: clipe, remoção de preview, Ctrl+V e Drag & Drop
     dom.attachImageBtn.addEventListener('click', () => dom.imageFileInput.click());
     dom.imageFileInput.addEventListener('change', async (e) => {
@@ -4643,6 +4813,24 @@
       }
     });
 
+    const routeDroppedFiles = async (fileList) => {
+      const files = Array.from(fileList || []);
+      const docFiles = [];
+      const imgFiles = [];
+      for (const f of files) {
+        if (window.DihDocsLocal && window.DihDocsLocal.isSupportedDocFile(f)) {
+          docFiles.push(f);
+        } else if (f.type && f.type.startsWith('image/')) {
+          imgFiles.push(f);
+        }
+      }
+      if (docFiles.length > 0) await handleAttachDocFiles(docFiles);
+      if (imgFiles.length > 0) await addPendingImages(imgFiles);
+      if (docFiles.length === 0 && imgFiles.length === 0 && files.length > 0) {
+        showToast('Formato não suportado. Arraste imagens ou arquivos .txt, .md e .pdf.');
+      }
+    };
+
     dom.composerForm.addEventListener('dragover', (e) => {
       e.preventDefault();
       dom.composerForm.classList.add('drag-over');
@@ -4658,7 +4846,28 @@
       e.preventDefault();
       dom.composerForm.classList.remove('drag-over');
       if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-        await addPendingImages(e.dataTransfer.files);
+        await routeDroppedFiles(e.dataTransfer.files);
+      }
+    });
+
+    dom.chatScroll.addEventListener('dragover', (e) => {
+      if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+        e.preventDefault();
+        dom.chatScroll.classList.add('drag-over-docs');
+      }
+    });
+
+    dom.chatScroll.addEventListener('dragleave', (e) => {
+      if (!dom.chatScroll.contains(e.relatedTarget)) {
+        dom.chatScroll.classList.remove('drag-over-docs');
+      }
+    });
+
+    dom.chatScroll.addEventListener('drop', async (e) => {
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        e.preventDefault();
+        dom.chatScroll.classList.remove('drag-over-docs');
+        await routeDroppedFiles(e.dataTransfer.files);
       }
     });
 
@@ -4825,10 +5034,10 @@
       }
     });
 
-    dom.uploadDocBtn.addEventListener('click', () => dom.docFileInput.click());
-    dom.docFileInput.addEventListener('change', async (e) => {
+    dom.uploadDocBtn.addEventListener('click', () => dom.memoryDocFileInput.click());
+    dom.memoryDocFileInput.addEventListener('change', async (e) => {
       await handleDocUpload(e.target.files);
-      dom.docFileInput.value = '';
+      dom.memoryDocFileInput.value = '';
     });
 
     dom.docList.addEventListener('click', async (e) => {

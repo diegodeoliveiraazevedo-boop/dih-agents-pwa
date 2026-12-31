@@ -6,10 +6,11 @@ Construído em **HTML, CSS e JavaScript puros** (zero build, zero dependências 
 
 ---
 
-## Principais Recursos (v1.7.0)
+## Principais Recursos (v1.8.0)
 
 - **Interface estilo Muse**: dark mode refinado, tipografia limpa, sidebar retrátil no mobile, header minimalista com status **Online/Offline** da IA local e composer fixo na base (`Enter` envia, `Shift+Enter` quebra linha).
-- **Sincronização Segura via Ponte Local (PC ↔ Celular)**: sincronização leve, idempotente e 100% local via `.dih-sync.json` (`GET /sync` e `POST /sync`, limite 5 MB), com suporte a **tombstones (`deletedAt`)** para nunca ressuscitar itens apagados e remoção automática de segredos (`apiKey`, `bridgeToken`) e mídias pesadas.
+- **Documentos Locais no Chat (TXT, MD e PDF com RAG · `docs-local.js`)**: anexe arquivos `.txt`, `.md` (até **5 MB**) e `.pdf` (até **10 MB**) pelo botão de documento no composer ou via *drag & drop* sobre o chat. Extração 100% local (incluindo PDFs com `FlateDecode` via `DecompressionStream`), *chunking* com *overlap*, busca lexical/TF-IDF local injetando apenas os trechos mais relevantes (`[Documento: nome • Trecho N]`) e opção `+ RAG` para salvar na Memória permanente.
+- **Sincronização Segura via Ponte Local (PC ↔ Celular)**: sincronização leve, idempotente e 100% local via `.dih-sync.json` (`GET /sync` e `POST /sync`, limite 5 MB), com suporte a **tombstones (`deletedAt`)** para nunca ressuscitar itens apagados e remoção automática de segredos (`apiKey`, `bridgeToken`) e mídias/anexos pesados.
 - **Voz Nativa & Voz de IA Local (STT & TTS)**: microfone no composer (`SpeechRecognition`), leitura em voz alta (`speechSynthesis`) e conector opcional para **TTS Neural Local** (**Piper** / **OpenAI Speech API**) com fallback automático para a voz nativa do navegador caso o servidor local esteja offline.
 - **Criação de Imagem Local & Vídeo Local (`media-local.js`)**: conectores opcionais para **Automatic1111 / Forge** (`/sdapi/v1/txt2img`) e **ComfyUI** (`/prompt`, `/history`, `/view`) para imagens e vídeos (com template JSON `{{PROMPT}}`). Use `/imagem <prompt>` e `/video <prompt>` direto no composer ou via ferramentas seguras (`generate_local_image`, `generate_local_video`), com cards minimalistas e botão de download.
 - **Agentes / Personas personalizáveis**: crie, edite e alterne entre agentes com nome, ícone, *system prompt* e temperatura próprios.
@@ -20,7 +21,7 @@ Construído em **HTML, CSS e JavaScript puros** (zero build, zero dependências 
 - **Ponte Local Opcional e Segura (`bridge/dih-bridge.mjs`)**: servidor Node.js puro em `127.0.0.1` (ou `--host` opcional para LAN) com token aleatório, leitura/listagem, **escrita atômica com diff visual**, criação de pastas, comandos em allowlist com aprovação explícita e sincronização local (`/sync`).
 - **Provedores de IA Local**: **Ollama** (`http://localhost:11434`) e **OpenAI-Compatible / LM Studio** (`http://localhost:1234/v1`).
 - **Memória de Longo Prazo & RAG Local**: persistência em **IndexedDB** (fallback `localStorage`), upload de `.txt`/`.md`/`.json` em chunks e busca TF-IDF local.
-- **PWA instalável**: `manifest.json` + Service Worker (`sw.js`) com cache versionado (`dih-agents-v1.7.0`) e bypass explícito para `localhost`, `127.0.0.1` e endpoints `/sync`.
+- **PWA instalável**: `manifest.json` + Service Worker (`sw.js`) com cache versionado (`dih-agents-v1.8.0`) e bypass explícito para `localhost`, `127.0.0.1` e endpoints `/sync`.
 
 ---
 
