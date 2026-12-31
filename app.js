@@ -86,12 +86,18 @@
     lastFailedPrompt: null,
     searchQuery: '',
     sidebarCollapsedDesktop: false,
-    activeMemoryTab: 'memories'
+    activeMemoryTab: 'memories',
+    pendingImages: [], // [{ id, name, dataUrl, base64, thumbUrl }]
+    teamMode: false,
+    teamAgentIds: ['agent-dev', 'agent-editor', 'agent-muse']
   };
 
-  // Armazena blocos de código brutos para cópia segura (sem inline JS)
+  // Armazena blocos de código brutos { code, lang } para cópia/download/preview seguros
   const codeBlockRegistry = new Map();
   let codeBlockSeq = 0;
+
+  // Mantém imagens redimensionadas em memória na sessão atual (não grava blobs grandes no localStorage)
+  const sessionImageMap = new Map();
 
   /* ========================================================================
      Referências DOM
@@ -140,6 +146,15 @@
     errorRetryBtn: document.getElementById('errorRetryBtn'),
     errorSettingsBtn: document.getElementById('errorSettingsBtn'),
     errorDismissBtn: document.getElementById('errorDismissBtn'),
+
+    teamModeBar: document.getElementById('teamModeBar'),
+    teamSlot1: document.getElementById('teamSlot1'),
+    teamSlot2: document.getElementById('teamSlot2'),
+    teamSlot3: document.getElementById('teamSlot3'),
+    teamModeBtn: document.getElementById('teamModeBtn'),
+    imagePreviewStrip: document.getElementById('imagePreviewStrip'),
+    attachImageBtn: document.getElementById('attachImageBtn'),
+    imageFileInput: document.getElementById('imageFileInput'),
 
     composerForm: document.getElementById('composerForm'),
     messageInput: document.getElementById('messageInput'),
@@ -204,6 +219,11 @@
     docFileInput: document.getElementById('docFileInput'),
     docList: document.getElementById('docList'),
     noteList: document.getElementById('noteList'),
+
+    // Code Preview Modal (Isolado)
+    codePreviewModal: document.getElementById('codePreviewModal'),
+    codePreviewTitle: document.getElementById('codePreviewTitle'),
+    codePreviewFrame: document.getElementById('codePreviewFrame'),
 
     toastContainer: document.getElementById('toastContainer')
   };
@@ -299,17 +319,24 @@
     // 1. Extrair blocos de código cercados (fechados ou ainda em streaming)
     const withCodeTokens = source.replace(/```([a-zA-Z0-9_+-]*)\n?([\s\S]*?)(?:```|$)/g, (_, lang, code) => {
       const cleanCode = code.replace(/\n$/, '');
+      const rawLang = (lang || 'txt').toLowerCase().slice(0, 24);
       const blockId = 'cb-' + (++codeBlockSeq);
-      codeBlockRegistry.set(blockId, cleanCode);
-      const safeLang = escapeHtml((lang || 'texto').slice(0, 24));
+      codeBlockRegistry.set(blockId, { code: cleanCode, lang: rawLang });
+      const safeLang = escapeHtml(rawLang || 'texto');
       const safeCode = escapeHtml(cleanCode);
+      const canPreview = rawLang === 'html' || rawLang === 'htm' || rawLang === 'svg';
+      const previewBtnHtml = canPreview
+        ? '<button type="button" class="code-action-btn preview-btn" data-preview-code="' + blockId + '"><span>Visualizar</span></button>'
+        : '';
       const html =
         '<div class="code-block">' +
           '<div class="code-block-header">' +
             '<span class="code-lang">' + safeLang + '</span>' +
-            '<button type="button" class="code-copy-btn" data-copy-code="' + blockId + '">' +
-              '<span>Copiar</span>' +
-            '</button>' +
+            '<div class="code-block-actions">' +
+              previewBtnHtml +
+              '<button type="button" class="code-action-btn" data-download-code="' + blockId + '"><span>Baixar</span></button>' +
+              '<button type="button" class="code-action-btn" data-copy-code="' + blockId + '"><span>Copiar</span></button>' +
+            '</div>' +
           '</div>' +
           '<pre><code>' + safeCode + '</code></pre>' +
         '</div>';
@@ -517,6 +544,10 @@
         state.activeChatId = savedUi.activeChatId;
       }
       state.sidebarCollapsedDesktop = Boolean(savedUi.sidebarCollapsedDesktop);
+      state.teamMode = Boolean(savedUi.teamMode);
+      if (Array.isArray(savedUi.teamAgentIds) && savedUi.teamAgentIds.length > 0) {
+        state.teamAgentIds = savedUi.teamAgentIds.slice(0, 3).map((id) => String(id || ''));
+      }
     } else {
       state.activeAgentId = state.agents[0].id;
     }
@@ -551,6 +582,20 @@
       }));
   }
 
+  function sanitizeMessageImages(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    return rawList
+      .filter((img) => img && typeof img === 'object')
+      .slice(0, 4)
+      .map((img) => ({
+        id: typeof img.id === 'string' ? img.id.slice(0, 64) : generateId('img'),
+        name: String(img.name || 'imagem').slice(0, 80),
+        thumbUrl: typeof img.thumbUrl === 'string' && img.thumbUrl.startsWith('data:image/') && img.thumbUrl.length < 40000
+          ? img.thumbUrl
+          : ''
+      }));
+  }
+
   function sanitizeConversation(item) {
     if (!item || typeof item !== 'object') return null;
     const messages = Array.isArray(item.messages)
@@ -561,7 +606,12 @@
             role: m.role,
             content: m.content,
             thinking: typeof m.thinking === 'string' ? m.thinking : '',
+            thinkingMs: Number.isFinite(Number(m.thinkingMs)) ? Number(m.thinkingMs) : 0,
             toolCalls: sanitizeToolCalls(m.toolCalls),
+            images: sanitizeMessageImages(m.images),
+            agentId: typeof m.agentId === 'string' ? m.agentId.slice(0, 64) : '',
+            agentName: typeof m.agentName === 'string' ? m.agentName.slice(0, 40) : '',
+            agentIcon: typeof m.agentIcon === 'string' ? m.agentIcon.slice(0, 4) : '',
             model: typeof m.model === 'string' ? m.model.slice(0, 120) : '',
             createdAt: Number.isFinite(Number(m.createdAt)) ? Number(m.createdAt) : Date.now()
           }))
@@ -584,14 +634,26 @@
   }
 
   function saveConversations() {
-    safeStorageSet(STORAGE_KEYS.conversations, state.conversations);
+    // Salva apenas metadados e thumbnails leves das imagens (nunca blobs grandes no localStorage)
+    const compact = state.conversations.map((chat) => ({
+      ...chat,
+      messages: chat.messages.map((m) => ({
+        ...m,
+        images: Array.isArray(m.images)
+          ? m.images.map((img) => ({ id: img.id, name: img.name, thumbUrl: img.thumbUrl || '' }))
+          : []
+      }))
+    }));
+    safeStorageSet(STORAGE_KEYS.conversations, compact);
   }
 
   function saveUi() {
     safeStorageSet(STORAGE_KEYS.ui, {
       activeAgentId: state.activeAgentId,
       activeChatId: state.activeChatId,
-      sidebarCollapsedDesktop: state.sidebarCollapsedDesktop
+      sidebarCollapsedDesktop: state.sidebarCollapsedDesktop,
+      teamMode: state.teamMode,
+      teamAgentIds: state.teamAgentIds
     });
   }
 
@@ -1070,6 +1132,244 @@
     return tc;
   }
 
+  /* ========================================================================
+     Multimodalidade (Compressão Canvas), Estúdio de Código & Modo Equipe
+     ======================================================================== */
+
+  function compressImageFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type || !file.type.startsWith('image/')) {
+        reject(new Error('Arquivo não é uma imagem válida.'));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Falha ao ler imagem.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Imagem corrompida ou não suportada.'));
+        img.onload = () => {
+          const maxDim = 1280;
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
+          if (w > maxDim || h > maxDim) {
+            const ratio = Math.min(maxDim / w, maxDim / h);
+            w = Math.max(1, Math.round(w * ratio));
+            h = Math.max(1, Math.round(h * ratio));
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.84);
+          const base64 = dataUrl.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
+
+          // Thumbnail leve (max 160px) para persistência segura no localStorage
+          const thumbMax = 160;
+          const tRatio = Math.min(thumbMax / w, thumbMax / h, 1);
+          const tw = Math.max(1, Math.round(w * tRatio));
+          const th = Math.max(1, Math.round(h * tRatio));
+          const tCanvas = document.createElement('canvas');
+          tCanvas.width = tw;
+          tCanvas.height = th;
+          tCanvas.getContext('2d').drawImage(canvas, 0, 0, tw, th);
+          const thumbUrl = tCanvas.toDataURL('image/jpeg', 0.65);
+
+          resolve({
+            id: generateId('img'),
+            name: String(file.name || 'imagem.jpg').slice(0, 80),
+            dataUrl,
+            base64,
+            thumbUrl
+          });
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function addPendingImages(fileList) {
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList).filter((f) => f && f.type && f.type.startsWith('image/'));
+    if (files.length === 0) return;
+
+    for (const file of files) {
+      if (state.pendingImages.length >= 4) {
+        showToast('Máximo de 4 imagens por mensagem.');
+        break;
+      }
+      try {
+        const compressed = await compressImageFile(file);
+        state.pendingImages.push(compressed);
+      } catch (err) {
+        showToast('Erro ao processar imagem: ' + (err && err.message ? err.message : 'formato inválido'));
+      }
+    }
+
+    renderImagePreviews();
+    updateSendButtonState();
+  }
+
+  function renderImagePreviews() {
+    dom.imagePreviewStrip.textContent = '';
+    if (state.pendingImages.length === 0) {
+      dom.imagePreviewStrip.hidden = true;
+      return;
+    }
+
+    dom.imagePreviewStrip.hidden = false;
+    for (const img of state.pendingImages) {
+      const chip = document.createElement('div');
+      chip.className = 'image-preview-chip';
+
+      const el = document.createElement('img');
+      el.src = img.thumbUrl || img.dataUrl;
+      el.alt = img.name;
+
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'image-preview-remove';
+      rm.dataset.removePendingImg = img.id;
+      rm.setAttribute('aria-label', 'Remover ' + img.name);
+      rm.textContent = '×';
+
+      chip.appendChild(el);
+      chip.appendChild(rm);
+      dom.imagePreviewStrip.appendChild(chip);
+    }
+  }
+
+  function clearPendingImages() {
+    state.pendingImages = [];
+    renderImagePreviews();
+  }
+
+  function downloadCodeSnippet(code, lang) {
+    const extMap = {
+      html: 'html', htm: 'html', css: 'css', js: 'js', javascript: 'js',
+      ts: 'ts', typescript: 'ts', py: 'py', python: 'py', json: 'json',
+      md: 'md', markdown: 'md', svg: 'svg', sh: 'sh', bash: 'sh',
+      sql: 'sql', xml: 'xml', yaml: 'yaml', yml: 'yml', txt: 'txt'
+    };
+    const ext = extMap[(lang || '').toLowerCase()] || 'txt';
+    const blob = new Blob([String(code || '')], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'snippet-' + Date.now().toString(36) + '.' + ext;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('Snippet baixado (.' + ext + ').');
+  }
+
+  function openCodePreview(code, lang) {
+    const normalizedLang = (lang || 'html').toLowerCase();
+    dom.codePreviewTitle.textContent = 'Visualizar ' + normalizedLang.toUpperCase();
+
+    let srcdoc = String(code || '');
+    if (normalizedLang === 'svg') {
+      srcdoc =
+        '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' +
+        'html,body{margin:0;padding:16px;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#09090b;color:#f4f4f5;box-sizing:border-box;}' +
+        'svg{max-width:100%;height:auto;}' +
+        '</style></head><body>' + srcdoc + '</body></html>';
+    }
+
+    // iframe possui sandbox="allow-scripts" (sem allow-same-origin) para isolamento total
+    dom.codePreviewFrame.srcdoc = srcdoc;
+    openModal(dom.codePreviewModal);
+  }
+
+  function closeCodePreview() {
+    dom.codePreviewFrame.srcdoc = '';
+    closeModal(dom.codePreviewModal);
+  }
+
+  function getTeamChain() {
+    const MAX_TEAM_TURNS = 3;
+    const chain = [];
+    for (const id of state.teamAgentIds.slice(0, MAX_TEAM_TURNS)) {
+      if (!id) continue;
+      const found = state.agents.find((a) => a.id === id);
+      if (found) chain.push(found);
+    }
+    if (chain.length === 0) {
+      chain.push(getActiveAgent());
+    }
+    return chain.slice(0, MAX_TEAM_TURNS);
+  }
+
+  function renderTeamSelectors() {
+    const slots = [dom.teamSlot1, dom.teamSlot2, dom.teamSlot3];
+    slots.forEach((selectEl, idx) => {
+      if (!selectEl) return;
+      selectEl.textContent = '';
+
+      if (idx > 0) {
+        const noneOpt = document.createElement('option');
+        noneOpt.value = '';
+        noneOpt.textContent = '— Nenhum —';
+        selectEl.appendChild(noneOpt);
+      }
+
+      for (const agent of state.agents) {
+        const opt = document.createElement('option');
+        opt.value = agent.id;
+        opt.textContent = agent.icon + ' ' + agent.name;
+        selectEl.appendChild(opt);
+      }
+
+      const desired = state.teamAgentIds[idx] || '';
+      if (desired && state.agents.some((a) => a.id === desired)) {
+        selectEl.value = desired;
+      } else if (idx === 0 && state.agents[0]) {
+        selectEl.value = state.agents[0].id;
+        state.teamAgentIds[0] = state.agents[0].id;
+      } else {
+        selectEl.value = '';
+      }
+    });
+
+    dom.teamModeBtn.classList.toggle('active', state.teamMode);
+    dom.teamModeBtn.setAttribute('aria-pressed', String(state.teamMode));
+    dom.teamModeBar.hidden = !state.teamMode;
+  }
+
+  function formatApiMessage(msg, isOllama) {
+    const imgs = Array.isArray(msg.images) ? msg.images : [];
+    const resolvedImgs = imgs
+      .map((im) => sessionImageMap.get(im.id) || (im.thumbUrl ? { dataUrl: im.thumbUrl, base64: im.thumbUrl.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '') } : null))
+      .filter(Boolean);
+
+    if (resolvedImgs.length === 0) {
+      return { role: msg.role, content: msg.content };
+    }
+
+    if (isOllama) {
+      return {
+        role: msg.role,
+        content: msg.content || 'Analise a imagem enviada.',
+        images: resolvedImgs.map((im) => im.base64)
+      };
+    }
+
+    // OpenAI-Compatible / LM Studio multimodal format
+    const parts = [];
+    if (msg.content) {
+      parts.push({ type: 'text', text: msg.content });
+    } else {
+      parts.push({ type: 'text', text: 'Analise a imagem enviada.' });
+    }
+    for (const im of resolvedImgs) {
+      parts.push({ type: 'image_url', image_url: { url: im.dataUrl } });
+    }
+    return { role: msg.role, content: parts };
+  }
+
   async function streamLocalAI({ messages, agent, signal, onToken, extraMessages }) {
     const cfg = state.settings;
     const baseUrl = normalizeBaseUrl(cfg.baseUrl);
@@ -1099,13 +1399,14 @@
       systemParts.push(buildToolsSystemInstruction());
     }
 
+    const isOllama = cfg.provider === 'ollama';
     const apiMessages = [];
     if (systemParts.length > 0) {
       apiMessages.push({ role: 'system', content: systemParts.join('\n\n') });
     }
     const recent = messages.slice(-cfg.contextLimit);
     for (const msg of recent) {
-      apiMessages.push({ role: msg.role, content: msg.content });
+      apiMessages.push(formatApiMessage(msg, isOllama));
     }
     if (Array.isArray(extraMessages)) {
       for (const em of extraMessages) {
@@ -1113,7 +1414,6 @@
       }
     }
 
-    const isOllama = cfg.provider === 'ollama';
     const endpoint = isOllama ? baseUrl + '/api/chat' : baseUrl + '/chat/completions';
     const payload = isOllama
       ? {
@@ -1220,54 +1520,21 @@
   }
 
   /* ========================================================================
-     Fluxo de Envio, Streaming, Ferramentas e Retry
+     Fluxo de Envio, Streaming, Modo Equipe, Ferramentas e Retry
      ======================================================================== */
 
-  async function sendMessage(textOverride, isRetry) {
-    if (state.isStreaming) return;
-
-    const rawText = typeof textOverride === 'string' ? textOverride : dom.messageInput.value;
-    const content = rawText.trim();
-    if (!content) return;
-
-    hideErrorBanner();
-
-    if (!state.settings.model) {
-      showErrorBanner(
-        'Nenhum modelo selecionado',
-        'Abra as Configurações, teste a conexão com o Ollama ou LM Studio e selecione um modelo antes de enviar.'
-      );
-      return;
-    }
-
-    const agent = getActiveAgent();
-    const chat = ensureActiveChat(content);
-
-    // Evita duplicar a mensagem do usuário em caso de retry
-    if (!isRetry) {
-      chat.messages.push({
-        id: generateId('msg'),
-        role: 'user',
-        content,
-        thinking: '',
-        toolCalls: [],
-        model: '',
-        createdAt: Date.now()
-      });
-      if (chat.messages.length === 1) {
-        chat.title = content.replace(/\s+/g, ' ').slice(0, 56);
-      }
-      dom.messageInput.value = '';
-      autoResizeTextarea();
-      updateSendButtonState();
-    }
-
+  async function runSingleAgentTurn({ chat, agent, historyForApi, extraMessages, signal }) {
     const assistantMsg = {
       id: generateId('msg'),
       role: 'assistant',
       content: '',
       thinking: '',
+      thinkingMs: 0,
       toolCalls: [],
+      images: [],
+      agentId: agent.id,
+      agentName: agent.name,
+      agentIcon: agent.icon,
       model: state.settings.model,
       createdAt: Date.now()
     };
@@ -1275,17 +1542,12 @@
     chat.messages.push(assistantMsg);
     chat.updatedAt = Date.now();
     saveConversations();
-
-    state.isStreaming = true;
-    state.abortController = new AbortController();
-    state.lastFailedPrompt = null;
-    updateStreamingUI(true);
-    renderChatList();
     renderMessages();
     scrollToBottom(true);
 
     const msgEl = dom.messagesList.querySelector('[data-msg-id="' + assistantMsg.id + '"] .md-content');
     let rafPending = false;
+    let thinkingStartTs = 0;
 
     const scheduleStreamRender = () => {
       if (rafPending || !msgEl) return;
@@ -1298,84 +1560,193 @@
       });
     };
 
-    try {
-      const historyForApi = chat.messages.slice(0, -1);
-      await streamLocalAI({
-        messages: historyForApi,
-        agent,
-        signal: state.abortController.signal,
-        onToken: (deltaContent, deltaThinking) => {
-          if (deltaContent) assistantMsg.content += deltaContent;
-          if (deltaThinking) assistantMsg.thinking += deltaThinking;
-          scheduleStreamRender();
+    const handleToken = (deltaContent, deltaThinking) => {
+      const now = performance.now();
+      if (deltaThinking) {
+        if (!thinkingStartTs) thinkingStartTs = now;
+        assistantMsg.thinking += deltaThinking;
+        assistantMsg.thinkingMs = Math.max(100, Math.round(now - thinkingStartTs));
+      }
+      if (deltaContent) {
+        if (!thinkingStartTs && deltaContent.includes('<think>')) {
+          thinkingStartTs = now;
         }
-      });
+        assistantMsg.content += deltaContent;
+        if (thinkingStartTs && assistantMsg.content.includes('</think>') && !assistantMsg.thinkingMs) {
+          assistantMsg.thinkingMs = Math.max(100, Math.round(now - thinkingStartTs));
+        } else if (thinkingStartTs && assistantMsg.content.includes('<think>') && !assistantMsg.content.includes('</think>')) {
+          assistantMsg.thinkingMs = Math.max(100, Math.round(now - thinkingStartTs));
+        }
+      }
+      scheduleStreamRender();
+    };
 
-      // Execução segura de blocos <tool_call>{...}</tool_call> quando habilitado
-      if (state.settings.toolsEnabled) {
-        const parsedCalls = parseToolCalls(assistantMsg.content);
-        if (parsedCalls.length > 0) {
-          const executedResults = [];
-          let hasImmediateFeedback = false;
+    await streamLocalAI({
+      messages: historyForApi,
+      agent,
+      extraMessages,
+      signal,
+      onToken: handleToken
+    });
 
-          for (const tc of parsedCalls) {
-            await executeToolCall(tc);
-            assistantMsg.toolCalls.push(tc);
-            if (tc.status === 'done' || tc.status === 'error') {
-              hasImmediateFeedback = true;
-              executedResults.push('[' + tc.tool + '] ' + tc.result);
-            }
+    // Execução segura de blocos <tool_call>{...}</tool_call> quando habilitado
+    if (state.settings.toolsEnabled && !signal.aborted) {
+      const parsedCalls = parseToolCalls(assistantMsg.content);
+      if (parsedCalls.length > 0) {
+        const executedResults = [];
+        let hasImmediateFeedback = false;
+
+        for (const tc of parsedCalls) {
+          await executeToolCall(tc);
+          assistantMsg.toolCalls.push(tc);
+          if (tc.status === 'done' || tc.status === 'error') {
+            hasImmediateFeedback = true;
+            executedResults.push('[' + tc.tool + '] ' + tc.result);
           }
+        }
 
-          // Remove blocos brutos <tool_call> do texto visível (exibidos como cards)
-          const cleanProse = stripToolCallTags(assistantMsg.content);
-          assistantMsg.content = cleanProse;
+        const cleanProse = stripToolCallTags(assistantMsg.content);
+        assistantMsg.content = cleanProse;
 
-          // Se houve resultado imediato (ex.: calc, get_datetime, search_memory), solicita resposta final ao modelo
-          if (hasImmediateFeedback && !state.abortController.signal.aborted) {
-            const followUpPrefix = cleanProse ? cleanProse + '\n\n' : '';
-            let followUpText = '';
-            if (msgEl) renderAssistantMessageBody(msgEl, assistantMsg, true);
+        if (hasImmediateFeedback && !signal.aborted) {
+          const followUpPrefix = cleanProse ? cleanProse + '\n\n' : '';
+          let followUpText = '';
+          if (msgEl) renderAssistantMessageBody(msgEl, assistantMsg, true);
 
-            await streamLocalAI({
-              messages: historyForApi,
-              agent,
-              signal: state.abortController.signal,
-              extraMessages: [
-                { role: 'assistant', content: cleanProse || 'Executando ferramentas locais...' },
-                {
-                  role: 'user',
-                  content: '[RESULTADO DAS FERRAMENTAS LOCAIS]\n' + executedResults.join('\n') +
-                    '\n\nUse os resultados acima para responder de forma clara e direta ao usuário (não repita <tool_call>).'
-                }
-              ],
-              onToken: (deltaContent, deltaThinking) => {
-                if (deltaContent) {
-                  followUpText += deltaContent;
-                  assistantMsg.content = followUpPrefix + stripToolCallTags(followUpText);
-                }
-                if (deltaThinking) assistantMsg.thinking += deltaThinking;
-                scheduleStreamRender();
+          await streamLocalAI({
+            messages: historyForApi,
+            agent,
+            signal,
+            extraMessages: [
+              ...(Array.isArray(extraMessages) ? extraMessages : []),
+              { role: 'assistant', content: cleanProse || 'Executando ferramentas locais...' },
+              {
+                role: 'user',
+                content: '[RESULTADO DAS FERRAMENTAS LOCAIS]\n' + executedResults.join('\n') +
+                  '\n\nUse os resultados acima para responder de forma clara e direta ao usuário (não repita <tool_call>).'
               }
-            });
-          }
+            ],
+            onToken: (deltaContent, deltaThinking) => {
+              if (deltaContent) {
+                followUpText += deltaContent;
+                assistantMsg.content = followUpPrefix + stripToolCallTags(followUpText);
+              }
+              if (deltaThinking) assistantMsg.thinking += deltaThinking;
+              scheduleStreamRender();
+            }
+          });
         }
+      }
+    }
+
+    if (!assistantMsg.content && !assistantMsg.thinking && assistantMsg.toolCalls.length === 0) {
+      assistantMsg.content = '_O modelo retornou uma resposta vazia._';
+    }
+
+    return assistantMsg;
+  }
+
+  async function sendMessage(textOverride, isRetry) {
+    if (state.isStreaming) return;
+
+    const rawText = typeof textOverride === 'string' ? textOverride : dom.messageInput.value;
+    const content = rawText.trim();
+    const attachedNow = isRetry ? [] : [...state.pendingImages];
+    if (!content && attachedNow.length === 0) return;
+
+    hideErrorBanner();
+
+    if (!state.settings.model) {
+      showErrorBanner(
+        'Nenhum modelo selecionado',
+        'Abra as Configurações, teste a conexão com o Ollama ou LM Studio e selecione um modelo antes de enviar.'
+      );
+      return;
+    }
+
+    const agentsChain = state.teamMode ? getTeamChain() : [getActiveAgent()];
+    const chat = ensureActiveChat(content || 'Análise de imagem');
+
+    // Evita duplicar a mensagem do usuário em caso de retry
+    if (!isRetry) {
+      const msgImages = attachedNow.map((im) => {
+        sessionImageMap.set(im.id, { dataUrl: im.dataUrl, base64: im.base64 });
+        return { id: im.id, name: im.name, thumbUrl: im.thumbUrl };
+      });
+      chat.messages.push({
+        id: generateId('msg'),
+        role: 'user',
+        content,
+        thinking: '',
+        thinkingMs: 0,
+        toolCalls: [],
+        images: msgImages,
+        model: '',
+        createdAt: Date.now()
+      });
+      if (chat.messages.length === 1) {
+        chat.title = (content || 'Análise de imagem').replace(/\s+/g, ' ').slice(0, 56);
+      }
+      dom.messageInput.value = '';
+      clearPendingImages();
+      autoResizeTextarea();
+      updateSendButtonState();
+    }
+
+    chat.updatedAt = Date.now();
+    saveConversations();
+
+    state.isStreaming = true;
+    state.abortController = new AbortController();
+    state.lastFailedPrompt = null;
+    updateStreamingUI(true);
+    renderChatList();
+
+    try {
+      const baseHistory = [...chat.messages];
+      const teamSummaries = [];
+
+      for (let step = 0; step < agentsChain.length; step++) {
+        if (state.abortController.signal.aborted) break;
+        const turnAgent = agentsChain[step];
+        const extraMessages = [];
+
+        if (agentsChain.length > 1 && step > 0) {
+          extraMessages.push({
+            role: 'user',
+            content:
+              '[MODO EQUIPE · Etapa ' + (step + 1) + ' de ' + agentsChain.length + ']\n' +
+              'Abaixo estão as contribuições anteriores da equipe. Como ' + turnAgent.name +
+              ', revise, complemente ou refine a solução de forma objetiva sem repetir o que já está correto:\n\n' +
+              teamSummaries.join('\n\n---\n\n')
+          });
+        }
+
+        const resultMsg = await runSingleAgentTurn({
+          chat,
+          agent: turnAgent,
+          historyForApi: baseHistory,
+          extraMessages,
+          signal: state.abortController.signal
+        });
+
+        teamSummaries.push(turnAgent.icon + ' ' + turnAgent.name + ':\n' + resultMsg.content);
       }
 
       setConnectionStatus('online', state.lastLatencyMs);
-      if (!assistantMsg.content && !assistantMsg.thinking && assistantMsg.toolCalls.length === 0) {
-        assistantMsg.content = '_O modelo retornou uma resposta vazia._';
-      }
     } catch (err) {
+      const lastMsg = chat.messages[chat.messages.length - 1];
       if (err && err.name === 'AbortError') {
-        if (!assistantMsg.content && !assistantMsg.thinking && assistantMsg.toolCalls.length === 0) {
-          chat.messages.pop();
-        } else {
-          assistantMsg.content += '\n\n_— geração interrompida —_';
+        if (lastMsg && lastMsg.role === 'assistant') {
+          if (!lastMsg.content && !lastMsg.thinking && lastMsg.toolCalls.length === 0) {
+            chat.messages.pop();
+          } else {
+            lastMsg.content += '\n\n_— geração interrompida —_';
+          }
         }
         showToast('Geração interrompida.');
       } else {
-        if (!assistantMsg.content && !assistantMsg.thinking && assistantMsg.toolCalls.length === 0) {
+        if (lastMsg && lastMsg.role === 'assistant' && !lastMsg.content && !lastMsg.thinking && lastMsg.toolCalls.length === 0) {
           chat.messages.pop();
         }
         state.lastFailedPrompt = content;
@@ -1600,9 +1971,19 @@
     let html = '';
 
     if (parsed.thinking) {
+      const durationSec = msg.thinkingMs > 0 ? (msg.thinkingMs / 1000).toFixed(1) + 's' : '';
+      const badgeLabel = isStreamingThis && !parsed.content
+        ? (durationSec ? 'Pensando · ' + durationSec : 'Pensando...')
+        : (durationSec || 'Expandir');
       html +=
         '<details class="thinking-block">' +
-          '<summary>Raciocínio do modelo</summary>' +
+          '<summary>' +
+            '<span class="thinking-summary-left">' +
+              '<svg class="thinking-chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>' +
+              '<span>Raciocínio</span>' +
+            '</span>' +
+            '<span class="thinking-duration">' + escapeHtml(badgeLabel) + '</span>' +
+          '</summary>' +
           '<div class="thinking-block-content">' + escapeHtml(parsed.thinking) + '</div>' +
         '</details>';
     }
@@ -1629,7 +2010,7 @@
     }
 
     dom.emptyState.hidden = true;
-    const agent = state.agents.find((a) => a.id === chat.agentId) || getActiveAgent();
+    const defaultAgent = state.agents.find((a) => a.id === chat.agentId) || getActiveAgent();
     const lastIdx = chat.messages.length - 1;
 
     chat.messages.forEach((msg, idx) => {
@@ -1640,19 +2021,42 @@
       if (msg.role === 'user') {
         const bubble = document.createElement('div');
         bubble.className = 'message-bubble';
-        bubble.textContent = msg.content;
+
+        if (Array.isArray(msg.images) && msg.images.length > 0) {
+          const grid = document.createElement('div');
+          grid.className = 'message-images-grid';
+          for (const im of msg.images) {
+            const full = sessionImageMap.get(im.id);
+            const src = (full && full.dataUrl) || im.thumbUrl;
+            if (!src) continue;
+            const imgEl = document.createElement('img');
+            imgEl.className = 'message-image-thumb';
+            imgEl.src = src;
+            imgEl.alt = im.name || 'Imagem anexada';
+            grid.appendChild(imgEl);
+          }
+          if (grid.childNodes.length > 0) bubble.appendChild(grid);
+        }
+
+        if (msg.content) {
+          const textDiv = document.createElement('div');
+          textDiv.textContent = msg.content;
+          bubble.appendChild(textDiv);
+        }
+
         article.appendChild(bubble);
       } else {
+        const msgAgent = (msg.agentId && state.agents.find((a) => a.id === msg.agentId)) || defaultAgent;
         const header = document.createElement('div');
         header.className = 'message-assistant-header';
 
         const avatar = document.createElement('span');
         avatar.className = 'message-agent-avatar';
-        avatar.textContent = agent.icon;
+        avatar.textContent = msg.agentIcon || msgAgent.icon;
 
         const label = document.createElement('span');
         label.className = 'message-agent-label';
-        label.textContent = agent.name;
+        label.textContent = msg.agentName || msgAgent.name;
 
         header.appendChild(avatar);
         header.appendChild(label);
@@ -1708,7 +2112,7 @@
   }
 
   function updateSendButtonState() {
-    dom.sendBtn.disabled = state.isStreaming || !dom.messageInput.value.trim();
+    dom.sendBtn.disabled = state.isStreaming || (!dom.messageInput.value.trim() && state.pendingImages.length === 0);
   }
 
   function showErrorBanner(title, detail) {
@@ -2380,6 +2784,7 @@
     renderHeader();
     renderAgentList();
     renderChatList();
+    renderTeamSelectors();
     renderMessages();
   }
 
@@ -2470,11 +2875,12 @@
       sendMessage();
     });
 
-    // Ações dentro das mensagens (copiar código, copiar mensagem, regenerar)
+    // Ações dentro das mensagens (copiar/baixar/visualizar código, copiar mensagem, regenerar, ferramentas)
     dom.messagesList.addEventListener('click', async (e) => {
       const copyCodeBtn = e.target.closest('[data-copy-code]');
       if (copyCodeBtn) {
-        const code = codeBlockRegistry.get(copyCodeBtn.dataset.copyCode) || '';
+        const entry = codeBlockRegistry.get(copyCodeBtn.dataset.copyCode);
+        const code = entry ? entry.code : '';
         const ok = await copyToClipboard(code);
         if (ok) {
           const span = copyCodeBtn.querySelector('span');
@@ -2483,6 +2889,20 @@
             setTimeout(() => { span.textContent = 'Copiar'; }, 1600);
           }
         }
+        return;
+      }
+
+      const dlCodeBtn = e.target.closest('[data-download-code]');
+      if (dlCodeBtn) {
+        const entry = codeBlockRegistry.get(dlCodeBtn.dataset.downloadCode);
+        if (entry) downloadCodeSnippet(entry.code, entry.lang);
+        return;
+      }
+
+      const previewCodeBtn = e.target.closest('[data-preview-code]');
+      if (previewCodeBtn) {
+        const entry = codeBlockRegistry.get(previewCodeBtn.dataset.previewCode);
+        if (entry) openCodePreview(entry.code, entry.lang);
         return;
       }
 
@@ -2541,6 +2961,70 @@
         const note = window.DihMemory.listNotes().find((n) => n.id === dlNoteBtn.dataset.downloadNote);
         if (note) downloadNoteMarkdown(note);
       }
+    });
+
+    // Multimodalidade: clipe, remoção de preview, Ctrl+V e Drag & Drop
+    dom.attachImageBtn.addEventListener('click', () => dom.imageFileInput.click());
+    dom.imageFileInput.addEventListener('change', async (e) => {
+      await addPendingImages(e.target.files);
+      dom.imageFileInput.value = '';
+    });
+
+    dom.imagePreviewStrip.addEventListener('click', (e) => {
+      const rmBtn = e.target.closest('[data-remove-pending-img]');
+      if (!rmBtn) return;
+      state.pendingImages = state.pendingImages.filter((im) => im.id !== rmBtn.dataset.removePendingImg);
+      renderImagePreviews();
+      updateSendButtonState();
+    });
+
+    dom.messageInput.addEventListener('paste', async (e) => {
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      const imageFiles = [];
+      for (const item of items) {
+        if (item.kind === 'file' && item.type && item.type.startsWith('image/')) {
+          const f = item.getAsFile();
+          if (f) imageFiles.push(f);
+        }
+      }
+      if (imageFiles.length > 0) {
+        e.preventDefault();
+        await addPendingImages(imageFiles);
+      }
+    });
+
+    dom.composerForm.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dom.composerForm.classList.add('drag-over');
+    });
+
+    dom.composerForm.addEventListener('dragleave', (e) => {
+      if (!dom.composerForm.contains(e.relatedTarget)) {
+        dom.composerForm.classList.remove('drag-over');
+      }
+    });
+
+    dom.composerForm.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      dom.composerForm.classList.remove('drag-over');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        await addPendingImages(e.dataTransfer.files);
+      }
+    });
+
+    // Modo Equipe (encadeamento de até 3 agentes)
+    dom.teamModeBtn.addEventListener('click', () => {
+      state.teamMode = !state.teamMode;
+      saveUi();
+      renderTeamSelectors();
+    });
+
+    [dom.teamSlot1, dom.teamSlot2, dom.teamSlot3].forEach((sel, idx) => {
+      sel.addEventListener('change', () => {
+        state.teamAgentIds[idx] = sel.value;
+        saveUi();
+      });
     });
 
     // Composer: Enter envia, Shift+Enter quebra linha
@@ -2707,14 +3191,21 @@
     // Fechar modais via botão, backdrop ou ESC
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (btn.dataset.closeModal === 'codePreviewModal') {
+          closeCodePreview();
+          return;
+        }
         const target = document.getElementById(btn.dataset.closeModal);
         if (target) closeModal(target);
       });
     });
 
-    [dom.settingsModal, dom.agentModal, dom.memoryModal].forEach((overlay) => {
+    [dom.settingsModal, dom.agentModal, dom.memoryModal, dom.codePreviewModal].forEach((overlay) => {
       overlay.addEventListener('click', (e) => {
-        if (e.target === overlay) closeModal(overlay);
+        if (e.target === overlay) {
+          if (overlay === dom.codePreviewModal) closeCodePreview();
+          else closeModal(overlay);
+        }
       });
     });
 
@@ -2723,6 +3214,7 @@
         if (!dom.settingsModal.hidden) closeModal(dom.settingsModal);
         if (!dom.agentModal.hidden) closeModal(dom.agentModal);
         if (!dom.memoryModal.hidden) closeModal(dom.memoryModal);
+        if (!dom.codePreviewModal.hidden) closeCodePreview();
         closeMobileSidebar();
       }
     });

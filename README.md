@@ -6,29 +6,29 @@ Construído em **HTML, CSS e JavaScript puros** (zero build, zero dependências 
 
 ---
 
-## Principais Recursos (v1.1.0)
+## Principais Recursos (v1.2.0)
 
 - **Interface estilo Muse**: dark mode refinado, tipografia limpa, sidebar retrátil no mobile, header minimalista com status **Online/Offline** da IA local e composer fixo na base (`Enter` envia, `Shift+Enter` quebra linha).
 - **Agentes / Personas personalizáveis**: crie, edite e alterne entre agentes com nome, ícone, *system prompt* e temperatura próprios.
-- **Provedores de IA Local**:
-  - **Ollama** (`http://localhost:11434` — `/api/tags` e `/api/chat`)
-  - **OpenAI-Compatible / LM Studio** (`http://localhost:1234/v1` — `/models` e `/chat/completions`)
-  - Botão para testar conexão, medir latência e listar modelos instalados automaticamente.
+- **Modo Equipe / Multi-Agentes**: encadeie até **3 agentes em sequência** na mesma pergunta (ex.: *Arquiteto Dev → Revisor → Muse*), respeitando o botão **Parar** (`AbortController`) e identificando claramente cada agente na conversa.
+- **Multimodalidade Nativa**: anexe imagens pelo botão de clipe, *drag & drop* ou `Ctrl+V` com mini-preview removível e compressão automática no cliente (`canvas`, máx. `1280px`). Envio adaptado automaticamente para **Ollama** (`images: [base64]`) e **OpenAI / LM Studio** (`image_url`), armazenando apenas thumbnails leves no `localStorage`.
+- **Raciocínio Aprimorado**: blocos `<think>` e `reasoning_content` exibidos em accordion colapsável com rótulo **Raciocínio** e tempo decorrido, fechado por padrão após finalizar e expansível em 1 clique.
+- **Estúdio de Programação & Preview Seguro**: blocos de código com botões **Copiar**, **Baixar** (extensão automática `.html`, `.css`, `.js`, `.py`, `.json`, `.md`, `.svg`, `.txt`) e **Visualizar** para `html`/`svg` em `<iframe sandbox="allow-scripts">` (estritamente sem `allow-same-origin`).
+- **Provedores de IA Local**: **Ollama** (`http://localhost:11434`) e **OpenAI-Compatible / LM Studio** (`http://localhost:1234/v1`), com teste de conexão, latência e listagem automática de modelos.
 - **Streaming em tempo real**: leitura incremental via `ReadableStream` com botão de **Parar geração** (`AbortController`).
-- **Markdown seguro (Anti-XSS)**: sanitização estrita de HTML antes da renderização, suporte a blocos de código com botão **Copiar**, listas, citações, títulos e links validados.
-- **Memória de Longo Prazo & RAG Local**: armazenamento persistente em **IndexedDB** (com fallback automático para `localStorage`), upload de documentos (`.txt`, `.md`, `.json`) divididos em chunks e busca leve por relevância (TF-IDF sem dependências externas) para injetar apenas os fatos e trechos mais pertinentes no contexto.
-- **Ferramentas Seguras (Client-Side)**: execução controlada de blocos `<tool_call>{...}</tool_call>` compatível com qualquer modelo local (`save_memory` com confirmação opcional, `search_memory`, `get_datetime`, `calc` sem `eval` e `create_note` com exportação em `.md`).
-- **Resiliência**: tratamento claro de erros de rede, servidor offline, CORS, timeout e botão de **Tentar novamente** (*retry*).
-- **Privacidade & Backup**: todas as conversas, agentes, memórias, notas e configurações ficam exclusivamente no navegador, com opção de **Exportar / Importar backup em JSON**.
-- **PWA instalável**: `manifest.json` + Service Worker (`sw.js`) com cache versionado (`dih-agents-v1.1.0`) que nunca interfere em chamadas para `localhost` ou APIs de IA.
+- **Markdown seguro (Anti-XSS)**: sanitização estrita de HTML antes da renderização e links com protocolos validados.
+- **Memória de Longo Prazo & RAG Local**: persistência em **IndexedDB** (fallback `localStorage`), upload de documentos (`.txt`, `.md`, `.json`) em chunks e busca TF-IDF local sem dependências externas.
+- **Ferramentas Seguras (Client-Side)**: `<tool_call>{...}</tool_call>` compatível com qualquer modelo local (`save_memory`, `search_memory`, `get_datetime`, `calc` sem `eval` e `create_note` com download `.md`).
+- **PWA instalável**: `manifest.json` + Service Worker (`sw.js`) com cache versionado (`dih-agents-v1.2.0`) sem interferir em chamadas locais.
 
 ---
 
-## Memória de Longo Prazo, RAG Local e Ferramentas Seguras
+## Memória, Multimodalidade, Modo Equipe e Preview Seguro
 
-- **Memória de Longo Prazo**: abra **Memória & Docs** na barra lateral para criar, editar, ativar/desativar ou apagar fatos e preferências. Apenas as memórias ativas mais relevantes para a pergunta atual são injetadas no prompt.
-- **Base de Conhecimento Local (RAG)**: envie arquivos `.txt`, `.md` ou `.json` diretamente no navegador. Os textos são divididos em chunks localmente e consultados via pontuação leve por palavras-chave/TF-IDF, sem enviar arquivos para servidores externos.
-- **Ferramentas Seguras**: modelos locais podem acionar ações estruturadas via `<tool_call>{"tool":"...","args":{...}}</tool_call>` — incluindo `save_memory`, `search_memory`, `get_datetime`, `calc` (avaliador matemático seguro sem `eval`) e `create_note` (notas rápidas baixáveis em `.md`). Cada chamada é exibida em um card minimalista no chat, com confirmação opcional antes de gravar novas memórias.
+- **Memória & RAG Local**: abra **Memória & Docs** na barra lateral para gerenciar fatos/preferências, indexar arquivos `.txt`/`.md`/`.json` em chunks e baixar notas rápidas.
+- **Multimodalidade**: ao usar modelos de visão locais (como `llava`, `llama3.2-vision`, `qwen2.5vl` ou `gemma3`), anexe até 4 imagens por mensagem via clipe, arrastar/soltar ou `Ctrl+V`.
+- **Modo Equipe**: ative **Modo Equipe** na barra do composer para selecionar até 3 agentes em cadeia (limite estrito de 3 turnos automáticos por envio).
+- **Preview Seguro**: blocos `html` e `svg` exibem o botão **Visualizar**, renderizando o código em um modal com `<iframe sandbox="allow-scripts">` (isolado de `localStorage` e `IndexedDB`).
 
 ---
 

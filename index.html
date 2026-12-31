@@ -26,7 +26,7 @@
         <div class="brand">
           <img src="./icons/icon.svg" alt="" class="brand-icon" width="24" height="24">
           <span class="brand-name">dih-agents</span>
-          <span class="brand-version">v1.1.0</span>
+          <span class="brand-version">v1.2.0</span>
         </div>
         <button type="button" class="icon-btn sidebar-close-btn" id="sidebarCloseBtn" aria-label="Fechar menu">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -176,21 +176,47 @@
             </div>
           </div>
 
+          <!-- Barra compacta Modo Equipe (encadeamento de até 3 agentes) -->
+          <div class="team-mode-bar" id="teamModeBar" hidden>
+            <span class="team-mode-label">Equipe (máx. 3):</span>
+            <div class="team-slots">
+              <select id="teamSlot1" class="team-slot-select" aria-label="Primeiro agente da equipe"></select>
+              <span class="team-arrow" aria-hidden="true">→</span>
+              <select id="teamSlot2" class="team-slot-select" aria-label="Segundo agente da equipe"></select>
+              <span class="team-arrow" aria-hidden="true">→</span>
+              <select id="teamSlot3" class="team-slot-select" aria-label="Terceiro agente da equipe"></select>
+            </div>
+          </div>
+
           <form class="composer-form" id="composerForm">
+            <!-- Mini-preview removível de imagens anexadas -->
+            <div class="image-preview-strip" id="imagePreviewStrip" hidden></div>
+
             <textarea
               id="messageInput"
               class="composer-input"
               rows="1"
-              placeholder="Escreva sua mensagem..."
+              placeholder="Escreva sua mensagem ou cole/arraste uma imagem..."
               aria-label="Mensagem para a IA local"
               maxlength="32000"
             ></textarea>
 
             <div class="composer-bar">
-              <div class="composer-meta">
-                <span class="meta-item" id="composerTempBadge" title="Temperatura do agente ativo">Temp 0.7</span>
-                <span class="meta-sep" aria-hidden="true">·</span>
-                <span class="meta-hint">Enter envia · Shift+Enter quebra linha</span>
+              <div class="composer-tools-left">
+                <button type="button" class="icon-btn-sm" id="attachImageBtn" title="Anexar imagem (ou arraste / Ctrl+V)" aria-label="Anexar imagem">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                </button>
+                <input type="file" id="imageFileInput" accept="image/*" multiple hidden>
+
+                <button type="button" class="team-toggle-btn" id="teamModeBtn" aria-pressed="false" title="Encadear até 3 agentes em sequência">
+                  <span>Modo Equipe</span>
+                </button>
+
+                <div class="composer-meta">
+                  <span class="meta-item" id="composerTempBadge" title="Temperatura do agente ativo">Temp 0.7</span>
+                  <span class="meta-sep" aria-hidden="true">·</span>
+                  <span class="meta-hint">Enter envia · Shift+Enter quebra linha</span>
+                </div>
               </div>
 
               <div class="composer-controls">
@@ -466,6 +492,26 @@
 
       <div class="modal-footer">
         <button type="button" class="btn-primary" data-close-modal="memoryModal">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Preview Seguro de Código (HTML / SVG isolado) -->
+  <div class="modal-overlay" id="codePreviewModal" role="dialog" aria-modal="true" aria-labelledby="codePreviewTitle" hidden>
+    <div class="modal-card modal-card-preview">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="codePreviewTitle">Visualizar Código</h2>
+          <p class="modal-subtitle">
+            <span class="preview-sandbox-badge">Isolado · sandbox="allow-scripts"</span>
+          </p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="codePreviewModal" aria-label="Fechar preview">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="preview-body">
+        <iframe id="codePreviewFrame" class="preview-iframe" title="Preview isolado de código" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
       </div>
     </div>
   </div>
