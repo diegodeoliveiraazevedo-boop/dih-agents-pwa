@@ -205,6 +205,8 @@
 
       // Modo enxuto opcional para IA local: limita histórico e caracteres para evitar prompts > ~3000 tokens
       const ctxCharsBudget = ctxLength > 0 ? Math.floor(ctxLength * 0.8 * 4) : 0;
+      const explicitMaxChars = Number(options && options.maxChars) || 0;
+      const explicitMaxHistory = Number(options && options.maxHistory) || 0;
       let effectiveMaxChars;
       let effectiveMaxHistory;
       if (localLean) {
@@ -212,14 +214,13 @@
         const leanHistory = Number(options && options.localLeanMaxHistory) || this.localLeanMaxHistory;
         effectiveMaxChars = ctxCharsBudget > 0 ? Math.min(ctxCharsBudget, leanChars) : leanChars;
         effectiveMaxHistory = leanHistory;
+      } else if (explicitMaxChars > 0 || explicitMaxHistory > 0) {
+        effectiveMaxChars = explicitMaxChars > 0 ? explicitMaxChars : (ctxCharsBudget > 0 ? ctxCharsBudget : this.maxChars);
+        effectiveMaxHistory = explicitMaxHistory > 0 ? explicitMaxHistory : (ctxLength > 0 ? Infinity : this.maxHistory);
       } else {
         // Se contextLength real foi informado (ex.: IA local via /models), usa 80% de margem de segurança (~4 chars/token)
-        effectiveMaxChars = ctxCharsBudget > 0
-          ? ctxCharsBudget
-          : (Number(options && options.maxChars) || this.maxChars);
-        effectiveMaxHistory = ctxLength > 0
-          ? (options.maxHistory ?? Infinity)
-          : (Number(options && options.maxHistory) || this.maxHistory);
+        effectiveMaxChars = ctxCharsBudget > 0 ? ctxCharsBudget : this.maxChars;
+        effectiveMaxHistory = ctxLength > 0 ? Infinity : this.maxHistory;
       }
 
       // Identifica a última mensagem que contém mídia pesada

@@ -1162,6 +1162,34 @@
             </div>
 
             <div class="usage-group">
+              <div class="usage-group-label">Otimizador de Tokens (TokenOptimizer)</div>
+              <div class="usage-card" style="display:flex; flex-direction:column; gap:12px;">
+                <div class="field" style="margin-bottom:0;">
+                  <label for="tokenOptModeSelect">Modo do otimizador</label>
+                  <select id="tokenOptModeSelect">
+                    <option value="auto">Automático (12 msgs / 12.000 chars nuvem • 80% local)</option>
+                    <option value="lean">Enxuto (Economizar tokens)</option>
+                    <option value="off">Desativado (Modo livre)</option>
+                    <option value="custom">Personalizado</option>
+                  </select>
+                </div>
+                <div class="helper-text" id="tokenOptModeDesc" style="margin-top:-4px;">
+                  Usa 12 mensagens / 12.000 caracteres na nuvem e 80% do contextLength na IA local.
+                </div>
+                <div class="usage-limits-row" id="tokenOptCustomFields" style="display:none;">
+                  <div class="usage-limit-field">
+                    <label for="tokenOptMaxHistoryInput">Máximo de mensagens (maxHistory)</label>
+                    <input type="number" id="tokenOptMaxHistoryInput" min="2" max="100" step="1" value="12" />
+                  </div>
+                  <div class="usage-limit-field">
+                    <label for="tokenOptMaxCharsInput">Orçamento de caracteres (maxChars)</label>
+                    <input type="number" id="tokenOptMaxCharsInput" min="1000" max="200000" step="500" value="12000" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="usage-group">
               <div class="usage-group-label">Orçamento de Prompt Fixo</div>
               <div class="usage-card">
                 <div class="ctx-budget-item">
@@ -3319,7 +3347,167 @@
         }
       }
 
+      // === Configuração manual/automática do TokenOptimizer (localStorage + dih_sync/{syncId}/settings/token_optimizer) ===
+      const TOKEN_OPT_CFG_STORAGE_KEY = 'dih_token_optimizer_cfg_v1';
+      let unsubTokenOpt = null;
+      let tokenOptimizerCfg = {
+        mode: 'auto', // 'auto' | 'lean' | 'off' | 'custom'
+        maxHistory: MAX_HISTORY_SENT,
+        maxChars: MAX_CHARS_SENT,
+        updatedAt: 0
+      };
+
+      function normalizeTokenOptimizerCfg(raw) {
+        const validModes = ['auto', 'lean', 'off', 'custom'];
+        const mode = validModes.includes(raw?.mode) ? raw.mode : 'auto';
+        const maxHistory = Math.max(2, Math.min(100, Math.round(Number(raw?.maxHistory) || MAX_HISTORY_SENT)));
+        const maxChars = Math.max(1000, Math.min(200000, Math.round(Number(raw?.maxChars) || MAX_CHARS_SENT)));
+        const updatedAt = Number(raw?.updatedAt) || 0;
+        return { mode, maxHistory, maxChars, updatedAt };
+      }
+
+      function loadTokenOptimizerConfig() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(TOKEN_OPT_CFG_STORAGE_KEY) || 'null');
+          if (parsed && typeof parsed === 'object') {
+            tokenOptimizerCfg = normalizeTokenOptimizerCfg(parsed);
+          }
+        } catch {}
+      }
+      loadTokenOptimizerConfig();
+
+      function saveTokenOptimizerConfigLocal() {
+        try {
+          localStorage.setItem(TOKEN_OPT_CFG_STORAGE_KEY, JSON.stringify(tokenOptimizerCfg));
+        } catch {}
+      }
+
+      async function persistTokenOptimizerConfig() {
+        tokenOptimizerCfg.updatedAt = Date.now();
+        saveTokenOptimizerConfigLocal();
+        if (syncId && initFirebase() && navigator.onLine && (auth?.currentUser || currentAuthUser)) {
+          try {
+            await db.collection(FIRESTORE_COLLECTION)
+              .doc(syncId)
+              .collection('settings')
+              .doc('token_optimizer')
+              .set(tokenOptimizerCfg, { merge: true });
+          } catch (err) {
+            console.warn('[TokenOptimizer] Falha ao sincronizar config no Firestore:', err?.message || err);
+          }
+        }
+      }
+
+      function buildTokenOptimizerOptions({ isLocalOrCustom = false, contextLength = 0 } = {}) {
+        const cfg = normalizeTokenOptimizerCfg(tokenOptimizerCfg);
+        const ctxLen = Number(contextLength) || 0;
+        if (cfg.mode === 'off') {
+          return {
+            bypass: true,
+            localLean: false,
+            maxHistory: undefined,
+            maxChars: undefined,
+            contextLength: ctxLen
+          };
+        }
+        if (cfg.mode === 'lean') {
+          return {
+            bypass: false,
+            localLean: true,
+            maxHistory: undefined,
+            maxChars: undefined,
+            contextLength: ctxLen
+          };
+        }
+        if (cfg.mode === 'custom') {
+          return {
+            bypass: false,
+            localLean: false,
+            maxHistory: cfg.maxHistory,
+            maxChars: cfg.maxChars,
+            contextLength: ctxLen
+          };
+        }
+        // mode === 'auto': nuvem usa 12 msgs / 12.000 chars; IA local usa 80% de contextLength (ou livre se não reportado)
+        if (isLocalOrCustom) {
+          return {
+            bypass: !(ctxLen > 0),
+            localLean: false,
+            maxHistory: undefined,
+            maxChars: undefined,
+            contextLength: ctxLen
+          };
+        }
+        return {
+          bypass: false,
+          localLean: false,
+          maxHistory: MAX_HISTORY_SENT,
+          maxChars: MAX_CHARS_SENT,
+          contextLength: 0
+        };
+      }
+
+      function syncTokenOptimizerUI() {
+        const modeSel = document.getElementById('tokenOptModeSelect');
+        const customWrap = document.getElementById('tokenOptCustomFields');
+        const histIn = document.getElementById('tokenOptMaxHistoryInput');
+        const charsIn = document.getElementById('tokenOptMaxCharsInput');
+        const descEl = document.getElementById('tokenOptModeDesc');
+        const cfg = normalizeTokenOptimizerCfg(tokenOptimizerCfg);
+
+        if (modeSel && modeSel.value !== cfg.mode) modeSel.value = cfg.mode;
+        if (customWrap) customWrap.style.display = cfg.mode === 'custom' ? 'grid' : 'none';
+        if (histIn && document.activeElement !== histIn) histIn.value = String(cfg.maxHistory);
+        if (charsIn && document.activeElement !== charsIn) charsIn.value = String(cfg.maxChars);
+        if (descEl) {
+          if (cfg.mode === 'off') {
+            descEl.textContent = 'Modo livre (bypass: true): envia todo o histórico sem cortar mensagens nem truncar textos.';
+          } else if (cfg.mode === 'lean') {
+            descEl.textContent = 'Modo enxuto (localLean: true): reduz para 6 mensagens / 6.000 caracteres para economizar tokens.';
+          } else if (cfg.mode === 'custom') {
+            descEl.textContent = `Personalizado: mantém até ${cfg.maxHistory} mensagens e orçamento de ${cfg.maxChars.toLocaleString('pt-BR')} caracteres.`;
+          } else {
+            descEl.textContent = 'Automático: 12 mensagens / 12.000 caracteres na nuvem e 80% do contextLength na IA local.';
+          }
+        }
+      }
+
+      function bindTokenOptimizerControls() {
+        const modeSel = document.getElementById('tokenOptModeSelect');
+        const histIn = document.getElementById('tokenOptMaxHistoryInput');
+        const charsIn = document.getElementById('tokenOptMaxCharsInput');
+        if (modeSel && !modeSel.dataset.bound) {
+          modeSel.dataset.bound = '1';
+          modeSel.addEventListener('change', () => {
+            tokenOptimizerCfg.mode = modeSel.value;
+            tokenOptimizerCfg = normalizeTokenOptimizerCfg(tokenOptimizerCfg);
+            syncTokenOptimizerUI();
+            persistTokenOptimizerConfig();
+          });
+        }
+        if (histIn && !histIn.dataset.bound) {
+          histIn.dataset.bound = '1';
+          histIn.addEventListener('change', () => {
+            tokenOptimizerCfg.maxHistory = Number(histIn.value) || MAX_HISTORY_SENT;
+            tokenOptimizerCfg = normalizeTokenOptimizerCfg(tokenOptimizerCfg);
+            syncTokenOptimizerUI();
+            persistTokenOptimizerConfig();
+          });
+        }
+        if (charsIn && !charsIn.dataset.bound) {
+          charsIn.dataset.bound = '1';
+          charsIn.addEventListener('change', () => {
+            tokenOptimizerCfg.maxChars = Number(charsIn.value) || MAX_CHARS_SENT;
+            tokenOptimizerCfg = normalizeTokenOptimizerCfg(tokenOptimizerCfg);
+            syncTokenOptimizerUI();
+            persistTokenOptimizerConfig();
+          });
+        }
+      }
+
       function renderContextTab() {
+        bindTokenOptimizerControls();
+        syncTokenOptimizerUI();
         const listEl = document.getElementById('ctxItemsList');
         const activeAgentList = (typeof getActiveVisibleAgents === 'function' ? getActiveVisibleAgents() : agents) || [];
 
@@ -4233,6 +4421,7 @@
         if (unsubContext) { unsubContext(); unsubContext = null; }
         if (unsubVoice) { unsubVoice(); unsubVoice = null; }
         if (unsubPermissions) { unsubPermissions(); unsubPermissions = null; }
+        if (unsubTokenOpt) { unsubTokenOpt(); unsubTokenOpt = null; }
         if (unsubDevices) { unsubDevices(); unsubDevices = null; }
         if (unsubAppearance) { unsubAppearance(); unsubAppearance = null; }
         try { if (typeof unsubModelProfiles === 'function') { unsubModelProfiles(); unsubModelProfiles = null; modelProfilesListenerSyncId = ''; } } catch {}
@@ -5154,6 +5343,20 @@
             }
           },
           (err) => handleFirestoreListenerError(err, 'context')
+        );
+
+        unsubTokenOpt = rootDoc.collection('settings').doc('token_optimizer').onSnapshot(
+          (doc) => {
+            if (!doc.exists) return;
+            const d = doc.data() || {};
+            const remoteUpdated = Number(d.updatedAt) || 0;
+            if (remoteUpdated >= (Number(tokenOptimizerCfg.updatedAt) || 0)) {
+              tokenOptimizerCfg = normalizeTokenOptimizerCfg({ ...d, updatedAt: remoteUpdated });
+              saveTokenOptimizerConfigLocal();
+              if (typeof syncTokenOptimizerUI === 'function') syncTokenOptimizerUI();
+            }
+          },
+          (err) => handleFirestoreListenerError(err, 'token_optimizer')
         );
 
         unsubVoice = rootDoc.collection('usage').doc('voice').onSnapshot(
@@ -8658,16 +8861,15 @@
           const effectiveContextLength = isLocalOrCustom && rawContextLength > 0
             ? Math.min(rawContextLength, 8192)
             : rawContextLength;
-          const optOptions = isLocalOrCustom
-            ? {
-                localLean: true,
-                contextLength: effectiveContextLength
-              }
-            : {};
+          const optOptions = buildTokenOptimizerOptions({
+            isLocalOrCustom,
+            contextLength: effectiveContextLength
+          });
           const opt = tokenOptimizer.optimizeMessages(messages, effectiveSystemPrompt, isLocalOrCustom ? 'local' : 'cloud/openai', optOptions);
           messages = opt.messages;
           console.log('[TokenOptimizer ativo]', {
             provedor: opt.metrics.provedor,
+            modoConfig: tokenOptimizerCfg.mode,
             modoLivre: Boolean(opt.metrics.bypassed),
             modoEnxutoLocal: Boolean(opt.metrics.localLean),
             contextLength: effectiveContextLength || null,
