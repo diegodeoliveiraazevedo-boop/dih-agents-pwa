@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dih-agents-v153';
+const CACHE_NAME = 'dih-agents-v154';
 const SHARE_CACHE_NAME = 'dih-share-target-temp';
 const SHARE_TTL_MS = 30 * 60 * 1000;
 const STATIC_ASSETS = [
@@ -6,7 +6,6 @@ const STATIC_ASSETS = [
   './index.html',
   './styles.css',
   './dih-tools.js',
-  './office.js',
   './manifest.json',
   './icon.svg',
   './icon-192.png',

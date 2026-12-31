@@ -64,39 +64,24 @@
     <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
     <!-- Collapsible Left Sidebar -->
-    <aside class="sidebar" id="sidebar" aria-label="Menu lateral de agentes">
+    <aside class="sidebar" id="sidebar" aria-label="Menu lateral">
       <div class="sidebar-header">
         <div class="sidebar-brand-row">
           <div class="sidebar-brand">
-            <span class="sidebar-brand-icon">D</span>
-            <span>Dih Agents</span>
+            <span class="sidebar-brand-icon">A</span>
+            <span>Chat</span>
           </div>
           <button class="icon-btn" id="closeSidebarBtn" type="button" title="Recolher barra lateral" aria-label="Recolher menu" style="width:32px; height:32px; font-size:14px;">✕</button>
         </div>
-        <button class="sidebar-new-btn" id="sidebarNewAgentBtn" type="button">+ Novo Agente</button>
         <button class="sidebar-home-btn active" id="sidebarHomeBtn" type="button">
           <span aria-hidden="true">💬</span>
           <span>Nova conversa</span>
         </button>
       </div>
 
-      <div class="sidebar-section-label">Meus Agentes</div>
-      <div class="sidebar-agents-list" id="sidebarAgentsList" role="navigation" aria-label="Agentes personalizados"></div>
+      <div class="sidebar-agents-list" id="sidebarAgentsList" style="display:none;" aria-hidden="true"></div>
 
       <div class="sidebar-footer">
-        <button class="sidebar-footer-btn" id="officeBtn" type="button" title="Meus Espaços" aria-label="Espaços">
-          <span class="left-group">
-            <span aria-hidden="true">🧩</span>
-            <span>Espaços</span>
-          </span>
-        </button>
-        <button class="sidebar-footer-btn" id="appsBtn" type="button" title="Apps & Integrações" aria-label="Apps e Integrações">
-          <span class="left-group">
-            <span aria-hidden="true">🔌</span>
-            <span>Apps &amp; Integrações</span>
-          </span>
-          <span class="sync-dot" id="sidebarAppsDot" style="display:none; background:var(--success);"></span>
-        </button>
         <button class="sidebar-footer-btn" id="settingsBtn" type="button" title="Configurações" aria-label="Configurações">
           <span class="left-group">
             <span aria-hidden="true">⚙️</span>
@@ -113,7 +98,7 @@
             <span>Sair / Bloquear</span>
           </span>
         </button>
-        <div class="sidebar-updated-at" id="sidebarUpdatedAt">Atualizado em 25/12 às 15:21</div>
+        <div class="sidebar-updated-at" id="sidebarUpdatedAt">Atualizado</div>
       </div>
     </aside>
 
@@ -125,43 +110,21 @@
           <button class="icon-btn" id="sidebarToggleBtn" type="button" title="Abrir/recolher menu lateral" aria-label="Menu lateral">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
-          <button type="button" class="header-back-office-btn" id="headerBackOfficeBtn" hidden title="Voltar para o Dih (Diretor Geral)" aria-label="Voltar para o Dih">← Dih</button>
-          <div class="agent-avatar" id="headerAvatar">D</div>
+          <div class="agent-avatar" id="headerAvatar">A</div>
           <div class="agent-info">
             <div class="agent-title-row">
-              <span class="agent-name" id="headerName">Dih Agents</span>
-              <span class="agent-badge" id="headerBadge" style="display:none;">Agente</span>
+              <span class="agent-name" id="headerName">Assistente</span>
+              <span class="agent-badge" id="headerBadge" style="display:none;">Chat</span>
               <span class="header-sync-dot" id="headerSyncDot" title="Status da sincronização"></span>
             </div>
             <div class="agent-role" id="headerRole">Novo chat • Pronto para começar</div>
           </div>
         </div>
         <div class="topbar-actions" style="position:relative;">
-          <button class="icon-btn needs-you-header-btn" id="needsYouHeaderBtn" type="button" title="Precisa de você (aprovações, pesquisas e recompras)" aria-label="Precisa de você">
-            <span aria-hidden="true">🔔</span>
-            <span class="needs-you-badge" id="needsYouHeaderBadge" style="display:none;">0</span>
-          </button>
-          <button class="icon-btn space-split-toggle-btn" id="spaceSplitToggleBtn" type="button" title="Abrir/recolher painel lateral do Espaço" aria-label="Painel do Espaço" aria-expanded="false">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
-          </button>
           <button class="icon-btn header-more-btn" id="headerMoreBtn" type="button" title="Mais ações" aria-label="Mais ações" aria-expanded="false">⋮</button>
           <div class="compact-popover header-more-menu" id="headerMoreMenu" role="menu" hidden>
-            <button type="button" class="compact-popover-item" data-proxy-click="headerSpaceBtn" role="menuitem">🧩 Espaço</button>
-            <button type="button" class="compact-popover-item" data-proxy-click="createSpaceFromChatBtn" role="menuitem">⊞ Criar Espaço</button>
-            <button type="button" class="compact-popover-item" data-proxy-click="headerRoleContractBtn" role="menuitem">📋 Contrato de Cargo</button>
-            <button type="button" class="compact-popover-item" data-proxy-click="audioBriefingBtn" role="menuitem">🎧 Resumo</button>
-            <button type="button" class="compact-popover-item" data-proxy-click="editAgentBtn" role="menuitem" style="display:none;">✏️ Editar agente</button>
             <button type="button" class="compact-popover-item danger" data-proxy-click="clearHistoryBtn" role="menuitem">🗑️ Limpar conversa</button>
           </div>
-          <button class="btn btn-sm topbar-pill-btn header-desktop-only" id="audioBriefingBtn" type="button" title="Gerar boletim diário em áudio (estilo podcast rápido)" aria-label="Resumo em áudio" style="padding:6px 10px; font-size:12px; white-space:nowrap;"><span>🎧</span><span class="topbar-btn-label"> Resumo</span></button>
-          <button class="btn btn-sm topbar-pill-btn header-desktop-only" id="headerSpaceBtn" type="button" title="Abrir ou criar o Espaço deste agente" aria-label="Espaço do agente" style="padding:6px 10px; font-size:12px; white-space:nowrap;"><span>🧩</span><span class="topbar-btn-label"> Espaço</span></button>
-          <button class="btn btn-sm topbar-pill-btn header-desktop-only" id="createSpaceFromChatBtn" type="button" title="Transformar esta conversa em um Espaço dedicado" aria-label="Criar Espaço desta conversa" style="padding:6px 10px; font-size:12px; white-space:nowrap;"><span>⊞</span><span class="topbar-btn-label"> Criar Espaço</span></button>
-          <button class="icon-btn header-desktop-only" id="headerRoleContractBtn" type="button" title="Contrato de Cargo deste agente" aria-label="Contrato de Cargo">
-            <span aria-hidden="true" style="font-size:15px;">📋</span>
-          </button>
-          <button class="icon-btn header-desktop-only" id="editAgentBtn" title="Editar agente atual" aria-label="Editar agente" style="display:none;">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
-          </button>
           <button class="icon-btn danger header-desktop-only" id="clearHistoryBtn" title="Limpar conversa atual" aria-label="Limpar conversa">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
           </button>
@@ -664,22 +627,10 @@
     </div>
   </div>
 
-  <!-- Navegação inferior fixa (Mobile / PWA AMOLED — 5 ícones) -->
-  <nav class="mobile-bottom-nav mbn-5" id="mobileBottomNav" aria-label="Navegação principal">
+  <!-- Navegação inferior fixa (Mobile / PWA AMOLED — Chat & Ajustes) -->
+  <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navegação principal">
     <button type="button" class="mbn-item active" data-mbn-tab="chat" id="mbnChatBtn" aria-label="Chat" title="Chat">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-    </button>
-    <button type="button" class="mbn-item" data-mbn-tab="feed" id="mbnFeedBtn" aria-label="Feed e Ideias" title="Feed & Ideias">
-      <span class="mbn-icon-wrap">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
-        <span class="mbn-badge" id="mbnNeedsYouBadge" style="display:none;">0</span>
-      </span>
-    </button>
-    <button type="button" class="mbn-item" data-mbn-tab="biblioteca" id="mbnBibliotecaBtn" aria-label="Biblioteca" title="Biblioteca">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-    </button>
-    <button type="button" class="mbn-item" data-mbn-tab="conectores" id="mbnConectoresBtn" aria-label="Conectores" title="Conectores">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg>
     </button>
     <button type="button" class="mbn-item" data-mbn-tab="config" id="mbnConfigBtn" aria-label="Ajustes" title="Ajustes">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -721,27 +672,9 @@
             <span class="settings-nav-chevron" aria-hidden="true">›</span>
           </button>
 
-          <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="ideas">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-            <span class="settings-nav-label">Ideias</span>
-            <span class="settings-nav-chevron" aria-hidden="true">›</span>
-          </button>
-
-          <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="permissions">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            <span class="settings-nav-label">Permissões</span>
-            <span class="settings-nav-chevron" aria-hidden="true">›</span>
-          </button>
-
-          <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="connectors">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg>
-            <span class="settings-nav-label">Conectores</span>
-            <span class="settings-nav-chevron" aria-hidden="true">›</span>
-          </button>
-
           <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="voice">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-            <span class="settings-nav-label">Voz &amp; Avatar</span>
+            <span class="settings-nav-label">Voz</span>
             <span class="settings-nav-chevron" aria-hidden="true">›</span>
           </button>
 
@@ -765,10 +698,6 @@
         </nav>
 
         <div class="settings-nav-footer">
-          <button type="button" class="settings-nav-action danger" id="resetDefaultsBtn" title="Restaurar agentes padrão">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-            <span>Restaurar agentes</span>
-          </button>
           <button type="button" class="settings-nav-action" id="settingsLogoutBtn" title="Sair / Bloquear">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
             <span>Sair</span>
@@ -2481,7 +2410,6 @@
   <!-- Token Optimizer (economia de tokens e janela deslizante) -->
   <script src="./token-optimizer.js"></script>
   <script src="./dih-tools.js"></script>
-  <script src="./office.js"></script>
   <script>
     (() => {
       const STORAGE_KEYS = {
@@ -2673,19 +2601,19 @@
       const DEFAULT_AGENTS = [
         {
           id: 'dih',
-          name: 'Dih',
-          role: 'Agente Pessoal de IA',
+          name: 'Assistente',
+          role: 'Chat de IA',
           color: '#C9AE82',
-          isRouter: true,
-          systemPrompt: 'Você é o Dih, um agente pessoal de inteligência artificial único, criado para planejar e executar tarefas em várias etapas no lugar do usuário com clareza, autonomia e precisão em português do Brasil. Atue diretamente em 3 frentes integradas:\n1. Execução e conectores: pesquisar (queue_web_research, consultar_brasil_api), comparar preços, acompanhar pedidos (list_purchases, upsert_purchase, sync_gmail_purchases), gerenciar contas (list_bills, sync_gmail_bills), organizar roteiros de viagem e integrar-se aos conectores ativos (Gmail, Drive, Agenda, Contatos e webhooks).\n2. Organização e arquivos: ler, resumir e ajudar com documentos, comprovantes (sync_gmail_receipts_drive, search_drive_files), lembretes, e-mails e agenda (list_calendar_events).\n3. Personalização e continuidade: manter contexto entre conversas (save_memory, save_agent_learning), respeitar o nome, aparência e personalidade configurados pelo usuário e continuar trabalhando nas demandas por meio de Espaços desacoplados dos dados reais (manage_space).\nNunca invente dados pessoais, compras, contas ou códigos de rastreio — consulte sempre as fontes reais disponíveis.'
+          isRouter: false,
+          systemPrompt: 'Você é um assistente de IA útil, claro e direto. Responda em português do Brasil de forma objetiva e precisa.'
         }
       ];
 
       const SUGGESTIONS = {
         dih: [
-          'Crie um Espaço de Compras & Recompras com meus pedidos reais',
-          'Crie um Espaço de Contas & Boletos com os vencimentos da semana',
-          'Resuma meus compromissos da semana no Google Agenda'
+          'Me ajude a organizar minhas prioridades de hoje',
+          'Resuma este texto em 3 pontos principais',
+          'Revise uma mensagem profissional antes de enviar'
         ]
       };
 
@@ -5803,9 +5731,8 @@
         return String(agent?.status || '').trim().toLowerCase() === 'arquivado';
       }
 
-      function isAgentActive(agent) {
-        const st = String(agent?.status || 'ativo').trim().toLowerCase();
-        return st !== 'arquivado' && st !== 'pausado' && st !== 'paused';
+      function isAgentActive() {
+        return false;
       }
 
       function normalizeStringList(val) {
@@ -5818,25 +5745,8 @@
         return [];
       }
 
-      function findSimilarActiveAgentInDept(deptName, roleText) {
-        const normDept = String(deptName || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-        const stopWords = new Set(['de', 'da', 'do', 'das', 'dos', 'em', 'para', 'com', 'e', 'o', 'a', 'agente', 'especialista', 'analista', 'assistente']);
-        const tokenize = (s) => String(s || '')
-          .toLowerCase()
-          .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-          .split(/[^a-z0-9]+/)
-          .filter((w) => w.length >= 3 && !stopWords.has(w));
-        const targetTokens = new Set(tokenize(roleText));
-        if (!normDept || targetTokens.size === 0) return null;
-
-        return agents.find((a) => {
-          if (!a || !isAgentActive(a)) return false;
-          const aDept = String(a.department || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-          if (aDept !== normDept) return false;
-          const aRoleTokens = tokenize(`${a.role || ''} ${a.mission || ''}`);
-          const overlap = aRoleTokens.filter((t) => targetTokens.has(t));
-          return overlap.length > 0 && (overlap.length >= 2 || overlap.length >= targetTokens.size);
-        }) || null;
+      function findSimilarActiveAgentInDept() {
+        return null;
       }
 
       const API_REQUEST_TIMEOUT_MS = 120000; // 120s (180s com ferramentas/thinking)
@@ -5962,112 +5872,43 @@
         }
       }
 
-      async function logHrEvent({ action, agent, reason = '', lessonsLearned = '', replacedBy = '', changedFields = [], details = '' } = {}) {
-        const now = Date.now();
-        const logId = `hr_${action || 'event'}_${now}_${Math.random().toString(36).slice(2, 6)}`;
-        const resolvedName = String(agent?.fullName || agent?.name || agent?.id || '');
-        const entry = {
-          id: logId,
-          action: String(action || 'update'),
-          agentId: String(agent?.id || ''),
-          name: resolvedName,
-          agentName: resolvedName,
-          role: String(agent?.role || ''),
-          department: String(agent?.department || ''),
-          reason: String(reason || '').trim(),
-          lessonsLearned: String(lessonsLearned || '').trim(),
-          replacedBy: String(replacedBy || '').trim(),
-          ...(Array.isArray(changedFields) && changedFields.length > 0 ? { changedFields } : {}),
-          details: String(details || '').trim(),
-          date: new Date(now).toISOString(),
-          timestamp: now,
-          clientId: CLIENT_ID
-        };
-        if (syncId && initFirebase() && navigator.onLine) {
-          try {
-            await withTimeout(
-              db.collection(FIRESTORE_COLLECTION)
-                .doc(syncId)
-                .collection('hr_logs')
-                .doc(logId)
-                .set(entry, { merge: true }),
-              FIRESTORE_WRITE_TIMEOUT_MS,
-              'gravação em hr_logs'
-            );
-          } catch (err) {
-            console.warn('[HR Logs] Falha ao gravar em hr_logs:', err?.message || err);
-          }
-        }
-        return entry;
+      async function logHrEvent() {
+        return null;
       }
 
       function updateArchivedCountBadge() {
-        const count = agents.filter((a) => isAgentArchived(a)).length;
         const badge = document.getElementById('sidebarArchivedCount');
-        if (badge) {
-          badge.textContent = String(count);
-          badge.style.display = count > 0 ? 'inline-flex' : 'none';
-        }
+        if (badge) badge.style.display = 'none';
       }
 
       function getSidebarAgents() {
-        return agents.filter((a) => !isAgentArchived(a) && a.id !== 'dih' && (a.isCustom === true || !DEFAULT_AGENT_IDS.has(a.id)));
+        return [];
       }
 
-      // Single source of truth for real/active agents (matches MEUS AGENTES sidebar)
       function getActiveVisibleAgents() {
-        const dihAgent = getAgent('dih');
-        const customAgents = getSidebarAgents();
-        return dihAgent ? [dihAgent, ...customAgents] : customAgents;
+        const baseAgent = getAgent('dih');
+        return baseAgent ? [baseAgent] : [];
       }
 
-      function isHRorDirectorAgent(agent) {
-        if (!agent) return true;
-        if (agent.id === 'dih') return true;
-        const blob = `${agent.name || ''} ${agent.role || ''} ${agent.department || ''}`.toLowerCase();
-        return /(rh|recursos humanos|people|gest[aã]o de pessoas|diretor)/i.test(blob);
+      function isHRorDirectorAgent() {
+        return false;
       }
 
       function getAgentDisplayTitle(agent) {
-        if (!agent) return 'Dih';
-        return (agent.fullName && agent.fullName.trim()) || agent.name || 'Agente';
+        if (!agent) return 'Assistente';
+        return (agent.fullName && agent.fullName.trim()) || agent.name || 'Assistente';
       }
 
-      function isValidAvatarUrl(url) {
-        if (typeof url !== 'string') return false;
-        const trimmed = url.trim();
-        if (!trimmed) return false;
-        return /^(https?:\/\/|data:image\/)/i.test(trimmed);
+      function isValidAvatarUrl() {
+        return false;
       }
 
-      function getDefaultAvatarUrl(agent) {
-        try {
-          const rawSeed = agent && (agent.name || agent.fullName || agent.id);
-          const seed = String(rawSeed || 'Dih').trim() || 'Dih';
-          return `https://api.dicebear.com/9.x/personas/svg?seed=${encodeURIComponent(seed)}&backgroundColor=1e1b4b,312e81,0f172a`;
-        } catch {
-          return 'https://api.dicebear.com/9.x/personas/svg?seed=Dih&backgroundColor=1e1b4b,312e81,0f172a';
-        }
+      function getDefaultAvatarUrl() {
+        return '';
       }
 
-      function generateDiceBearAvatar(seed) {
-        try {
-          const cleanSeed = String(seed || 'Dih Agents').trim() || 'Dih Agents';
-          return `https://api.dicebear.com/9.x/personas/svg?seed=${encodeURIComponent(cleanSeed)}&backgroundColor=1e1b4b,312e81,0f172a`;
-        } catch {
-          return 'https://api.dicebear.com/9.x/personas/svg?seed=Dih&backgroundColor=1e1b4b,312e81,0f172a';
-        }
-      }
-
-      function getAgentAvatarUrl(agent) {
-        try {
-          if (agent && isValidAvatarUrl(agent.avatarUrl)) {
-            return agent.avatarUrl.trim();
-          }
-          return getDefaultAvatarUrl(agent);
-        } catch {
-          return 'https://api.dicebear.com/9.x/personas/svg?seed=Dih&backgroundColor=1e1b4b,312e81,0f172a';
-        }
+      function getAgentAvatarUrl() {
+        return '';
       }
 
       function updateAvatarStateClasses() {
@@ -9494,136 +9335,21 @@
         return Array.isArray(agentMemories[agentId]) ? agentMemories[agentId] : [];
       }
 
-      async function buildEnrichedSystemPrompt(targetAgent, { includeDihToolsGuide = true } = {}) {
-        const base = (targetAgent && targetAgent.systemPrompt) || DEFAULT_AGENTS[0].systemPrompt;
-        const blocks = [base];
+      async function buildEnrichedSystemPrompt() {
+        const blocks = [
+          'Você é um assistente de IA útil, claro e direto. Responda em português do Brasil de forma objetiva e precisa.'
+        ];
 
-        // Current device date & time (prevents models from inventing stale dates)
         const currentDateTime = new Date().toLocaleString('pt-BR', { dateStyle: 'full', timeStyle: 'short' });
-        blocks.push(`\n[Data e Hora Atual do Dispositivo]: ${currentDateTime}\nUse sempre esta data e hora reais como referência atual (nunca invente datas antigas).`);
+        blocks.push(`\n[Data e Hora Atual]: ${currentDateTime}`);
 
-        // 0. Agent identity (fullName, age, personality, role, department)
-        if (targetAgent && targetAgent.id !== HOME_CHAT_ID) {
-          const idLines = [];
-          if (targetAgent.fullName) idLines.push(`Nome próprio: ${targetAgent.fullName}`);
-          if (targetAgent.age) idLines.push(`Idade: ${targetAgent.age} anos`);
-          if (targetAgent.role) idLines.push(`Cargo: ${targetAgent.role}`);
-          if (targetAgent.department) idLines.push(`Departamento: ${targetAgent.department}`);
-          if (targetAgent.parentAgentId) {
-            const parent = agents.find((a) => a.id === targetAgent.parentAgentId);
-            idLines.push(`Reporta-se a: ${parent ? getAgentDisplayTitle(parent) : targetAgent.parentAgentId}`);
-          }
-          if (targetAgent.personality) idLines.push(`Personalidade e jeito de falar: ${targetAgent.personality}`);
-          if (idLines.length > 0) {
-            blocks.push(`\n[Sua Identidade]:\n${idLines.join('\n')}`);
-          }
-        }
-
-        // 1. Global memory
         if (isContextSkillEnabled('memoryGlobal') && globalMemory.length > 0) {
           const gLines = globalMemory.map((m) => `- ${m.key}: ${m.content}`).join('\n');
-          blocks.push(`\n[Memória Global do Usuário]:\n${gLines}`);
+          blocks.push(`\n[Memória Global]:\n${gLines}`);
         }
-
-        // 2. Exclusive agent memory
-        if (targetAgent && targetAgent.id && targetAgent.id !== HOME_CHAT_ID) {
-          const aMem = await loadAgentMemory(targetAgent.id);
-          if (aMem.length > 0) {
-            const aLines = aMem.map((m) => `- ${m.key}: ${m.content}`).join('\n');
-            blocks.push(`\n[Memória Exclusiva de ${targetAgent.name}]:\n${aLines}`);
-          }
-        }
-
-        // 3. Updated list of active departments/rooms & agents (excluding archived)
-        if (isContextSkillEnabled('teamRoster')) {
-          const activeAgents = getSidebarAgents().filter((a) => !isAgentArchived(a) && isContextAgentEnabled(a.id));
-          if (activeAgents.length > 0 || departments.length > 0) {
-            const deptList = departments.map((d) => `${d.name} [tipo: ${d.type || 'equipe'}]${d.description ? ' (' + d.description + ')' : ''}`).join(', ');
-            const agentList = activeAgents
-              .map((a) => {
-                const details = [`id="${a.id}"`, `${a.name}${a.department ? ' [' + a.department + ']' : ''}: ${a.role || 'especialista'}`];
-                if (a.mission) details.push(`missão: ${a.mission}`);
-                const trig = normalizeStringList(a.triggers);
-                if (trig.length > 0) details.push(`triggers: [${trig.join(', ')}]`);
-                const oos = normalizeStringList(a.outOfScope);
-                if (oos.length > 0) details.push(`outOfScope: [${oos.join(', ')}]`);
-                if (a.handoffTo) details.push(`handoffTo: ${a.handoffTo}`);
-                return `- ${details.join(' | ')}`;
-              })
-              .join('\n');
-            blocks.push(`\n[Equipe Atual / Salas do Escritório 3D]:${deptList ? '\nSalas/Departamentos: ' + deptList : ''}\nAgentes ativos (respeite triggers e outOfScope ao delegar; arquivados foram excluídos):\n${agentList || '(nenhum)'}`);
-          }
-        }
-
-        // 4. Active integrations (NO secret tokens!)
-        const activeInts = [];
-        if (isContextIntEnabled('google') && isDriveTokenValid()) activeInts.push('Google OAuth conectado (Drive, Gmail, Agenda/Meet, Planilhas, Docs, Apresentações, Contatos, YouTube, Sala de Aula)');
-        ['github', 'spotify', 'whatsapp', 'instagram', 'automation'].forEach((id) => {
-          if (isContextIntEnabled(id) && isThirdPartyConfigured(id)) activeInts.push(id);
-        });
-        if (activeInts.length > 0) {
-          blocks.push(`\n[Integrações Ativas]: ${activeInts.join(', ')}`);
-        }
-
-        // 5. Dih / RH Function Calling guidance
-        if (isContextSkillEnabled('toolsGuide')) {
-          if (includeDihToolsGuide) {
-            blocks.push(
-              '\n[Ferramentas de Gestão e Aprendizado (Function Calling)]:' +
-              '\nVocê TEM permissão total e ferramentas reais: manage_space, save_memory, save_agent_learning, list_purchases, upsert_purchase, sync_gmail_purchases, list_bills, sync_gmail_bills, sync_gmail_receipts_drive, sync_gmail_triage, sync_gmail_docs, search_drive_files, read_drive_file, list_calendar_events, create_calendar_event, search_contacts e trigger_webhook.' +
-              '\nEspaços: use manage_space para criar, recriar, alterar dataSource (purchases, bills, triage_items, custom) ou viewType (grid_cards, table, checklist, summary) ou excluir apenas o Espaço visual em agents_spaces sem apagar dados reais.' +
-              '\nCompras & Recompras: use list_purchases, upsert_purchase e sync_gmail_purchases (puxa pedidos/faturas diretamente do Gmail OAuth sem depender do Make) para consultar e atualizar compras reais no Firestore (dih_sync/{syncId}/purchases).' +
-              '\nGmail completo (labelIds imutáveis): use list_bills / sync_gmail_bills (contas e boletos em dih_sync/{syncId}/bills), sync_gmail_receipts_drive (backup de PDFs/imagens em Dih Agents - Anexos/Comprovantes/YYYY-MM), sync_gmail_triage (e-mails que exigem ação em dih_sync/{syncId}/triage_items) e sync_gmail_docs (validades/protocolos/contratos em global_memory).' +
-              '\nGoogle Workspace, YouTube & Maps: use search_drive_files, read_drive_file (Drive), list_calendar_events, create_calendar_event (Agenda/Meet), search_contacts (Contatos), list_youtube_playlists, list_playlist_videos, add_video_to_playlist (YouTube) e get_maps_route (rotas no Google Maps).' +
-              '\nSempre que receber feedback, correção ou descobrir um padrão útil/preferência do usuário, registre com save_agent_learning ou save_memory.' +
-              '\nUse trigger_webhook para automações externas quando solicitado.' +
-              '\n\n[Protocolo de Trabalho (Planejar → Executar → Revisar)]:' +
-              '\nResponda diretamente ao usuário em uma única conversa principal (sem encaminhamento paralelo automático):' +
-              '\n1. Planejar: divida o objetivo em etapas curtas, defina quais ferramentas serão usadas (ex.: manage_space, list_purchases, list_bills, queue_web_research, save_memory) e verifique se falta alguma informação antes de agir.' +
-              '\n2. Executar: acione as ferramentas necessárias de forma objetiva.' +
-              '\n3. Revisar: confira o retorno recebido, verifique inconsistências ou falhas e entregue uma resposta final limpa e direta (sem enrolação).'
-            );
-          } else {
-            blocks.push(
-              '\n[Aprendizado Contínuo]: Se receber correção, feedback ou descobrir uma preferência/padrão útil do Diego, use a tool save_agent_learning para memorizar permanentemente.'
-            );
-          }
-        }
-
-        blocks.push(
-          '\n[REGRA GLOBAL OBRIGATÓRIA — INTEGRIDADE DE DADOS]:' +
-          '\nNunca simule, invente ou fabrique e-mails, compras, códigos de rastreio ou dados pessoais do usuário. ' +
-          'Para compras e recompras, os dados ficam em dih_sync/{syncId}/purchases e são exibidos no Espaço "Compras & Recompras" da agente especialista responsável (ex.: Larissa). '
-        );
-
-        if (isContextSkillEnabled('youtubeAnalysis')) {
-          blocks.push(
-            '\n[VÍDEOS DO YOUTUBE (fileData)]:' +
-            '\nQuando o usuário enviar links do YouTube (youtube.com/watch?v=..., youtube.com/shorts/... ou youtu.be/...) usando o provedor Google Gemini, o app anexa automaticamente cada vídeo nativamente na requisição via fileData (fileUri). ' +
-            'Nesses casos, você PODE e DEVE assistir e analisar diretamente o conteúdo visual e o áudio do vídeo conforme o pedido do usuário — nunca diga que não consegue abrir ou assistir links do YouTube quando o vídeo estiver anexado via fileData.'
-          );
-        }
-
-        blocks.push(
-          '\n[PESQUISA WEB HÍBRIDA (Busca Rápida vs. Obscura)]:' +
-          '\n- Dúvida rápida, factual ou descoberta geral (SEM URL específica e sem necessidade de ler página inteira): use a busca leve/nativa (Google Search Grounding quando ativado) ou seu conhecimento e responda imediatamente no chat.' +
-          '\n- URL específica (http:// ou https://, exceto vídeos do YouTube anexados via fileData), leitura de documentação completa, repositório do GitHub, página de produto ou scraping de site dinâmico: chame a tool queue_web_research({ url, prompt, agentId }) para gravar uma tarefa pendente em dih_sync/{syncId}/web_research (processada pelo workflow .github/workflows/web-research.yml com o navegador headless Obscura). Avise o usuário claramente que a pesquisa foi enfileirada e que o resumo chegará automaticamente nesta conversa quando o workflow concluir.'
-        );
-
-        blocks.push(
-          '\n[BRASILAPI]: Use a tool consultar_brasil_api({ tipo, valor }) para consultar CEP, CNPJ, feriados nacionais, DDD e bancos do Brasil com dados reais — nunca invente esses dados.'
-        );
-
-        blocks.push(
-          '\n[ESTILO CONCISO (Economia de Tokens)]:' +
-          '\nResponda de forma direta, sem enrolação ou introduções redundantes. Sempre entregue o menor trecho de código ou explicação que resolva completamente o pedido, mantendo clareza e precisão.'
-        );
 
         if (isContextSkillEnabled('themeControl')) {
           blocks.push(THEME_SYSTEM_INSTRUCTION);
-        }
-        if (isContextSkillEnabled('mapsRoutes')) {
-          blocks.push(MAPS_SYSTEM_INSTRUCTION);
         }
         return blocks.join('\n');
       }
@@ -10191,2273 +9917,8 @@
         });
       }
 
-      async function executeDihTool(name, rawArgs = {}, ctx = {}) {
-        const args = rawArgs && typeof rawArgs === 'object' ? rawArgs : {};
-        const currentAgentId = ctx.agentId || (activeAgentId === HOME_CHAT_ID ? 'dih' : activeAgentId);
-
-        const _connKey = (typeof getConnectorKeyForTool === 'function') ? getConnectorKeyForTool(name, args) : '';
-        const _connScope = (typeof getConnectorScopeForTool === 'function') ? getConnectorScopeForTool(name, args) : 'write';
-        if (_connKey && typeof getConnectorPermission === 'function' && getConnectorPermission(_connKey, _connScope) === 'deny') {
-          return {
-            ok: false,
-            blocked: true,
-            connector: _connKey,
-            error: `Ação bloqueada: o conector "${_connKey}" está definido como "Negar" em Configurações → Conectores.`
-          };
-        }
-        if (shouldRequireToolApproval(name, args) && !ctx.skipApproval) {
-          const approved = await requestToolApprovalCard(currentAgentId, name, args, ctx.signal || null);
-          if (!approved) {
-            return {
-              status: 'cancelled_by_user',
-              message: 'O usuário recusou esta ação. Não tente executá-la novamente sem novo pedido.'
-            };
-          }
-          setPendingLabel(currentAgentId, `⚙️ Executando ${name}...`);
-        }
-
-        if (name === 'create_department' || name === 'create_room') {
-          const deptName = String(args.name || '').trim();
-          if (!deptName) return { ok: false, error: 'Nome do departamento/sala obrigatório.' };
-          const id = normalizeSyncId(deptName) || `dept-${Date.now()}`;
-          const rawType = String(args.type || '').trim().toLowerCase();
-          let roomType = ['sala_exclusiva', 'sala_reuniao', 'equipe'].includes(rawType) ? rawType : '';
-          if (!roomType) {
-            const lowerName = deptName.toLowerCase();
-            if (/(reuni|entrevista|meeting|call|conferenc)/.test(lowerName)) roomType = 'sala_reuniao';
-            else if (name === 'create_room' || /^sala\b/.test(lowerName)) roomType = 'sala_exclusiva';
-            else roomType = 'equipe';
-          }
-          const record = {
-            id,
-            name: deptName,
-            description: String(args.description || '').trim(),
-            colorHex: isValidHex(args.colorHex) ? args.colorHex.toLowerCase() : (theme.accent || '#C5A059'),
-            type: roomType,
-            updatedAt: Date.now(),
-            clientId: CLIENT_ID
-          };
-          const idx = departments.findIndex((d) => d.id === id);
-          if (idx >= 0) departments[idx] = record;
-          else departments.push(record);
-          saveDepartmentsLocal();
-
-          if (syncId && initFirebase() && navigator.onLine) {
-            try {
-              await withTimeout(
-                db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('departments').doc(id).set(record, { merge: true }),
-                FIRESTORE_WRITE_TIMEOUT_MS,
-                `gravação em departments/${id}`
-              );
-            } catch (err) {
-              console.warn('[create_department] Falha/timeout no Firestore:', err?.message || err);
-            }
-          }
-          renderAgentsBar();
-          if (officeViewOpen && typeof renderOfficeView === 'function') renderOfficeView();
-          const labelType = roomType === 'sala_reuniao' ? 'Sala de reunião' : (roomType === 'sala_exclusiva' ? 'Sala exclusiva' : 'Departamento/Equipe');
-          showToast(`${labelType} "${deptName}" criada!`);
-          return { ok: true, department: { id, name: deptName, colorHex: record.colorHex, type: roomType } };
-        }
-
-        const resolveAgentByIdOrName = (ref) => {
-          const q = String(ref || '').trim().toLowerCase();
-          if (!q) return null;
-          return agents.find((a) =>
-            a.id.toLowerCase() === q ||
-            (a.name || '').toLowerCase() === q ||
-            (a.fullName || '').toLowerCase() === q
-          ) || null;
-        };
-
-        if (name === 'update_department') {
-          const key = String(args.currentName || args.departmentId || args.id || '').trim().toLowerCase();
-          const dept = departments.find((d) => d.id.toLowerCase() === key || d.name.toLowerCase() === key);
-          if (!dept) return { ok: false, error: `Departamento/sala "${args.currentName || key}" não encontrado.` };
-          const oldName = dept.name;
-          if (args.newName && String(args.newName).trim()) dept.name = String(args.newName).trim();
-          if (typeof args.description === 'string') dept.description = args.description.trim();
-          if (isValidHex(args.colorHex)) dept.colorHex = args.colorHex.toLowerCase();
-          if (args.type && ['sala_exclusiva', 'sala_reuniao', 'equipe'].includes(String(args.type).trim().toLowerCase())) {
-            dept.type = String(args.type).trim().toLowerCase();
-          }
-          dept.updatedAt = Date.now();
-          dept.clientId = CLIENT_ID;
-          saveDepartmentsLocal();
-
-          // Update agents linked to the old department name
-          if (oldName !== dept.name) {
-            agents.forEach((a) => {
-              if ((a.department || '').toLowerCase() === oldName.toLowerCase()) {
-                a.department = dept.name;
-              }
-            });
-            saveAgents();
-          }
-
-          if (syncId && initFirebase() && navigator.onLine) {
-            await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('departments').doc(dept.id).set(dept, { merge: true });
-            await pushMetaToCloud();
-          }
-          renderAgentsBar();
-          showToast(`Departamento atualizado: "${dept.name}"`);
-          return { ok: true, department: dept };
-        }
-
-        if (name === 'delete_department') {
-          const key = String(args.departmentId || args.name || '').trim().toLowerCase();
-          const dept = departments.find((d) => d.id.toLowerCase() === key || d.name.toLowerCase() === key);
-          if (!dept) return { ok: false, error: `Departamento "${key}" não encontrado.` };
-          departments = departments.filter((d) => d.id !== dept.id);
-          saveDepartmentsLocal();
-
-          agents.forEach((a) => {
-            if ((a.department || '').toLowerCase() === dept.name.toLowerCase()) {
-              a.department = '';
-            }
-          });
-          saveAgents();
-
-          if (syncId && initFirebase() && navigator.onLine) {
-            await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('departments').doc(dept.id).delete();
-            await pushMetaToCloud();
-          }
-          renderAgentsBar();
-          showToast(`Departamento "${dept.name}" removido`);
-          return { ok: true, deleted: dept.name };
-        }
-
-        if (name === 'create_agent') {
-          const fullName = String(args.fullName || args.nome || args.name || '').trim();
-          const agentName = String(args.nome || args.name || fullName).trim();
-          const sysPrompt = String(args.systemPrompt || '').trim();
-          if (!agentName || !sysPrompt) return { ok: false, error: 'fullName/nome e systemPrompt são obrigatórios.' };
-
-          const deptName = String(args.departamento || args.department || '').trim();
-          const roleText = String(args.role || args.cargo || deptName || 'Especialista criado pelo Dih').trim();
-          const mission = String(args.mission || '').trim();
-          const responsibilities = normalizeStringList(args.responsibilities);
-          const outOfScope = normalizeStringList(args.outOfScope);
-          const triggers = normalizeStringList(args.triggers);
-          const handoffTo = Array.isArray(args.handoffTo)
-            ? args.handoffTo.map((x) => String(x || '').trim()).filter(Boolean)
-            : String(args.handoffTo || '').trim();
-          const hiredReason = String(args.hiredReason || '').trim();
-
-          // Minimum Contrato de Cargo validation for new hires via tool
-          const missingContract = [];
-          if (!mission) missingContract.push('mission');
-          if (responsibilities.length === 0) missingContract.push('responsibilities');
-          if (outOfScope.length === 0) missingContract.push('outOfScope');
-          if (triggers.length === 0) missingContract.push('triggers');
-          if (!hiredReason) missingContract.push('hiredReason');
-          if (missingContract.length > 0) {
-            return {
-              ok: false,
-              error: `Contrato de Cargo incompleto para contratação. Campos obrigatórios ausentes: ${missingContract.join(', ')}.`
-            };
-          }
-
-          // Duplicate role check in the same department
-          if (args.force !== true) {
-            const similar = findSimilarActiveAgentInDept(deptName, `${roleText} ${mission}`);
-            if (similar) {
-              return {
-                ok: false,
-                error: `Já existe um agente ativo com função parecida no departamento "${deptName}": ${similar.fullName || similar.name} (${similar.role || 'especialista'}, id="${similar.id}"). Reaproveite esse agente, diferencie melhor o escopo/departamento ou confirme com o usuário (force: true).`,
-                existingAgent: {
-                  id: similar.id,
-                  fullName: similar.fullName || similar.name,
-                  role: similar.role,
-                  department: similar.department
-                }
-              };
-            }
-          }
-
-          const now = Date.now();
-          const id = slugifyId(fullName || agentName);
-          const ageNum = Number(args.age || args.idade) || 30;
-          const personality = String(args.personality || args.personalidade || 'Objetivo, colaborativo e claro em português do Brasil.').trim();
-          const rawColor = args.corHex || args.colorHex;
-          const color = isValidHex(rawColor) ? rawColor.toLowerCase() : COLOR_PRESETS[agents.length % COLOR_PRESETS.length];
-          const rawTools = Array.isArray(args.ferramentas) ? args.ferramentas : (Array.isArray(args.tools) ? args.tools : []);
-          const parentRef = args.parentAgentId ? resolveAgentByIdOrName(args.parentAgentId) : null;
-          const normalizedGender = normalizeGender(args.gender || args.genero) || inferAgentGender({ id, name: agentName, fullName: fullName || agentName });
-          const newAgent = {
-            id,
-            name: agentName,
-            fullName: fullName || agentName,
-            gender: normalizedGender,
-            age: ageNum,
-            personality,
-            department: deptName,
-            parentAgentId: parentRef ? parentRef.id : String(args.parentAgentId || '').trim(),
-            role: roleText,
-            color,
-            avatarUrl: isValidAvatarUrl(args.avatarUrl) ? args.avatarUrl.trim() : getDefaultAvatarUrl({ id, name: agentName, fullName: fullName || agentName }),
-            status: args.status === 'paused' ? 'paused' : 'ativo',
-            mission,
-            responsibilities,
-            outOfScope,
-            triggers,
-            handoffTo,
-            hiredReason,
-            hiredAt: now,
-            terminatedReason: '',
-            terminatedAt: null,
-            systemPrompt: sysPrompt,
-            tools: rawTools.map((t) => String(t)),
-            learnedInsights: [],
-            isCustom: true
-          };
-
-          if (deptName && !departments.some((d) => d.name.toLowerCase() === deptName.toLowerCase())) {
-            await executeDihTool('create_department', { name: deptName, colorHex: color });
-          }
-
-          agents.push(newAgent);
-          saveAgents();
-          if (syncId && initFirebase() && navigator.onLine) {
-            try {
-              await db
-                .collection(FIRESTORE_COLLECTION)
-                .doc(syncId)
-                .collection('agents')
-                .doc(id)
-                .set({
-                  ...newAgent,
-                  updatedAt: now,
-                  clientId: CLIENT_ID
-                }, { merge: true });
-            } catch (err) {
-              console.warn('Erro ao gravar na coleção agents:', err);
-            }
-            await pushMetaToCloud();
-          }
-          await logHrEvent({ action: 'hire', agent: newAgent, reason: hiredReason, details: `Missão: ${mission}` });
-          renderAgentsBar();
-          showToast(`Agente "${newAgent.fullName}" contratado!`);
-          return {
-            ok: true,
-            agent: {
-              id,
-              fullName: newAgent.fullName,
-              gender: newAgent.gender,
-              age: newAgent.age,
-              role: newAgent.role,
-              department: deptName,
-              color,
-              status: newAgent.status,
-              mission: newAgent.mission,
-              triggers: newAgent.triggers,
-              outOfScope: newAgent.outOfScope,
-              hiredAt: now
-            }
-          };
-        }
-
-        if (name === 'update_agent') {
-          const rawAgentRef = String(args.agentId || args.id || args.name || '').trim();
-          if (!rawAgentRef) {
-            return {
-              ok: false,
-              error: 'Parâmetro obrigatório ausente: informe agentId (ou id/name) do agente a atualizar.'
-            };
-          }
-          const target = resolveAgentByIdOrName(rawAgentRef);
-          if (!target) {
-            return {
-              ok: false,
-              error: `Agente "${rawAgentRef}" não encontrado.`
-            };
-          }
-          const changedFields = [];
-          const track = (field) => { if (!changedFields.includes(field)) changedFields.push(field); };
-
-          if (args.fullName) { target.fullName = String(args.fullName).trim(); track('fullName'); }
-          if (args.name) { target.name = String(args.name).trim(); track('name'); }
-          if (args.gender !== undefined || args.genero !== undefined) {
-            const gNorm = normalizeGender(args.gender !== undefined ? args.gender : args.genero);
-            if (gNorm) { target.gender = gNorm; track('gender'); }
-          }
-          if (args.age !== undefined && Number(args.age) > 0) { target.age = Number(args.age); track('age'); }
-          if (typeof args.personality === 'string') { target.personality = args.personality.trim(); track('personality'); }
-          if (typeof args.role === 'string') { target.role = args.role.trim(); track('role'); }
-          if (typeof args.department === 'string') { target.department = args.department.trim(); track('department'); }
-          if (typeof args.parentAgentId === 'string') { target.parentAgentId = args.parentAgentId.trim(); track('parentAgentId'); }
-          if (typeof args.systemPrompt === 'string' && args.systemPrompt.trim()) { target.systemPrompt = args.systemPrompt.trim(); track('systemPrompt'); }
-          if (typeof args.mission === 'string') { target.mission = args.mission.trim(); track('mission'); }
-          if (args.responsibilities !== undefined) { target.responsibilities = normalizeStringList(args.responsibilities); track('responsibilities'); }
-          if (args.outOfScope !== undefined) { target.outOfScope = normalizeStringList(args.outOfScope); track('outOfScope'); }
-          if (args.triggers !== undefined) { target.triggers = normalizeStringList(args.triggers); track('triggers'); }
-          if (args.handoffTo !== undefined) {
-            target.handoffTo = Array.isArray(args.handoffTo)
-              ? args.handoffTo.map((x) => String(x || '').trim()).filter(Boolean)
-              : String(args.handoffTo || '').trim();
-            track('handoffTo');
-          }
-          if (isValidHex(args.colorHex)) { target.color = args.colorHex.toLowerCase(); track('color'); }
-          if (typeof args.avatarUrl === 'string' && args.avatarUrl.trim()) { target.avatarUrl = args.avatarUrl.trim(); track('avatarUrl'); }
-          if (['active', 'ativo', 'paused', 'arquivado'].includes(String(args.status || '').toLowerCase())) {
-            const st = String(args.status).toLowerCase();
-            if (target.id === 'dih' && st === 'arquivado') {
-              return { ok: false, error: 'O Diretor Dih não pode ser arquivado.' };
-            }
-            target.status = st;
-            track('status');
-          }
-          if (Array.isArray(args.tools)) { target.tools = args.tools.map((t) => String(t)); track('tools'); }
-
-          if (target.department && !departments.some((d) => d.name.toLowerCase() === target.department.toLowerCase())) {
-            try {
-              await withTimeout(
-                executeDihTool('create_department', { name: target.department, colorHex: target.color }),
-                FIRESTORE_WRITE_TIMEOUT_MS,
-                'create_department'
-              );
-            } catch (deptErr) {
-              console.warn('Falha/timeout ao criar departamento em update_agent:', deptErr?.message || deptErr);
-            }
-          }
-
-          const now = Date.now();
-          let cloudSynced = false;
-          let cloudWarning = '';
-          saveAgents();
-          if (syncId && initFirebase() && navigator.onLine) {
-            try {
-              await withTimeout(
-                db
-                  .collection(FIRESTORE_COLLECTION)
-                  .doc(syncId)
-                  .collection('agents')
-                  .doc(target.id)
-                  .set({
-                    ...target,
-                    updatedAt: now,
-                    clientId: CLIENT_ID
-                  }, { merge: true }),
-                FIRESTORE_WRITE_TIMEOUT_MS,
-                `gravação em agents/${target.id}`
-              );
-              cloudSynced = true;
-            } catch (err) {
-              cloudWarning = err?.message || 'Timeout/erro ao gravar agente no Firestore.';
-              console.warn('Erro ao atualizar coleção agents:', err);
-            }
-            try {
-              await withTimeout(pushMetaToCloud(), FIRESTORE_WRITE_TIMEOUT_MS, 'pushMetaToCloud');
-            } catch (metaErr) {
-              console.warn('Erro/timeout em pushMetaToCloud após update_agent:', metaErr?.message || metaErr);
-            }
-          }
-          try {
-            await logHrEvent({
-              action: 'update',
-              agent: target,
-              reason: String(args.reason || 'Atualização de cargo/cadastro'),
-              lessonsLearned: String(args.lessonsLearned || ''),
-              changedFields,
-              details: changedFields.length > 0 ? `Campos alterados: ${changedFields.join(', ')}` : ''
-            });
-          } catch (hrErr) {
-            console.warn('Falha ao registrar log de RH em update_agent:', hrErr?.message || hrErr);
-          }
-          renderHeader();
-          renderAgentsBar();
-          showToast(`Agente "${getAgentDisplayTitle(target)}" atualizado!`);
-          return {
-            ok: true,
-            cloudSynced,
-            ...(cloudWarning ? { warning: `Salvo localmente; nuvem pendente (${cloudWarning})` } : {}),
-            changedFields,
-            agent: { id: target.id, fullName: target.fullName, gender: target.gender || inferAgentGender(target), role: target.role, status: target.status, mission: target.mission || '' }
-          };
-        }
-
-        if (name === 'terminate_agent') {
-          const target = resolveAgentByIdOrName(args.agentId || args.id || args.name);
-          if (!target) return { ok: false, error: `Agente "${args.agentId}" não encontrado.` };
-          if (target.id === 'dih') return { ok: false, error: 'O Diretor Dih não pode ser demitido/arquivado.' };
-          const reason = String(args.reason || '').trim();
-          if (!reason) return { ok: false, error: 'reason (motivo do desligamento) é obrigatório.' };
-          const lessonsLearned = String(args.lessonsLearned || '').trim();
-          const replacedByRef = args.replacedBy ? resolveAgentByIdOrName(args.replacedBy) : null;
-          const replacedBy = replacedByRef ? replacedByRef.id : String(args.replacedBy || '').trim();
-          const now = Date.now();
-
-          // Soft delete: preserve history and memory!
-          target.status = 'arquivado';
-          target.terminatedReason = reason;
-          target.terminatedAt = now;
-          if (replacedBy) target.replacedBy = replacedBy;
-
-          saveAgents();
-          if (activeAgentId === target.id) {
-            activeAgentId = HOME_CHAT_ID;
-            freshSessionMessages = [];
-          }
-          if (syncId && initFirebase() && navigator.onLine) {
-            try {
-              await db
-                .collection(FIRESTORE_COLLECTION)
-                .doc(syncId)
-                .collection('agents')
-                .doc(target.id)
-                .set({
-                  status: 'arquivado',
-                  terminatedReason: reason,
-                  terminatedAt: now,
-                  ...(replacedBy ? { replacedBy } : {}),
-                  updatedAt: now,
-                  clientId: CLIENT_ID
-                }, { merge: true });
-            } catch (err) {
-              console.warn('Erro ao arquivar agente na coleção agents:', err);
-            }
-            await pushMetaToCloud();
-          }
-          await logHrEvent({
-            action: 'terminate',
-            agent: target,
-            reason,
-            lessonsLearned,
-            replacedBy,
-            details: 'Soft delete: histórico e memória preservados.'
-          });
-          renderHeader();
-          renderAgentsBar();
-          renderChat();
-          if (officeViewOpen && typeof renderOfficeView === 'function') renderOfficeView();
-          showToast(`Agente "${getAgentDisplayTitle(target)}" arquivado (histórico preservado).`);
-          return {
-            ok: true,
-            agentId: target.id,
-            agentName: getAgentDisplayTitle(target),
-            status: 'arquivado',
-            terminatedAt: now,
-            terminatedReason: reason,
-            replacedBy: replacedBy || null
-          };
-        }
-
-        if (name === 'delete_agent') {
-          const target = resolveAgentByIdOrName(args.agentId || args.id || args.name);
-          if (!target) return { ok: false, error: `Agente "${args.agentId}" não encontrado.` };
-          if (target.id === 'dih') return { ok: false, error: 'O Diretor Dih não pode ser excluído.' };
-          const deletedName = getAgentDisplayTitle(target);
-          agents = agents.filter((a) => a.id !== target.id);
-          delete histories[target.id];
-          delete agentMemories[target.id];
-          saveAgents();
-          saveHistories();
-          saveAgentMemoryLocal();
-          if (activeAgentId === target.id) {
-            activeAgentId = HOME_CHAT_ID;
-            freshSessionMessages = [];
-          }
-          if (syncId && initFirebase() && navigator.onLine) {
-            try {
-              await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('agents').doc(target.id).delete();
-            } catch {}
-            await deleteHistoryInCloud(target.id);
-            await pushMetaToCloud();
-          }
-          renderHeader();
-          renderAgentsBar();
-          renderChat();
-          showToast(`Agente "${deletedName}" excluído!`);
-          return { ok: true, deletedId: target.id, deletedName };
-        }
-
-        if (name === 'save_agent_learning') {
-          const resolved = args.agentId ? resolveAgentByIdOrName(args.agentId) : null;
-          const targetId = resolved ? resolved.id : (activeAgentId !== HOME_CHAT_ID ? activeAgentId : 'dih');
-          const targetObj = agents.find((a) => a.id === targetId);
-          const tipo = String(args.tipo || 'padrao').trim();
-          const aprendizado = String(args.aprendizado || '').trim();
-          if (!aprendizado) return { ok: false, error: 'aprendizado é obrigatório.' };
-          const docId = `learn-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-          const record = { id: docId, key: tipo, content: aprendizado, tipo, updatedAt: Date.now(), clientId: CLIENT_ID };
-
-          if (!Array.isArray(agentMemories[targetId])) agentMemories[targetId] = [];
-          agentMemories[targetId].push(record);
-          saveAgentMemoryLocal();
-
-          if (targetObj) {
-            if (!Array.isArray(targetObj.learnedInsights)) targetObj.learnedInsights = [];
-            targetObj.learnedInsights.push({ tipo, aprendizado, ts: Date.now() });
-            saveAgents();
-          }
-
-          if (syncId && initFirebase() && navigator.onLine) {
-            await db
-              .collection(FIRESTORE_COLLECTION)
-              .doc(syncId)
-              .collection('agents')
-              .doc(targetId)
-              .collection('memory')
-              .doc(docId)
-              .set({ ...record, agentId: targetId }, { merge: true });
-          }
-          showToast(`Aprendizado salvo para ${getAgentDisplayTitle(targetObj || { name: targetId })}`);
-          return { ok: true, agentId: targetId, tipo, aprendizado };
-        }
-
-        if (name === 'save_memory') {
-          const rawScope = String(args.escopo || args.scope || 'global').trim().toLowerCase();
-          const scope = (rawScope === 'agente' || rawScope === 'agent') ? 'agent' : 'global';
-          const content = String(args.fato || args.content || '').trim();
-          const memKey = String(args.key || (content ? content.slice(0, 32) : '')).trim();
-          if (!content) return { ok: false, error: 'O campo fato é obrigatório.' };
-          const docId = normalizeSyncId(args.key || `mem-${Date.now()}`) || `mem-${Date.now()}`;
-          const record = { id: docId, key: memKey, content, updatedAt: Date.now(), clientId: CLIENT_ID };
-
-          if (scope === 'agent') {
-            const targetId = String(args.agentId || activeAgentId || '').trim();
-            if (!targetId || targetId === HOME_CHAT_ID) {
-              return { ok: false, error: 'Informe um agentId válido para memória exclusiva.' };
-            }
-            if (!Array.isArray(agentMemories[targetId])) agentMemories[targetId] = [];
-            const idx = agentMemories[targetId].findIndex((m) => m.id === docId);
-            if (idx >= 0) agentMemories[targetId][idx] = record;
-            else agentMemories[targetId].push(record);
-            saveAgentMemoryLocal();
-
-            if (syncId && initFirebase() && navigator.onLine) {
-              await db
-                .collection(FIRESTORE_COLLECTION)
-                .doc(syncId)
-                .collection('agents')
-                .doc(targetId)
-                .collection('memory')
-                .doc(docId)
-                .set({ ...record, agentId: targetId }, { merge: true });
-            }
-            showToast(`Memória salva para ${getAgent(targetId)?.name || targetId}`);
-            return { ok: true, scope: 'agent', agentId: targetId, key: memKey };
-          } else {
-            const idx = globalMemory.findIndex((m) => m.id === docId);
-            if (idx >= 0) globalMemory[idx] = record;
-            else globalMemory.push(record);
-            saveGlobalMemoryLocal();
-
-            if (syncId && initFirebase() && navigator.onLine) {
-              await db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('global_memory').doc(docId).set(record, { merge: true });
-            }
-            showToast(`Memória global salva: ${memKey}`);
-            return { ok: true, scope: 'global', key: memKey };
-          }
-        }
-
-        if (name === 'delegate_parallel') {
-          return {
-            ok: false,
-            disabled: true,
-            mode: 'single_agent_chat',
-            message: 'Encaminhamento paralelo automático desativado. Responda diretamente ao usuário no chat principal do Dih usando os dados e ferramentas disponíveis.'
-          };
-        }
-
-        if (name === 'queue_web_research') {
-          const url = String(args.url || '').trim();
-          const prompt = String(args.prompt || '').trim();
-          const targetAgentId = args.agentId
-            ? (resolveAgentByIdOrName(args.agentId)?.id || String(args.agentId).trim())
-            : (activeAgentId !== HOME_CHAT_ID ? activeAgentId : 'dih');
-          const res = await enqueueWebResearchTask({ url, prompt, agentId: targetAgentId, origin: 'agente_tool' });
-          return res;
-        }
-
-        if (name === 'consultar_brasil_api') {
-          const tipo = String(args.tipo || '').trim().toLowerCase();
-          const limpo = String(args.valor || '').replace(/\D+/g, '');
-          const base = 'https://brasilapi.com.br/api';
-          let endpoint = '';
-
-          if (tipo === 'cep') {
-            if (limpo.length !== 8) return { ok: false, erro: 'CEP inválido: informe 8 dígitos.' };
-            endpoint = `${base}/cep/v2/${limpo}`;
-          } else if (tipo === 'cnpj') {
-            if (limpo.length !== 14) return { ok: false, erro: 'CNPJ inválido: informe 14 dígitos.' };
-            endpoint = `${base}/cnpj/v1/${limpo}`;
-          } else if (tipo === 'feriados') {
-            if (!/^\d{4}$/.test(limpo)) return { ok: false, erro: 'Ano inválido para feriados: use 4 dígitos (ex.: "2026").' };
-            endpoint = `${base}/feriados/v1/${limpo}`;
-          } else if (tipo === 'ddd') {
-            if (!/^\d{2}$/.test(limpo)) return { ok: false, erro: 'DDD inválido: informe 2 dígitos (ex.: "11").' };
-            endpoint = `${base}/ddd/v1/${limpo}`;
-          } else if (tipo === 'bancos') {
-            endpoint = limpo ? `${base}/banks/v1/${limpo}` : `${base}/banks/v1`;
-          } else {
-            return { ok: false, erro: `Tipo "${tipo}" inválido. Use: cep, cnpj, feriados, ddd ou bancos.` };
-          }
-
-          try {
-            const res = await fetch(endpoint);
-            if (!res.ok) {
-              const errMsg = res.status === 404
-                ? `Nenhum registro encontrado na BrasilAPI para ${tipo}="${limpo || '(todos)'}".`
-                : `BrasilAPI retornou HTTP ${res.status} para ${tipo}.`;
-              return { ok: false, erro: errMsg };
-            }
-            const data = await res.json();
-
-            // Compact JSON response to respect TokenOptimizer budget (12.000 chars)
-            if (tipo === 'bancos') {
-              const mapBank = (b) => ({ ispb: b.ispb, name: b.name, code: b.code, fullName: b.fullName });
-              if (Array.isArray(data)) {
-                const principais = data.filter((b) => b && b.code != null).slice(0, 40).map(mapBank);
-                return { ok: true, tipo, total: data.length, exibindo: principais.length, dados: principais };
-              }
-              return { ok: true, tipo, dados: mapBank(data || {}) };
-            }
-            if (tipo === 'cnpj' && data && typeof data === 'object') {
-              return {
-                ok: true,
-                tipo,
-                dados: {
-                  cnpj: data.cnpj,
-                  razao_social: data.razao_social,
-                  nome_fantasia: data.nome_fantasia,
-                  situacao_cadastral: data.descricao_situacao_cadastral,
-                  data_inicio_atividade: data.data_inicio_atividade,
-                  cnae_fiscal: data.cnae_fiscal,
-                  cnae_fiscal_descricao: data.cnae_fiscal_descricao,
-                  natureza_juridica: data.natureza_juridica,
-                  porte: data.porte,
-                  capital_social: data.capital_social,
-                  municipio: data.municipio,
-                  uf: data.uf,
-                  cep: data.cep,
-                  logradouro: data.logradouro,
-                  numero: data.numero,
-                  bairro: data.bairro,
-                  ddd_telefone_1: data.ddd_telefone_1
-                }
-              };
-            }
-            if (tipo === 'cep' && data && typeof data === 'object') {
-              return {
-                ok: true,
-                tipo,
-                dados: {
-                  cep: data.cep,
-                  street: data.street,
-                  neighborhood: data.neighborhood,
-                  city: data.city,
-                  state: data.state,
-                  service: data.service
-                }
-              };
-            }
-            if (tipo === 'ddd' && data && typeof data === 'object') {
-              const cities = Array.isArray(data.cities) ? data.cities : [];
-              return {
-                ok: true,
-                tipo,
-                dados: {
-                  state: data.state,
-                  totalCidades: cities.length,
-                  cities: cities.slice(0, 40)
-                }
-              };
-            }
-            return { ok: true, tipo, dados: data };
-          } catch (err) {
-            return { ok: false, erro: `Falha de rede ao consultar BrasilAPI: ${err?.message || err}` };
-          }
-        }
-
-        if (name === 'manage_space') {
-          const acao = String(args.acao || '').trim().toLowerCase();
-          if (!['create', 'update', 'delete'].includes(acao)) {
-            return { ok: false, error: 'Ação inválida em manage_space. Use: create, update ou delete.' };
-          }
-          const validSources = ['purchases', 'bills', 'triage_items', 'custom'];
-          const validViews = ['grid_cards', 'table', 'checklist', 'summary'];
-          const requestedSource = validSources.includes(String(args.dataSource || '').trim().toLowerCase())
-            ? String(args.dataSource).trim().toLowerCase()
-            : '';
-          const requestedView = validViews.includes(String(args.viewType || '').trim().toLowerCase())
-            ? String(args.viewType).trim().toLowerCase()
-            : '';
-
-          let resolvedAgent = null;
-          if (args.agentId) {
-            resolvedAgent = resolveAgentByIdOrName(String(args.agentId).trim());
-          }
-          if (!resolvedAgent && requestedSource === 'purchases' && typeof findComprasSpecialistAgent === 'function') {
-            resolvedAgent = findComprasSpecialistAgent();
-          }
-          if (!resolvedAgent && requestedSource === 'bills' && typeof resolveFinanceSpecialist === 'function') {
-            resolvedAgent = resolveFinanceSpecialist();
-          }
-          const targetId = resolvedAgent?.id || (args.agentId ? slugifyId(String(args.agentId)) : getTargetChatAgentId());
-          if (!targetId) {
-            return { ok: false, error: 'Não foi possível identificar o agente dono do Espaço.' };
-          }
-
-          if (acao === 'delete') {
-            const existing = getSpaceByAgentId(targetId);
-            if (!existing) {
-              return { ok: false, error: `Nenhum Espaço encontrado para o agente "${targetId}".` };
-            }
-            // Remove apenas o registro visual em agents_spaces (nunca apaga purchases/bills/triage_items/global_memory)
-            spacesList = spacesList.filter((s) => s.agentId !== targetId && s.id !== targetId);
-            saveSpacesLocal();
-            if (activeSpace && (activeSpace.agentId === targetId || activeSpace.id === targetId)) {
-              closeActiveSpaceViewer();
-            }
-            renderSpacesGrid();
-            if (typeof renderSpaceSplitPanel === 'function') renderSpaceSplitPanel(getTargetChatAgentId());
-            if (syncId && initFirebase() && navigator.onLine) {
-              try {
-                await withTimeout(
-                  db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('agents_spaces').doc(targetId).delete(),
-                  FIRESTORE_WRITE_TIMEOUT_MS,
-                  `exclusão visual de agents_spaces/${targetId}`
-                );
-              } catch (err) {
-                console.warn('[manage_space] Falha ao excluir em agents_spaces:', err?.message || err);
-              }
-            }
-            showToast(`Espaço "${existing.titulo}" excluído (dados reais preservados).`);
-            return { ok: true, acao: 'delete', agentId: targetId, titulo: existing.titulo, preservedCollections: ['purchases', 'bills', 'receipt_backups', 'triage_items', 'global_memory'] };
-          }
-
-          const existing = getSpaceByAgentId(targetId);
-          const ownerObj = agents.find((a) => a.id === targetId) || resolvedAgent;
-          const ownerName = ownerObj ? (ownerObj.fullName || ownerObj.name || targetId) : targetId;
-          const finalSource = requestedSource || existing?.dataSource || (existing?.domain === 'compras' ? 'purchases' : (existing?.domain === 'bills' ? 'bills' : 'custom'));
-          const finalView = requestedView || existing?.viewType || 'grid_cards';
-          const defaultTitle = finalSource === 'purchases'
-            ? 'Compras & Recompras'
-            : (finalSource === 'bills' ? 'Contas & Boletos' : (finalSource === 'triage_items' ? 'Triagem & E-mails' : `Espaço de ${ownerName}`));
-          const finalTitle = String(args.titulo || existing?.titulo || defaultTitle).trim();
-          const finalDesc = String(args.descricao || existing?.descricao || `Espaço conectado a ${finalSource} (${finalView}).`).trim();
-          const finalDomain = finalSource === 'purchases' ? 'compras' : (finalSource === 'bills' ? 'bills' : (existing?.domain || ''));
-          const htmlUi = existing?.html_ui || (finalSource === 'purchases' && typeof buildComprasRecomprasSpaceHtml === 'function' ? buildComprasRecomprasSpaceHtml() : '');
-
-          await saveSpaceRecord({
-            ...(existing || {}),
-            id: targetId,
-            agentId: targetId,
-            ownerAgentId: targetId,
-            agentName: ownerName,
-            titulo: finalTitle,
-            descricao: finalDesc,
-            domain: finalDomain,
-            dataSource: finalSource,
-            viewType: finalView,
-            html_ui: htmlUi,
-            motor: existing?.motor || 'Dih Agents',
-            atualizadoEm: Date.now()
-          });
-          showToast(acao === 'update' ? `Espaço "${finalTitle}" atualizado (${finalView}).` : `Espaço "${finalTitle}" criado!`);
-          return { ok: true, acao, agentId: targetId, titulo: finalTitle, dataSource: finalSource, viewType: finalView };
-        }
-
-        if (name === 'list_purchases') {
-          try {
-            if (!syncId || !initFirebase()) {
-              return { ok: false, error: 'Firestore não está configurado ou sincronizado neste dispositivo.' };
-            }
-            const snap = await withTimeout(
-              db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('purchases').get(),
-              FIRESTORE_WRITE_TIMEOUT_MS,
-              'leitura em purchases'
-            );
-
-            const today = new Date();
-            today.setHours(12, 0, 0, 0);
-            const filterStatus = String(args.status || '').trim().toLowerCase();
-            const onlySoon = args.apenasRecompraProxima === true;
-
-            const allItems = [];
-            snap.forEach((doc) => {
-              const d = doc.data() || {};
-              const itemName = String(d.item || d.name || d.produto || '').trim();
-              const storeName = String(d.store || d.brand || d.loja || '').trim();
-              const isJunk = (s) => !s || /^[\s{}[\]"':,.;-]+$/.test(s) || s === '{"';
-              if (isJunk(itemName) && isJunk(storeName)) return;
-
-              const rawStatus = String(d.status || 'pendente').trim().toLowerCase();
-              const priceVal = d.price !== undefined && d.price !== null && d.price !== ''
-                ? Number(d.price)
-                : (d.actualPrice !== undefined && d.actualPrice !== null && d.actualPrice !== '' ? Number(d.actualPrice) : 0);
-              const lastPurchaseDate = String(d.lastPurchaseDate || '').trim();
-              const avgDurationDays = d.avgDurationDays !== undefined && d.avgDurationDays !== null && Number(d.avgDurationDays) > 0
-                ? Number(d.avgDurationDays)
-                : null;
-
-              let daysLeft = null;
-              if (lastPurchaseDate && avgDurationDays) {
-                const start = new Date(`${lastPurchaseDate}T12:00:00`);
-                if (!isNaN(start.getTime())) {
-                  const end = new Date(start.getTime() + avgDurationDays * 86400000);
-                  daysLeft = Math.ceil((end.getTime() - today.getTime()) / 86400000);
-                }
-              }
-
-              allItems.push({
-                id: doc.id,
-                item: isJunk(itemName) ? storeName : itemName,
-                store: isJunk(storeName) ? '' : storeName,
-                price: Number.isFinite(priceVal) ? priceVal : 0,
-                status: rawStatus,
-                lastPurchaseDate,
-                avgDurationDays,
-                daysLeft,
-                trackingCode: String(d.trackingCode || '').trim(),
-                orderUrl: String(d.orderUrl || d.trackingUrl || d.url || '').trim(),
-                notes: String(d.notes || d.lastEvent || '').trim()
-              });
-            });
-
-            const filtered = allItems.filter((it) => {
-              if (filterStatus && filterStatus !== 'todos' && it.status !== filterStatus) {
-                return false;
-              }
-              if (onlySoon) {
-                const isRepurchase = it.status === 'recomprar' || it.status.includes('recomprar');
-                const isExpiring = it.daysLeft !== null && it.daysLeft <= 15;
-                if (!isRepurchase && !isExpiring) return false;
-              }
-              return true;
-            });
-
-            const totalGasto = Number(
-              filtered.reduce((sum, it) => sum + (Number(it.price) || 0), 0).toFixed(2)
-            );
-
-            return {
-              ok: true,
-              total: filtered.length,
-              totalGasto,
-              itens: filtered
-            };
-          } catch (err) {
-            return { ok: false, error: err?.message || 'Falha ao consultar compras no Firestore.' };
-          }
-        }
-
-        if (name === 'upsert_purchase') {
-          const itemName = String(args.item || '').trim();
-          if (!itemName) {
-            return { ok: false, error: 'Parâmetro obrigatório ausente: informe "item" (nome do produto/pedido).' };
-          }
-          if (!syncId || !initFirebase()) {
-            return { ok: false, error: 'Firestore não está configurado ou sincronizado neste dispositivo.' };
-          }
-          if (!navigator.onLine) {
-            return { ok: false, error: 'Sem conexão com a internet para salvar no Firestore.' };
-          }
-
-          try {
-            const colRef = db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('purchases');
-            let targetId = String(args.id || '').trim();
-            let action = 'created';
-
-            if (targetId) {
-              const existingSnap = await withTimeout(
-                colRef.doc(targetId).get(),
-                FIRESTORE_WRITE_TIMEOUT_MS,
-                `verificação de purchases/${targetId}`
-              );
-              action = existingSnap.exists ? 'updated' : 'created';
-            } else {
-              const allSnap = await withTimeout(
-                colRef.get(),
-                FIRESTORE_WRITE_TIMEOUT_MS,
-                'busca por item em purchases'
-              );
-              const needle = itemName.toLowerCase();
-              let matchedDocId = '';
-              allSnap.forEach((doc) => {
-                if (matchedDocId) return;
-                const d = doc.data() || {};
-                if (String(d.item || '').trim().toLowerCase() === needle) {
-                  matchedDocId = doc.id;
-                }
-              });
-              if (matchedDocId) {
-                targetId = matchedDocId;
-                action = 'updated';
-              } else {
-                targetId = `pur_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-                action = 'created';
-              }
-            }
-
-            const now = Date.now();
-            const payload = {
-              item: itemName,
-              updatedAt: now,
-              clientId: CLIENT_ID
-            };
-            if (action === 'created') payload.createdAt = now;
-            if (args.store !== undefined) payload.store = String(args.store || '').trim();
-            if (args.price !== undefined && args.price !== null && args.price !== '') {
-              const n = Number(args.price);
-              if (Number.isFinite(n)) payload.price = n;
-            }
-            if (args.status !== undefined && String(args.status).trim()) {
-              payload.status = String(args.status).trim().toLowerCase();
-            } else if (action === 'created') {
-              payload.status = 'pendente';
-            }
-            if (args.lastPurchaseDate !== undefined) payload.lastPurchaseDate = String(args.lastPurchaseDate || '').trim();
-            if (args.avgDurationDays !== undefined && args.avgDurationDays !== null && args.avgDurationDays !== '') {
-              const dNum = Number(args.avgDurationDays);
-              if (Number.isFinite(dNum) && dNum > 0) payload.avgDurationDays = dNum;
-            }
-            if (args.trackingCode !== undefined) payload.trackingCode = String(args.trackingCode || '').trim();
-            if (args.orderUrl !== undefined) payload.orderUrl = String(args.orderUrl || '').trim();
-            if (args.notes !== undefined) payload.notes = String(args.notes || '').trim();
-
-            await withTimeout(
-              colRef.doc(targetId).set(payload, { merge: true }),
-              FIRESTORE_WRITE_TIMEOUT_MS,
-              `gravação em purchases/${targetId}`
-            );
-
-            if (Array.isArray(rootPurchasesList)) {
-              const rIdx = rootPurchasesList.findIndex((p) => p && p.id === targetId);
-              if (rIdx >= 0) rootPurchasesList[rIdx] = { ...rootPurchasesList[rIdx], ...payload, id: targetId };
-              else rootPurchasesList.unshift({ id: targetId, ...payload });
-            }
-            if (typeof pushLiveComprasSpaceData === 'function') pushLiveComprasSpaceData();
-            showToast(action === 'updated' ? `Compra "${itemName}" atualizada!` : `Compra "${itemName}" adicionada!`);
-            return {
-              ok: true,
-              action,
-              id: targetId,
-              item: itemName,
-              status: payload.status || ''
-            };
-          } catch (err) {
-            return { ok: false, error: err?.message || 'Falha ao salvar compra no Firestore.' };
-          }
-        }
-
-        if (name === 'sync_gmail_purchases') {
-          const dias = Math.max(1, Math.min(90, Number(args.dias) || 30));
-          const maxMensagens = Math.max(1, Math.min(50, Number(args.maxMensagens) || 50));
-          const continuarDeCursor = Boolean(args.continuarDeCursor);
-          const maxLotes = Math.max(1, Math.min(10, Number(args.maxLotes) || 1));
-          const query = String(args.query || '').trim();
-          const res = await syncGmailPurchases({ dias, maxMensagens, continuarDeCursor, maxLotes, query });
-          const ownerId = (typeof getDomainSpaceOwnerAgentId === 'function') ? getDomainSpaceOwnerAgentId('compras') : '';
-          if (typeof pushLiveComprasSpaceData === 'function') {
-            try { pushLiveComprasSpaceData(); } catch {}
-          }
-          if (res && typeof res === 'object' && ownerId) res.spaceOwnerAgentId = ownerId;
-          return res;
-        }
-
-        if (name === 'list_bills') {
-          try {
-            if (!syncId || !initFirebase()) {
-              return { ok: false, error: 'Firestore não está configurado ou sincronizado neste dispositivo.' };
-            }
-            const snap = await withTimeout(
-              db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('bills').get(),
-              FIRESTORE_WRITE_TIMEOUT_MS,
-              'leitura de bills'
-            );
-            const rawStatus = String(args.status || 'todos').trim().toLowerCase();
-            const onlySoon = Boolean(args.apenasProximas);
-            const todayMs = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00').getTime();
-            const items = [];
-            snap.forEach((doc) => {
-              const b = { id: doc.id, ...(doc.data() || {}) };
-              const st = String(b.status || 'pendente').toLowerCase();
-              if (rawStatus !== 'todos' && st !== rawStatus) return;
-              let daysToDue = null;
-              if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.dueDate || ''))) {
-                const dueMs = new Date(String(b.dueDate) + 'T00:00:00').getTime();
-                daysToDue = Math.ceil((dueMs - todayMs) / 86400000);
-              }
-              if (onlySoon) {
-                if (st === 'pago') return;
-                if (daysToDue !== null && daysToDue > 7) return;
-              }
-              items.push({ ...b, daysToDue });
-            });
-            items.sort((a, b) => (a.daysToDue ?? 9999) - (b.daysToDue ?? 9999));
-            return { ok: true, count: items.length, bills: items };
-          } catch (err) {
-            return { ok: false, error: err?.message || 'Falha ao listar contas no Firestore.' };
-          }
-        }
-
-        if (name === 'sync_gmail_bills') {
-          const maxMensagens = Math.max(1, Math.min(50, Number(args.maxMensagens) || 50));
-          const continuarDeCursor = Boolean(args.continuarDeCursor);
-          const maxLotes = Math.max(1, Math.min(10, Number(args.maxLotes) || 1));
-          const query = String(args.query || '').trim();
-          const res = await syncGmailBills({ maxMensagens, continuarDeCursor, maxLotes, query });
-          if (typeof updateNeedsYouBadges === 'function') {
-            try { updateNeedsYouBadges(); } catch {}
-          }
-          if (typeof renderSpaceSplitPanel === 'function') {
-            try { renderSpaceSplitPanel(getTargetChatAgentId()); } catch {}
-          }
-          return res;
-        }
-
-        if (name === 'sync_gmail_receipts_drive') {
-          const maxMensagens = Math.max(1, Math.min(50, Number(args.maxMensagens) || 50));
-          const continuarDeCursor = Boolean(args.continuarDeCursor);
-          const maxLotes = Math.max(1, Math.min(10, Number(args.maxLotes) || 1));
-          const query = String(args.query || '').trim();
-          return await syncGmailReceiptsToDrive({ maxMensagens, continuarDeCursor, maxLotes, query });
-        }
-
-        if (name === 'sync_gmail_triage') {
-          const maxMensagens = Math.max(1, Math.min(50, Number(args.maxMensagens) || 30));
-          return await syncGmailTriage({ maxMensagens });
-        }
-
-        if (name === 'sync_gmail_docs') {
-          const maxMensagens = Math.max(1, Math.min(50, Number(args.maxMensagens) || 30));
-          return await syncGmailDocsToMemory({ maxMensagens });
-        }
-
-        const formatGoogleToolError = (err, serviceLabel) => {
-          const msg = String(err?.message || err || '');
-          if (/401|403|insufficient|scope|expirad|permission|token/i.test(msg)) {
-            return `Permissão insuficiente ou sessão expirada para ${serviceLabel}. Clique em "Reconectar Google" em Apps & Integrações. (${msg})`;
-          }
-          return msg || `Falha ao acessar ${serviceLabel}.`;
-        };
-
-        const sanitizeMimeHeader = (val) => String(val || '').replace(/[\r\n]+/g, ' ').trim();
-        const encodeMimeSubject = (rawSubj) => {
-          const clean = sanitizeMimeHeader(rawSubj);
-          if (!/[^\x20-\x7E]/.test(clean)) return clean;
-          const bytes = new TextEncoder().encode(clean);
-          let bin = '';
-          bytes.forEach((b) => { bin += String.fromCharCode(b); });
-          return `=?UTF-8?B?${btoa(bin)}?=`;
-        };
-        const buildGmailRawMime = ({ to, subject, body, inReplyTo = '', references = '' }) => {
-          const headerLines = [
-            `To: ${sanitizeMimeHeader(to)}`,
-            `Subject: ${encodeMimeSubject(subject)}`,
-            'MIME-Version: 1.0',
-            'Content-Type: text/plain; charset=utf-8'
-          ];
-          if (inReplyTo) headerLines.push(`In-Reply-To: ${sanitizeMimeHeader(inReplyTo)}`);
-          if (references) headerLines.push(`References: ${sanitizeMimeHeader(references)}`);
-          return toBase64Url(`${headerLines.join('\r\n')}\r\n\r\n${String(body || '')}`);
-        };
-        const resolveGmailReplyMeta = async (replyToMessageId) => {
-          const cleanId = String(replyToMessageId || '').trim();
-          if (!cleanId) return { threadId: '', inReplyTo: '', references: '' };
-          try {
-            const meta = await googleApiFetch(
-              `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(cleanId)}?format=metadata&metadataHeaders=Message-ID&metadataHeaders=References`
-            );
-            const hdrs = Array.isArray(meta?.payload?.headers) ? meta.payload.headers : [];
-            const findH = (k) => String(hdrs.find((h) => String(h.name || '').toLowerCase() === k)?.value || '').trim();
-            const msgIdHeader = findH('message-id');
-            const prevRefs = findH('references');
-            const references = [prevRefs, msgIdHeader].filter(Boolean).join(' ').trim();
-            return {
-              threadId: String(meta?.threadId || '').trim(),
-              inReplyTo: msgIdHeader,
-              references
-            };
-          } catch {
-            return { threadId: '', inReplyTo: '', references: '' };
-          }
-        };
-
-        if (name === 'gmail_archive_or_label') {
-          try {
-            if (!isDriveTokenValid()) {
-              return { ok: false, error: 'Gmail não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
-            }
-            const rawIds = Array.isArray(args.messageIds) ? args.messageIds : [];
-            const messageIds = Array.from(new Set(rawIds.map((id) => String(id || '').trim()).filter(Boolean))).slice(0, 50);
-            if (messageIds.length === 0) {
-              return { ok: false, error: 'Informe ao menos um messageId em messageIds.' };
-            }
-            const addSet = new Set(Array.isArray(args.addLabelIds) ? args.addLabelIds.map((l) => String(l || '').trim()).filter(Boolean) : []);
-            const removeSet = new Set(Array.isArray(args.removeLabelIds) ? args.removeLabelIds.map((l) => String(l || '').trim()).filter(Boolean) : []);
-            if (args.archive === true) removeSet.add('INBOX');
-            if (args.markAsRead === true) removeSet.add('UNREAD');
-            if (args.markAsRead === false) addSet.add('UNREAD');
-            const addLabelIds = Array.from(addSet);
-            const removeLabelIds = Array.from(removeSet);
-            if (addLabelIds.length === 0 && removeLabelIds.length === 0) {
-              return { ok: false, error: 'Informe archive, markAsRead, addLabelIds ou removeLabelIds.' };
-            }
-
-            const updated = [];
-            const failed = [];
-            for (const msgId of messageIds) {
-              try {
-                const res = await googleApiFetch(
-                  `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(msgId)}/modify`,
-                  {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ addLabelIds, removeLabelIds })
-                  }
-                );
-                updated.push({ id: res?.id || msgId, labelIds: Array.isArray(res?.labelIds) ? res.labelIds : [] });
-              } catch (itemErr) {
-                failed.push({ id: msgId, error: formatGoogleToolError(itemErr, 'Gmail') });
-              }
-            }
-            return {
-              ok: updated.length > 0,
-              updatedCount: updated.length,
-              failedCount: failed.length,
-              updated,
-              ...(failed.length ? { failed } : {})
-            };
-          } catch (err) {
-            return { ok: false, error: formatGoogleToolError(err, 'Gmail') };
-          }
-        }
-
-        if (name === 'gmail_create_draft') {
-          try {
-            if (!isDriveTokenValid()) {
-              return { ok: false, error: 'Gmail não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
-            }
-            const to = sanitizeMimeHeader(args.to);
-            const subject = sanitizeMimeHeader(args.subject);
-            const body = String(args.body || '');
-            if (!to || !subject) {
-              return { ok: false, error: 'Informe destinatário (to) e assunto (subject) para criar o rascunho.' };
-            }
-            const replyMeta = await resolveGmailReplyMeta(args.replyToMessageId);
-            const raw = buildGmailRawMime({
-              to,
-              subject,
-              body,
-              inReplyTo: replyMeta.inReplyTo,
-              references: replyMeta.references
-            });
-            const payload = {
-              message: {
-                raw,
-                ...(replyMeta.threadId ? { threadId: replyMeta.threadId } : {})
-              }
-            };
-            const draft = await googleApiFetch('https://gmail.googleapis.com/gmail/v1/users/me/drafts', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload)
-            });
-            return {
-              ok: true,
-              draftId: draft?.id || '',
-              messageId: draft?.message?.id || '',
-              threadId: draft?.message?.threadId || replyMeta.threadId || '',
-              to,
-              subject
-            };
-          } catch (err) {
-            return { ok: false, error: formatGoogleToolError(err, 'Gmail') };
-          }
-        }
-
-        if (name === 'gmail_send_email') {
-          try {
-            if (!isDriveTokenValid()) {
-              return { ok: false, error: 'Gmail não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
-            }
-            const to = sanitizeMimeHeader(args.to);
-            const subject = sanitizeMimeHeader(args.subject);
-            const body = String(args.body || '');
-            if (!to || !subject) {
-              return { ok: false, error: 'Informe destinatário (to) e assunto (subject) para enviar o e-mail.' };
-            }
-            const replyMeta = await resolveGmailReplyMeta(args.replyToMessageId);
-            const raw = buildGmailRawMime({
-              to,
-              subject,
-              body,
-              inReplyTo: replyMeta.inReplyTo,
-              references: replyMeta.references
-            });
-            const payload = {
-              raw,
-              ...(replyMeta.threadId ? { threadId: replyMeta.threadId } : {})
-            };
-            const sent = await googleApiFetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload)
-            });
-            return {
-              ok: true,
-              messageId: sent?.id || '',
-              threadId: sent?.threadId || replyMeta.threadId || '',
-              to,
-              subject
-            };
-          } catch (err) {
-            return { ok: false, error: formatGoogleToolError(err, 'Gmail') };
-          }
-        }
-
-        if (name === 'gmail_trash_messages') {
-          try {
-            if (!isDriveTokenValid()) {
-              return { ok: false, error: 'Gmail não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
-            }
-            const rawIds = Array.isArray(args.messageIds) ? args.messageIds : [];
-            const messageIds = Array.from(new Set(rawIds.map((id) => String(id || '').trim()).filter(Boolean))).slice(0, 50);
-            if (messageIds.length === 0) {
-              return { ok: false, error: 'Informe ao menos um messageId em messageIds.' };
-            }
-            const trashed = [];
-            const failed = [];
-            for (const msgId of messageIds) {
-              try {
-                const res = await googleApiFetch(
-                  `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(msgId)}/trash`,
-                  { method: 'POST' }
-                );
-                trashed.push({ id: res?.id || msgId });
-              } catch (itemErr) {
-                failed.push({ id: msgId, error: formatGoogleToolError(itemErr, 'Gmail') });
-              }
-            }
-            return {
-              ok: trashed.length > 0,
-              trashedCount: trashed.length,
-              failedCount: failed.length,
-              trashed,
-              ...(failed.length ? { failed } : {})
-            };
-          } catch (err) {
-            return { ok: false, error: formatGoogleToolError(err, 'Gmail') };
-          }
-        }
-
-        // Compactador de retorno de ferramentas compatível com TokenOptimizer (Automático, Enxuto, Livre, Personalizado)
-        const compactToolText = (raw, explicitLimit = 0) => {
-          const str = String(raw || '').replace(/\r\n/g, '\n').trim();
-          const mode = (typeof tokenOptimizerCfg !== 'undefined' && tokenOptimizerCfg?.mode) ? tokenOptimizerCfg.mode : 'auto';
-          const defaultCap = mode === 'lean' ? 1600 : (mode === 'off' ? 6000 : 3200);
-          const cap = explicitLimit > 0 ? Math.min(explicitLimit, defaultCap) : defaultCap;
-          if (str.length <= cap) return { text: str, truncated: false };
-          return { text: `${str.slice(0, cap).trimEnd()}\n[...truncado para economia de tokens...]`, truncated: true };
-        };
-
-        const decodeGmailBase64Url = (b64) => {
-          try {
-            const norm = String(b64 || '').replace(/-/g, '+').replace(/_/g, '/');
-            const bin = atob(norm);
-            const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-            return new TextDecoder('utf-8').decode(bytes);
-          } catch {
-            return '';
-          }
-        };
-
-        const extractGmailBodyText = (payload) => {
-          if (!payload) return '';
-          const walk = (part, preferredMime) => {
-            if (!part) return '';
-            if (part.mimeType === preferredMime && part.body?.data) {
-              return decodeGmailBase64Url(part.body.data);
-            }
-            if (Array.isArray(part.parts)) {
-              for (const sub of part.parts) {
-                const found = walk(sub, preferredMime);
-                if (found) return found;
-              }
-            }
-            return '';
-          };
-          const plain = walk(payload, 'text/plain');
-          if (plain) return plain;
-          const html = walk(payload, 'text/html');
-          if (html) return html.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-          if (payload.body?.data) return decodeGmailBase64Url(payload.body.data);
-          return '';
-        };
-
-        if (name === 'gmail_manage') {
-          try {
-            if (!isDriveTokenValid()) {
-              return { ok: false, error: 'Gmail não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
-            }
-            const action = String(args.action || '').trim().toLowerCase();
-            if (action === 'list') {
-              const maxResults = Math.max(1, Math.min(20, Number(args.maxResults) || 10));
-              const qs = new URLSearchParams({ maxResults: String(maxResults) });
-              if (args.query) qs.set('q', String(args.query).trim());
-              if (args.pageToken) qs.set('pageToken', String(args.pageToken).trim());
-              if (Array.isArray(args.labelIds)) {
-                args.labelIds.map((l) => String(l || '').trim()).filter(Boolean).forEach((l) => qs.append('labelIds', l));
-              }
-              const listData = await googleApiFetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?${qs.toString()}`);
-              const refs = Array.isArray(listData?.messages) ? listData.messages.slice(0, maxResults) : [];
-              const items = [];
-              for (const ref of refs) {
-                try {
-                  const m = await googleApiFetch(
-                    `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(ref.id)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`
-                  );
-                  const hdrs = Array.isArray(m?.payload?.headers) ? m.payload.headers : [];
-                  const getH = (k) => String(hdrs.find((h) => String(h.name || '').toLowerCase() === k)?.value || '').trim();
-                  items.push({
-                    id: m?.id || ref.id,
-                    threadId: m?.threadId || ref.threadId || '',
-                    from: getH('from').slice(0, 100),
-                    subject: getH('subject').slice(0, 140),
-                    date: getH('date').slice(0, 40),
-                    snippet: String(m?.snippet || '').slice(0, 160),
-                    labelIds: Array.isArray(m?.labelIds) ? m.labelIds : []
-                  });
-                } catch {}
-              }
-              return {
-                ok: true,
-                action,
-                count: items.length,
-                nextPageToken: listData?.nextPageToken || '',
-                messages: items
-              };
-            }
-
-            if (action === 'read') {
-              const targetId = String((Array.isArray(args.messageIds) ? args.messageIds[0] : args.messageIds) || '').trim();
-              if (!targetId) return { ok: false, error: 'Informe messageIds com o ID da mensagem para ler.' };
-              const m = await googleApiFetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(targetId)}?format=full`);
-              const hdrs = Array.isArray(m?.payload?.headers) ? m.payload.headers : [];
-              const getH = (k) => String(hdrs.find((h) => String(h.name || '').toLowerCase() === k)?.value || '').trim();
-              const rawBody = extractGmailBodyText(m?.payload);
-              const { text, truncated } = compactToolText(rawBody || m?.snippet || '');
-              return {
-                ok: true,
-                action,
-                id: m?.id || targetId,
-                threadId: m?.threadId || '',
-                from: getH('from'),
-                to: getH('to'),
-                subject: getH('subject'),
-                date: getH('date'),
-                labelIds: Array.isArray(m?.labelIds) ? m.labelIds : [],
-                body: text,
-                truncated
-              };
-            }
-
-            if (action === 'draft' || action === 'send' || action === 'reply') {
-              const replyId = String((Array.isArray(args.messageIds) ? args.messageIds[0] : '') || args.replyToMessageId || '').trim();
-              let to = sanitizeMimeHeader(args.to);
-              let subject = sanitizeMimeHeader(args.subject);
-              let replyMeta = { threadId: '', inReplyTo: '', references: '' };
-              if (replyId) {
-                replyMeta = await resolveGmailReplyMeta(replyId);
-                if (action === 'reply' && (!to || !subject)) {
-                  try {
-                    const orig = await googleApiFetch(
-                      `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(replyId)}?format=metadata&metadataHeaders=From&metadataHeaders=Reply-To&metadataHeaders=Subject`
-                    );
-                    const hdrs = Array.isArray(orig?.payload?.headers) ? orig.payload.headers : [];
-                    const getH = (k) => String(hdrs.find((h) => String(h.name || '').toLowerCase() === k)?.value || '').trim();
-                    if (!to) to = sanitizeMimeHeader(getH('reply-to') || getH('from'));
-                    if (!subject) {
-                      const origSubj = getH('subject') || 'Sem assunto';
-                      subject = /^re:/i.test(origSubj) ? origSubj : `Re: ${origSubj}`;
-                    }
-                  } catch {}
-                }
-              }
-              const body = String(args.body || '');
-              if (!to || !subject) {
-                return { ok: false, error: 'Informe destinatário (to) e assunto (subject) ou messageIds válido para reply.' };
-              }
-              const raw = buildGmailRawMime({
-                to,
-                subject,
-                body,
-                inReplyTo: replyMeta.inReplyTo,
-                references: replyMeta.references
-              });
-              if (action === 'draft') {
-                const draft = await googleApiFetch('https://gmail.googleapis.com/gmail/v1/users/me/drafts', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ message: { raw, ...(replyMeta.threadId ? { threadId: replyMeta.threadId } : {}) } })
-                });
-                return { ok: true, action, draftId: draft?.id || '', messageId: draft?.message?.id || '', threadId: draft?.message?.threadId || replyMeta.threadId || '', to, subject };
-              }
-              const sent = await googleApiFetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ raw, ...(replyMeta.threadId ? { threadId: replyMeta.threadId } : {}) })
-              });
-              return { ok: true, action, messageId: sent?.id || '', threadId: sent?.threadId || replyMeta.threadId || '', to, subject };
-            }
-
-            if (action === 'archive' || action === 'label') {
-              const ids = Array.from(new Set((Array.isArray(args.messageIds) ? args.messageIds : []).map((i) => String(i || '').trim()).filter(Boolean))).slice(0, 50);
-              if (ids.length === 0) return { ok: false, error: 'Informe messageIds para arquivar ou etiquetar.' };
-              const addSet = new Set(Array.isArray(args.labelIds) ? args.labelIds.map((l) => String(l || '').trim()).filter(Boolean) : []);
-              const remSet = new Set(Array.isArray(args.removeLabelIds) ? args.removeLabelIds.map((l) => String(l || '').trim()).filter(Boolean) : []);
-              if (action === 'archive') remSet.add('INBOX');
-              if (args.markAsRead === true) remSet.add('UNREAD');
-              if (args.markAsRead === false) addSet.add('UNREAD');
-              const addLabelIds = Array.from(addSet);
-              const removeLabelIds = Array.from(remSet);
-              if (addLabelIds.length === 0 && removeLabelIds.length === 0) {
-                return { ok: false, error: 'Informe labelIds, removeLabelIds ou markAsRead.' };
-              }
-              const updated = [];
-              for (const id of ids) {
-                const res = await googleApiFetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}/modify`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ addLabelIds, removeLabelIds })
-                });
-                updated.push({ id: res?.id || id, labelIds: Array.isArray(res?.labelIds) ? res.labelIds : [] });
-              }
-              return { ok: true, action, updatedCount: updated.length, updated };
-            }
-
-            if (action === 'trash') {
-              const ids = Array.from(new Set((Array.isArray(args.messageIds) ? args.messageIds : []).map((i) => String(i || '').trim()).filter(Boolean))).slice(0, 50);
-              if (ids.length === 0) return { ok: false, error: 'Informe messageIds para mover para a Lixeira.' };
-              const trashed = [];
-              for (const id of ids) {
-                const res = await googleApiFetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}/trash`, { method: 'POST' });
-                trashed.push({ id: res?.id || id });
-              }
-              return { ok: true, action, trashedCount: trashed.length, trashed };
-            }
-
-            return { ok: false, error: `Ação desconhecida em gmail_manage: "${action}".` };
-          } catch (err) {
-            return { ok: false, error: formatGoogleToolError(err, 'Gmail') };
-          }
-        }
-
-        if (name === 'drive_manage') {
-          try {
-            if (!isDriveTokenValid()) {
-              return { ok: false, error: 'Google Drive não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
-            }
-            const action = String(args.action || '').trim().toLowerCase();
-            if (action === 'search' || action === 'list') {
-              const pageSize = Math.max(1, Math.min(25, Number(args.maxResults) || 15));
-              const qParts = ['trashed = false'];
-              if (args.folderId) {
-                const safeF = String(args.folderId).trim().replace(/'/g, "\\'");
-                qParts.push(`'${safeF}' in parents`);
-              }
-              if (args.query) {
-                const safeQ = String(args.query).trim().replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-                if (safeQ) qParts.push(`name contains '${safeQ}'`);
-              }
-              const qs = new URLSearchParams({
-                q: qParts.join(' and '),
-                pageSize: String(pageSize),
-                orderBy: 'modifiedTime desc',
-                fields: 'nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink)'
-              });
-              if (args.pageToken) qs.set('pageToken', String(args.pageToken).trim());
-              const data = await googleApiFetch(`https://www.googleapis.com/drive/v3/files?${qs.toString()}`);
-              const files = (Array.isArray(data?.files) ? data.files : []).map((f) => ({
-                id: f.id,
-                name: f.name,
-                mimeType: f.mimeType,
-                size: f.size || '',
-                modifiedTime: f.modifiedTime || '',
-                webViewLink: f.webViewLink || ''
-              }));
-              return { ok: true, action, count: files.length, nextPageToken: data?.nextPageToken || '', files };
-            }
-
-            if (action === 'read' || action === 'download') {
-              const fileId = String(args.fileId || '').trim();
-              if (!fileId) return { ok: false, error: 'Informe fileId para ler/baixar do Google Drive.' };
-              const meta = await googleApiFetch(
-                `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size,modifiedTime,webViewLink`
-              );
-              const mime = String(meta?.mimeType || '');
-              let rawText = '';
-              if (mime === 'application/vnd.google-apps.document') {
-                const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/export?mimeType=text/plain`, {
-                  headers: { Authorization: `Bearer ${driveAccessToken}` }
-                });
-                if (!r.ok) throw new Error(`HTTP ${r.status}`);
-                rawText = await r.text();
-              } else if (mime === 'application/vnd.google-apps.spreadsheet') {
-                const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/export?mimeType=text/csv`, {
-                  headers: { Authorization: `Bearer ${driveAccessToken}` }
-                });
-                if (!r.ok) throw new Error(`HTTP ${r.status}`);
-                rawText = await r.text();
-              } else if (/^text\/|json|xml|csv|markdown|javascript/i.test(mime)) {
-                const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, {
-                  headers: { Authorization: `Bearer ${driveAccessToken}` }
-                });
-                if (!r.ok) throw new Error(`HTTP ${r.status}`);
-                rawText = await r.text();
-              } else {
-                return {
-                  ok: true,
-                  action,
-                  id: meta?.id || fileId,
-                  name: meta?.name || '',
-                  mimeType: mime,
-                  size: meta?.size || '',
-                  webViewLink: meta?.webViewLink || '',
-                  note: 'Arquivo binário; use webViewLink para abrir ou baixar diretamente.'
-                };
-              }
-              const { text, truncated } = compactToolText(rawText);
-              return {
-                ok: true,
-                action,
-                id: meta?.id || fileId,
-                name: meta?.name || '',
-                mimeType: mime,
-                webViewLink: meta?.webViewLink || '',
-                content: text,
-                truncated
-              };
-            }
-
-            if (action === 'create_folder') {
-              const folderName = String(args.name || '').trim();
-              if (!folderName) return { ok: false, error: 'Informe name para criar a pasta.' };
-              const body = {
-                name: folderName,
-                mimeType: 'application/vnd.google-apps.folder',
-                ...(args.folderId ? { parents: [String(args.folderId).trim()] } : {})
-              };
-              const created = await googleApiFetch('https://www.googleapis.com/drive/v3/files?fields=id,name,mimeType,webViewLink', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body)
-              });
-              return { ok: true, action, id: created?.id || '', name: created?.name || folderName, webViewLink: created?.webViewLink || '' };
-            }
-
-            if (action === 'upload') {
-              const fileName = String(args.name || '').trim();
-              const content = String(args.content || '');
-              const mimeType = String(args.mimeType || 'text/plain').trim();
-              if (!fileName) return { ok: false, error: 'Informe name para fazer upload no Google Drive.' };
-              const metadata = {
-                name: fileName,
-                mimeType,
-                ...(args.folderId ? { parents: [String(args.folderId).trim()] } : {})
-              };
-              const form = new FormData();
-              form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
-              form.append('file', new Blob([content], { type: mimeType }), fileName);
-              const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,webViewLink', {
-                method: 'POST',
-                headers: { Authorization: `Bearer ${driveAccessToken}` },
-                body: form
-              });
-              const data = await res.json().catch(() => ({}));
-              if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
-              return { ok: true, action, id: data?.id || '', name: data?.name || fileName, mimeType: data?.mimeType || mimeType, webViewLink: data?.webViewLink || '' };
-            }
-
-            if (action === 'rename') {
-              const fileId = String(args.fileId || '').trim();
-              const newName = String(args.name || '').trim();
-              if (!fileId || !newName) return { ok: false, error: 'Informe fileId e name para renomear.' };
-              const updated = await googleApiFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,name,webViewLink`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: newName })
-              });
-              return { ok: true, action, id: updated?.id || fileId, name: updated?.name || newName, webViewLink: updated?.webViewLink || '' };
-            }
-
-            if (action === 'move') {
-              const fileId = String(args.fileId || '').trim();
-              const targetFolderId = String(args.folderId || '').trim();
-              if (!fileId || !targetFolderId) return { ok: false, error: 'Informe fileId e folderId de destino para mover.' };
-              const cur = await googleApiFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=parents`);
-              const prevParents = Array.isArray(cur?.parents) ? cur.parents.join(',') : '';
-              const qs = new URLSearchParams({ addParents: targetFolderId, fields: 'id,name,parents,webViewLink' });
-              if (prevParents) qs.set('removeParents', prevParents);
-              const moved = await googleApiFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?${qs.toString()}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({})
-              });
-              return { ok: true, action, id: moved?.id || fileId, name: moved?.name || '', parents: moved?.parents || [], webViewLink: moved?.webViewLink || '' };
-            }
-
-            if (action === 'copy') {
-              const fileId = String(args.fileId || '').trim();
-              if (!fileId) return { ok: false, error: 'Informe fileId para copiar.' };
-              const body = {
-                ...(args.name ? { name: String(args.name).trim() } : {}),
-                ...(args.folderId ? { parents: [String(args.folderId).trim()] } : {})
-              };
-              const copied = await googleApiFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/copy?fields=id,name,webViewLink`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body)
-              });
-              return { ok: true, action, id: copied?.id || '', name: copied?.name || '', webViewLink: copied?.webViewLink || '' };
-            }
-
-            if (action === 'share') {
-              const fileId = String(args.fileId || '').trim();
-              if (!fileId) return { ok: false, error: 'Informe fileId para compartilhar.' };
-              const email = String(args.shareWithEmail || '').trim();
-              const role = ['reader', 'commenter', 'writer'].includes(args.role) ? args.role : 'reader';
-              const permBody = email
-                ? { type: 'user', role, emailAddress: email }
-                : { type: 'anyone', role };
-              const perm = await googleApiFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/permissions`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(permBody)
-              });
-              return { ok: true, action, fileId, permissionId: perm?.id || '', role, sharedWith: email || 'anyone' };
-            }
-
-            if (action === 'trash') {
-              const fileId = String(args.fileId || '').trim();
-              if (!fileId) return { ok: false, error: 'Informe fileId para mover para a Lixeira.' };
-              const res = await googleApiFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,name,trashed`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ trashed: true })
-              });
-              return { ok: true, action, id: res?.id || fileId, name: res?.name || '', trashed: Boolean(res?.trashed) };
-            }
-
-            return { ok: false, error: `Ação desconhecida em drive_manage: "${action}".` };
-          } catch (err) {
-            return { ok: false, error: formatGoogleToolError(err, 'Google Drive') };
-          }
-        }
-
-        if (name === 'calendar_manage') {
-          try {
-            if (!isDriveTokenValid()) {
-              return { ok: false, error: 'Google Agenda não conectada ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
-            }
-            const action = String(args.action || '').trim().toLowerCase();
-            if (action === 'list') {
-              const maxResults = Math.max(1, Math.min(25, Number(args.maxResults) || 15));
-              const qs = new URLSearchParams({
-                singleEvents: 'true',
-                orderBy: 'startTime',
-                maxResults: String(maxResults),
-                timeMin: String(args.start || new Date().toISOString())
-              });
-              if (args.end) qs.set('timeMax', String(args.end).trim());
-              if (args.pageToken) qs.set('pageToken', String(args.pageToken).trim());
-              const data = await googleApiFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${qs.toString()}`);
-              const events = (Array.isArray(data?.items) ? data.items : []).map((ev) => ({
-                id: ev.id,
-                summary: ev.summary || '(sem título)',
-                start: ev.start?.dateTime || ev.start?.date || '',
-                end: ev.end?.dateTime || ev.end?.date || '',
-                location: ev.location || '',
-                meetLink: ev.hangoutLink || ev.conferenceData?.entryPoints?.[0]?.uri || '',
-                htmlLink: ev.htmlLink || ''
-              }));
-              return { ok: true, action, count: events.length, nextPageToken: data?.nextPageToken || '', events };
-            }
-
-            if (action === 'create') {
-              const summary = String(args.summary || '').trim();
-              const startIso = String(args.start || '').trim();
-              if (!summary || !startIso) return { ok: false, error: 'Informe summary e start (ISO-8601) para criar o evento.' };
-              const startDate = new Date(startIso);
-              const endIso = String(args.end || '').trim() || new Date((isNaN(startDate.getTime()) ? Date.now() : startDate.getTime()) + 60 * 60 * 1000).toISOString();
-              const body = {
-                summary,
-                ...(args.description ? { description: String(args.description) } : {}),
-                ...(args.location ? { location: String(args.location) } : {}),
-                start: { dateTime: startIso },
-                end: { dateTime: endIso }
-              };
-              if (Array.isArray(args.attendees) && args.attendees.length > 0) {
-                body.attendees = args.attendees.map((e) => ({ email: String(e || '').trim() })).filter((a) => a.email);
-              }
-              if (args.addMeet) {
-                body.conferenceData = { createRequest: { requestId: `dih-${Date.now()}` } };
-              }
-              const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events${args.addMeet ? '?conferenceDataVersion=1' : ''}`;
-              const ev = await googleApiFetch(url, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body)
-              });
-              return {
-                ok: true,
-                action,
-                id: ev?.id || '',
-                summary: ev?.summary || summary,
-                start: ev?.start?.dateTime || startIso,
-                end: ev?.end?.dateTime || endIso,
-                meetLink: ev?.hangoutLink || ev?.conferenceData?.entryPoints?.[0]?.uri || '',
-                htmlLink: ev?.htmlLink || ''
-              };
-            }
-
-            if (action === 'update') {
-              const eventId = String(args.eventId || '').trim();
-              if (!eventId) return { ok: false, error: 'Informe eventId para atualizar o evento.' };
-              const body = {};
-              if (args.summary) body.summary = String(args.summary);
-              if (args.description !== undefined) body.description = String(args.description);
-              if (args.location !== undefined) body.location = String(args.location);
-              if (args.start) body.start = { dateTime: String(args.start) };
-              if (args.end) body.end = { dateTime: String(args.end) };
-              if (Array.isArray(args.attendees)) {
-                body.attendees = args.attendees.map((e) => ({ email: String(e || '').trim() })).filter((a) => a.email);
-              }
-              const ev = await googleApiFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body)
-              });
-              return { ok: true, action, id: ev?.id || eventId, summary: ev?.summary || '', htmlLink: ev?.htmlLink || '' };
-            }
-
-            if (action === 'delete') {
-              const eventId = String(args.eventId || '').trim();
-              if (!eventId) return { ok: false, error: 'Informe eventId para excluir o evento.' };
-              await googleApiFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`, {
-                method: 'DELETE'
-              });
-              return { ok: true, action, eventId, status: 'deleted' };
-            }
-
-            return { ok: false, error: `Ação desconhecida em calendar_manage: "${action}".` };
-          } catch (err) {
-            return { ok: false, error: formatGoogleToolError(err, 'Google Agenda') };
-          }
-        }
-
-        if (name === 'workspace_docs_sheets') {
-          try {
-            if (!isDriveTokenValid()) {
-              return { ok: false, error: 'Google Workspace não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
-            }
-            const action = String(args.action || '').trim().toLowerCase();
-            const isSheet = Boolean(args.sheetId || args.range || (Array.isArray(args.values) && args.values.length > 0));
-
-            if (isSheet) {
-              if (action === 'create') {
-                const title = String(args.title || 'Nova Planilha').trim();
-                const created = await googleApiFetch('https://sheets.googleapis.com/v4/spreadsheets', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ properties: { title } })
-                });
-                return { ok: true, service: 'sheets', action, sheetId: created?.spreadsheetId || '', title, url: created?.spreadsheetUrl || '' };
-              }
-              const sheetId = String(args.sheetId || '').trim();
-              const range = String(args.range || 'A1:Z50').trim();
-              if (!sheetId) return { ok: false, error: 'Informe sheetId para acessar a planilha.' };
-              if (action === 'read') {
-                const data = await googleApiFetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent(range)}`);
-                const rows = Array.isArray(data?.values) ? data.values.slice(0, 50) : [];
-                const { text, truncated } = compactToolText(rows.map((r) => r.join(' | ')).join('\n'));
-                return { ok: true, service: 'sheets', action, sheetId, range: data?.range || range, rowCount: rows.length, preview: text, truncated };
-              }
-              const rowsToWrite = Array.isArray(args.values) && args.values.length > 0
-                ? args.values
-                : String(args.content || '').split(/\r?\n/).filter(Boolean).map((line) => line.split(',').map((c) => c.trim()));
-              if (rowsToWrite.length === 0) return { ok: false, error: 'Informe values ou content para gravar na planilha.' };
-              if (action === 'append') {
-                const res = await googleApiFetch(
-                  `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent(range)}:append?valueInputOption=USER_ENTERED`,
-                  {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ values: rowsToWrite })
-                  }
-                );
-                return { ok: true, service: 'sheets', action, sheetId, updatedRange: res?.updates?.updatedRange || range, updatedRows: res?.updates?.updatedRows || rowsToWrite.length };
-              }
-              if (action === 'update') {
-                const res = await googleApiFetch(
-                  `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`,
-                  {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ values: rowsToWrite })
-                  }
-                );
-                return { ok: true, service: 'sheets', action, sheetId, updatedRange: res?.updatedRange || range, updatedCells: res?.updatedCells || 0 };
-              }
-              return { ok: false, error: `Ação desconhecida em Sheets: "${action}".` };
-            }
-
-            // Google Docs API v1
-            if (action === 'create') {
-              const title = String(args.title || 'Novo Documento').trim();
-              const doc = await googleApiFetch('https://docs.googleapis.com/v1/documents', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ title })
-              });
-              const docId = doc?.documentId || '';
-              if (docId && args.content) {
-                await googleApiFetch(`https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}:batchUpdate`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ requests: [{ insertText: { location: { index: 1 }, text: String(args.content) } }] })
-                });
-              }
-              return { ok: true, service: 'docs', action, docId, title, url: docId ? `https://docs.google.com/document/d/${docId}/edit` : '' };
-            }
-            const docId = String(args.docId || '').trim();
-            if (!docId) return { ok: false, error: 'Informe docId (ou sheetId) para workspace_docs_sheets.' };
-            if (action === 'read') {
-              const doc = await googleApiFetch(`https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}`);
-              const bodyEls = Array.isArray(doc?.body?.content) ? doc.body.content : [];
-              const rawText = bodyEls
-                .map((elItem) => (elItem.paragraph?.elements || []).map((pe) => pe.textRun?.content || '').join(''))
-                .join('');
-              const { text, truncated } = compactToolText(rawText);
-              return { ok: true, service: 'docs', action, docId, title: doc?.title || '', content: text, truncated };
-            }
-            if (action === 'append' || action === 'update') {
-              const contentStr = String(args.content || '');
-              if (!contentStr) return { ok: false, error: 'Informe content para gravar no documento.' };
-              await googleApiFetch(`https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}:batchUpdate`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  requests: [{ insertText: { endOfSegmentLocation: { segmentId: '' }, text: `\n${contentStr}` } }]
-                })
-              });
-              return { ok: true, service: 'docs', action, docId, status: 'updated' };
-            }
-            return { ok: false, error: `Ação desconhecida em Docs: "${action}".` };
-          } catch (err) {
-            return { ok: false, error: formatGoogleToolError(err, 'Google Docs / Sheets') };
-          }
-        }
-
-        if (name === 'connector_http_request') {
-          try {
-            const rawCid = String(args.connectorId || '').trim();
-            if (!rawCid) return { ok: false, error: 'Informe connectorId cadastrado em Apps & Integrações.' };
-            const lowerCid = rawCid.toLowerCase();
-            const customEntry = (typeof customConnectorsList !== 'undefined' && Array.isArray(customConnectorsList))
-              ? customConnectorsList.find((c) => String(c.id || '').toLowerCase() === lowerCid || String(c.name || '').toLowerCase() === lowerCid)
-              : null;
-            const resolvedId = customEntry?.id || rawCid;
-            const cfg = (integrationsConfig && (integrationsConfig[resolvedId] || integrationsConfig[rawCid])) || {};
-            const baseEndpoint = String(customEntry?.url || (String(cfg.value1 || '').startsWith('http') ? cfg.value1 : '') || '').trim().replace(/\/+$/, '');
-            if (!baseEndpoint) {
-              return { ok: false, error: `Conector "${rawCid}" não encontrado ou sem URL base cadastrada em Apps & Integrações.` };
-            }
-            const method = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(String(args.method || 'GET').toUpperCase())
-              ? String(args.method || 'GET').toUpperCase()
-              : 'GET';
-            const relPath = String(args.path || '').trim();
-            let finalUrl = relPath
-              ? `${baseEndpoint}${relPath.startsWith('/') ? '' : '/'}${relPath}`
-              : baseEndpoint;
-            if (args.query && typeof args.query === 'object') {
-              const u = new URL(finalUrl);
-              Object.entries(args.query).forEach(([k, v]) => {
-                if (v !== undefined && v !== null) u.searchParams.set(String(k), String(v));
-              });
-              finalUrl = u.toString();
-            }
-            const token = String(cfg.value2 || (!String(cfg.value1 || '').startsWith('http') ? cfg.value1 : '') || '').trim();
-            const headers = { Accept: 'application/json' };
-            if (token) headers.Authorization = token.startsWith('Bearer ') ? token : `Bearer ${token}`;
-            const fetchOpts = { method, headers };
-            if (method !== 'GET' && args.body !== undefined) {
-              headers['Content-Type'] = 'application/json';
-              fetchOpts.body = typeof args.body === 'string' ? args.body : JSON.stringify(args.body);
-            }
-            const res = await fetchWithTimeout(finalUrl, fetchOpts, TOOL_EXEC_TIMEOUT_MS, ctx.signal || null);
-            const rawResp = await res.text().catch(() => '');
-            let parsedData = rawResp;
-            try { parsedData = JSON.parse(rawResp); } catch {}
-            const serialized = typeof parsedData === 'string' ? parsedData : JSON.stringify(parsedData);
-            const { text, truncated } = compactToolText(serialized);
-            return {
-              ok: res.ok,
-              status: res.status,
-              connectorId: resolvedId,
-              method,
-              url: finalUrl,
-              data: truncated ? text : parsedData,
-              truncated
-            };
-          } catch (err) {
-            return { ok: false, error: `Falha na requisição do conector: ${err?.message || err}` };
-          }
-        }
-
-        const extractYoutubeVideoId = (raw) => {
-          const str = String(raw || '').trim();
-          if (/^[a-zA-Z0-9_-]{11}$/.test(str)) return str;
-          try {
-            const u = new URL(str);
-            if (u.hostname.includes('youtu.be')) {
-              const seg = u.pathname.replace(/^\/+/, '').split('/')[0];
-              if (/^[a-zA-Z0-9_-]{11}$/.test(seg)) return seg;
-            }
-            const v = u.searchParams.get('v');
-            if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
-            const m = u.pathname.match(/\/(?:shorts|embed|live)\/([a-zA-Z0-9_-]{11})/);
-            if (m) return m[1];
-          } catch {}
-          return '';
-        };
-
-        if (name === 'search_drive_files') {
-          try {
-            if (!isDriveTokenValid()) {
-              return { ok: false, error: 'Google Drive não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
-            }
-            const maxResults = Math.max(1, Math.min(50, Number(args.maxResults) || 15));
-            const parts = ['trashed = false'];
-            if (args.query) {
-              const safeQ = String(args.query).trim().replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-              if (safeQ) parts.push(`name contains '${safeQ}'`);
-            }
-            if (args.mimeType) {
-              const safeMime = String(args.mimeType).trim().replace(/'/g, "\\'");
-              if (safeMime) parts.push(`mimeType = '${safeMime}'`);
-            }
-            const q = encodeURIComponent(parts.join(' and '));
-            const data = await googleApiFetch(
-              `https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=${maxResults}&orderBy=modifiedTime%20desc&fields=files(id,name,mimeType,modifiedTime,webViewLink)`
-            );
-            const files = Array.isArray(data?.files) ? data.files : [];
-            return { ok: true, count: files.length, files };
-          } catch (err) {
-            return { ok: false, error: formatGoogleToolError(err, 'Google Drive') };
-          }
-        }
-
-        if (name === 'read_drive_file') {
-          try {
-            if (!isDriveTokenValid()) {
-              return { ok: false, error: 'Google Drive não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
-            }
-            let targetId = String(args.fileId || '').trim();
-            if (!targetId && args.fileName) {
-              const safeName = String(args.fileName).trim().replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-              const findData = await googleApiFetch(
-                `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(`name contains '${safeName}' and trashed = false`)}&pageSize=3&fields=files(id,name,mimeType,webViewLink)`
-              );
-              targetId = findData?.files?.[0]?.id || '';
-            }
-            if (!targetId) {
-              return { ok: false, error: 'Informe fileId ou um fileName válido para ler o arquivo do Drive.' };
-            }
-            const meta = await googleApiFetch(
-              `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(targetId)}?fields=id,name,mimeType,size,modifiedTime,webViewLink`
-            );
-            const mime = String(meta?.mimeType || '');
-            let content = '';
-            let mode = 'text';
-            if (mime === 'application/vnd.google-apps.document') {
-              const res = await fetch(
-                `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(targetId)}/export?mimeType=text/plain`,
-                { headers: { Authorization: `Bearer ${driveAccessToken}` } }
-              );
-              if (!res.ok) throw new Error(`HTTP ${res.status} ao exportar Google Docs`);
-              content = (await res.text()).slice(0, 12000);
-              mode = 'google_doc_export';
-            } else if (mime.startsWith('text/') || mime === 'application/json' || mime === 'application/xml') {
-              const res = await fetch(
-                `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(targetId)}?alt=media`,
-                { headers: { Authorization: `Bearer ${driveAccessToken}` } }
-              );
-              if (!res.ok) throw new Error(`HTTP ${res.status} ao baixar arquivo de texto`);
-              content = (await res.text()).slice(0, 12000);
-            } else {
-              mode = 'binary_metadata';
-              content = `Arquivo binário (${mime}). Acesse ou baixe pelo link: ${meta.webViewLink || ''}`;
-            }
-            return {
-              ok: true,
-              fileId: meta.id,
-              name: meta.name,
-              mimeType: mime,
-              webViewLink: meta.webViewLink || '',
-              mode,
-              content
-            };
-          } catch (err) {
-            return { ok: false, error: formatGoogleToolError(err, 'Google Drive') };
-          }
-        }
-
-        if (name === 'list_calendar_events') {
-          try {
-            if (!isDriveTokenValid()) {
-              return { ok: false, error: 'Google Agenda não conectada ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
-            }
-            const maxResults = Math.max(1, Math.min(50, Number(args.maxResults) || 15));
-            const timeMin = String(args.timeMin || new Date().toISOString()).trim();
-            const params = new URLSearchParams({
-              timeMin,
-              maxResults: String(maxResults),
-              singleEvents: 'true',
-              orderBy: 'startTime'
-            });
-            if (args.timeMax) params.set('timeMax', String(args.timeMax).trim());
-            if (args.query) params.set('q', String(args.query).trim());
-            const data = await googleApiFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params.toString()}`);
-            const events = (Array.isArray(data?.items) ? data.items : []).map((ev) => ({
-              id: ev.id,
-              summary: ev.summary || '(Sem título)',
-              start: ev.start?.dateTime || ev.start?.date || '',
-              end: ev.end?.dateTime || ev.end?.date || '',
-              location: ev.location || '',
-              directionsUrl: ev.location
-                ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ev.location)}`
-                : '',
-              hangoutLink: ev.hangoutLink || '',
-              htmlLink: ev.htmlLink || '',
-              description: String(ev.description || '').slice(0, 400)
-            }));
-            return { ok: true, count: events.length, events };
-          } catch (err) {
-            return { ok: false, error: formatGoogleToolError(err, 'Google Agenda') };
-          }
-        }
-
-        if (name === 'create_calendar_event') {
-          try {
-            if (!isDriveTokenValid()) {
-              return { ok: false, error: 'Google Agenda não conectada ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
-            }
-            const summary = String(args.summary || '').trim();
-            const startRaw = String(args.startDateTime || '').trim();
-            if (!summary || !startRaw) {
-              return { ok: false, error: 'Informe summary e startDateTime para criar o evento.' };
-            }
-            const isAllDay = /^\d{4}-\d{2}-\d{2}$/.test(startRaw);
-            const startObj = isAllDay ? { date: startRaw } : { dateTime: startRaw };
-            let endObj;
-            if (args.endDateTime) {
-              const endRaw = String(args.endDateTime).trim();
-              endObj = /^\d{4}-\d{2}-\d{2}$/.test(endRaw) ? { date: endRaw } : { dateTime: endRaw };
-            } else if (isAllDay) {
-              endObj = { date: startRaw };
-            } else {
-              const d = new Date(startRaw);
-              endObj = { dateTime: new Date((isNaN(d.getTime()) ? Date.now() : d.getTime()) + 3600000).toISOString() };
-            }
-            const body = {
-              summary,
-              description: String(args.description || '').trim(),
-              start: startObj,
-              end: endObj
-            };
-            if (args.location) body.location = String(args.location).trim();
-            const addMeet = Boolean(args.addMeet);
-            if (addMeet) {
-              body.conferenceData = {
-                createRequest: {
-                  requestId: `dih-${Date.now()}`,
-                  conferenceSolutionKey: { type: 'hangoutsMeet' }
-                }
-              };
-            }
-            const suffix = addMeet ? '?conferenceDataVersion=1' : '';
-            const created = await googleApiFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events${suffix}`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(body)
-            });
-            showToast(`Evento criado na Google Agenda: ${summary}`);
-            return {
-              ok: true,
-              id: created?.id || '',
-              summary: created?.summary || summary,
-              htmlLink: created?.htmlLink || '',
-              hangoutLink: created?.hangoutLink || '',
-              directionsUrl: body.location
-                ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(body.location)}`
-                : ''
-            };
-          } catch (err) {
-            return { ok: false, error: formatGoogleToolError(err, 'Google Agenda') };
-          }
-        }
-
-        if (name === 'search_contacts') {
-          try {
-            if (!isDriveTokenValid()) {
-              return { ok: false, error: 'Google Contatos não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
-            }
-            const q = String(args.query || '').trim();
-            if (!q) return { ok: false, error: 'Informe o nome ou termo para buscar contatos.' };
-            const results = await DihApps.searchContacts(q);
-            const contacts = (Array.isArray(results) ? results : []).map((r) => {
-              const p = r.person || {};
-              return {
-                name: p.names?.[0]?.displayName || '',
-                emails: (p.emailAddresses || []).map((e) => e.value).filter(Boolean),
-                phones: (p.phoneNumbers || []).map((ph) => ph.value).filter(Boolean)
-              };
-            });
-            return { ok: true, count: contacts.length, contacts };
-          } catch (err) {
-            return { ok: false, error: formatGoogleToolError(err, 'Google Contatos') };
-          }
-        }
-
-        if (name === 'list_youtube_playlists') {
-          try {
-            if (!isDriveTokenValid()) {
-              return { ok: false, error: 'YouTube não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
-            }
-            const maxResults = Math.max(1, Math.min(50, Number(args.maxResults) || 15));
-            const data = await googleApiFetch(
-              `https://www.googleapis.com/youtube/v3/playlists?part=snippet,contentDetails&mine=true&maxResults=${maxResults}`
-            );
-            const playlists = (Array.isArray(data?.items) ? data.items : []).map((pl) => ({
-              id: pl.id,
-              title: pl.snippet?.title || '',
-              description: String(pl.snippet?.description || '').slice(0, 160),
-              itemCount: pl.contentDetails?.itemCount ?? 0
-            }));
-            return { ok: true, count: playlists.length, playlists };
-          } catch (err) {
-            return { ok: false, error: formatGoogleToolError(err, 'YouTube') };
-          }
-        }
-
-        if (name === 'list_playlist_videos') {
-          try {
-            if (!isDriveTokenValid()) {
-              return { ok: false, error: 'YouTube não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
-            }
-            const playlistId = String(args.playlistId || '').trim();
-            if (!playlistId) return { ok: false, error: 'Informe playlistId.' };
-            const maxResults = Math.max(1, Math.min(50, Number(args.maxResults) || 20));
-            const data = await googleApiFetch(
-              `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&playlistId=${encodeURIComponent(playlistId)}&maxResults=${maxResults}`
-            );
-            const videos = (Array.isArray(data?.items) ? data.items : []).map((item) => {
-              const vid = item.contentDetails?.videoId || item.snippet?.resourceId?.videoId || '';
-              return {
-                videoId: vid,
-                title: item.snippet?.title || '',
-                channel: item.snippet?.videoOwnerChannelTitle || '',
-                url: vid ? `https://www.youtube.com/watch?v=${vid}` : ''
-              };
-            });
-            return { ok: true, count: videos.length, videos };
-          } catch (err) {
-            return { ok: false, error: formatGoogleToolError(err, 'YouTube') };
-          }
-        }
-
-        if (name === 'add_video_to_playlist') {
-          try {
-            if (!isDriveTokenValid()) {
-              return { ok: false, error: 'YouTube não conectado ou sessão expirada. Clique em "Reconectar Google" em Apps & Integrações.' };
-            }
-            const playlistId = String(args.playlistId || '').trim();
-            const videoId = extractYoutubeVideoId(args.videoIdOrUrl);
-            if (!playlistId || !videoId) {
-              return { ok: false, error: 'Informe playlistId e um videoId ou URL válida do YouTube.' };
-            }
-            const added = await googleApiFetch('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                snippet: {
-                  playlistId,
-                  resourceId: { kind: 'youtube#video', videoId }
-                }
-              })
-            });
-            showToast('Vídeo salvo na playlist do YouTube!');
-            return {
-              ok: true,
-              playlistItemId: added?.id || '',
-              playlistId,
-              videoId,
-              url: `https://www.youtube.com/watch?v=${videoId}`
-            };
-          } catch (err) {
-            return { ok: false, error: formatGoogleToolError(err, 'YouTube (escrita em playlist)') };
-          }
-        }
-
-        if (name === 'get_maps_route') {
-          const destination = String(args.destination || '').trim();
-          if (!destination) return { ok: false, error: 'Informe o endereço ou local de destino.' };
-          const origin = String(args.origin || '').trim();
-          const validModes = ['driving', 'walking', 'bicycling', 'transit'];
-          const travelMode = validModes.includes(String(args.travelMode || '').toLowerCase())
-            ? String(args.travelMode).toLowerCase()
-            : 'driving';
-          const params = new URLSearchParams({ api: '1', destination, travelmode: travelMode });
-          if (origin) params.set('origin', origin);
-          const mapsUrl = `https://www.google.com/maps/dir/?${params.toString()}`;
-          return {
-            ok: true,
-            origin: origin || 'Localização atual',
-            destination,
-            travelMode,
-            mapsUrl,
-            cardMarkdown: `📍 **Rota no Google Maps**\n- Origem: ${origin || 'Localização atual'}\n- Destino: ${destination}\n- Modo: ${travelMode}\n- [Abrir rota no Google Maps](${mapsUrl})`
-          };
-        }
-
-        if (name === 'trigger_webhook') {
-          const rawInt = String(args.nomeIntegracao || args.integrationId || 'automation').trim().toLowerCase();
-          const intAliasMap = {
-            n8n: 'automation',
-            discord: 'automation',
-            zapier: 'automation',
-            make: 'automation',
-            webhook: 'automation',
-            automacao: 'automation',
-            'automação': 'automation'
-          };
-          const intId = intAliasMap[rawInt] || rawInt;
-          const eventName = String(args.event || 'dih_action').trim();
-          const payload = {
-            source: 'dih-agents-pwa',
-            integration: intId,
-            event: eventName,
-            timestamp: new Date().toISOString(),
-            data: args.payload || {}
-          };
-          try {
-            const res = await withTimeout(
-              DihApps.triggerWebhook(intId, payload),
-              isLocalProviderActive() ? LOCAL_TOOL_EXEC_TIMEOUT_MS : TOOL_EXEC_TIMEOUT_MS,
-              'trigger_webhook'
-            );
-            showToast(`Webhook "${intId}" enviado (HTTP ${res.status})`);
-            return { ok: res.ok, status: res.status, integrationId: intId, event: eventName };
-          } catch (err) {
-            return { ok: false, error: err.message || 'Falha ao disparar webhook.' };
-          }
-        }
-
-        return { ok: false, error: `Ferramenta desconhecida: ${name}` };
+      async function executeDihTool(name) {
+        return { ok: false, error: `Ferramenta desativada: ${name || ""}` };
       }
 
       const MAPS_SYSTEM_INSTRUCTION = [
@@ -12683,7 +10144,7 @@
             systemPrompt: enrichedPrompt,
             contents,
             useWebSearch: useWeb,
-            enableTools: true,
+            enableTools: Array.isArray(window.DIH_TOOLS_DECLARATIONS) && window.DIH_TOOLS_DECLARATIONS.length > 0,
             modelRole: isDirector ? 'orchestrator' : 'executor',
             onSources: (sources) => { groundingSources = sources; },
             onUsage: (t) => { actualTokens += Number(t) || 0; },
@@ -12902,7 +10363,7 @@
           el.agentStatusSelect.value = 'active';
           el.agentParentSelect.value = '';
           el.agentPersonalityInput.value = '';
-          el.agentAvatarUrlInput.value = generateDiceBearAvatar(`agente-${Date.now()}`);
+          el.agentAvatarUrlInput.value = '';
           renderAvatarInto(el.agentAvatarPreview, { name: 'Novo', avatarUrl: el.agentAvatarUrlInput.value }, COLOR_PRESETS[agents.length % COLOR_PRESETS.length]);
           el.agentPromptInput.value = '';
           el.agentLearnedSection.style.display = 'none';
@@ -13373,7 +10834,7 @@
       el.generateAvatarBtn.addEventListener('click', () => {
         const baseSeed = el.agentFullNameInput.value.trim() || el.agentNameInput.value.trim() || 'agente';
         const randomSeed = `${baseSeed}-${Math.floor(Math.random() * 100000)}`;
-        const url = generateDiceBearAvatar(randomSeed);
+        const url = '';
         el.agentAvatarUrlInput.value = url;
         renderAvatarInto(el.agentAvatarPreview, { name: baseSeed, avatarUrl: url }, selectedColor);
       });
@@ -13431,7 +10892,7 @@
             target.parentAgentId = parentAgentId;
             target.personality = personality;
             target.color = selectedColor;
-            target.avatarUrl = el.agentAvatarUrlInput.value.trim() || target.avatarUrl || generateDiceBearAvatar(fullName || name);
+            target.avatarUrl = el.agentAvatarUrlInput.value.trim() || target.avatarUrl || '';
             target.systemPrompt = systemPrompt;
             saveAgents();
             if (syncId && initFirebase() && navigator.onLine) {
@@ -13454,7 +10915,7 @@
             parentAgentId,
             personality,
             color: selectedColor,
-            avatarUrl: el.agentAvatarUrlInput.value.trim() || generateDiceBearAvatar(fullName || name),
+            avatarUrl: el.agentAvatarUrlInput.value.trim() || '',
             systemPrompt,
             ...(pendingNewAgentContract ? {
               mission: pendingNewAgentContract.mission || '',
@@ -17263,7 +14724,7 @@
       let rootTriageListenerSyncId = '';
       let gmailSyncAllRunning = false;
 
-      function startRootBillsListener() {
+      function startRootBillsListener() { return;
         if (!canStartFirestoreSync()) return;
         if (!syncId || !initFirebase()) return;
         if (unsubRootBills && rootBillsListenerSyncId === syncId) return;
@@ -17286,7 +14747,7 @@
           );
       }
 
-      function startRootTriageListener() {
+      function startRootTriageListener() { return;
         if (!canStartFirestoreSync()) return;
         if (!syncId || !initFirebase()) return;
         if (unsubRootTriage && rootTriageListenerSyncId === syncId) return;
@@ -18567,7 +16028,7 @@
         renderConnectorsCenter();
       }
 
-      function openAppsModal() {
+      function openAppsModal() { return;
         document.getElementById('connDetailView').hidden = true;
         document.getElementById('connMainView').hidden = false;
         document.getElementById('connCustomForm').hidden = true;
@@ -20696,42 +18157,11 @@
 
       // === Escritório Minimalista (Lista Vertical AMOLED + Champagne) ===
 
-      function getShortAgentArea(agent) {
-        return window.DihOffice.getShortAgentArea(agent);
-      }
+      function getShortAgentArea() { return ""; }
 
-      function renderOfficeView() {
-        if (typeof updateOfficeCount === "function") updateOfficeCount();
-        const listEl = document.getElementById("officeListContainer");
-        if (!listEl) return;
+      function renderOfficeView() {}
 
-        // Mantém apenas o Dih como chat principal visível na UI;
-        // perfis secundários existentes permanecem intactos no Firestore apenas como contexto/regras internas.
-        const allActive = [];
-        const dihAgent = getAgent("dih");
-        if (dihAgent) allActive.push(dihAgent);
-
-        window.DihOffice.renderOfficeList({
-          listEl,
-          agents: allActive,
-          getAgentDisplayTitle,
-          renderAvatarInto: typeof renderAvatarInto === "function" ? renderAvatarInto : null,
-          onSelectAgent: (agentId) => selectAgent(agentId)
-        });
-      }
-
-      function openOfficeView() {
-        if (typeof closeIdeasView === "function") closeIdeasView();
-        if (typeof closeSpacesView === "function") closeSpacesView();
-        if (typeof setSpaceSplitVisibleForView === "function") setSpaceSplitVisibleForView(false);
-        officeViewOpen = true;
-        if (el.officeView) el.officeView.classList.add("open");
-        if (el.chatArea) el.chatArea.style.display = "none";
-        if (el.composerWrap) el.composerWrap.style.display = "none";
-        if (el.officeBtn) el.officeBtn.classList.add("active-view");
-        if (isMobileViewport()) closeSidebar();
-        renderOfficeView();
-      }
+      function openOfficeView() {}
 
       function closeOfficeView() {
         if (!officeViewOpen) return;
@@ -22273,7 +19703,7 @@
         });
       });
 
-      function startFeedPostsListener() {
+      function startFeedPostsListener() { return;
         if (!canStartFirestoreSync()) return;
         if (!syncId || !initFirebase()) return;
         if (unsubFeedPosts && feedPostsListenerSyncId === syncId) return;
@@ -22799,14 +20229,7 @@
         }
       }
 
-      function checkOfficeFiltersLayout() {
-        return window.DihOffice.checkOfficeFiltersLayout({
-          officeViewOpen,
-          officeSectorFilters: el.officeSectorFilters,
-          officeViewMode,
-          reportAppError
-        });
-      }
+      function checkOfficeFiltersLayout() { return true; }
 
       window.addEventListener('error', (event) => {
         if (!event) return;
@@ -23049,7 +20472,7 @@
         }
       }
 
-      function startWebResearchListener() {
+      function startWebResearchListener() { return;
         if (!canStartFirestoreSync()) return;
         if (!syncId || !initFirebase()) return;
         if (unsubWebResearch && webResearchListenerSyncId === syncId) return;
@@ -23556,7 +20979,7 @@
         }
       }
 
-      function startRootPurchasesListener() {
+      function startRootPurchasesListener() { return;
         if (!canStartFirestoreSync()) return;
         if (!syncId || !initFirebase()) return;
         if (unsubRootPurchases && rootPurchasesListenerSyncId === syncId) return;
@@ -24699,7 +22122,7 @@ window.addEventListener('DOMContentLoaded', function() {
 
       document.getElementById('createSpaceFromChatBtn')?.addEventListener('click', openSpaceModalFromCurrentChat);
 
-      function openSpacesView() {
+      function openSpacesView() { return;
         if (typeof closeOfficeView === 'function') closeOfficeView();
         if (typeof closeIdeasView === 'function') closeIdeasView();
         if (typeof setSpaceSplitVisibleForView === 'function') setSpaceSplitVisibleForView(false);
@@ -24760,7 +22183,7 @@ window.addEventListener('DOMContentLoaded', function() {
         if (el.spacePromptInput) el.spacePromptInput.focus();
       }
 
-      function startSpacesListener() {
+      function startSpacesListener() { return;
         if (!canStartFirestoreSync()) return;
         if (!syncId || !initFirebase()) return;
         if (unsubSpaces && spacesListenerSyncId === syncId) return;
@@ -25420,7 +22843,7 @@ window.addEventListener('DOMContentLoaded', function() {
       initSpaceSplitPanel();
 
       // === Governança de RH: Arquivados & Histórico (hr_logs) ===
-      async function openHrGovernanceModal() {
+      async function openHrGovernanceModal() { return;
         renderArchivedAgentsModalList();
         const logsContainer = document.getElementById('hrLogsList');
         if (logsContainer) {
@@ -25543,17 +22966,17 @@ window.addEventListener('DOMContentLoaded', function() {
       }
 
       // === Layout Editável do Escritório 2D/3D (Pascal-style via gerenciar_estacao_escritorio) ===
-      const OFFICE_LAYOUT_STORAGE_KEY = window.DihOffice.OFFICE_LAYOUT_STORAGE_KEY;
+      const OFFICE_LAYOUT_STORAGE_KEY = "dih_office_layout_v1";
       let officeLayoutOverrides = {};
       let unsubOfficeLayout = null;
       let officeLayoutSyncId = '';
 
       function loadOfficeLayoutLocal() {
-        officeLayoutOverrides = window.DihOffice.loadOfficeLayoutLocal(OFFICE_LAYOUT_STORAGE_KEY);
+        officeLayoutOverrides = {};
       }
 
       async function saveOfficeLayoutState() {
-        window.DihOffice.saveOfficeLayoutLocal(officeLayoutOverrides, OFFICE_LAYOUT_STORAGE_KEY);
+        return;
         if (syncId && initFirebase() && navigator.onLine) {
           try {
             await db.collection(FIRESTORE_COLLECTION)
@@ -25577,7 +23000,7 @@ window.addEventListener('DOMContentLoaded', function() {
         }
       }
 
-      function startOfficeLayoutListener() {
+      function startOfficeLayoutListener() { return;
         if (!canStartFirestoreSync()) return;
         if (!syncId || !initFirebase()) return;
         if (unsubOfficeLayout && officeLayoutSyncId === syncId) return;
@@ -27126,7 +24549,7 @@ window.addEventListener('DOMContentLoaded', function() {
         if (h) h.value = Array.isArray(tpl.handoffTo) ? tpl.handoffTo.join(', ') : String(tpl.handoffTo || '');
       }
 
-      function openRoleContractModal(agentId) {
+      function openRoleContractModal(agentId) { return;
         const resolvedId = !agentId || agentId === HOME_CHAT_ID ? 'dih' : agentId;
         const agent = getAgent(resolvedId);
         if (!agent) {
