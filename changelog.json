@@ -1,13 +1,14 @@
 {
   "version": "v1.3.0",
   "buildDate": "2026-12-31",
-  "updatedAt": "2026-12-31T11:55:00Z",
+  "updatedAt": "2026-12-31T12:05:00Z",
   "changelog": [
     {
       "version": "v1.3.0",
       "date": "2026-12-31",
       "title": "Governança Corporativa de Agentes, Espaços por Agente, Memória, Ideias & Ações Unificadas nos Apps",
       "changes": [
+        { "type": "novidade", "text": "Varredura paginada do Gmail/Drive com cursor persistido em dih_sync/{syncId}/settings/gmail (continuarDeCursor, maxLotes e query nativa em sync_gmail_purchases, sync_gmail_bills e sync_gmail_receipts_drive) + etapa opcional de indexação em segundo plano no GitHub Actions (scripts/run-routines.mjs) quando Secrets OAuth estiverem configuradas." },
         { "type": "novidade", "text": "Ferramentas agrupadas por app com retorno compacto (TokenOptimizer) e paginação por pageToken: gmail_manage, drive_manage (Lixeira segura), calendar_manage, workspace_docs_sheets (Docs/Sheets) e connector_http_request (REST autenticado em conectores externos), com aprovação explícita obrigatória para ações destrutivas ou externas." },
         { "type": "melhoria", "text": "Controles manuais e automáticos do TokenOptimizer em Configurações → Contexto / Tokens: modos Automático, Enxuto (localLean), Desativado (bypass) e Personalizado (maxHistory/maxChars), salvos em localStorage e sincronizados em dih_sync/{syncId}/settings/token_optimizer." },
         { "type": "novidade", "text": "Ações de gestão e envio no Gmail (API v1): gmail_archive_or_label (arquivar/lido/marcadores), gmail_create_draft, gmail_send_email e gmail_trash_messages (apenas Lixeira), com aprovação explícita obrigatória antes de enviar ou mover para a Lixeira." },

@@ -216,12 +216,15 @@ window.DIH_TOOLS_DECLARATIONS = [
   },
   {
     name: 'sync_gmail_purchases',
-    description: 'Busca e-mails recentes nos marcadores (labels) Compras, Faturas e Comprovantes do Gmail do usuário (via OAuth já conectado), ignora mensagens já salvas (sourceEmailId), extrai apenas compras reais em JSON estruturado com IA e grava/atualiza em dih_sync/{syncId}/purchases.',
+    description: 'Busca e-mails nos marcadores (labels) Compras, Faturas e Comprovantes do Gmail do usuário (via OAuth já conectado) com suporte a varredura paginada por cursor no Firestore, ignora mensagens já salvas (sourceEmailId), extrai apenas compras reais em JSON estruturado com IA e grava/atualiza em dih_sync/{syncId}/purchases.',
     parameters: {
       type: 'OBJECT',
       properties: {
         dias: { type: 'NUMBER', description: 'Quantos dias recentes buscar no Gmail quando usar fallback por query (padrão: 30, máx: 90).' },
-        maxMensagens: { type: 'NUMBER', description: 'Limite máximo de e-mails recentes analisados por chamada (padrão: 50, máx: 50).' }
+        maxMensagens: { type: 'NUMBER', description: 'Limite máximo de e-mails por lote (padrão: 50, máx: 50).' },
+        continuarDeCursor: { type: 'BOOLEAN', description: 'Se true, retoma a varredura a partir do último nextPageToken salvo em dih_sync/{syncId}/settings/gmail.' },
+        maxLotes: { type: 'NUMBER', description: 'Quantidade máxima de lotes de até 50 e-mails por execução (padrão: 1, máx: 10).' },
+        query: { type: 'STRING', description: 'Filtro nativo opcional da API do Gmail (ex.: "has:attachment" ou "after:2026/01/01") aplicado antes da IA.' }
       }
     }
   },
@@ -238,21 +241,27 @@ window.DIH_TOOLS_DECLARATIONS = [
   },
   {
     name: 'sync_gmail_bills',
-    description: 'Busca e-mails nos marcadores configurados em billsLabelIds no Gmail, ignora sourceEmailId já salvos em dih_sync/{syncId}/bills, extrai apenas contas e boletos reais com IA e grava no Firestore.',
+    description: 'Busca e-mails nos marcadores configurados em billsLabelIds no Gmail com suporte a paginação por cursor no Firestore, ignora sourceEmailId já salvos em dih_sync/{syncId}/bills, extrai apenas contas e boletos reais com IA e grava no Firestore.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        maxMensagens: { type: 'NUMBER', description: 'Limite máximo de e-mails analisados (padrão: 50, máx: 50).' }
+        maxMensagens: { type: 'NUMBER', description: 'Limite máximo de e-mails por lote (padrão: 50, máx: 50).' },
+        continuarDeCursor: { type: 'BOOLEAN', description: 'Se true, retoma a varredura a partir do último nextPageToken salvo em dih_sync/{syncId}/settings/gmail.' },
+        maxLotes: { type: 'NUMBER', description: 'Quantidade máxima de lotes de até 50 e-mails por execução (padrão: 1, máx: 10).' },
+        query: { type: 'STRING', description: 'Filtro nativo opcional da API do Gmail (ex.: "has:attachment" ou "after:2026/01/01") aplicado antes da IA.' }
       }
     }
   },
   {
     name: 'sync_gmail_receipts_drive',
-    description: 'Busca e-mails com anexos PDF ou imagem nos marcadores receiptsLabelIds do Gmail, ignora duplicados em dih_sync/{syncId}/receipt_backups e faz backup binário original em Dih Agents - Anexos/Comprovantes/YYYY-MM no Google Drive.',
+    description: 'Busca e-mails com anexos PDF ou imagem nos marcadores receiptsLabelIds do Gmail com suporte a paginação por cursor no Firestore, ignora duplicados em dih_sync/{syncId}/receipt_backups e faz backup binário original em Dih Agents - Anexos/Comprovantes/YYYY-MM no Google Drive.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        maxMensagens: { type: 'NUMBER', description: 'Limite máximo de e-mails verificados (padrão: 50, máx: 50).' }
+        maxMensagens: { type: 'NUMBER', description: 'Limite máximo de e-mails verificados por lote (padrão: 50, máx: 50).' },
+        continuarDeCursor: { type: 'BOOLEAN', description: 'Se true, retoma a varredura a partir do último nextPageToken salvo em dih_sync/{syncId}/settings/gmail.' },
+        maxLotes: { type: 'NUMBER', description: 'Quantidade máxima de lotes de até 50 e-mails por execução (padrão: 1, máx: 10).' },
+        query: { type: 'STRING', description: 'Filtro nativo opcional da API do Gmail (ex.: "has:attachment" ou "after:2026/01/01") aplicado antes da IA.' }
       }
     }
   },
