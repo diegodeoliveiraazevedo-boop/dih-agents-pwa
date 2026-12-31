@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
- * dih-bridge.mjs · v1.4.0
+ * dih-bridge.mjs · v1.7.0
  * Ponte local opcional e segura (Node.js puro, zero dependências) para o dih-agents-pwa.
  *
  * Segurança:
- * - Escuta estritamente em 127.0.0.1
+ * - Escuta em 127.0.0.1 por padrão (ou --host explícito com aviso de rede local)
  * - Token aleatório de 24 bytes (hex) exigido via Authorization: Bearer <token>
  * - CORS restrito ao GitHub Pages oficial e localhost/127.0.0.1
  * - Validação rigorosa de caminho (realpath + prefixo) contra path traversal e symlinks
- * - Bloqueio de escrita em .git/, node_modules/, dih-bridge.mjs e extensões executáveis
- * - Escrita atômica (arquivo temporário + renameSync) com limite de 200 KB UTF-8
+ * - Bloqueio de escrita em .git/, node_modules/, dih-bridge.mjs, .dih-sync.json e extensões executáveis
+ * - Escrita atômica (arquivo temporário + renameSync) com limite de 200 KB UTF-8 (5 MB para /sync)
  * - Execução de comandos exclusivamente via allowlist com execFile (sem shell)
  */
 
@@ -20,16 +20,18 @@ import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '1.4.0';
-const HOST = '127.0.0.1';
+const VERSION = '1.7.0';
+const DEFAULT_HOST = '127.0.0.1';
 const DEFAULT_PORT = 47821;
 const MAX_BODY_BYTES = 300 * 1024;
+const MAX_SYNC_BYTES = 5 * 1024 * 1024;
 const MAX_READ_BYTES = 200 * 1024;
 const MAX_WRITE_BYTES = 200 * 1024;
 const MAX_LIST_ITEMS = 300;
 const CMD_TIMEOUT_MS = 10_000;
 const CMD_MAX_BUFFER = 256 * 1024;
 const CMD_OUTPUT_TRUNCATE = 16_000;
+const SYNC_FILENAME = '.dih-sync.json';
 
 const IGNORED_DIRS = new Set(['node_modules', '.git']);
 const BLOCKED_WRITE_SEGMENTS = new Set(['.git', 'node_modules']);
@@ -49,13 +51,21 @@ const ALLOWED_COMMANDS_DESC = [
    ========================================================================== */
 
 function parseArgs(argv) {
+  let host = DEFAULT_HOST;
   let port = DEFAULT_PORT;
   let root = process.cwd();
   let token = '';
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === '--port' && argv[i + 1]) {
+    if (arg === '--host' && argv[i + 1]) {
+      const candidateHost = String(argv[++i]).trim();
+      if (!candidateHost || /\s/.test(candidateHost)) {
+        console.error('[dih-bridge] --host inválido.');
+        process.exit(1);
+      }
+      host = candidateHost;
+    } else if (arg === '--port' && argv[i + 1]) {
       const parsed = Number(argv[++i]);
       if (Number.isInteger(parsed) && parsed >= 1024 && parsed <= 65535) {
         port = parsed;
@@ -69,8 +79,9 @@ function parseArgs(argv) {
       token = String(argv[++i]).trim();
     } else if (arg === '--help' || arg === '-h') {
       console.log(
-        'Uso: node bridge/dih-bridge.mjs [--port 47821] [--root ./pasta] [--token <hex>]\n' +
-        'Escuta estritamente em 127.0.0.1 com autenticacao Bearer obrigatoria.'
+        'Uso: node bridge/dih-bridge.mjs [--host 127.0.0.1] [--port 47821] [--root ./pasta] [--token <hex>]\n' +
+        'Escuta em 127.0.0.1 por padrao com autenticacao Bearer obrigatoria.\n' +
+        'Use --host 0.0.0.0 (ou IP da LAN) apenas em rede confiavel para sincronizar com o celular.'
       );
       process.exit(0);
     }
@@ -85,11 +96,12 @@ function parseArgs(argv) {
   const realRoot = fs.realpathSync(resolvedRoot);
   const authToken = token || crypto.randomBytes(24).toString('hex');
 
-  return { port, rootDir: realRoot, token: authToken };
+  return { host, port, rootDir: realRoot, token: authToken };
 }
 
 const config = parseArgs(process.argv.slice(2));
 const TOKEN_BUFFER = Buffer.from(config.token, 'utf8');
+const SYNC_FILE_PATH = path.join(config.rootDir, SYNC_FILENAME);
 
 /* ==========================================================================
    Segurança: CORS, Auth, Validação de Caminhos e Bloqueios de Escrita
@@ -201,6 +213,13 @@ function isWriteAllowed(resolvedPath, isDir) {
     return { allowed: false, reason: 'Escrita bloqueada: não é permitido sobrescrever bridge/dih-bridge.mjs.' };
   }
 
+  if (
+    rel.toLowerCase() === SYNC_FILENAME ||
+    path.resolve(resolvedPath) === SYNC_FILE_PATH
+  ) {
+    return { allowed: false, reason: 'Escrita direta bloqueada: .dih-sync.json só pode ser atualizado via /sync.' };
+  }
+
   if (!isDir) {
     const ext = path.extname(resolvedPath).toLowerCase();
     if (BLOCKED_WRITE_EXTS.has(ext)) {
@@ -233,13 +252,13 @@ function sendJson(res, statusCode, data) {
   res.end(body);
 }
 
-function readJsonBody(req) {
+function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
   return new Promise((resolve, reject) => {
     let total = 0;
     const chunks = [];
     req.on('data', (chunk) => {
       total += chunk.length;
-      if (total > MAX_BODY_BYTES) {
+      if (total > maxBytes) {
         reject(Object.assign(new Error('Corpo da requisição excede o limite permitido.'), { statusCode: 413 }));
         req.destroy();
         return;
@@ -538,8 +557,101 @@ async function handleRunCommand(body) {
   };
 }
 
+function stripSecretsDeep(value) {
+  if (Array.isArray(value)) {
+    return value.map(stripSecretsDeep);
+  }
+  if (!value || typeof value !== 'object') {
+    return value;
+  }
+  const clean = Object.create(null);
+  for (const key of Object.keys(value)) {
+    if (
+      key === '__proto__' ||
+      key === 'constructor' ||
+      key === 'prototype' ||
+      key === 'apiKey' ||
+      key === 'bridgeToken'
+    ) {
+      continue;
+    }
+    clean[key] = stripSecretsDeep(value[key]);
+  }
+  return Object.assign({}, clean);
+}
+
+async function handleGetSync() {
+  if (!fs.existsSync(SYNC_FILE_PATH)) {
+    return { ok: true, exists: false, updatedAt: null, data: null };
+  }
+  const stat = fs.statSync(SYNC_FILE_PATH);
+  if (!stat.isFile()) {
+    throw Object.assign(new Error('.dih-sync.json não é um arquivo válido.'), { statusCode: 500 });
+  }
+  if (stat.size > MAX_SYNC_BYTES) {
+    throw Object.assign(new Error('.dih-sync.json excede o limite de 5 MB.'), { statusCode: 413 });
+  }
+  try {
+    const raw = fs.readFileSync(SYNC_FILE_PATH, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ok: true, exists: false, updatedAt: null, data: null };
+    }
+    return {
+      ok: true,
+      exists: true,
+      updatedAt: Number.isFinite(Number(parsed.updatedAt)) ? Number(parsed.updatedAt) : null,
+      data: parsed.data && typeof parsed.data === 'object' ? stripSecretsDeep(parsed.data) : null
+    };
+  } catch (_) {
+    throw Object.assign(new Error('Arquivo .dih-sync.json corrompido ou ilegível.'), { statusCode: 500 });
+  }
+}
+
+async function handlePostSync(body) {
+  if (!body || typeof body !== 'object' || !body.data || typeof body.data !== 'object' || Array.isArray(body.data)) {
+    throw Object.assign(new Error('Payload de sync inválido: informe o objeto "data".'), { statusCode: 400 });
+  }
+
+  const updatedAt = Number.isFinite(Number(body.updatedAt)) ? Number(body.updatedAt) : Date.now();
+  const cleanData = stripSecretsDeep(body.data);
+  const serialized = JSON.stringify({ updatedAt, data: cleanData });
+  const byteSize = Buffer.byteLength(serialized, 'utf8');
+
+  if (byteSize > MAX_SYNC_BYTES) {
+    throw Object.assign(
+      new Error('Estado de sincronização excede o limite de 5 MB (' + (byteSize / (1024 * 1024)).toFixed(2) + ' MB).'),
+      { statusCode: 413 }
+    );
+  }
+
+  const tmpPath = path.join(config.rootDir, '.dih-tmp-' + crypto.randomBytes(8).toString('hex'));
+  try {
+    fs.writeFileSync(tmpPath, serialized, 'utf8');
+    fs.renameSync(tmpPath, SYNC_FILE_PATH);
+  } catch (err) {
+    try {
+      if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+    } catch (_) {
+      // Ignora erro na limpeza do arquivo temporário
+    }
+    throw err;
+  }
+
+  return {
+    ok: true,
+    updatedAt,
+    size: byteSize
+  };
+}
+
+function isLoopbackHost(host) {
+  const normalized = String(host || '').trim().toLowerCase();
+  return normalized === '127.0.0.1' || normalized === 'localhost' || normalized === '::1';
+}
+
 /* ==========================================================================
-   Servidor HTTP (estritamente 127.0.0.1)
+   Servidor HTTP (127.0.0.1 por padrão ou --host explícito)
    ========================================================================== */
 
 const server = http.createServer(async (req, res) => {
@@ -561,7 +673,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  const url = new URL(req.url || '/', 'http://' + HOST + ':' + config.port);
+  const url = new URL(req.url || '/', 'http://' + DEFAULT_HOST + ':' + config.port);
   const pathname = url.pathname;
 
   try {
@@ -572,6 +684,17 @@ const server = http.createServer(async (req, res) => {
         rootName: path.basename(config.rootDir),
         allowedCommands: ALLOWED_COMMANDS_DESC
       });
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/sync') {
+      sendJson(res, 200, await handleGetSync());
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/sync') {
+      const body = await readJsonBody(req, MAX_SYNC_BYTES + 64 * 1024);
+      sendJson(res, 200, await handlePostSync(body));
       return;
     }
 
@@ -618,16 +741,23 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(config.port, HOST, () => {
+server.listen(config.port, config.host, () => {
   console.log('');
   console.log('==============================================================');
   console.log('  dih-bridge v' + VERSION + ' (Ponte Local Segura · Node.js puro)');
   console.log('==============================================================');
-  console.log('  URL:    http://' + HOST + ':' + config.port);
+  console.log('  URL:    http://' + config.host + ':' + config.port);
   console.log('  Root:   ' + config.rootDir);
+  console.log('  Sync:   ' + SYNC_FILENAME + ' (limite 5 MB)');
   console.log('  Token:  ' + config.token);
   console.log('  Allow:  ' + ALLOWED_COMMANDS_DESC.join(' | '));
   console.log('==============================================================');
+  if (!isLoopbackHost(config.host)) {
+    console.warn('  [AVISO DE SEGURANCA] Ponte exposta na rede (--host ' + config.host + ').');
+    console.warn('  Use apenas em rede local (Wi-Fi/LAN) confiavel e nunca compartilhe o Token.');
+    console.warn('  Para voltar ao modo estritamente local, inicie sem --host (padrao 127.0.0.1).');
+    console.log('==============================================================');
+  }
   console.log('  Cole a URL e o Token em Configuracoes > Ponte Local no PWA.');
   console.log('  Pressione Ctrl+C para encerrar.');
   console.log('');

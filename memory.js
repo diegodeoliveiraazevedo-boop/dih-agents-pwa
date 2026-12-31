@@ -126,11 +126,13 @@
     const title = String(raw.title || '').trim().slice(0, 100);
     const content = String(raw.content || '').trim().slice(0, 16000);
     if (!title && !content) return null;
+    const createdAt = Number.isFinite(Number(raw.createdAt)) ? Number(raw.createdAt) : Date.now();
     return {
       id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.slice(0, 64) : generateId('note'),
       title: title || 'Nota rápida',
       content: content || title,
-      createdAt: Number.isFinite(Number(raw.createdAt)) ? Number(raw.createdAt) : Date.now()
+      createdAt,
+      updatedAt: Number.isFinite(Number(raw.updatedAt)) ? Number(raw.updatedAt) : createdAt
     };
   }
 

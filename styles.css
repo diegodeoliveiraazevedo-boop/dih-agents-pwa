@@ -2358,6 +2358,44 @@ code {
   text-overflow: ellipsis;
 }
 
+/* ==========================================================================
+   v1.7.0: Sincronização via Ponte Local
+   ========================================================================== */
+
+.bridge-sync-controls {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bridge-sync-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.bridge-sync-status {
+  font-size: 12px;
+  color: var(--text-muted);
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.bridge-sync-status.is-synced {
+  color: var(--success, #34d399);
+}
+
+.bridge-sync-status.is-error {
+  color: var(--danger, #f87171);
+}
+
 
 
 

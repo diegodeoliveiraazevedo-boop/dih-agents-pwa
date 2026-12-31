@@ -6,9 +6,10 @@ Construído em **HTML, CSS e JavaScript puros** (zero build, zero dependências 
 
 ---
 
-## Principais Recursos (v1.6.0)
+## Principais Recursos (v1.7.0)
 
 - **Interface estilo Muse**: dark mode refinado, tipografia limpa, sidebar retrátil no mobile, header minimalista com status **Online/Offline** da IA local e composer fixo na base (`Enter` envia, `Shift+Enter` quebra linha).
+- **Sincronização Segura via Ponte Local (PC ↔ Celular)**: sincronização leve, idempotente e 100% local via `.dih-sync.json` (`GET /sync` e `POST /sync`, limite 5 MB), com suporte a **tombstones (`deletedAt`)** para nunca ressuscitar itens apagados e remoção automática de segredos (`apiKey`, `bridgeToken`) e mídias pesadas.
 - **Voz Nativa & Voz de IA Local (STT & TTS)**: microfone no composer (`SpeechRecognition`), leitura em voz alta (`speechSynthesis`) e conector opcional para **TTS Neural Local** (**Piper** / **OpenAI Speech API**) com fallback automático para a voz nativa do navegador caso o servidor local esteja offline.
 - **Criação de Imagem Local & Vídeo Local (`media-local.js`)**: conectores opcionais para **Automatic1111 / Forge** (`/sdapi/v1/txt2img`) e **ComfyUI** (`/prompt`, `/history`, `/view`) para imagens e vídeos (com template JSON `{{PROMPT}}`). Use `/imagem <prompt>` e `/video <prompt>` direto no composer ou via ferramentas seguras (`generate_local_image`, `generate_local_video`), com cards minimalistas e botão de download.
 - **Agentes / Personas personalizáveis**: crie, edite e alterne entre agentes com nome, ícone, *system prompt* e temperatura próprios.
@@ -16,10 +17,10 @@ Construído em **HTML, CSS e JavaScript puros** (zero build, zero dependências 
 - **Multimodalidade Nativa**: anexe imagens pelo botão de clipe, *drag & drop* ou `Ctrl+V` com mini-preview removível e compressão automática no cliente (`canvas`, máx. `1280px`).
 - **Raciocínio Aprimorado**: blocos `<think>` e `reasoning_content` exibidos em accordion colapsável com rótulo **Raciocínio** e tempo decorrido.
 - **Estúdio de Programação & Preview Seguro**: blocos de código com **Copiar**, **Baixar** e **Visualizar** (`html`/`svg`) em `<iframe sandbox="allow-scripts">` (sem `allow-same-origin`).
-- **Ponte Local Opcional e Segura (`bridge/dih-bridge.mjs`)**: servidor Node.js puro em `127.0.0.1` com token aleatório, leitura/listagem, **escrita atômica com diff visual**, criação de pastas e comandos em allowlist com aprovação explícita.
+- **Ponte Local Opcional e Segura (`bridge/dih-bridge.mjs`)**: servidor Node.js puro em `127.0.0.1` (ou `--host` opcional para LAN) com token aleatório, leitura/listagem, **escrita atômica com diff visual**, criação de pastas, comandos em allowlist com aprovação explícita e sincronização local (`/sync`).
 - **Provedores de IA Local**: **Ollama** (`http://localhost:11434`) e **OpenAI-Compatible / LM Studio** (`http://localhost:1234/v1`).
 - **Memória de Longo Prazo & RAG Local**: persistência em **IndexedDB** (fallback `localStorage`), upload de `.txt`/`.md`/`.json` em chunks e busca TF-IDF local.
-- **PWA instalável**: `manifest.json` + Service Worker (`sw.js`) com cache versionado (`dih-agents-v1.6.0`) e bypass explícito para `localhost` e `127.0.0.1` em qualquer porta.
+- **PWA instalável**: `manifest.json` + Service Worker (`sw.js`) com cache versionado (`dih-agents-v1.7.0`) e bypass explícito para `localhost`, `127.0.0.1` e endpoints `/sync`.
 
 ---
 
@@ -41,19 +42,24 @@ Em **Configurações → Mídia & Voz Local (Opcional)**:
 
 ---
 
-## Ponte Local Opcional (`bridge/dih-bridge.mjs`)
+## Ponte Local Opcional & Sincronização (`bridge/dih-bridge.mjs`)
 
-Para permitir que os agentes listem/leiam arquivos, criem pastas, proponham edições com **diff visual** e executem comandos seguros da allowlist (`git status`, `git log -n 5 --oneline`, `node --check <arquivo.js>`, `node -v`) no Windows, Linux ou macOS:
+Para permitir que os agentes listem/leiam arquivos, criem pastas, proponham edições com **diff visual**, executem comandos seguros da allowlist (`git status`, `git log -n 5 --oneline`, `node --check <arquivo.js>`, `node -v`) e **sincronizem conversas/agentes/memórias/notas entre PC e celular sem nuvem externa**:
 
 1. No terminal, inicie a ponte apontando para a pasta desejada (requer apenas Node.js, sem `npm install`):
    ```bash
+   # Modo estritamente local (padrão 127.0.0.1 — mais seguro)
    node bridge/dih-bridge.mjs --root /caminho/do/projeto
+
+   # Modo rede local (PC ↔ celular na mesma Wi-Fi confiável)
+   node bridge/dih-bridge.mjs --host 0.0.0.0 --root /caminho/do/projeto
    ```
-   *(Opcional: `--port 47821` e `--token <hex>`.)*
+   *(Opcional: `--port 47821` e `--token <hex>`. Ao usar `--host` fora de loopback, a ponte exibe um aviso explícito de segurança no terminal.)*
 2. Copie o **Token Bearer** aleatório exibido no terminal.
-3. No **dih-agents-pwa**, abra **Configurações → Ponte Local (Opcional)**, ative **Ativar Ponte Local**, cole a URL (`http://127.0.0.1:47821`) e o Token, clique em **Testar Ponte** e salve.
-4. **Proteções de escrita**: a ponte bloqueia qualquer escrita em `.git/`, `node_modules/`, `bridge/dih-bridge.mjs` e extensões executáveis/sensíveis (`.exe`, `.bat`, `.cmd`, `.ps1`, `.dll`, `.so`, `.dylib`), limita arquivos a `200 KB` UTF-8 e grava de forma atômica (arquivo temporário + `renameSync`).
-5. **Aprovação obrigatória**: `bridge_write_file` chama primeiro `/files/preview-write` e exibe um **diff visual** no chat com botão **Confirmar e gravar**; `bridge_mkdir` exige **Confirmar e criar pasta**; `bridge_run_command` exige **Confirmar e executar**. O token é sempre omitido ao exportar backups JSON.
+3. No **dih-agents-pwa**, abra **Configurações → Ponte Local (Opcional)**, ative **Ativar Ponte Local**, cole a URL (`http://127.0.0.1:47821` no PC ou `http://<IP-DO-PC>:47821` no celular) e o Token, clique em **Testar Ponte** e salve.
+4. **Sincronização Segura (`/sync`)**: ative **Sincronizar automaticamente via Ponte** ou clique em **Sincronizar agora**. O estado consolidado é gravado atomicamente em `.dih-sync.json` (limite `5 MB`, bloqueado para edição direta via `bridge_write_file`). O merge é **idempotente** por `id`, `updatedAt` e **tombstones (`deletedAt`)**, removendo obrigatoriamente `apiKey`, `bridgeToken` e mídias pesadas (imagens base64 grandes e vídeos/Blobs).
+5. **Proteções de escrita**: a ponte bloqueia qualquer escrita direta em `.git/`, `node_modules/`, `bridge/dih-bridge.mjs`, `.dih-sync.json` e extensões executáveis/sensíveis (`.exe`, `.bat`, `.cmd`, `.ps1`, `.dll`, `.so`, `.dylib`), limita arquivos de projeto a `200 KB` UTF-8 e grava de forma atômica (`.dih-tmp-*` + `renameSync`).
+6. **Aprovação obrigatória**: `bridge_write_file` chama primeiro `/files/preview-write` e exibe um **diff visual** no chat com botão **Confirmar e gravar**; `bridge_mkdir` exige **Confirmar e criar pasta**; `bridge_run_command` exige **Confirmar e executar**. O token é sempre omitido ao exportar backups JSON.
 
 ---
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dih-agents-v1.6.0';
+const CACHE_NAME = 'dih-agents-v1.7.0';
 
 const CORE_ASSETS = [
   './',
@@ -26,16 +26,17 @@ function isLocalAiOrBypassRequest(request, url) {
     return true;
   }
 
-  // Nunca interceptar requisições cross-origin (ex.: GitHub Pages -> servidor local)
+  // Nunca interceptar requisições cross-origin (ex.: GitHub Pages -> servidor local ou LAN)
   if (url.origin !== self.location.origin) return true;
 
-  // Nunca interceptar o próprio sw.js nem endpoints de API de IA mesmo se proxied na mesma origem
+  // Nunca interceptar o próprio sw.js nem endpoints de API de IA / sync mesmo se proxied na mesma origem
   if (
     url.pathname.endsWith('/sw.js') ||
     url.pathname.includes('/api/') ||
     url.pathname.includes('/v1/') ||
     url.pathname.endsWith('/models') ||
-    url.pathname.endsWith('/tags')
+    url.pathname.endsWith('/tags') ||
+    url.pathname.endsWith('/sync')
   ) {
     return true;
   }

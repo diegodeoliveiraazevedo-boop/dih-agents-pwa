@@ -9,7 +9,9 @@
     settings: 'dih_agents_v1_settings',
     agents: 'dih_agents_v1_agents',
     conversations: 'dih_agents_v1_conversations',
-    ui: 'dih_agents_v1_ui'
+    ui: 'dih_agents_v1_ui',
+    tombstones: 'dih_agents_v1_tombstones',
+    syncMeta: 'dih_agents_v1_sync_meta'
   };
 
   const DEFAULT_PROVIDERS = {
@@ -38,6 +40,7 @@
     bridgeEnabled: false,
     bridgeUrl: 'http://127.0.0.1:47821',
     bridgeToken: '',
+    bridgeSyncEnabled: false,
     voiceLang: 'pt-BR',
     voiceAutoSend: false,
     ttsAutoRead: false,
@@ -96,6 +99,10 @@
     settings: { ...DEFAULT_SETTINGS },
     agents: [],
     conversations: [],
+    tombstones: { conversations: {}, agents: {}, memories: {}, notes: {} },
+    lastSyncAt: null,
+    isSyncing: false,
+    lastSyncError: '',
     activeAgentId: 'agent-muse',
     activeChatId: null,
     availableModels: [],
@@ -235,6 +242,9 @@
     bridgeTokenInput: document.getElementById('bridgeTokenInput'),
     testBridgeBtn: document.getElementById('testBridgeBtn'),
     bridgeFeedback: document.getElementById('bridgeFeedback'),
+    bridgeSyncEnabledToggle: document.getElementById('bridgeSyncEnabledToggle'),
+    bridgeSyncStatus: document.getElementById('bridgeSyncStatus'),
+    syncNowBtn: document.getElementById('syncNowBtn'),
     exportBackupBtn: document.getElementById('exportBackupBtn'),
     importBackupBtn: document.getElementById('importBackupBtn'),
     importFileInput: document.getElementById('importFileInput'),
@@ -577,6 +587,7 @@
         bridgeEnabled: Boolean(savedSettings.bridgeEnabled),
         bridgeUrl: normalizeBaseUrl(savedSettings.bridgeUrl) || DEFAULT_SETTINGS.bridgeUrl,
         bridgeToken: typeof savedSettings.bridgeToken === 'string' ? savedSettings.bridgeToken.slice(0, 256) : '',
+        bridgeSyncEnabled: Boolean(savedSettings.bridgeSyncEnabled),
         voiceLang: ['pt-BR', 'en-US', 'es-ES'].includes(savedSettings.voiceLang) ? savedSettings.voiceLang : 'pt-BR',
         voiceAutoSend: Boolean(savedSettings.voiceAutoSend),
         ttsAutoRead: Boolean(savedSettings.ttsAutoRead),
@@ -602,12 +613,20 @@
       state.agents = savedAgents.map(sanitizeAgent).filter(Boolean);
     }
     if (state.agents.length === 0) {
-      state.agents = DEFAULT_AGENTS.map((a) => ({ ...a }));
+      state.agents = DEFAULT_AGENTS.map((a) => ({ ...a, updatedAt: 0 }));
     }
 
     const savedChats = safeStorageGet(STORAGE_KEYS.conversations, []);
     if (Array.isArray(savedChats)) {
       state.conversations = savedChats.map(sanitizeConversation).filter(Boolean);
+    }
+
+    const savedTombstones = safeStorageGet(STORAGE_KEYS.tombstones, null);
+    state.tombstones = sanitizeTombstones(savedTombstones);
+
+    const savedSyncMeta = safeStorageGet(STORAGE_KEYS.syncMeta, null);
+    if (savedSyncMeta && typeof savedSyncMeta === 'object' && Number.isFinite(Number(savedSyncMeta.lastSyncAt))) {
+      state.lastSyncAt = Number(savedSyncMeta.lastSyncAt);
     }
 
     const savedUi = safeStorageGet(STORAGE_KEYS.ui, {});
@@ -630,6 +649,29 @@
     }
   }
 
+  function sanitizeTombstoneMap(rawMap) {
+    const out = {};
+    if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return out;
+    const entries = Object.entries(rawMap)
+      .filter(([id, ts]) => typeof id === 'string' && id.trim() && Number.isFinite(Number(ts)) && Number(ts) > 0)
+      .sort((a, b) => Number(b[1]) - Number(a[1]))
+      .slice(0, 500);
+    for (const [id, ts] of entries) {
+      out[id.slice(0, 64)] = Number(ts);
+    }
+    return out;
+  }
+
+  function sanitizeTombstones(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    return {
+      conversations: sanitizeTombstoneMap(src.conversations),
+      agents: sanitizeTombstoneMap(src.agents),
+      memories: sanitizeTombstoneMap(src.memories),
+      notes: sanitizeTombstoneMap(src.notes)
+    };
+  }
+
   function sanitizeAgent(item) {
     if (!item || typeof item !== 'object') return null;
     const name = String(item.name || '').trim().slice(0, 40);
@@ -640,7 +682,8 @@
       icon: String(item.icon || '✨').trim().slice(0, 4) || '✨',
       description: String(item.description || '').trim().slice(0, 120),
       systemPrompt: String(item.systemPrompt || '').slice(0, 8000),
-      temperature: clampNumber(item.temperature, 0, 2, 0.7)
+      temperature: clampNumber(item.temperature, 0, 2, 0.7),
+      updatedAt: Number.isFinite(Number(item.updatedAt)) ? Number(item.updatedAt) : 0
     };
   }
 
@@ -762,6 +805,31 @@
       teamMode: state.teamMode,
       teamAgentIds: state.teamAgentIds
     });
+  }
+
+  function saveTombstones() {
+    state.tombstones = sanitizeTombstones(state.tombstones);
+    safeStorageSet(STORAGE_KEYS.tombstones, state.tombstones);
+  }
+
+  function saveSyncMeta() {
+    safeStorageSet(STORAGE_KEYS.syncMeta, {
+      lastSyncAt: state.lastSyncAt
+    });
+  }
+
+  function recordTombstone(kind, id) {
+    if (!id || !state.tombstones[kind]) return;
+    state.tombstones[kind][String(id).slice(0, 64)] = Date.now();
+    saveTombstones();
+  }
+
+  function clearTombstone(kind, id) {
+    if (!id || !state.tombstones[kind]) return;
+    if (Object.prototype.hasOwnProperty.call(state.tombstones[kind], id)) {
+      delete state.tombstones[kind][id];
+      saveTombstones();
+    }
   }
 
   /* ========================================================================
@@ -1154,6 +1222,373 @@
       throw new Error(msg);
     }
     return data || { ok: true };
+  }
+
+  /* ========================================================================
+     Sincronização Segura e Idempotente via Ponte Local (v1.7.0)
+     ======================================================================== */
+
+  let autoSyncTimer = null;
+
+  function sanitizePayloadForSync(source) {
+    const src = source && typeof source === 'object' ? source : state;
+    const memExport =
+      source && Array.isArray(source.memories) && Array.isArray(source.notes)
+        ? { memories: source.memories, notes: source.notes }
+        : (window.DihMemory ? window.DihMemory.exportData() : { memories: [], notes: [] });
+
+    // Remove obrigatoriamente apiKey, bridgeToken e URLs específicas do dispositivo
+    const rawSettings = src.settings && typeof src.settings === 'object' ? src.settings : {};
+    const safeSettings = {
+      provider: rawSettings.provider === 'openai' ? 'openai' : 'ollama',
+      model: typeof rawSettings.model === 'string' ? rawSettings.model.slice(0, 160) : '',
+      timeoutSec: clampNumber(rawSettings.timeoutSec, 10, 300, 60),
+      contextLimit: clampNumber(rawSettings.contextLimit, 4, 60, 24),
+      ragEnabled: rawSettings.ragEnabled !== false,
+      toolsEnabled: rawSettings.toolsEnabled !== false,
+      confirmToolActions: rawSettings.confirmToolActions !== false,
+      voiceLang: ['pt-BR', 'en-US', 'es-ES'].includes(rawSettings.voiceLang) ? rawSettings.voiceLang : 'pt-BR',
+      voiceAutoSend: Boolean(rawSettings.voiceAutoSend),
+      ttsAutoRead: Boolean(rawSettings.ttsAutoRead),
+      ttsRate: clampNumber(rawSettings.ttsRate, 0.8, 1.5, 1.0)
+    };
+
+    const safeAgents = (Array.isArray(src.agents) ? src.agents : [])
+      .map(sanitizeAgent)
+      .filter(Boolean)
+      .sort((a, b) => a.id.localeCompare(b.id));
+
+    // Remove mídias pesadas (imagens base64 grandes e vídeos/Blobs de sessionMediaMap)
+    const safeConversations = (Array.isArray(src.conversations) ? src.conversations : [])
+      .map((chat) => {
+        const clean = sanitizeConversation(chat);
+        if (!clean) return null;
+        return {
+          ...clean,
+          messages: clean.messages.map((m) => ({
+            ...m,
+            images: Array.isArray(m.images)
+              ? m.images.map((img) => ({
+                  id: img.id,
+                  name: img.name,
+                  thumbUrl:
+                    typeof img.thumbUrl === 'string' &&
+                    img.thumbUrl.startsWith('data:image/') &&
+                    img.thumbUrl.length < 25000
+                      ? img.thumbUrl
+                      : ''
+                }))
+              : [],
+            media: Array.isArray(m.media)
+              ? m.media.map((med) => ({
+                  id: med.id,
+                  kind: med.kind,
+                  filename: med.filename,
+                  engine: med.engine,
+                  prompt: med.prompt
+                }))
+              : []
+          }))
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
+
+    const safeMemories = (Array.isArray(memExport.memories) ? memExport.memories : [])
+      .filter((m) => m && typeof m === 'object' && m.id)
+      .map((m) => ({
+        id: String(m.id).slice(0, 64),
+        title: String(m.title || '').slice(0, 80),
+        content: String(m.content || '').slice(0, 4000),
+        tags: Array.isArray(m.tags) ? m.tags.slice(0, 12).map((t) => String(t).slice(0, 32)) : [],
+        updatedAt: Number.isFinite(Number(m.updatedAt)) ? Number(m.updatedAt) : 0,
+        active: m.active !== false
+      }))
+      .sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
+
+    const safeNotes = (Array.isArray(memExport.notes) ? memExport.notes : [])
+      .filter((n) => n && typeof n === 'object' && n.id)
+      .map((n) => {
+        const createdAt = Number.isFinite(Number(n.createdAt)) ? Number(n.createdAt) : 0;
+        return {
+          id: String(n.id).slice(0, 64),
+          title: String(n.title || '').slice(0, 100),
+          content: String(n.content || '').slice(0, 16000),
+          createdAt,
+          updatedAt: Number.isFinite(Number(n.updatedAt)) ? Number(n.updatedAt) : createdAt
+        };
+      })
+      .sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
+
+    return {
+      version: '1.7.0',
+      settings: safeSettings,
+      agents: safeAgents,
+      conversations: safeConversations,
+      memories: safeMemories,
+      notes: safeNotes,
+      tombstones: sanitizeTombstones(src.tombstones)
+    };
+  }
+
+  function mergeTombstoneMap(localMap, remoteMap) {
+    const merged = {};
+    const l = sanitizeTombstoneMap(localMap);
+    const r = sanitizeTombstoneMap(remoteMap);
+    const keys = new Set([...Object.keys(l), ...Object.keys(r)]);
+    for (const id of keys) {
+      merged[id] = Math.max(l[id] || 0, r[id] || 0);
+    }
+    return sanitizeTombstoneMap(merged);
+  }
+
+  function mergeEntityList(localList, remoteList, tombstoneMap, getUpdatedAt, tieBreaker) {
+    const byId = new Map();
+    for (const item of localList) {
+      if (item && item.id) byId.set(item.id, item);
+    }
+    for (const item of remoteList) {
+      if (!item || !item.id) continue;
+      const existing = byId.get(item.id);
+      if (!existing) {
+        byId.set(item.id, item);
+      } else {
+        const localTs = getUpdatedAt(existing);
+        const remoteTs = getUpdatedAt(item);
+        if (remoteTs > localTs) {
+          byId.set(item.id, item);
+        } else if (remoteTs === localTs && typeof tieBreaker === 'function') {
+          byId.set(item.id, tieBreaker(existing, item));
+        }
+      }
+    }
+
+    const result = [];
+    for (const [id, item] of byId.entries()) {
+      const deletedAt = tombstoneMap[id] || 0;
+      const itemTs = getUpdatedAt(item);
+      if (deletedAt > 0 && deletedAt >= itemTs) {
+        continue;
+      }
+      result.push(item);
+    }
+    return result;
+  }
+
+  function formatSyncTimestamp(ts) {
+    if (!ts) return 'nunca';
+    try {
+      return new Date(ts).toLocaleString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+    } catch (_) {
+      return new Date(ts).toISOString();
+    }
+  }
+
+  function updateBridgeSyncStatusUI(overrideText, mode) {
+    if (!dom.bridgeSyncStatus) return;
+    dom.bridgeSyncStatus.classList.remove('is-synced', 'is-error');
+    if (overrideText) {
+      dom.bridgeSyncStatus.textContent = overrideText;
+      if (mode === 'synced') dom.bridgeSyncStatus.classList.add('is-synced');
+      if (mode === 'error') dom.bridgeSyncStatus.classList.add('is-error');
+      return;
+    }
+    if (state.isSyncing) {
+      dom.bridgeSyncStatus.textContent = 'Sincronizando com a Ponte Local...';
+      return;
+    }
+    if (state.lastSyncError) {
+      dom.bridgeSyncStatus.textContent = 'Sync offline: ' + state.lastSyncError;
+      dom.bridgeSyncStatus.classList.add('is-error');
+      return;
+    }
+    if (state.lastSyncAt) {
+      dom.bridgeSyncStatus.textContent = 'Última sincronização: ' + formatSyncTimestamp(state.lastSyncAt);
+      dom.bridgeSyncStatus.classList.add('is-synced');
+    } else {
+      dom.bridgeSyncStatus.textContent = 'Última sincronização: nunca';
+    }
+  }
+
+  async function syncWithBridge(options) {
+    const opts = options || {};
+    const manual = Boolean(opts.manual);
+    if (state.isSyncing) {
+      return { ok: false, skipped: true };
+    }
+
+    const cfg = opts.customCfg || state.settings;
+    if (!manual && (!state.settings.bridgeEnabled || !state.settings.bridgeSyncEnabled)) {
+      return { ok: false, skipped: true };
+    }
+    if (!normalizeBaseUrl(cfg.bridgeUrl) || !String(cfg.bridgeToken || '').trim()) {
+      if (manual) {
+        updateBridgeSyncStatusUI('Configure URL e Token Bearer da Ponte Local.', 'error');
+      }
+      return { ok: false, skipped: true };
+    }
+
+    state.isSyncing = true;
+    state.lastSyncError = '';
+    updateBridgeSyncStatusUI();
+
+    try {
+      const remoteRes = await callBridge('/sync', 'GET', undefined, cfg);
+      const localPayloadBefore = sanitizePayloadForSync(state);
+      const remotePayload = remoteRes && remoteRes.exists && remoteRes.data
+        ? sanitizePayloadForSync(remoteRes.data)
+        : null;
+
+      let localChanged = false;
+
+      if (remotePayload) {
+        const mergedTombstones = {
+          conversations: mergeTombstoneMap(localPayloadBefore.tombstones.conversations, remotePayload.tombstones.conversations),
+          agents: mergeTombstoneMap(localPayloadBefore.tombstones.agents, remotePayload.tombstones.agents),
+          memories: mergeTombstoneMap(localPayloadBefore.tombstones.memories, remotePayload.tombstones.memories),
+          notes: mergeTombstoneMap(localPayloadBefore.tombstones.notes, remotePayload.tombstones.notes)
+        };
+
+        const mergedConversations = mergeEntityList(
+          localPayloadBefore.conversations,
+          remotePayload.conversations,
+          mergedTombstones.conversations,
+          (c) => Number(c.updatedAt) || 0,
+          (a, b) => ((b.messages && b.messages.length) || 0) > ((a.messages && a.messages.length) || 0) ? b : a
+        ).sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
+
+        let mergedAgents = mergeEntityList(
+          localPayloadBefore.agents,
+          remotePayload.agents,
+          mergedTombstones.agents,
+          (a) => Number(a.updatedAt) || 0
+        ).sort((a, b) => a.id.localeCompare(b.id));
+
+        if (mergedAgents.length === 0) {
+          mergedAgents = DEFAULT_AGENTS.map((a) => ({ ...a, updatedAt: 0 }));
+        }
+
+        const mergedMemories = mergeEntityList(
+          localPayloadBefore.memories,
+          remotePayload.memories,
+          mergedTombstones.memories,
+          (m) => Number(m.updatedAt) || 0
+        ).sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
+
+        const mergedNotes = mergeEntityList(
+          localPayloadBefore.notes,
+          remotePayload.notes,
+          mergedTombstones.notes,
+          (n) => Number(n.updatedAt) || Number(n.createdAt) || 0
+        ).sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
+
+        const nextLocalCanonical = JSON.stringify({
+          agents: mergedAgents,
+          conversations: mergedConversations,
+          memories: mergedMemories,
+          notes: mergedNotes,
+          tombstones: mergedTombstones
+        });
+        const prevLocalCanonical = JSON.stringify({
+          agents: localPayloadBefore.agents,
+          conversations: localPayloadBefore.conversations,
+          memories: localPayloadBefore.memories,
+          notes: localPayloadBefore.notes,
+          tombstones: localPayloadBefore.tombstones
+        });
+
+        if (nextLocalCanonical !== prevLocalCanonical) {
+          localChanged = true;
+          state.tombstones = mergedTombstones;
+          state.agents = mergedAgents;
+          state.conversations = mergedConversations;
+
+          if (!state.agents.some((a) => a.id === state.activeAgentId)) {
+            state.activeAgentId = state.agents[0].id;
+          }
+          if (state.activeChatId && !state.conversations.some((c) => c.id === state.activeChatId)) {
+            state.activeChatId = state.conversations[0] ? state.conversations[0].id : null;
+          }
+
+          saveTombstones();
+          saveAgents();
+          saveConversations();
+          saveUi();
+
+          if (window.DihMemory) {
+            await window.DihMemory.importData({
+              memories: mergedMemories,
+              notes: mergedNotes
+            });
+            updateMemoryBadge();
+          }
+
+          renderAll();
+          if (!dom.memoryModal.hidden) {
+            renderMemoryList();
+            renderNoteList();
+          }
+        }
+      }
+
+      const consolidated = sanitizePayloadForSync(state);
+      const needsPush =
+        !remotePayload ||
+        JSON.stringify(consolidated) !== JSON.stringify(remotePayload);
+
+      let syncedAt = Date.now();
+      if (needsPush) {
+        const pushRes = await callBridge(
+          '/sync',
+          'POST',
+          { updatedAt: syncedAt, data: consolidated },
+          cfg
+        );
+        if (pushRes && Number.isFinite(Number(pushRes.updatedAt))) {
+          syncedAt = Number(pushRes.updatedAt);
+        }
+      }
+
+      state.lastSyncAt = syncedAt;
+      state.lastSyncError = '';
+      saveSyncMeta();
+      updateBridgeSyncStatusUI();
+
+      if (manual) {
+        showToast(localChanged ? 'Sincronização concluída (dados mesclados).' : 'Sincronização concluída.');
+      }
+      return { ok: true, localChanged, pushed: needsPush, updatedAt: syncedAt };
+    } catch (err) {
+      const msg = err && err.message ? err.message : 'Ponte Local indisponível';
+      state.lastSyncError = msg;
+      updateBridgeSyncStatusUI();
+      if (manual) {
+        showToast('Falha na sincronização: ' + msg);
+      }
+      return { ok: false, error: msg };
+    } finally {
+      state.isSyncing = false;
+      updateBridgeSyncStatusUI();
+    }
+  }
+
+  function scheduleAutoSync() {
+    if (!state.settings.bridgeEnabled || !state.settings.bridgeSyncEnabled || !state.settings.bridgeToken) {
+      return;
+    }
+    if (autoSyncTimer) clearTimeout(autoSyncTimer);
+    autoSyncTimer = setTimeout(() => {
+      autoSyncTimer = null;
+      if (!state.isStreaming) {
+        syncWithBridge({ manual: false });
+      }
+    }, 3000);
   }
 
   function parseToolCalls(text) {
@@ -2513,6 +2948,7 @@
       updateStreamingUI(false);
       renderMessages();
       scrollToBottom(false);
+      scheduleAutoSync();
     }
   }
 
@@ -2659,6 +3095,7 @@
       if (state.settings.ttsAutoRead && lastAssistantMsg && lastAssistantMsg.content) {
         speakMessage(lastAssistantMsg.id, lastAssistantMsg.content);
       }
+      scheduleAutoSync();
     }
   }
 
@@ -3245,6 +3682,8 @@
     dom.bridgeEnabledToggle.checked = state.settings.bridgeEnabled;
     dom.bridgeUrlInput.value = state.settings.bridgeUrl;
     dom.bridgeTokenInput.value = state.settings.bridgeToken;
+    dom.bridgeSyncEnabledToggle.checked = state.settings.bridgeSyncEnabled;
+    updateBridgeSyncStatusUI();
     dom.connectionFeedback.hidden = true;
     dom.bridgeFeedback.hidden = true;
     dom.localTtsFeedback.hidden = true;
@@ -3252,6 +3691,21 @@
     dom.localVideoFeedback.hidden = true;
     populateModelSelect(state.availableModels, state.settings.model);
     openModal(dom.settingsModal);
+  }
+
+  async function handleSyncNowInModal() {
+    const draft = {
+      bridgeUrl: dom.bridgeUrlInput.value.trim() || DEFAULT_SETTINGS.bridgeUrl,
+      bridgeToken: dom.bridgeTokenInput.value.trim()
+    };
+    dom.syncNowBtn.disabled = true;
+    dom.syncNowBtn.textContent = 'Sincronizando...';
+    try {
+      await syncWithBridge({ manual: true, customCfg: draft });
+    } finally {
+      dom.syncNowBtn.disabled = false;
+      dom.syncNowBtn.textContent = 'Sincronizar agora';
+    }
   }
 
   async function handleTestLocalTts() {
@@ -3421,7 +3875,8 @@
       localVideoWorkflow: dom.localVideoWorkflowInput.value.trim().slice(0, 64000),
       bridgeEnabled: dom.bridgeEnabledToggle.checked,
       bridgeUrl: normalizedBridgeUrl,
-      bridgeToken: dom.bridgeTokenInput.value.trim().slice(0, 256)
+      bridgeToken: dom.bridgeTokenInput.value.trim().slice(0, 256),
+      bridgeSyncEnabled: dom.bridgeSyncEnabledToggle.checked
     };
 
     saveSettings();
@@ -3429,6 +3884,9 @@
     closeModal(dom.settingsModal);
     showToast('Configurações salvas.');
     testConnectionAndListModels();
+    if (state.settings.bridgeEnabled && state.settings.bridgeSyncEnabled && state.settings.bridgeToken) {
+      scheduleAutoSync();
+    }
   }
 
   function exportBackupJson() {
@@ -3437,14 +3895,15 @@
     const memData = window.DihMemory ? window.DihMemory.exportData() : { memories: [], documents: [], notes: [] };
     const payload = {
       app: 'dih-agents-pwa',
-      version: '1.6.0',
+      version: '1.7.0',
       exportedAt: new Date().toISOString(),
       settings: safeSettings,
       agents: state.agents,
       conversations: state.conversations,
       memories: memData.memories,
       documents: memData.documents,
-      notes: memData.notes
+      notes: memData.notes,
+      tombstones: state.tombstones
     };
 
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -3503,9 +3962,15 @@
             localVideoUrl: normalizeBaseUrl(data.settings.localVideoUrl) || state.settings.localVideoUrl,
             localVideoWorkflow: typeof data.settings.localVideoWorkflow === 'string' ? data.settings.localVideoWorkflow.slice(0, 64000) : state.settings.localVideoWorkflow,
             bridgeEnabled: Boolean(data.settings.bridgeEnabled),
-            bridgeUrl: normalizeBaseUrl(data.settings.bridgeUrl) || state.settings.bridgeUrl
+            bridgeUrl: normalizeBaseUrl(data.settings.bridgeUrl) || state.settings.bridgeUrl,
+            bridgeSyncEnabled: Boolean(data.settings.bridgeSyncEnabled)
           };
           saveSettings();
+        }
+
+        if (data.tombstones && typeof data.tombstones === 'object') {
+          state.tombstones = sanitizeTombstones(data.tombstones);
+          saveTombstones();
         }
 
         if (Array.isArray(data.agents) && data.agents.length > 0) {
@@ -3773,18 +4238,20 @@
 
     const existingId = dom.memoryIdInput.value.trim();
     const existing = existingId ? window.DihMemory.listMemories().find((m) => m.id === existingId) : null;
-    await window.DihMemory.saveMemory({
+    const saved = await window.DihMemory.saveMemory({
       id: existingId || undefined,
       title,
       content,
       tags,
       active: existing ? existing.active : true
     });
+    if (saved && saved.id) clearTombstone('memories', saved.id);
 
     resetMemoryForm();
     renderMemoryList();
     updateMemoryBadge();
     showToast(existingId ? 'Memória atualizada.' : 'Memória salva.');
+    scheduleAutoSync();
   }
 
   async function handleDocUpload(fileList) {
@@ -3854,7 +4321,8 @@
       icon: dom.agentIconInput.value.trim().slice(0, 4) || '✨',
       description: dom.agentDescInput.value.trim().slice(0, 120),
       systemPrompt: dom.agentPromptInput.value.slice(0, 8000),
-      temperature: clampNumber(dom.agentTempInput.value, 0, 2, 0.7)
+      temperature: clampNumber(dom.agentTempInput.value, 0, 2, 0.7),
+      updatedAt: Date.now()
     };
 
     const existingIdx = state.agents.findIndex((a) => a.id === agentObj.id);
@@ -3864,12 +4332,14 @@
       state.agents.push(agentObj);
     }
 
+    clearTombstone('agents', agentObj.id);
     state.activeAgentId = agentObj.id;
     saveAgents();
     saveUi();
     renderAll();
     closeModal(dom.agentModal);
     showToast('Agente salvo.');
+    scheduleAutoSync();
   }
 
   function handleDeleteAgent() {
@@ -3879,11 +4349,13 @@
     if (state.activeAgentId === id) {
       state.activeAgentId = state.agents[0].id;
     }
+    recordTombstone('agents', id);
     saveAgents();
     saveUi();
     renderAll();
     closeModal(dom.agentModal);
     showToast('Agente excluído.');
+    scheduleAutoSync();
   }
 
   /* ========================================================================
@@ -3988,11 +4460,13 @@
           stopSpeaking();
           state.activeChatId = null;
         }
+        recordTombstone('conversations', id);
         saveConversations();
         saveUi();
         renderChatList();
         renderMessages();
         showToast('Conversa removida.');
+        scheduleAutoSync();
         return;
       }
 
@@ -4240,6 +4714,7 @@
       }
     });
     dom.testBridgeBtn.addEventListener('click', handleTestBridgeInModal);
+    dom.syncNowBtn.addEventListener('click', handleSyncNowInModal);
     dom.modelSelect.addEventListener('change', () => {
       if (dom.modelSelect.value) {
         dom.modelInput.value = dom.modelSelect.value;
@@ -4261,6 +4736,9 @@
         clearTimeout(clearConfirmTimer);
         dom.clearHistoryBtn.dataset.armed = 'false';
         dom.clearHistoryBtn.textContent = 'Limpar conversas';
+        for (const c of state.conversations) {
+          if (c && c.id) recordTombstone('conversations', c.id);
+        }
         state.conversations = [];
         state.activeChatId = null;
         saveConversations();
@@ -4268,6 +4746,7 @@
         renderChatList();
         renderMessages();
         showToast('Todas as conversas foram removidas.');
+        scheduleAutoSync();
       } else {
         dom.clearHistoryBtn.dataset.armed = 'true';
         dom.clearHistoryBtn.textContent = 'Confirmar limpeza?';
@@ -4313,6 +4792,7 @@
           await window.DihMemory.toggleMemory(mem.id, !mem.active);
           renderMemoryList();
           updateMemoryBadge();
+          scheduleAutoSync();
         }
         return;
       }
@@ -4334,11 +4814,14 @@
 
       const delBtn = e.target.closest('[data-delete-memory]');
       if (delBtn) {
-        await window.DihMemory.deleteMemory(delBtn.dataset.deleteMemory);
-        if (dom.memoryIdInput.value === delBtn.dataset.deleteMemory) resetMemoryForm();
+        const memId = delBtn.dataset.deleteMemory;
+        await window.DihMemory.deleteMemory(memId);
+        recordTombstone('memories', memId);
+        if (dom.memoryIdInput.value === memId) resetMemoryForm();
         renderMemoryList();
         updateMemoryBadge();
         showToast('Memória removida.');
+        scheduleAutoSync();
       }
     });
 
@@ -4369,9 +4852,12 @@
       }
       const delBtn = e.target.closest('[data-delete-note]');
       if (delBtn) {
-        await window.DihMemory.deleteNote(delBtn.dataset.deleteNote);
+        const noteId = delBtn.dataset.deleteNote;
+        await window.DihMemory.deleteNote(noteId);
+        recordTombstone('notes', noteId);
         renderNoteList();
         showToast('Nota removida.');
+        scheduleAutoSync();
       }
     });
 
@@ -4430,7 +4916,11 @@
       await window.DihMemory.init();
       updateMemoryBadge();
     }
+    updateBridgeSyncStatusUI();
     testConnectionAndListModels();
+    if (state.settings.bridgeEnabled && state.settings.bridgeSyncEnabled && state.settings.bridgeToken) {
+      syncWithBridge({ manual: false });
+    }
   }
 
   init();
