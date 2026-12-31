@@ -11284,6 +11284,111 @@
       pointer-events: none;
     }
 
+    /* Aba Memória (#settingsTab-memory) */
+    .memory-toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .memory-scope-seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 100%;
+    }
+
+    .memory-form-card {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .memory-form-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .memory-items-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .memory-item-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      height: auto;
+      min-height: 0;
+    }
+
+    .memory-item-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .memory-item-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .memory-key-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(201, 174, 130, 0.14);
+      border: 1px solid rgba(201, 174, 130, 0.35);
+      color: var(--accent, #C9AE82);
+      overflow-wrap: anywhere;
+    }
+
+    .memory-item-date {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .memory-item-content {
+      font-size: 0.84rem;
+      line-height: 1.45;
+      color: var(--text);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .memory-item-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .memory-del-btn {
+      color: #f87171;
+      border-color: rgba(239, 68, 68, 0.38);
+    }
+
+    .memory-empty-state {
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px dashed var(--border);
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      text-align: center;
+    }
+
+
 
 
 

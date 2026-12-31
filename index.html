@@ -715,6 +715,12 @@
             <span class="settings-nav-chevron" aria-hidden="true">›</span>
           </button>
 
+          <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="memory">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 2.5 1.3 4.7 3.2 6 .5.4.8 1 .8 1.7V18a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-1.3c0-.7.3-1.3.8-1.7 1.9-1.3 3.2-3.5 3.2-6a7 7 0 0 0-7-7z"/><line x1="9" y1="22" x2="15" y2="22"/></svg>
+            <span class="settings-nav-label">Memória</span>
+            <span class="settings-nav-chevron" aria-hidden="true">›</span>
+          </button>
+
           <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="permissions">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
             <span class="settings-nav-label">Permissões</span>
@@ -1198,6 +1204,53 @@
               <div class="usage-card">
                 <div class="ctx-list" id="ctxItemsList"></div>
               </div>
+            </div>
+          </div>
+
+          <!-- Memória Permanente (Global & Por Agente) -->
+          <div class="settings-tab-panel" id="settingsTab-memory" role="tabpanel">
+            <div class="models-header">
+              <h3 class="models-title">Memória</h3>
+              <p class="models-subtitle">Gerencie memórias permanentes no Firestore (Global ou por agente) e aprendizados contínuos.</p>
+            </div>
+
+            <div class="memory-toolbar">
+              <div class="app-seg memory-scope-seg" role="group" aria-label="Escopo da memória">
+                <button type="button" class="app-seg-btn active" id="memScopeGlobalBtn" data-mem-scope="global">Global</button>
+                <button type="button" class="app-seg-btn" id="memScopeAgentBtn" data-mem-scope="agent">Por Agente</button>
+              </div>
+              <div class="field memory-agent-select-wrap" id="memAgentSelectWrap" style="display:none; margin-bottom:0;">
+                <label for="memAgentSelect">Agente ativo</label>
+                <select id="memAgentSelect"></select>
+              </div>
+            </div>
+
+            <div class="models-section">
+              <div class="models-section-label" id="memFormTitle">Adicionar memória</div>
+              <div class="models-card memory-form-card">
+                <div class="field" style="margin-bottom:0;">
+                  <label for="memKeyInput">Chave curta (opcional)</label>
+                  <input type="text" id="memKeyInput" placeholder="Ex.: preferencias_trabalho" autocomplete="off" spellcheck="false" maxlength="80" />
+                </div>
+                <div class="field" style="margin-bottom:0;">
+                  <label for="memContentInput">Fato ou instrução permanente</label>
+                  <textarea id="memContentInput" rows="3" placeholder="Escreva o fato, preferência ou regra que o agente deve lembrar..." style="width:100%; resize:vertical;"></textarea>
+                </div>
+                <div class="memory-form-actions">
+                  <button type="button" class="btn btn-primary btn-sm" id="memSaveBtn">Salvar memória</button>
+                  <button type="button" class="btn btn-sm" id="memCancelEditBtn" style="display:none;">Cancelar edição</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="models-section">
+              <div class="models-section-label" id="memListLabel">Memórias globais (0)</div>
+              <div class="setting-group-list memory-items-list" id="memItemsList"></div>
+            </div>
+
+            <div class="models-section" id="memInsightsSection" style="display:none;">
+              <div class="models-section-label" id="memInsightsLabel">Aprendizados contínuos (0)</div>
+              <div class="setting-group-list memory-items-list" id="memInsightsList"></div>
             </div>
           </div>
 
@@ -3728,6 +3781,7 @@
           general: document.getElementById('settingsTab-general'),
           api: document.getElementById('settingsTab-api'),
           usage: document.getElementById('settingsTab-usage'),
+          memory: document.getElementById('settingsTab-memory'),
           permissions: document.getElementById('settingsTab-permissions'),
           connectors: document.getElementById('settingsTab-connectors'),
           context: document.getElementById('settingsTab-context'),
@@ -4920,6 +4974,9 @@
             });
             globalMemory = list;
             try { localStorage.setItem(STORAGE_KEYS.globalMemory, JSON.stringify(globalMemory)); } catch {}
+            if (el.settingsModal && el.settingsModal.classList.contains('open') && el.settingsTabPanels?.memory?.classList.contains('active') && typeof renderMemoryTab === 'function') {
+              renderMemoryTab();
+            }
           },
           (err) => handleFirestoreListenerError(err, 'global_memory')
         );
@@ -13221,6 +13278,7 @@
         general: 'Geral',
         api: 'Modelos',
         usage: 'Uso & Cotas',
+        memory: 'Memória',
         permissions: 'Permissões',
         connectors: 'Conectores',
         context: 'Contexto / Tokens',
@@ -13253,6 +13311,8 @@
         }
         if (nextKey === 'usage') {
           renderUsageTab();
+        } else if (nextKey === 'memory') {
+          renderMemoryTab();
         } else if (nextKey === 'permissions') {
           syncPermissionsUI();
         } else if (nextKey === 'connectors') {
@@ -13274,6 +13334,379 @@
           renderOrchestratorUI();
         }
       }
+
+      // === Aba Memória (Global + Por Agente + learnedInsights) ===
+      let memoryTabScope = 'global';
+      let memoryTabAgentId = '';
+      let memoryEditingDocId = '';
+
+      function normalizeMemoryDocKey(rawKey) {
+        const clean = String(rawKey || '')
+          .trim()
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9_-]+/g, '_')
+          .replace(/^_+|_+$/g, '')
+          .slice(0, 60);
+        return clean || `mem_${Date.now()}`;
+      }
+
+      function getActiveAgentsForMemoryTab() {
+        return (Array.isArray(agents) ? agents : []).filter((a) => a && a.id && !isAgentArchived(a));
+      }
+
+      function resetMemoryFormState() {
+        memoryEditingDocId = '';
+        const keyIn = document.getElementById('memKeyInput');
+        const contentIn = document.getElementById('memContentInput');
+        const saveBtn = document.getElementById('memSaveBtn');
+        const cancelBtn = document.getElementById('memCancelEditBtn');
+        const titleEl = document.getElementById('memFormTitle');
+        if (keyIn) keyIn.value = '';
+        if (contentIn) contentIn.value = '';
+        if (saveBtn) saveBtn.textContent = 'Salvar memória';
+        if (cancelBtn) cancelBtn.style.display = 'none';
+        if (titleEl) titleEl.textContent = 'Adicionar memória';
+      }
+
+      function populateMemoryAgentSelect() {
+        const sel = document.getElementById('memAgentSelect');
+        if (!sel) return '';
+        const activeList = getActiveAgentsForMemoryTab();
+        sel.innerHTML = '';
+        if (activeList.length === 0) {
+          const opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = 'Nenhum agente ativo';
+          sel.appendChild(opt);
+          memoryTabAgentId = '';
+          return '';
+        }
+        activeList.forEach((ag) => {
+          const opt = document.createElement('option');
+          opt.value = ag.id;
+          opt.textContent = ag.role ? `${ag.name} (${ag.role})` : ag.name;
+          sel.appendChild(opt);
+        });
+        if (!activeList.some((a) => a.id === memoryTabAgentId)) {
+          memoryTabAgentId = activeList[0].id;
+        }
+        sel.value = memoryTabAgentId;
+        return memoryTabAgentId;
+      }
+
+      function renderMemoryLearnedInsights(agentObj) {
+        const section = document.getElementById('memInsightsSection');
+        const label = document.getElementById('memInsightsLabel');
+        const listEl = document.getElementById('memInsightsList');
+        if (!section || !listEl) return;
+
+        const insights = (memoryTabScope === 'agent' && agentObj && Array.isArray(agentObj.learnedInsights))
+          ? agentObj.learnedInsights
+          : [];
+        if (memoryTabScope !== 'agent' || insights.length === 0) {
+          section.style.display = 'none';
+          listEl.innerHTML = '';
+          return;
+        }
+
+        section.style.display = 'block';
+        if (label) label.textContent = `Aprendizados contínuos (${insights.length})`;
+        listEl.innerHTML = '';
+
+        insights.forEach((ins, idx) => {
+          const row = document.createElement('div');
+          row.className = 'setting-row memory-item-row';
+
+          const info = document.createElement('div');
+          info.className = 'memory-item-info';
+
+          const meta = document.createElement('div');
+          meta.className = 'memory-item-meta';
+          const badge = document.createElement('span');
+          badge.className = 'memory-key-badge';
+          badge.textContent = String(ins?.tipo || 'aprendizado');
+          meta.appendChild(badge);
+          if (ins?.ts) {
+            const dt = document.createElement('span');
+            dt.className = 'memory-item-date';
+            dt.textContent = new Date(ins.ts).toLocaleDateString('pt-BR');
+            meta.appendChild(dt);
+          }
+
+          const body = document.createElement('div');
+          body.className = 'memory-item-content';
+          body.textContent = String(ins?.aprendizado || ins?.content || '');
+
+          info.append(meta, body);
+
+          const actions = document.createElement('div');
+          actions.className = 'memory-item-actions';
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn-sm memory-del-btn';
+          delBtn.textContent = 'Excluir';
+          delBtn.addEventListener('click', () => deleteLearnedInsight(agentObj.id, idx));
+          actions.appendChild(delBtn);
+
+          row.append(info, actions);
+          listEl.appendChild(row);
+        });
+      }
+
+      async function renderMemoryTab({ reloadAgent = false } = {}) {
+        const globalBtn = document.getElementById('memScopeGlobalBtn');
+        const agentBtn = document.getElementById('memScopeAgentBtn');
+        const agentWrap = document.getElementById('memAgentSelectWrap');
+        const listLabel = document.getElementById('memListLabel');
+        const listEl = document.getElementById('memItemsList');
+        if (!listEl) return;
+
+        if (globalBtn) globalBtn.classList.toggle('active', memoryTabScope === 'global');
+        if (agentBtn) agentBtn.classList.toggle('active', memoryTabScope === 'agent');
+        if (agentWrap) agentWrap.style.display = memoryTabScope === 'agent' ? 'flex' : 'none';
+
+        let items = [];
+        let selectedAgent = null;
+        if (memoryTabScope === 'global') {
+          items = Array.isArray(globalMemory) ? [...globalMemory] : [];
+          if (listLabel) listLabel.textContent = `Memórias globais (${items.length})`;
+          renderMemoryLearnedInsights(null);
+        } else {
+          const aid = populateMemoryAgentSelect();
+          selectedAgent = agents.find((a) => a.id === aid) || null;
+          if (aid) {
+            if (reloadAgent || !Array.isArray(agentMemories[aid])) {
+              listEl.innerHTML = '<div class="memory-empty-state">Carregando memórias do agente...</div>';
+              items = await loadAgentMemory(aid);
+            } else {
+              items = [...agentMemories[aid]];
+            }
+          }
+          if (listLabel) {
+            listLabel.textContent = selectedAgent
+              ? `Memória de ${selectedAgent.name} (${items.length})`
+              : `Memória do agente (${items.length})`;
+          }
+          renderMemoryLearnedInsights(selectedAgent);
+        }
+
+        items.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+        listEl.innerHTML = '';
+
+        if (items.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'memory-empty-state';
+          empty.textContent = memoryTabScope === 'global'
+            ? 'Nenhuma memória global salva ainda.'
+            : 'Nenhuma memória salva para este agente ainda.';
+          listEl.appendChild(empty);
+          return;
+        }
+
+        items.forEach((item) => {
+          const row = document.createElement('div');
+          row.className = 'setting-row memory-item-row';
+
+          const info = document.createElement('div');
+          info.className = 'memory-item-info';
+
+          const meta = document.createElement('div');
+          meta.className = 'memory-item-meta';
+          const keyBadge = document.createElement('span');
+          keyBadge.className = 'memory-key-badge';
+          keyBadge.textContent = String(item.key || item.id || 'memoria');
+          meta.appendChild(keyBadge);
+          if (item.updatedAt) {
+            const dt = document.createElement('span');
+            dt.className = 'memory-item-date';
+            dt.textContent = new Date(item.updatedAt).toLocaleDateString('pt-BR');
+            meta.appendChild(dt);
+          }
+
+          const body = document.createElement('div');
+          body.className = 'memory-item-content';
+          body.textContent = String(item.content || '');
+
+          info.append(meta, body);
+
+          const actions = document.createElement('div');
+          actions.className = 'memory-item-actions';
+
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'btn btn-sm';
+          editBtn.textContent = 'Editar';
+          editBtn.addEventListener('click', () => {
+            memoryEditingDocId = String(item.id || item.key || '');
+            const keyIn = document.getElementById('memKeyInput');
+            const contentIn = document.getElementById('memContentInput');
+            const saveBtn = document.getElementById('memSaveBtn');
+            const cancelBtn = document.getElementById('memCancelEditBtn');
+            const titleEl = document.getElementById('memFormTitle');
+            if (keyIn) keyIn.value = String(item.key || item.id || '');
+            if (contentIn) {
+              contentIn.value = String(item.content || '');
+              contentIn.focus();
+            }
+            if (saveBtn) saveBtn.textContent = 'Atualizar memória';
+            if (cancelBtn) cancelBtn.style.display = 'inline-flex';
+            if (titleEl) titleEl.textContent = `Editando: ${item.key || item.id}`;
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn-sm memory-del-btn';
+          delBtn.textContent = 'Excluir';
+          delBtn.addEventListener('click', () => deleteMemoryItem(item));
+
+          actions.append(editBtn, delBtn);
+          row.append(info, actions);
+          listEl.appendChild(row);
+        });
+      }
+
+      async function saveMemoryFromForm() {
+        const keyIn = document.getElementById('memKeyInput');
+        const contentIn = document.getElementById('memContentInput');
+        const saveBtn = document.getElementById('memSaveBtn');
+        const content = String(contentIn?.value || '').trim();
+        if (!content) {
+          showToast('Escreva o fato ou instrução antes de salvar.');
+          if (contentIn) contentIn.focus();
+          return;
+        }
+        if (memoryTabScope === 'agent' && !memoryTabAgentId) {
+          showToast('Selecione um agente ativo primeiro.');
+          return;
+        }
+
+        const rawKey = String(keyIn?.value || '').trim();
+        const docId = memoryEditingDocId || normalizeMemoryDocKey(rawKey);
+        const displayKey = rawKey || docId;
+        const record = {
+          id: docId,
+          key: displayKey,
+          content,
+          updatedAt: Date.now()
+        };
+
+        if (saveBtn) saveBtn.disabled = true;
+        try {
+          const canCloud = Boolean(syncId && initFirebase() && navigator.onLine && (auth?.currentUser || currentAuthUser));
+          if (memoryTabScope === 'global') {
+            const idx = globalMemory.findIndex((m) => m.id === docId);
+            if (idx >= 0) globalMemory[idx] = record;
+            else globalMemory.push(record);
+            saveGlobalMemoryLocal();
+            if (canCloud) {
+              await withTimeout(
+                db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('global_memory').doc(docId).set(record, { merge: true }),
+                FIRESTORE_WRITE_TIMEOUT_MS,
+                'gravação em global_memory'
+              );
+            }
+          } else {
+            const aid = memoryTabAgentId;
+            if (!Array.isArray(agentMemories[aid])) agentMemories[aid] = [];
+            const idx = agentMemories[aid].findIndex((m) => m.id === docId);
+            if (idx >= 0) agentMemories[aid][idx] = record;
+            else agentMemories[aid].push(record);
+            saveAgentMemoryLocal();
+            if (canCloud) {
+              await withTimeout(
+                db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('agents').doc(aid).collection('memory').doc(docId).set(record, { merge: true }),
+                FIRESTORE_WRITE_TIMEOUT_MS,
+                'gravação em agents/memory'
+              );
+            }
+          }
+          const wasEdit = Boolean(memoryEditingDocId);
+          resetMemoryFormState();
+          await renderMemoryTab();
+          showToast(wasEdit ? 'Memória atualizada!' : 'Memória salva!');
+        } catch (err) {
+          console.warn('[Memória] Erro ao salvar:', err?.message || err);
+          showToast('Salvo localmente (erro ao sincronizar no Firestore).');
+          resetMemoryFormState();
+          await renderMemoryTab();
+        } finally {
+          if (saveBtn) saveBtn.disabled = false;
+        }
+      }
+
+      async function deleteMemoryItem(item) {
+        const docId = String(item?.id || item?.key || '').trim();
+        if (!docId) return;
+        const label = String(item?.key || docId);
+        if (!confirm(`Excluir a memória "${label}"?`)) return;
+
+        try {
+          const canCloud = Boolean(syncId && initFirebase() && navigator.onLine && (auth?.currentUser || currentAuthUser));
+          if (memoryTabScope === 'global') {
+            globalMemory = globalMemory.filter((m) => m.id !== docId);
+            saveGlobalMemoryLocal();
+            if (canCloud) {
+              await withTimeout(
+                db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('global_memory').doc(docId).delete(),
+                FIRESTORE_WRITE_TIMEOUT_MS,
+                'exclusão em global_memory'
+              );
+            }
+          } else {
+            const aid = memoryTabAgentId;
+            if (Array.isArray(agentMemories[aid])) {
+              agentMemories[aid] = agentMemories[aid].filter((m) => m.id !== docId);
+              saveAgentMemoryLocal();
+            }
+            if (canCloud && aid) {
+              await withTimeout(
+                db.collection(FIRESTORE_COLLECTION).doc(syncId).collection('agents').doc(aid).collection('memory').doc(docId).delete(),
+                FIRESTORE_WRITE_TIMEOUT_MS,
+                'exclusão em agents/memory'
+              );
+            }
+          }
+          if (memoryEditingDocId === docId) resetMemoryFormState();
+          await renderMemoryTab();
+          showToast('Memória excluída.');
+        } catch (err) {
+          console.warn('[Memória] Erro ao excluir:', err?.message || err);
+          await renderMemoryTab();
+          showToast('Removida localmente (falha ao excluir no Firestore).');
+        }
+      }
+
+      function deleteLearnedInsight(agentId, insightIndex) {
+        const target = agents.find((a) => a.id === agentId);
+        if (!target || !Array.isArray(target.learnedInsights)) return;
+        const ins = target.learnedInsights[insightIndex];
+        if (!ins) return;
+        if (!confirm(`Excluir este aprendizado de ${target.name}?`)) return;
+        target.learnedInsights.splice(insightIndex, 1);
+        saveAgents();
+        renderMemoryTab();
+        showToast('Aprendizado removido.');
+      }
+
+      document.getElementById('memScopeGlobalBtn')?.addEventListener('click', () => {
+        memoryTabScope = 'global';
+        resetMemoryFormState();
+        renderMemoryTab();
+      });
+      document.getElementById('memScopeAgentBtn')?.addEventListener('click', () => {
+        memoryTabScope = 'agent';
+        resetMemoryFormState();
+        renderMemoryTab({ reloadAgent: true });
+      });
+      document.getElementById('memAgentSelect')?.addEventListener('change', (e) => {
+        memoryTabAgentId = String(e.target.value || '');
+        resetMemoryFormState();
+        renderMemoryTab({ reloadAgent: true });
+      });
+      document.getElementById('memSaveBtn')?.addEventListener('click', saveMemoryFromForm);
+      document.getElementById('memCancelEditBtn')?.addEventListener('click', resetMemoryFormState);
 
       const settingsBackBtn = document.getElementById('settingsBackBtn');
       if (settingsBackBtn) {

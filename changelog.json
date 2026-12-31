@@ -1,13 +1,14 @@
 {
   "version": "v1.3.0",
-  "buildDate": "2026-12-27",
-  "updatedAt": "2026-12-27T01:26:00Z",
+  "buildDate": "2026-12-31",
+  "updatedAt": "2026-12-31T10:05:00Z",
   "changelog": [
     {
       "version": "v1.3.0",
-      "date": "2026-12-27",
-      "title": "Governança Corporativa de Agentes, Espaços por Agente & Pesquisa Web Híbrida",
+      "date": "2026-12-31",
+      "title": "Governança Corporativa de Agentes, Espaços por Agente, Memória & Pesquisa Web Híbrida",
       "changes": [
+        { "type": "novidade", "text": "Nova aba Memória em Configurações (#settingsModal): CRUD visual direto no Firestore e cache local para Memória Global (dih_sync/{syncId}/global_memory), Memória Por Agente (agents/{agentId}/memory) e exclusão de aprendizados contínuos (learnedInsights)." },
         { "type": "novidade", "text": "Contrato de Cargo em agents (mission, responsibilities, outOfScope, triggers, handoffTo, status ativo/pausado/arquivado, hiredReason/hiredAt, terminatedReason/terminatedAt) compatível com agentes existentes." },
         { "type": "novidade", "text": "Auditoria automática em dih_sync/{syncId}/hr_logs (hire, update, terminate), nova tool terminate_agent (soft delete preservando histórico/memória) e painel discreto Arquivados / RH na barra lateral." },
         { "type": "novidade", "text": "Espaços por Agente (dih_sync/{syncId}/agents_spaces/{agentId}): mini apps interativos em iframe sandbox com tema sincronizado em tempo real e ponte postMessage segura." },
