@@ -2,25 +2,366 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Novo Projeto</title>
-  <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      background-color: #000000;
-      color: #e5e5e5;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#09090b">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="dih-agents-pwa — Interface minimalista estilo Muse para conversar com IA local via Ollama e LM Studio / OpenAI-Compatible.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="dih-agents">
+  <title>dih-agents · IA Local</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" href="./icons/icon.svg">
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <script>
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    }
-  </script>
+  <div class="app-shell" id="appShell">
+    <!-- Backdrop mobile para sidebar retrátil -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
+
+    <!-- Sidebar minimalista -->
+    <aside class="sidebar" id="sidebar" aria-label="Navegação lateral">
+      <div class="sidebar-header">
+        <div class="brand">
+          <img src="./icons/icon.svg" alt="" class="brand-icon" width="24" height="24">
+          <span class="brand-name">dih-agents</span>
+          <span class="brand-version">v1.0.0</span>
+        </div>
+        <button type="button" class="icon-btn sidebar-close-btn" id="sidebarCloseBtn" aria-label="Fechar menu">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="sidebar-actions">
+        <button type="button" class="btn-new-chat" id="newChatBtn">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          <span>Nova conversa</span>
+        </button>
+      </div>
+
+      <!-- Seção de Agentes / Personas -->
+      <div class="sidebar-section">
+        <div class="section-header">
+          <span class="section-title">Agentes</span>
+          <button type="button" class="icon-btn-sm" id="addAgentBtn" title="Criar novo agente" aria-label="Criar novo agente">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          </button>
+        </div>
+        <div class="agent-list" id="agentList" role="list"></div>
+      </div>
+
+      <!-- Seção de Conversas -->
+      <div class="sidebar-section sidebar-section-grow">
+        <div class="section-header">
+          <span class="section-title">Conversas</span>
+          <span class="section-count" id="chatCount">0</span>
+        </div>
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input type="search" id="chatSearchInput" placeholder="Filtrar conversas..." autocomplete="off" aria-label="Filtrar conversas">
+        </div>
+        <div class="chat-list" id="chatList" role="list"></div>
+      </div>
+
+      <!-- Rodapé da Sidebar -->
+      <div class="sidebar-footer">
+        <button type="button" class="sidebar-settings-btn" id="openSettingsBtn">
+          <div class="settings-btn-left">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span>Configurações</span>
+          </div>
+          <span class="provider-chip" id="sidebarProviderChip">Ollama</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Área Principal -->
+    <main class="main-area">
+      <!-- Header Minimalista -->
+      <header class="top-header">
+        <div class="header-left">
+          <button type="button" class="icon-btn" id="sidebarToggleBtn" aria-label="Alternar menu lateral" aria-expanded="false">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
+          </button>
+
+          <button type="button" class="active-agent-pill" id="headerAgentBtn" title="Editar agente ativo">
+            <span class="active-agent-icon" id="headerAgentIcon">✨</span>
+            <span class="active-agent-name" id="headerAgentName">Muse</span>
+          </button>
+
+          <button type="button" class="model-pill" id="headerModelBtn" title="Alterar provedor ou modelo">
+            <span class="model-pill-text" id="headerModelName">Sem modelo</span>
+          </button>
+        </div>
+
+        <div class="header-right">
+          <button type="button" class="status-pill" id="statusPill" data-state="checking" title="Clique para testar a conexão com a IA local">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span class="status-label" id="statusLabel">Verificando...</span>
+          </button>
+
+          <button type="button" class="icon-btn mobile-new-chat-btn" id="headerNewChatBtn" aria-label="Nova conversa" title="Nova conversa">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Área de Mensagens -->
+      <section class="messages-viewport" id="messagesViewport" aria-live="polite">
+        <div class="messages-container">
+          <!-- Estado vazio estilo Muse -->
+          <div class="empty-state" id="emptyState">
+            <div class="empty-glow" aria-hidden="true"></div>
+            <div class="empty-avatar" id="emptyAgentIcon">✨</div>
+            <h1 class="empty-title" id="emptyAgentTitle">Muse</h1>
+            <p class="empty-subtitle" id="emptyAgentDesc">Assistente minimalista para suas sessões com IA local.</p>
+
+            <div class="quick-prompts" id="quickPrompts">
+              <button type="button" class="prompt-chip" data-prompt="Explique de forma clara e objetiva como funciona a quantização GGUF (Q4_K_M vs Q8_0).">
+                Quantização GGUF (Q4 vs Q8)
+              </button>
+              <button type="button" class="prompt-chip" data-prompt="Escreva uma função utilitária em JavaScript puro com tratamento de timeout e retry exponencial.">
+                Fetch com timeout e retry
+              </button>
+              <button type="button" class="prompt-chip" data-prompt="Crie um checklist conciso de revisão de segurança para aplicações web estáticas.">
+                Checklist de segurança web
+              </button>
+              <button type="button" class="prompt-chip" data-prompt="Resuma as melhores práticas para estruturar system prompts eficientes em modelos locais menores.">
+                Prompts para modelos locais
+              </button>
+            </div>
+
+            <!-- Aviso contextual quando IA local estiver offline -->
+            <div class="offline-card" id="offlineHintCard" hidden>
+              <div class="offline-card-title">IA local não detectada</div>
+              <p class="offline-card-text">
+                Certifique-se de que o <strong>Ollama</strong> (com <code>OLLAMA_ORIGINS</code>) ou o <strong>LM Studio</strong> (com CORS ativado) esteja rodando localmente.
+              </p>
+              <div class="offline-card-actions">
+                <button type="button" class="btn-secondary-sm" id="offlineRetryBtn">Testar novamente</button>
+                <button type="button" class="btn-primary-sm" id="offlineSettingsBtn">Configurar provedor</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Lista de mensagens -->
+          <div class="messages-list" id="messagesList"></div>
+        </div>
+      </section>
+
+      <!-- Composer fixo na base -->
+      <footer class="composer-dock">
+        <div class="composer-wrapper">
+          <!-- Banner de erro resiliente -->
+          <div class="error-banner" id="errorBanner" role="alert" hidden>
+            <div class="error-banner-body">
+              <div class="error-banner-title" id="errorBannerTitle">Erro de conexão</div>
+              <div class="error-banner-detail" id="errorBannerDetail"></div>
+            </div>
+            <div class="error-banner-actions">
+              <button type="button" class="btn-secondary-sm" id="errorRetryBtn">Tentar novamente</button>
+              <button type="button" class="btn-ghost-sm" id="errorSettingsBtn">Configurações</button>
+              <button type="button" class="icon-btn-sm" id="errorDismissBtn" aria-label="Fechar aviso">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <form class="composer-form" id="composerForm">
+            <textarea
+              id="messageInput"
+              class="composer-input"
+              rows="1"
+              placeholder="Escreva sua mensagem..."
+              aria-label="Mensagem para a IA local"
+              maxlength="32000"
+            ></textarea>
+
+            <div class="composer-bar">
+              <div class="composer-meta">
+                <span class="meta-item" id="composerTempBadge" title="Temperatura do agente ativo">Temp 0.7</span>
+                <span class="meta-sep" aria-hidden="true">·</span>
+                <span class="meta-hint">Enter envia · Shift+Enter quebra linha</span>
+              </div>
+
+              <div class="composer-controls">
+                <button type="button" class="btn-stop" id="stopBtn" hidden aria-label="Parar geração">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                  <span>Parar</span>
+                </button>
+                <button type="submit" class="btn-send" id="sendBtn" aria-label="Enviar mensagem" disabled>
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Modal de Configurações (Provedor Local + Backup) -->
+  <div class="modal-overlay" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="settingsModalTitle">Configurações</h2>
+          <p class="modal-subtitle">Conexão com IA local e gerenciamento de dados no navegador</p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="settingsModal" aria-label="Fechar configurações">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Provedor de IA Local</label>
+          <div class="segmented-control" role="radiogroup" aria-label="Tipo de provedor">
+            <button type="button" class="segmented-btn active" data-provider="ollama" id="providerOllamaBtn">Ollama</button>
+            <button type="button" class="segmented-btn" data-provider="openai" id="providerOpenaiBtn">OpenAI / LM Studio</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="baseUrlInput">URL do Servidor Local</label>
+          <div class="input-with-action">
+            <input type="url" id="baseUrlInput" class="form-input" placeholder="http://localhost:11434" spellcheck="false" autocomplete="off">
+            <button type="button" class="btn-secondary-sm" id="testConnectionBtn">Testar e Listar</button>
+          </div>
+          <p class="form-hint" id="providerUrlHint">Padrão Ollama: <code>http://localhost:11434</code> (requer <code>OLLAMA_ORIGINS</code>).</p>
+        </div>
+
+        <div class="connection-feedback" id="connectionFeedback" hidden></div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="modelSelect">Modelos Detectados</label>
+            <select id="modelSelect" class="form-input">
+              <option value="">Clique em "Testar e Listar"</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="modelInput">Nome do Modelo Ativo</label>
+            <input type="text" id="modelInput" class="form-input" placeholder="ex.: llama3.2, qwen2.5, mistral" spellcheck="false" autocomplete="off">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="timeoutInput">Timeout (segundos)</label>
+            <input type="number" id="timeoutInput" class="form-input" min="10" max="300" step="5" value="60">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="contextLimitInput">Janela de Histórico (msgs)</label>
+            <input type="number" id="contextLimitInput" class="form-input" min="4" max="60" step="2" value="24">
+          </div>
+        </div>
+
+        <div class="form-group" id="apiKeyGroup">
+          <label class="form-label" for="apiKeyInput">API Key Local (opcional)</label>
+          <input type="password" id="apiKeyInput" class="form-input" placeholder="Deixe vazio se o servidor local não exigir" autocomplete="off">
+          <p class="form-hint">Armazenada apenas no <code>localStorage</code> deste dispositivo e omitida nos backups exportados.</p>
+        </div>
+
+        <hr class="modal-divider">
+
+        <div class="form-group">
+          <label class="form-label">Backup & Dados (localStorage)</label>
+          <div class="backup-actions">
+            <button type="button" class="btn-secondary-sm" id="exportBackupBtn">Exportar JSON</button>
+            <button type="button" class="btn-secondary-sm" id="importBackupBtn">Importar JSON</button>
+            <button type="button" class="btn-danger-sm" id="clearHistoryBtn">Limpar conversas</button>
+            <input type="file" id="importFileInput" accept="application/json,.json" hidden>
+          </div>
+          <p class="form-hint">Exporte agentes, conversas e preferências em JSON para backup ou migração entre dispositivos.</p>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-ghost" data-close-modal="settingsModal">Cancelar</button>
+        <button type="button" class="btn-primary" id="saveSettingsBtn">Salvar configurações</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Agente / Persona -->
+  <div class="modal-overlay" id="agentModal" role="dialog" aria-modal="true" aria-labelledby="agentModalTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="agentModalTitle">Novo Agente</h2>
+          <p class="modal-subtitle">Personalize nome, ícone, instruções de sistema e temperatura</p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="agentModal" aria-label="Fechar modal de agente">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <form class="modal-body" id="agentForm">
+        <input type="hidden" id="agentIdInput">
+
+        <div class="form-row-agent">
+          <div class="form-group">
+            <label class="form-label" for="agentIconInput">Ícone</label>
+            <input type="text" id="agentIconInput" class="form-input icon-text-input" maxlength="4" value="✨" required>
+          </div>
+          <div class="form-group form-group-grow">
+            <label class="form-label" for="agentNameInput">Nome do Agente</label>
+            <input type="text" id="agentNameInput" class="form-input" maxlength="40" placeholder="Ex.: Arquiteto Dev" required>
+          </div>
+        </div>
+
+        <div class="emoji-palette" id="emojiPalette" aria-label="Sugestões de ícones">
+          <button type="button" class="emoji-btn" data-emoji="✨">✨</button>
+          <button type="button" class="emoji-btn" data-emoji="💻">💻</button>
+          <button type="button" class="emoji-btn" data-emoji="🧠">🧠</button>
+          <button type="button" class="emoji-btn" data-emoji="✍️">✍️</button>
+          <button type="button" class="emoji-btn" data-emoji="🛡️">🛡️</button>
+          <button type="button" class="emoji-btn" data-emoji="⚡">⚡</button>
+          <button type="button" class="emoji-btn" data-emoji="🔬">🔬</button>
+          <button type="button" class="emoji-btn" data-emoji="🎯">🎯</button>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="agentDescInput">Descrição curta</label>
+          <input type="text" id="agentDescInput" class="form-input" maxlength="120" placeholder="Breve resumo do papel deste agente">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="agentPromptInput">System Prompt</label>
+          <textarea id="agentPromptInput" class="form-input form-textarea" rows="5" maxlength="8000" placeholder="Defina o comportamento, tom, formato de resposta e restrições do agente..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <div class="range-header">
+            <label class="form-label" for="agentTempInput">Temperatura</label>
+            <span class="range-value" id="agentTempValue">0.7</span>
+          </div>
+          <input type="range" id="agentTempInput" class="form-range" min="0" max="2" step="0.1" value="0.7">
+          <div class="range-labels">
+            <span>0.0 · Preciso</span>
+            <span>0.7 · Equilibrado</span>
+            <span>2.0 · Criativo</span>
+          </div>
+        </div>
+      </form>
+
+      <div class="modal-footer modal-footer-between">
+        <button type="button" class="btn-danger-sm" id="deleteAgentBtn" hidden>Excluir agente</button>
+        <div class="modal-footer-right">
+          <button type="button" class="btn-ghost" data-close-modal="agentModal">Cancelar</button>
+          <button type="button" class="btn-primary" id="saveAgentBtn">Salvar agente</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toasts -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="./app.js" defer></script>
 </body>
 </html>

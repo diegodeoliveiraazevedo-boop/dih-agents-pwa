@@ -1,0 +1,27 @@
+{
+  "name": "dih-agents-pwa",
+  "short_name": "dih-agents",
+  "description": "Interface minimalista estilo Muse para conversar com agentes de IA local (Ollama e OpenAI-Compatible / LM Studio).",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "lang": "pt-BR",
+  "categories": ["productivity", "utilities", "developer"],
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
