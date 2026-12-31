@@ -721,6 +721,12 @@
             <span class="settings-nav-chevron" aria-hidden="true">›</span>
           </button>
 
+          <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="ideas">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            <span class="settings-nav-label">Ideias</span>
+            <span class="settings-nav-chevron" aria-hidden="true">›</span>
+          </button>
+
           <button type="button" class="settings-nav-item settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="permissions">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
             <span class="settings-nav-label">Permissões</span>
@@ -1252,6 +1258,18 @@
               <div class="models-section-label" id="memInsightsLabel">Aprendizados contínuos (0)</div>
               <div class="setting-group-list memory-items-list" id="memInsightsList"></div>
             </div>
+          </div>
+
+          <!-- Ideias Práticas (Catálogo de 50 prompts prontos) -->
+          <div class="settings-tab-panel" id="settingsTab-ideas" role="tabpanel">
+            <div class="models-header">
+              <h3 class="models-title">Ideias</h3>
+              <p class="models-subtitle">50 comandos prontos organizados por categoria para copiar ou enviar direto ao chat.</p>
+            </div>
+
+            <div class="ideas-cat-chips" id="settingsIdeasChips" role="tablist" aria-label="Filtrar ideias por categoria"></div>
+            <div class="models-section-label" id="settingsIdeasCountLabel" style="margin-top:4px;">50 ideias</div>
+            <div class="settings-ideas-grid" id="settingsIdeasList"></div>
           </div>
 
           <!-- Aparência -->
@@ -3782,6 +3800,7 @@
           api: document.getElementById('settingsTab-api'),
           usage: document.getElementById('settingsTab-usage'),
           memory: document.getElementById('settingsTab-memory'),
+          ideas: document.getElementById('settingsTab-ideas'),
           permissions: document.getElementById('settingsTab-permissions'),
           connectors: document.getElementById('settingsTab-connectors'),
           context: document.getElementById('settingsTab-context'),
@@ -13279,6 +13298,7 @@
         api: 'Modelos',
         usage: 'Uso & Cotas',
         memory: 'Memória',
+        ideas: 'Ideias',
         permissions: 'Permissões',
         connectors: 'Conectores',
         context: 'Contexto / Tokens',
@@ -13313,6 +13333,8 @@
           renderUsageTab();
         } else if (nextKey === 'memory') {
           renderMemoryTab();
+        } else if (nextKey === 'ideas') {
+          renderSettingsIdeasTab();
         } else if (nextKey === 'permissions') {
           syncPermissionsUI();
         } else if (nextKey === 'connectors') {
@@ -13707,6 +13729,513 @@
       });
       document.getElementById('memSaveBtn')?.addEventListener('click', saveMemoryFromForm);
       document.getElementById('memCancelEditBtn')?.addEventListener('click', resetMemoryFormState);
+
+      // === Aba Ideias (#settingsTab-ideas — 50 cards estáticos em 5 categorias) ===
+      const SETTINGS_IDEAS_CATEGORIES = [
+        'Todas',
+        'Rotina & Agenda',
+        'Dinheiro & Contas',
+        'Compras & Garimpo',
+        'Pesquisa & Aprendizado',
+        'Agentes & Espaços'
+      ];
+      let settingsIdeasActiveCategory = 'Todas';
+
+      const SETTINGS_IDEAS_CATALOG = [
+        // [Rotina & Agenda] (1-10)
+        {
+          category: 'Rotina & Agenda',
+          icon: '☀️',
+          title: 'Resumo das 7h',
+          desc: 'Lê seus compromissos do dia na Google Agenda e entrega uma lista enxuta do que exige atenção primeiro.',
+          prompt: 'Liste meus compromissos de hoje na Google Agenda em ordem de prioridade e destaque em tópicos curtos o que exige atenção primeiro.'
+        },
+        {
+          category: 'Rotina & Agenda',
+          icon: '🗓️',
+          title: 'Caça-horários livres',
+          desc: 'Cruza seus eventos da semana e aponta os melhores blocos vazios para reuniões ou foco.',
+          prompt: 'Analise minha Google Agenda desta semana e indique os melhores blocos livres de pelo menos 1 hora para foco profundo ou reuniões.'
+        },
+        {
+          category: 'Rotina & Agenda',
+          icon: '✅',
+          title: 'Checklist de amanhã',
+          desc: 'Monta a pauta do dia seguinte com base nos eventos agendados e pendências da memória.',
+          prompt: 'Monte meu checklist para amanhã cruzando os compromissos da Google Agenda com as pendências salvas na minha memória global.'
+        },
+        {
+          category: 'Rotina & Agenda',
+          icon: '🏖️',
+          title: 'Ponte de feriados 2027',
+          desc: 'Lista feriados nacionais e aponta quais datas dão para emendar com folga ou viagem.',
+          prompt: 'Consulte os feriados nacionais de 2027 no Brasil e me mostre quais datas caem perto do fim de semana e permitem emendar folga ou viagem.'
+        },
+        {
+          category: 'Rotina & Agenda',
+          icon: '📥',
+          title: 'Despachante de e-mails',
+          desc: 'Separa da caixa de entrada só o que pede resposta sua hoje e esconde newsletters.',
+          prompt: 'Sincronize minha triagem do Gmail e liste apenas os e-mails que realmente exigem resposta minha hoje, ignorando newsletters e avisos automáticos.'
+        },
+        {
+          category: 'Rotina & Agenda',
+          icon: '✉️',
+          title: 'Rascunho sem enrolação',
+          desc: 'Gera respostas curtas e educadas para os e-mails urgentes da sua triagem.',
+          prompt: 'Pegue os e-mails urgentes da minha triagem do Gmail e escreva rascunhos de resposta curtos, diretos e educados para cada um.'
+        },
+        {
+          category: 'Rotina & Agenda',
+          icon: '📝',
+          title: 'Diário de decisões',
+          desc: 'Salva na memória global o que você decidiu em uma reunião ou conversa importante.',
+          prompt: 'Salve na minha memória global a seguinte decisão importante de forma objetiva (com data e contexto): '
+        },
+        {
+          category: 'Rotina & Agenda',
+          icon: '📅',
+          title: 'Lembrete pré-compromisso',
+          desc: 'Cria evento com descrição completa e link do Google Meet direto pelo chat.',
+          prompt: 'Crie um evento na minha Google Agenda com link do Google Meet e descrição completa para o seguinte compromisso: '
+        },
+        {
+          category: 'Rotina & Agenda',
+          icon: '🧹',
+          title: 'Limpeza de pendências',
+          desc: 'Revisa itens antigos de triagem e sugere o que arquivar, delegar ou resolver agora.',
+          prompt: 'Revise os itens antigos na minha lista de triagem e classifique o que devo resolver hoje, delegar ou arquivar.'
+        },
+        {
+          category: 'Rotina & Agenda',
+          icon: '📋',
+          title: 'Pauta semanal',
+          desc: 'Consolida os principais assuntos da semana em um único resumo rápido de domingo à noite.',
+          prompt: 'Monte minha pauta semanal consolidando compromissos da Google Agenda, contas a vencer e prioridades salvas na memória em um resumo rápido.'
+        },
+
+        // [Dinheiro & Contas] (11-20)
+        {
+          category: 'Dinheiro & Contas',
+          icon: '🗂️',
+          title: 'Cofre de comprovantes',
+          desc: 'Faz backup automático de anexos PDF e imagem de comprovantes do Gmail para o Google Drive.',
+          prompt: 'Sincronize meus comprovantes do Gmail e faça backup dos anexos PDF e imagens na pasta de comprovantes do Google Drive.'
+        },
+        {
+          category: 'Dinheiro & Contas',
+          icon: '🔔',
+          title: 'Radar de boletos',
+          desc: 'Organiza vencimentos mensais (IPVA, IPTU, luz, internet) com alerta antes do prazo.',
+          prompt: 'Sincronize e liste meus boletos e contas a pagar, destacando o que vence nos próximos 7 dias e o que já está atrasado.'
+        },
+        {
+          category: 'Dinheiro & Contas',
+          icon: '🔎',
+          title: 'Detector de assinaturas',
+          desc: 'Varre a caixa de entrada atrás de cobranças recorrentes esquecidas e datas de renovação.',
+          prompt: 'Analise minhas contas e e-mails recentes para identificar assinaturas recorrentes, valores e datas de renovação que posso revisar.'
+        },
+        {
+          category: 'Dinheiro & Contas',
+          icon: '⚖️',
+          title: 'Comparador de planos',
+          desc: 'Põe lado a lado plano mensal vs. anual de serviços que você já paga para ver onde economizar.',
+          prompt: 'Compare o custo mensal vs. anual dos serviços abaixo e me diga em quais realmente vale a pena migrar para o plano anual: '
+        },
+        {
+          category: 'Dinheiro & Contas',
+          icon: '🎯',
+          title: 'Teto de gastos',
+          desc: 'Salva sua meta mensal de economia na memória e aponta onde cortar quando passar do limite.',
+          prompt: 'Salve na memória global minha meta mensal de gastos/economia e me ajude a identificar onde cortar para ficar dentro do teto: '
+        },
+        {
+          category: 'Dinheiro & Contas',
+          icon: '🧾',
+          title: 'Revisor de fatura',
+          desc: 'Analisa um PDF ou imagem de fatura enviado no chat e agrupa gastos por categoria.',
+          prompt: 'Analise a fatura que vou anexar agora, agrupe todos os gastos por categoria e destaque os maiores lançamentos ou cobranças suspeitas.'
+        },
+        {
+          category: 'Dinheiro & Contas',
+          icon: '💳',
+          title: 'Simulador de parcelamento',
+          desc: 'Calcula rapidamente se vale mais a pena pagar à vista com desconto ou parcelar.',
+          prompt: 'Compare pagar à vista com desconto vs. parcelar nesta compra, considerando rendimento conservador do dinheiro: '
+        },
+        {
+          category: 'Dinheiro & Contas',
+          icon: '↩️',
+          title: 'Lista de reembolsos',
+          desc: 'Reúne e-mails de pedidos atrasados ou cobranças indevidas e monta o texto de reclamação.',
+          prompt: 'Verifique meus pedidos atrasados ou cobranças indevidas e redija uma mensagem objetiva e firme solicitando reembolso ou estorno.'
+        },
+        {
+          category: 'Dinheiro & Contas',
+          icon: '🏢',
+          title: 'Raio-X de fornecedor',
+          desc: 'Consulta dados públicos de CNPJ ou CEP antes de fechar contrato ou pagamento.',
+          prompt: 'Consulte na BrasilAPI os dados públicos deste CNPJ ou CEP e me diga se há algum sinal de alerta antes de fechar negócio: '
+        },
+        {
+          category: 'Dinheiro & Contas',
+          icon: '📊',
+          title: 'Fechamento do mês',
+          desc: 'Entrega um balanço rápido em tópicos com entradas, saídas fixas e sobra prevista.',
+          prompt: 'Monte meu fechamento financeiro do mês em tópicos com entradas, contas fixas cadastradas, gastos de compras e sobra prevista.'
+        },
+
+        // [Compras & Garimpo] (21-30)
+        {
+          category: 'Compras & Garimpo',
+          icon: '🔄',
+          title: 'Alerta de recompra',
+          desc: 'Lista itens do Espaço Compras & Recompras que estão perto de acabar para não faltar em casa.',
+          prompt: 'Consulte minhas compras cadastradas e liste quais itens recorrentes estão próximos da data de recompra.'
+        },
+        {
+          category: 'Compras & Garimpo',
+          icon: '🥊',
+          title: 'Duelo de produtos',
+          desc: 'Compara dois ou três modelos lado a lado em ficha técnica, durabilidade e preço.',
+          prompt: 'Compare lado a lado os modelos abaixo em ficha técnica, durabilidade, pontos fracos e preço médio no Brasil: '
+        },
+        {
+          category: 'Compras & Garimpo',
+          icon: '🏷️',
+          title: 'Vigia de preço-alvo',
+          desc: 'Salva o produto e o valor máximo que você quer pagar para monitorar ofertas em pesquisas futuras.',
+          prompt: 'Salve na minha memória global o produto abaixo e o preço-alvo máximo que aceito pagar para monitorarmos em buscas futuras: '
+        },
+        {
+          category: 'Compras & Garimpo',
+          icon: '⭐',
+          title: 'Filtro de avaliações',
+          desc: 'Resume pontos positivos e defeitos reais que compradores relatam antes de você fechar pedido.',
+          prompt: 'Pesquise avaliações reais de compradores sobre o produto abaixo e resuma os principais elogios e defeitos recorrentes: '
+        },
+        {
+          category: 'Compras & Garimpo',
+          icon: '🛒',
+          title: 'Lista inteligente de mercado',
+          desc: 'Agrupa itens por setor (hortifruti, limpeza, despensa) para agilizar a compra.',
+          prompt: 'Organize esta lista de mercado agrupando os itens por setor (hortifruti, açougue, frios, despensa, limpeza e higiene): '
+        },
+        {
+          category: 'Compras & Garimpo',
+          icon: '🔍',
+          title: 'Garimpo de usados',
+          desc: 'Define critérios de preço, estado e checklist de perguntas para negociar itens de segunda mão.',
+          prompt: 'Monte um guia rápido para comprar este item usado: faixa justa de preço, defeitos comuns para checar e perguntas essenciais ao vendedor: '
+        },
+        {
+          category: 'Compras & Garimpo',
+          icon: '💡',
+          title: 'Alternativa custo-benefício',
+          desc: 'Indica opções mais baratas que entregam o mesmo resultado do item famoso.',
+          prompt: 'Indique 3 alternativas com melhor custo-benefício no Brasil que entreguem resultado equivalente ao produto abaixo: '
+        },
+        {
+          category: 'Compras & Garimpo',
+          icon: '🛡️',
+          title: 'Rastreador de garantias',
+          desc: 'Guarda data de compra, loja e prazo de garantia de eletrônicos na memória permanente.',
+          prompt: 'Salve na minha memória permanente os dados de garantia deste produto (item, loja, data da compra, valor e prazo de garantia): '
+        },
+        {
+          category: 'Compras & Garimpo',
+          icon: '🎁',
+          title: 'Planejador de presentes',
+          desc: 'Sugere ideias de presente dentro do seu orçamento com base no perfil de quem vai receber.',
+          prompt: 'Sugira 5 ideias criativas de presente dentro do meu orçamento para o seguinte perfil e ocasião: '
+        },
+        {
+          category: 'Compras & Garimpo',
+          icon: '📘',
+          title: 'Manual de compra grande',
+          desc: 'Monta um comparativo completo para decisões caras (notebook, geladeira, celular ou carro).',
+          prompt: 'Monte um comparativo completo (custo total, manutenção, durabilidade e melhor opção por faixa de preço) para eu escolher: '
+        },
+
+        // [Pesquisa & Aprendizado] (31-40)
+        {
+          category: 'Pesquisa & Aprendizado',
+          icon: '▶️',
+          title: 'Digest de YouTube',
+          desc: 'Resume vídeos ou Shorts a partir do link, destacando apenas os pontos úteis e links citados.',
+          prompt: 'Assista/analise este vídeo do YouTube e entregue um resumo objetivo com os pontos práticos e quaisquer links ou ferramentas citadas: '
+        },
+        {
+          category: 'Pesquisa & Aprendizado',
+          icon: '📄',
+          title: 'Leitor de páginas longas',
+          desc: 'Lê documentações, artigos ou repositórios inteiros via pesquisa web e entrega só o essencial.',
+          prompt: 'Leia via pesquisa web o link abaixo e resuma apenas o essencial, destacando passos práticos e limitações: '
+        },
+        {
+          category: 'Pesquisa & Aprendizado',
+          icon: '📈',
+          title: 'Termômetro de 30 dias',
+          desc: 'Levanta tendências recentes de um tema técnico ou de mercado em comunidades nos últimos 30 dias.',
+          prompt: 'Pesquise o que houve de mais relevante nos últimos 30 dias sobre o tema abaixo e resuma as principais tendências e debates: '
+        },
+        {
+          category: 'Pesquisa & Aprendizado',
+          icon: '🧩',
+          title: 'Tradutor de jargão',
+          desc: 'Explica um contrato, erro de código ou termo técnico em português simples e direto.',
+          prompt: 'Explique o texto, cláusula ou erro abaixo em português simples, direto e sem jargões, apontando o que eu preciso fazer: '
+        },
+        {
+          category: 'Pesquisa & Aprendizado',
+          icon: '⚡',
+          title: 'Fichamento expresso',
+          desc: 'Transforma um PDF ou texto longo colado no chat em 5 tópicos de ação.',
+          prompt: 'Transforme o documento ou texto abaixo em exatamente 5 tópicos práticos de ação, do mais importante ao menos urgente: '
+        },
+        {
+          category: 'Pesquisa & Aprendizado',
+          icon: '✈️',
+          title: 'Guia de viagem',
+          desc: 'Compara bairros, época ideal, transporte e cria um Espaço com checklist para a viagem.',
+          prompt: 'Monte um guia prático de viagem (melhores bairros, época ideal, transporte e custos) e crie um Espaço de checklist para o destino: '
+        },
+        {
+          category: 'Pesquisa & Aprendizado',
+          icon: '🔖',
+          title: 'Curador de referências',
+          desc: 'Organiza links salvos via compartilhamento do celular em listas temáticas prontas.',
+          prompt: 'Organize os links abaixo por tema, adicione um resumo de 1 linha para cada e destaque os 3 mais úteis para ler primeiro: '
+        },
+        {
+          category: 'Pesquisa & Aprendizado',
+          icon: '🛠️',
+          title: 'Comparador de ferramentas',
+          desc: 'Avalia prós, contras e limites gratuitos de apps ou serviços parecidos.',
+          prompt: 'Compare as ferramentas abaixo destacando plano gratuito, limites reais, prós, contras e qual escolher para o meu caso: '
+        },
+        {
+          category: 'Pesquisa & Aprendizado',
+          icon: '🎓',
+          title: 'Mini-aula sob medida',
+          desc: 'Monta um roteiro curto de 15 minutos para você aprender um assunto novo sem enrolação.',
+          prompt: 'Crie uma mini-aula prática de 15 minutos (conceito central, exemplo real e 1 exercício rápido) sobre o assunto: '
+        },
+        {
+          category: 'Pesquisa & Aprendizado',
+          icon: '✔️',
+          title: 'Checador de fatos',
+          desc: 'Verifica se uma notícia, regra ou prazo tem fonte confiável antes de você repassar.',
+          prompt: 'Verifique em fontes oficiais e confiáveis se a afirmação, regra ou notícia abaixo é verdadeira e cite a fonte: '
+        },
+
+        // [Agentes & Espaços] (41-50)
+        {
+          category: 'Agentes & Espaços',
+          icon: '🧠',
+          title: 'Migrador de contexto',
+          desc: 'Importa o resumo que outra IA já sabe sobre você e grava o essencial na memória global.',
+          prompt: 'Extraia apenas os fatos, preferências e metas essenciais do texto abaixo (exportado de outra IA) e salve na minha memória global: '
+        },
+        {
+          category: 'Agentes & Espaços',
+          icon: '🎛️',
+          title: 'Ajuste de tom',
+          desc: 'Atualiza a personalidade de qualquer agente para falar mais curto, mais técnico ou mais bem-humorado.',
+          prompt: 'Atualize meu estilo de resposta e personalidade (salvando na memória) para falar da seguinte forma: '
+        },
+        {
+          category: 'Agentes & Espaços',
+          icon: '📜',
+          title: 'Contrato de cargo',
+          desc: 'Define missão, limites (outOfScope) e gatilhos de um novo especialista na sua equipe.',
+          prompt: 'Estruture um Contrato de Cargo claro (missão, responsabilidades, outOfScope e gatilhos) para o seguinte papel de especialista: '
+        },
+        {
+          category: 'Agentes & Espaços',
+          icon: '🏷️',
+          title: 'Nova sala de equipe',
+          desc: 'Cria um departamento ou sala exclusiva com cor própria para separar uma frente de trabalho.',
+          prompt: 'Crie um novo departamento/frente de trabalho com nome, descrição objetiva e cor sugerida para organizar: '
+        },
+        {
+          category: 'Agentes & Espaços',
+          icon: '📐',
+          title: 'Espaço sob medida',
+          desc: 'Cria um painel visual (checklist, lista ou quadro) vinculado a um agente em poucos segundos.',
+          prompt: 'Crie um novo Espaço personalizado (escolha o melhor formato: cards, tabela ou checklist) para acompanhar: '
+        },
+        {
+          category: 'Agentes & Espaços',
+          icon: '🪑',
+          title: 'Mesa redonda',
+          desc: 'Aciona vários agentes em paralelo para analisar uma ideia sob óticas diferentes (custo, tempo e risco).',
+          prompt: 'Analise a ideia abaixo sob 3 óticas separadas — Custo, Tempo de execução e Riscos — e entregue um veredito final objetivo: '
+        },
+        {
+          category: 'Agentes & Espaços',
+          icon: '🔁',
+          title: 'Treino por correção',
+          desc: 'Transforma uma correção sua no chat em aprendizado permanente para o agente não repetir o erro.',
+          prompt: 'Registre como aprendizado permanente para não repetir mais este erro nas próximas conversas: '
+        },
+        {
+          category: 'Agentes & Espaços',
+          icon: '🍽️',
+          title: 'Cardápio por foto',
+          desc: 'Analisa a foto de uma refeição e estima calorias e porções do prato na hora.',
+          prompt: 'Analise a foto da refeição que vou enviar, estime porções, calorias aproximadas e macros (proteína, carboidrato e gordura).'
+        },
+        {
+          category: 'Agentes & Espaços',
+          icon: '🌱',
+          title: 'Quebra de hábito',
+          desc: 'Ajuda a mapear o gatilho de um hábito que você quer abandonar e monta um plano simples.',
+          prompt: 'Me ajude a mapear os gatilhos do hábito abaixo e monte um plano simples de 7 dias com substituições práticas: '
+        },
+        {
+          category: 'Agentes & Espaços',
+          icon: '⚙️',
+          title: 'Auditoria de uso',
+          desc: 'Revisa quais ferramentas, memórias e agentes você mais usa para enxugar prompts e economizar tokens.',
+          prompt: 'Faça uma auditoria das minhas memórias globais e ferramentas ativas, sugerindo o que enxugar ou consolidar para economizar tokens.'
+        }
+      ];
+
+      async function copyIdeaPromptToClipboard(text, btnEl) {
+        const value = String(text || '');
+        if (!value) return;
+        let copied = false;
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(value);
+            copied = true;
+          }
+        } catch {}
+        if (!copied) {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = value;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+            copied = true;
+          } catch {}
+        }
+        if (copied) {
+          showToast('Copiado!');
+          if (btnEl) {
+            const prev = btnEl.textContent;
+            btnEl.textContent = 'Copiado!';
+            setTimeout(() => { btnEl.textContent = prev; }, 1400);
+          }
+        } else {
+          showToast('Não foi possível copiar automaticamente.');
+        }
+      }
+
+      function useIdeaPromptInChat(promptText) {
+        const value = String(promptText || '').trim();
+        if (!value) return;
+        closeModal('settingsModal');
+        if (typeof switchMobileView === 'function') {
+          try { switchMobileView('chat'); } catch {}
+        }
+        if (el.messageInput) {
+          el.messageInput.value = value;
+          try { autoResize(); } catch {}
+          try { updateSendButton(); } catch {}
+          el.messageInput.focus();
+          try {
+            const len = el.messageInput.value.length;
+            el.messageInput.setSelectionRange(len, len);
+          } catch {}
+        }
+      }
+
+      function renderSettingsIdeasTab() {
+        const chipsEl = document.getElementById('settingsIdeasChips');
+        const listEl = document.getElementById('settingsIdeasList');
+        const countEl = document.getElementById('settingsIdeasCountLabel');
+        if (!chipsEl || !listEl) return;
+
+        chipsEl.innerHTML = '';
+        SETTINGS_IDEAS_CATEGORIES.forEach((cat) => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = `ideas-cat-chip${settingsIdeasActiveCategory === cat ? ' active' : ''}`;
+          chip.setAttribute('role', 'tab');
+          chip.setAttribute('aria-selected', String(settingsIdeasActiveCategory === cat));
+          chip.textContent = cat;
+          chip.addEventListener('click', () => {
+            settingsIdeasActiveCategory = cat;
+            renderSettingsIdeasTab();
+          });
+          chipsEl.appendChild(chip);
+        });
+
+        const filtered = settingsIdeasActiveCategory === 'Todas'
+          ? SETTINGS_IDEAS_CATALOG
+          : SETTINGS_IDEAS_CATALOG.filter((item) => item.category === settingsIdeasActiveCategory);
+
+        if (countEl) {
+          countEl.textContent = settingsIdeasActiveCategory === 'Todas'
+            ? `${filtered.length} ideias prontas`
+            : `${settingsIdeasActiveCategory} (${filtered.length})`;
+        }
+
+        listEl.innerHTML = '';
+        filtered.forEach((item) => {
+          const card = document.createElement('div');
+          card.className = 'setting-row settings-idea-card';
+
+          const main = document.createElement('div');
+          main.className = 'settings-idea-main';
+
+          const icon = document.createElement('span');
+          icon.className = 'settings-idea-icon';
+          icon.setAttribute('aria-hidden', 'true');
+          icon.textContent = item.icon;
+
+          const body = document.createElement('div');
+          body.className = 'settings-idea-body';
+
+          const title = document.createElement('div');
+          title.className = 'settings-idea-title';
+          title.textContent = item.title;
+
+          const desc = document.createElement('div');
+          desc.className = 'settings-idea-desc';
+          desc.textContent = item.desc;
+
+          body.append(title, desc);
+          main.append(icon, body);
+
+          const actions = document.createElement('div');
+          actions.className = 'settings-idea-actions';
+
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.className = 'btn btn-sm';
+          copyBtn.textContent = 'Copiar';
+          copyBtn.addEventListener('click', () => copyIdeaPromptToClipboard(item.prompt, copyBtn));
+
+          const useBtn = document.createElement('button');
+          useBtn.type = 'button';
+          useBtn.className = 'btn btn-primary btn-sm';
+          useBtn.textContent = 'Usar no chat';
+          useBtn.addEventListener('click', () => useIdeaPromptInChat(item.prompt));
+
+          actions.append(copyBtn, useBtn);
+          card.append(main, actions);
+          listEl.appendChild(card);
+        });
+      }
 
       const settingsBackBtn = document.getElementById('settingsBackBtn');
       if (settingsBackBtn) {

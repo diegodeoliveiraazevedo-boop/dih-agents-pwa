@@ -11388,6 +11388,107 @@
       text-align: center;
     }
 
+    /* Aba Ideias (#settingsTab-ideas) */
+    .ideas-cat-chips {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 2px 0 8px;
+      scrollbar-width: none;
+    }
+
+    .ideas-cat-chips::-webkit-scrollbar {
+      display: none;
+    }
+
+    .ideas-cat-chip {
+      flex-shrink: 0;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-soft, #111);
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .ideas-cat-chip.active {
+      border-color: var(--accent, #C9AE82);
+      background: rgba(201, 174, 130, 0.16);
+      color: var(--accent, #C9AE82);
+      font-weight: 600;
+    }
+
+    .settings-ideas-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .settings-idea-card {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      height: auto;
+      min-height: 0;
+    }
+
+    .settings-idea-main {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .settings-idea-icon {
+      flex-shrink: 0;
+      width: 28px;
+      height: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      background: rgba(201, 174, 130, 0.1);
+      border: 1px solid rgba(201, 174, 130, 0.22);
+      font-size: 0.92rem;
+      line-height: 1;
+    }
+
+    .settings-idea-body {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .settings-idea-title {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.3;
+    }
+
+    .settings-idea-desc {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+    }
+
+    .settings-idea-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+
 
 
 
