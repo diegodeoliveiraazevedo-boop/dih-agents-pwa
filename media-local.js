@@ -266,18 +266,31 @@
      ======================================================================== */
 
   const MEDIA_ASPECT_RATIOS = {
-    '1:1': { width: 1024, height: 1024, label: '1:1 (1024×1024)' },
-    '16:9': { width: 1344, height: 768, label: '16:9 (1344×768)' },
-    '9:16': { width: 768, height: 1344, label: '9:16 (768×1344)' },
-    '4:3': { width: 1152, height: 896, label: '4:3 (1152×896)' },
-    '3:2': { width: 1216, height: 832, label: '3:2 (1216×832)' }
+    '1:1': { width: 1024, height: 1024, label: '1:1 Quadrado (1024×1024 · ~1 MP)' },
+    '16:9': { width: 1344, height: 768, label: '16:9 HD / Widescreen (1344×768 · ~1 MP)' },
+    '9:16': { width: 768, height: 1344, label: '9:16 Vertical / Reels (768×1344 · ~1 MP)' },
+    '4:3': { width: 1152, height: 896, label: '4:3 Clássico (1152×896 · ~1 MP)' },
+    '3:2': { width: 1216, height: 832, label: '3:2 Fotografia (1216×832 · ~1 MP)' }
   };
 
   const MEDIA_QUALITY_PRESETS = {
-    rapido: { steps: 14, label: 'Rápido (14 steps)' },
-    equilibrado: { steps: 24, label: 'Equilibrado (24 steps)' },
-    alta: { steps: 35, label: 'Alta (35 steps)' }
+    rapido: { steps: 14, label: 'Rápido (14 steps)', shortLabel: 'Rápido' },
+    equilibrado: { steps: 24, label: 'Equilibrado (24 steps)', shortLabel: 'Equilibrado' },
+    alta: { steps: 35, label: 'Alta (35 steps)', shortLabel: 'Alta' }
   };
+
+  const MEDIA_OUTPUT_SCALES = {
+    '1': { scale: 1, label: 'Nativa (~1 MP)', shortLabel: 'Nativa' },
+    '2': { scale: 2, label: 'HD / Full HD (2x)', shortLabel: '2x' },
+    '4': { scale: 4, label: '4K (4x)', shortLabel: '4x' }
+  };
+
+  function formatMegapixels(width, height) {
+    const mp = (Number(width) * Number(height)) / 1e6;
+    if (!Number.isFinite(mp) || mp <= 0) return '~1 MP';
+    if (mp >= 0.85 && mp <= 1.25) return '~1 MP';
+    return '~' + (mp >= 10 ? mp.toFixed(0) : mp.toFixed(1).replace(/\.0$/, '')) + ' MP';
+  }
 
   const DEFAULT_IMAGE_STYLE_PROFILES = [
     {
@@ -584,8 +597,16 @@
       working = working.replace(qualMatch[0], ' ');
     }
 
+    // --escala=1x|2x|4x (ou --scale=2)
+    let outputScale = 0;
+    const scaleMatch = working.match(/(?:^|\s)--(?:escala|scale)(?:=|\s+)(1|2|4)x?/i);
+    if (scaleMatch) {
+      outputScale = Number(scaleMatch[1]) || 0;
+      working = working.replace(scaleMatch[0], ' ');
+    }
+
     const cleanPrompt = working.replace(/\s+/g, ' ').trim();
-    return { styleSlug, aspectRatio, width, height, quality, steps, cleanPrompt };
+    return { styleSlug, aspectRatio, width, height, quality, steps, outputScale, cleanPrompt };
   }
 
   function parseMediaStyleFlag(rawPrompt) {
@@ -605,10 +626,101 @@
     return parts.join(' ').trim();
   }
 
-  function buildDefaultComfyImageWorkflow(prompt, width, height, steps, ckptName, negativePrompt, cfg) {
+  const comfyUpscaleNodeCache = new Map();
+
+  async function comfyHasImageScaleBy(baseUrl, signal) {
+    if (comfyUpscaleNodeCache.has(baseUrl)) {
+      return comfyUpscaleNodeCache.get(baseUrl);
+    }
+    try {
+      const res = await fetchWithSignalTimeout(
+        baseUrl + '/object_info/ImageScaleBy',
+        { method: 'GET' },
+        5000,
+        signal
+      );
+      const ok = Boolean(res && res.ok);
+      comfyUpscaleNodeCache.set(baseUrl, ok);
+      return ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function upscaleImageBlob(blobOrDataUrl, scale) {
+    const factor = scale === 4 ? 4 : (scale === 2 ? 2 : 1);
+    if (factor <= 1 || typeof document === 'undefined' || typeof Image === 'undefined') {
+      return null;
+    }
+
+    let objectUrl = '';
+    const src = typeof blobOrDataUrl === 'string'
+      ? blobOrDataUrl
+      : (blobOrDataUrl instanceof Blob ? (objectUrl = URL.createObjectURL(blobOrDataUrl)) : '');
+    if (!src) return null;
+
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Falha ao carregar imagem para upscale.'));
+        el.src = src;
+      });
+
+      const origW = img.naturalWidth || img.width;
+      const origH = img.naturalHeight || img.height;
+      if (!origW || !origH) return null;
+
+      // Upscale progressivo em etapas de 2x para manter bordas nítidas e proporção exata sem deformar
+      let currentSource = img;
+      let curW = origW;
+      let curH = origH;
+      const stepsCount = factor === 4 ? 2 : 1;
+
+      for (let i = 0; i < stepsCount; i += 1) {
+        const nextW = curW * 2;
+        const nextH = curH * 2;
+        const canvas = document.createElement('canvas');
+        canvas.width = nextW;
+        canvas.height = nextH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(currentSource, 0, 0, nextW, nextH);
+        currentSource = canvas;
+        curW = nextW;
+        curH = nextH;
+      }
+
+      const finalCanvas = currentSource;
+      const outBlob = await new Promise((resolve) => {
+        if (typeof finalCanvas.toBlob === 'function') {
+          finalCanvas.toBlob((b) => resolve(b), 'image/png');
+        } else {
+          resolve(null);
+        }
+      });
+      const outDataUrl = outBlob ? await blobToDataUrl(outBlob) : finalCanvas.toDataURL('image/png');
+      const finalBlob = outBlob || dataUrlToBlob(outDataUrl);
+      return {
+        blob: finalBlob,
+        dataUrl: outDataUrl,
+        width: curW,
+        height: curH
+      };
+    } finally {
+      if (objectUrl) {
+        try { URL.revokeObjectURL(objectUrl); } catch (_) { /* ignore */ }
+      }
+    }
+  }
+
+  function buildDefaultComfyImageWorkflow(prompt, width, height, steps, ckptName, negativePrompt, cfg, comfyScaleBy) {
     const seed = Math.floor(Math.random() * 1e9);
     const balancedCfg = Math.min(12, Math.max(3, Number(cfg) || 5.8));
-    return {
+    const scaleFactor = comfyScaleBy === 4 ? 4 : (comfyScaleBy === 2 ? 2 : 1);
+    const workflow = {
       '3': {
         class_type: 'KSampler',
         inputs: {
@@ -649,6 +761,20 @@
         inputs: { filename_prefix: 'dih_agents', images: ['8', 0] }
       }
     };
+
+    if (scaleFactor > 1) {
+      workflow['10'] = {
+        class_type: 'ImageScaleBy',
+        inputs: {
+          upscale_method: 'lanczos',
+          scale_by: scaleFactor,
+          image: ['8', 0]
+        }
+      };
+      workflow['9'].inputs.images = ['10', 0];
+    }
+
+    return workflow;
   }
 
   async function pollComfyHistory(baseUrl, promptId, { signal, timeoutMs, onProgress }) {
@@ -701,6 +827,7 @@
     const height = Math.min(1536, Math.max(256, Number((config && config.overrideHeight) || (profile && profile.height) || (config && config.height)) || 1024));
     const steps = Math.min(80, Math.max(1, Number((config && config.overrideSteps) || (profile && profile.steps) || (config && config.steps)) || 24));
     const cfg = Math.min(12, Math.max(3, Number((config && config.cfg) || (profile && profile.cfg)) || 5.8));
+    const outputScale = Number(config && config.outputScale) === 4 ? 4 : (Number(config && config.outputScale) === 2 ? 2 : 1);
     const checkpoint = String((profile && profile.checkpoint) || (config && config.checkpoint) || '').trim();
 
     if (engine === 'a1111') {
@@ -738,24 +865,51 @@
         throw new Error('O servidor de imagem não retornou nenhuma imagem.');
       }
 
-      const dataUrl = rawB64.startsWith('data:') ? rawB64 : 'data:image/png;base64,' + rawB64;
-      const blob = dataUrlToBlob(dataUrl);
+      let dataUrl = rawB64.startsWith('data:') ? rawB64 : 'data:image/png;base64,' + rawB64;
+      let blob = dataUrlToBlob(dataUrl);
+      let finalW = width;
+      let finalH = height;
+      let upscaleMethod = '';
+
+      if (outputScale > 1) {
+        const upscaled = await upscaleImageBlob(blob || dataUrl, outputScale);
+        if (upscaled) {
+          blob = upscaled.blob;
+          dataUrl = upscaled.dataUrl;
+          finalW = upscaled.width;
+          finalH = upscaled.height;
+          upscaleMethod = 'canvas';
+        }
+      }
+
       return {
         kind: 'image',
         dataUrl,
         blob,
         mimeType: (blob && blob.type) || 'image/png',
-        width,
-        height,
+        width: finalW,
+        height: finalH,
+        outputScale,
+        upscaleMethod,
         engine: 'Automatic1111 / Forge',
         styleName: profile ? profile.name : '',
-        filename: 'dih-image-' + Date.now().toString(36) + '.png'
+        filename: 'dih-image-' + Date.now().toString(36) + (outputScale > 1 ? '-' + outputScale + 'x' : '') + '.png'
       };
     }
 
     // ComfyUI (/object_info + /prompt + polling /history/{prompt_id} + /view)
     const ckptName = checkpoint || (await getComfyFirstCheckpoint(baseUrl, signal));
-    const workflow = buildDefaultComfyImageWorkflow(styledPrompt, width, height, steps, ckptName, negativePrompt, cfg);
+    const useComfyUpscale = outputScale > 1 ? await comfyHasImageScaleBy(baseUrl, signal) : false;
+    const workflow = buildDefaultComfyImageWorkflow(
+      styledPrompt,
+      width,
+      height,
+      steps,
+      ckptName,
+      negativePrompt,
+      cfg,
+      useComfyUpscale ? outputScale : 1
+    );
     const submitRes = await fetchWithSignalTimeout(
       baseUrl + '/prompt',
       {
@@ -804,18 +958,35 @@
       throw httpErr;
     }
 
-    const blob = await imgRes.blob();
-    const dataUrl = await blobToDataUrl(blob);
+    let blob = await imgRes.blob();
+    let dataUrl = await blobToDataUrl(blob);
+    let finalW = useComfyUpscale ? width * outputScale : width;
+    let finalH = useComfyUpscale ? height * outputScale : height;
+    let upscaleMethod = useComfyUpscale ? 'comfyui' : '';
+
+    if (outputScale > 1 && !useComfyUpscale) {
+      const upscaled = await upscaleImageBlob(blob || dataUrl, outputScale);
+      if (upscaled) {
+        blob = upscaled.blob;
+        dataUrl = upscaled.dataUrl;
+        finalW = upscaled.width;
+        finalH = upscaled.height;
+        upscaleMethod = 'canvas';
+      }
+    }
+
     return {
       kind: 'image',
       dataUrl,
       blob,
       mimeType: blob.type || 'image/png',
-      width,
-      height,
+      width: finalW,
+      height: finalH,
+      outputScale,
+      upscaleMethod,
       engine: 'ComfyUI',
       styleName: profile ? profile.name : '',
-      filename: imageMeta.filename || ('dih-image-' + Date.now().toString(36) + '.png'),
+      filename: imageMeta.filename || ('dih-image-' + Date.now().toString(36) + (outputScale > 1 ? '-' + outputScale + 'x' : '') + '.png'),
       comfyFilename: imageMeta.filename || '',
       comfySubfolder: imageMeta.subfolder || '',
       comfyType: imageMeta.type || 'output'
@@ -1163,6 +1334,9 @@
   global.DihMediaLocal = {
     MEDIA_ASPECT_RATIOS,
     MEDIA_QUALITY_PRESETS,
+    MEDIA_OUTPUT_SCALES,
+    formatMegapixels,
+    upscaleImageBlob,
     getDefaultMediaProfiles,
     slugifyStyle,
     parseMediaCommandFlags,

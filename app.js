@@ -137,6 +137,7 @@
     activeVideoStyle: 'cinematografico',
     mediaAspectRatio: '1:1',
     mediaQuality: 'equilibrado',
+    mediaOutputScale: '1',
     mediaPromptRefine: true
   };
 
@@ -353,6 +354,7 @@
     composerMediaBar: document.getElementById('composerMediaBar'),
     composerMediaRatioSelect: document.getElementById('composerMediaRatioSelect'),
     composerMediaQualitySelect: document.getElementById('composerMediaQualitySelect'),
+    composerMediaScaleSelect: document.getElementById('composerMediaScaleSelect'),
     composerMediaRefineToggle: document.getElementById('composerMediaRefineToggle'),
     mediaStyleTabImageBtn: document.getElementById('mediaStyleTabImageBtn'),
     mediaStyleTabVideoBtn: document.getElementById('mediaStyleTabVideoBtn'),
@@ -827,6 +829,9 @@
         mediaQuality: typeof savedSettings.mediaQuality === 'string' && ['rapido', 'equilibrado', 'alta'].includes(savedSettings.mediaQuality)
           ? savedSettings.mediaQuality
           : DEFAULT_SETTINGS.mediaQuality,
+        mediaOutputScale: typeof savedSettings.mediaOutputScale === 'string' && ['1', '2', '4'].includes(savedSettings.mediaOutputScale)
+          ? savedSettings.mediaOutputScale
+          : DEFAULT_SETTINGS.mediaOutputScale,
         mediaPromptRefine: typeof savedSettings.mediaPromptRefine === 'boolean'
           ? savedSettings.mediaPromptRefine
           : DEFAULT_SETTINGS.mediaPromptRefine
@@ -3526,21 +3531,22 @@
       return;
     }
 
-    // Resolve dimensões e steps: flags no comando > controles do composer > perfil > default
+    // Resolve dimensões, qualidade e escala: flags no comando > controles do composer > perfil > default
     const ratioMap = window.DihMediaLocal.MEDIA_ASPECT_RATIOS || {};
     const qualityMap = window.DihMediaLocal.MEDIA_QUALITY_PRESETS || {};
     const selectedRatio = ratioMap[state.settings.mediaAspectRatio] || ratioMap['1:1'] || { width: 1024, height: 1024 };
-    const selectedQuality = qualityMap[state.settings.mediaQuality] || qualityMap.equilibrado || { steps: 24, label: 'Equilibrado' };
+    const selectedQuality = qualityMap[state.settings.mediaQuality] || qualityMap.equilibrado || { steps: 24, label: 'Equilibrado (24 steps)', shortLabel: 'Equilibrado' };
 
     const resolvedWidth = parsedFlags.width || selectedRatio.width;
     const resolvedHeight = parsedFlags.height || selectedRatio.height;
     const resolvedSteps = parsedFlags.steps || selectedQuality.steps;
+    const resolvedScale = !isVideo ? (parsedFlags.outputScale || Number(state.settings.mediaOutputScale) || 1) : 1;
     const resolvedRatioLabel = parsedFlags.width
       ? (parsedFlags.aspectRatio || (resolvedWidth + '×' + resolvedHeight))
       : (state.settings.mediaAspectRatio || '1:1');
-    const resolvedQualityLabel = parsedFlags.quality && qualityMap[parsedFlags.quality]
-      ? qualityMap[parsedFlags.quality].label
-      : selectedQuality.label;
+    const resolvedQualityShort = (parsedFlags.quality && qualityMap[parsedFlags.quality]
+      ? qualityMap[parsedFlags.quality].shortLabel
+      : selectedQuality.shortLabel) || 'Equilibrado';
 
     const targetUrl = isVideo ? state.settings.localVideoUrl : state.settings.localImageUrl;
     const chat = ensureActiveChat(rawCommand);
@@ -3563,7 +3569,7 @@
     updateComposerMediaBarVisibility();
 
     const styleTag = activeStyleProfile ? ' · Estilo ' + activeStyleProfile.name : '';
-    const specTag = ' · ' + resolvedRatioLabel + ' · ' + resolvedSteps + ' steps';
+    const specTag = ' · ' + resolvedRatioLabel + ' · ' + resolvedQualityShort + (resolvedScale > 1 ? ' · ' + resolvedScale + 'x' : '');
     const willRefine = Boolean(state.settings.mediaPromptRefine && state.settings.baseUrl && state.settings.model);
     const assistantMsg = {
       id: generateId('msg'),
@@ -3648,10 +3654,9 @@
         assistantMsg.media.push(mediaMeta);
         persistGeneratedMedia(mediaMeta, generated.blob || null, generated.blobUrl);
         assistantMsg.content =
-          'Vídeo gerado localmente via **' + generated.engine + '**' +
-          (activeStyleProfile ? ' · Estilo **' + activeStyleProfile.name + '**' : '') +
-          ' · ' + resolvedRatioLabel + ' · ' + resolvedQualityLabel + ' (' + resolvedSteps + ' steps)' +
-          (wasRefined ? ' · ✨ Prompt refinado' : '') + '.';
+          'Vídeo gerado (' + resolvedWidth + '×' + resolvedHeight + ' · ' + resolvedQualityShort +
+          (activeStyleProfile ? ' · Estilo ' + activeStyleProfile.name : '') +
+          (wasRefined ? ' · ✨ Prompt refinado' : '') + ')';
       } else {
         const generated = await window.DihMediaLocal.generateLocalImage(
           finalPrompt,
@@ -3664,6 +3669,7 @@
             overrideWidth: resolvedWidth,
             overrideHeight: resolvedHeight,
             overrideSteps: resolvedSteps,
+            outputScale: resolvedScale,
             profile: activeStyleProfile
           },
           state.abortController.signal
@@ -3683,11 +3689,14 @@
         };
         assistantMsg.media.push(mediaMeta);
         persistGeneratedMedia(mediaMeta, generated.blob || null, generated.dataUrl);
+        const mpLabel = typeof window.DihMediaLocal.formatMegapixels === 'function'
+          ? window.DihMediaLocal.formatMegapixels(generated.width, generated.height)
+          : '~1 MP';
         assistantMsg.content =
-          'Imagem gerada localmente (' + generated.width + '×' + generated.height + ' · **' + generated.engine + '**' +
-          (activeStyleProfile ? ' · Estilo **' + activeStyleProfile.name + '**' : '') +
-          ' · ' + resolvedQualityLabel + ' · ' + resolvedSteps + ' steps' +
-          (wasRefined ? ' · ✨ Prompt refinado' : '') + ').';
+          'Imagem gerada (' + generated.width + '×' + generated.height + ' · ' + mpLabel + ' · ' + resolvedQualityShort +
+          (activeStyleProfile ? ' · Estilo ' + activeStyleProfile.name : '') +
+          (resolvedScale > 1 ? ' · ' + resolvedScale + 'x' : '') +
+          (wasRefined ? ' · ✨ Prompt refinado' : '') + ')';
       }
     } catch (err) {
       if (err && err.name === 'AbortError') {
@@ -6482,6 +6491,7 @@
       activeVideoStyle: state.settings.activeVideoStyle || DEFAULT_SETTINGS.activeVideoStyle,
       mediaAspectRatio: state.settings.mediaAspectRatio || DEFAULT_SETTINGS.mediaAspectRatio,
       mediaQuality: state.settings.mediaQuality || DEFAULT_SETTINGS.mediaQuality,
+      mediaOutputScale: state.settings.mediaOutputScale || DEFAULT_SETTINGS.mediaOutputScale,
       mediaPromptRefine: typeof state.settings.mediaPromptRefine === 'boolean'
         ? state.settings.mediaPromptRefine
         : DEFAULT_SETTINGS.mediaPromptRefine,
@@ -7552,6 +7562,17 @@
         showToast('Qualidade de mídia: ' + val);
       });
     }
+    if (dom.composerMediaScaleSelect) {
+      dom.composerMediaScaleSelect.addEventListener('change', () => {
+        const val = ['1', '2', '4'].includes(dom.composerMediaScaleSelect.value)
+          ? dom.composerMediaScaleSelect.value
+          : '1';
+        state.settings.mediaOutputScale = val;
+        saveSettings();
+        const scaleLabel = val === '4' ? '4K (4x)' : (val === '2' ? 'HD / Full HD (2x)' : 'Nativa (~1 MP)');
+        showToast('Saída final da imagem: ' + scaleLabel);
+      });
+    }
     if (dom.composerMediaRefineToggle) {
       dom.composerMediaRefineToggle.addEventListener('change', () => {
         state.settings.mediaPromptRefine = dom.composerMediaRefineToggle.checked;
@@ -8125,6 +8146,9 @@
     }
     if (dom.composerMediaQualitySelect) {
       dom.composerMediaQualitySelect.value = state.settings.mediaQuality || 'equilibrado';
+    }
+    if (dom.composerMediaScaleSelect) {
+      dom.composerMediaScaleSelect.value = state.settings.mediaOutputScale || '1';
     }
     if (dom.composerMediaRefineToggle) {
       dom.composerMediaRefineToggle.checked = state.settings.mediaPromptRefine !== false;
