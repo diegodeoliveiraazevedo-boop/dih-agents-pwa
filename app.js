@@ -5956,17 +5956,40 @@
       const svc = data.services;
       let changed = false;
 
-      // LLM ativo (LM Studio ou Ollama)
-      if ((svc.ollama && svc.ollama.online) || (svc.lmstudio && svc.lmstudio.online)) {
-        const llmUrl = normalizeBaseUrl(rec.baseUrl);
-        if (llmUrl) {
-          state.settings.provider = rec.provider === 'openai' ? 'openai' : 'ollama';
-          state.settings.baseUrl = llmUrl;
-          if (!state.settings.model && typeof rec.model === 'string' && rec.model.trim()) {
-            state.settings.model = rec.model.trim().slice(0, 160);
+      // LLM ativo (Bionic :1235/v1, LM Studio :1234/v1 ou Ollama :11434)
+      const activeLlmUrl = normalizeBaseUrl(data.llmUrl || rec.llmUrl || rec.baseUrl);
+      const anyLlmOnline = Boolean(
+        activeLlmUrl && (
+          data.llmUrl ||
+          (svc.bionic && svc.bionic.online) ||
+          (svc.lmstudio && svc.lmstudio.online) ||
+          (svc.ollama && svc.ollama.online)
+        )
+      );
+
+      if (anyLlmOnline && activeLlmUrl) {
+        const isOpenAiCompat = rec.provider === 'openai' || /\/v1$/i.test(activeLlmUrl);
+        state.settings.provider = isOpenAiCompat ? 'openai' : 'ollama';
+        state.settings.baseUrl = activeLlmUrl;
+
+        const activeModels =
+          activeLlmUrl.includes(':1235') && data.models && Array.isArray(data.models.bionic)
+            ? data.models.bionic
+            : activeLlmUrl.includes(':1234') && data.models && Array.isArray(data.models.lmstudio)
+              ? data.models.lmstudio
+              : data.models && Array.isArray(data.models.ollama)
+                ? data.models.ollama
+                : [];
+
+        if (activeModels.length > 0) {
+          state.availableModels = activeModels;
+          if (!state.settings.model || !activeModels.includes(state.settings.model)) {
+            state.settings.model = activeModels[0].slice(0, 160);
           }
-          changed = true;
+        } else if (!state.settings.model && typeof rec.model === 'string' && rec.model.trim()) {
+          state.settings.model = rec.model.trim().slice(0, 160);
         }
+        changed = true;
       }
 
       // Kokoro-FastAPI (TTS local com pf_dora)
@@ -6006,6 +6029,9 @@
         saveSettings();
         renderHeader();
         renderProfilesUI();
+        if (anyLlmOnline) {
+          setConnectionStatus('online', state.lastLatencyMs);
+        }
         showToast('Ecossistema local conectado automaticamente via Radar.');
       }
 

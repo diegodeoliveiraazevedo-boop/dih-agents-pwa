@@ -210,8 +210,13 @@ function findComfyDesktopExe() {
 async function ensureServicesStarted() {
   const actions = [];
 
-  // 1) LM Studio (1234)
-  if (!(await checkPortOpen(1234))) {
+  // 1) LM Studio (1234) — não força abertura na 1234 se a 1235 (Bionic / LM Studio REST) já estiver respondendo
+  const [port1234Open, port1235Open] = await Promise.all([
+    checkPortOpen(1234),
+    checkPortOpen(1235)
+  ]);
+
+  if (!port1234Open && !port1235Open) {
     const lmsBin = (await findCommand('lms')) || findLmStudioCli();
     if (lmsBin) {
       const ok = spawnDetached(lmsBin, ['server', 'start', '--port', '1234', '--cors']);
@@ -219,6 +224,8 @@ async function ensureServicesStarted() {
     } else {
       actions.push({ service: 'lmstudio', attempted: false, started: false, note: 'CLI lms não encontrada' });
     }
+  } else if (port1235Open && !port1234Open) {
+    actions.push({ service: 'bionic', attempted: false, started: false, note: 'Porta 1235 (Bionic) já ativa — LM Studio 1234 não forçado' });
   }
 
   // 2) Ollama (11434)
@@ -272,9 +279,20 @@ async function ensureServicesStarted() {
    2. Detecção de Serviços & Todos os Modelos Locais
    ========================================================================== */
 
+function extractOpenAiModelIds(res) {
+  if (!res || !res.ok || !res.data) return [];
+  const list = Array.isArray(res.data.data)
+    ? res.data.data
+    : (Array.isArray(res.data.models) ? res.data.models : []);
+  return list
+    .map((m) => String((m && (m.id || m.name)) || '').trim())
+    .filter(Boolean);
+}
+
 async function probeEcosystem() {
-  const [lmRes, ollamaRes, comfyStats, comfyCkpts, kokoroVoices, kokoroHealth, bridgeOpen] = await Promise.all([
+  const [lmRes, bionicRes, ollamaRes, comfyStats, comfyCkpts, kokoroVoices, kokoroHealth, bridgeOpen] = await Promise.all([
     fetchJsonSafe('http://127.0.0.1:1234/v1/models', 2200),
+    fetchJsonSafe('http://127.0.0.1:1235/v1/models', 2200),
     fetchJsonSafe('http://127.0.0.1:11434/api/tags', 2200),
     fetchJsonSafe('http://127.0.0.1:8188/system_stats', 2200),
     fetchJsonSafe('http://127.0.0.1:8188/object_info/CheckpointLoaderSimple', 2500),
@@ -283,9 +301,8 @@ async function probeEcosystem() {
     checkPortOpen(47821, 1000)
   ]);
 
-  const lmModels = lmRes.ok && lmRes.data && Array.isArray(lmRes.data.data)
-    ? lmRes.data.data.map((m) => String(m && m.id || '').trim()).filter(Boolean)
-    : [];
+  const lmModels = extractOpenAiModelIds(lmRes);
+  const bionicModels = extractOpenAiModelIds(bionicRes);
 
   const ollamaModels = ollamaRes.ok && ollamaRes.data && Array.isArray(ollamaRes.data.models)
     ? ollamaRes.data.models.map((m) => String(m && m.name || '').trim()).filter(Boolean)
@@ -312,6 +329,13 @@ async function probeEcosystem() {
   const comfyDesktopExe = !comfyOnline ? findComfyDesktopExe() : '';
 
   const services = {
+    bionic: {
+      name: 'Bionic / LM Studio REST',
+      online: Boolean(bionicRes.ok),
+      port: 1235,
+      url: 'http://127.0.0.1:1235/v1',
+      modelCount: bionicModels.length
+    },
     lmstudio: {
       name: 'LM Studio',
       online: Boolean(lmRes.ok),
@@ -354,24 +378,22 @@ async function probeEcosystem() {
     }
   };
 
-  // Configuração recomendada para preenchimento automático no dih-agents-pwa
-  let provider = 'ollama';
-  let baseUrl = 'http://localhost:11434';
-  let model = '';
+  // Seleciona a primeira porta LLM online (priorizando quem tem modelos carregados: 1235 -> 1234 -> 11434)
+  const llmCandidates = [
+    { online: services.bionic.online, provider: 'openai', url: services.bionic.url, models: bionicModels },
+    { online: services.lmstudio.online, provider: 'openai', url: services.lmstudio.url, models: lmModels },
+    { online: services.ollama.online, provider: 'ollama', url: services.ollama.url, models: ollamaModels }
+  ];
 
-  if (services.lmstudio.online && lmModels.length > 0 && (!services.ollama.online || ollamaModels.length === 0)) {
-    provider = 'openai';
-    baseUrl = 'http://127.0.0.1:1234/v1';
-    model = lmModels[0];
-  } else if (services.ollama.online) {
-    provider = 'ollama';
-    baseUrl = 'http://127.0.0.1:11434';
-    model = ollamaModels[0] || '';
-  } else if (services.lmstudio.online) {
-    provider = 'openai';
-    baseUrl = 'http://127.0.0.1:1234/v1';
-    model = lmModels[0] || '';
-  }
+  const chosenLlm =
+    llmCandidates.find((c) => c.online && c.models.length > 0) ||
+    llmCandidates.find((c) => c.online) ||
+    null;
+
+  const llmUrl = chosenLlm ? chosenLlm.url : '';
+  const provider = chosenLlm ? chosenLlm.provider : 'ollama';
+  const baseUrl = llmUrl || 'http://localhost:11434';
+  const model = chosenLlm && chosenLlm.models.length > 0 ? chosenLlm.models[0] : '';
 
   return {
     ok: true,
@@ -379,14 +401,17 @@ async function probeEcosystem() {
     checkedAt: new Date().toISOString(),
     radarUrl: 'http://' + HOST + ':' + cli.port,
     pwaUrl: PWA_BASE_URL + '?radar=' + encodeURIComponent('http://' + HOST + ':' + cli.port),
+    llmUrl,
     services,
     models: {
+      bionic: bionicModels,
       lmstudio: lmModels,
       ollama: ollamaModels,
       comfyuiCheckpoints: comfyCheckpoints
     },
     recommended: {
       provider,
+      llmUrl,
       baseUrl,
       model,
       localTtsEnabled: services.kokoro.online,
@@ -410,8 +435,12 @@ function printTerminalSummary(status, bootActions) {
   console.log('==================================================================');
   console.log('  Radar UI:  ' + status.radarUrl);
   console.log('  PWA URL:   ' + status.pwaUrl);
+  if (status.llmUrl) {
+    console.log('  LLM Ativo: ' + status.llmUrl + (status.recommended.model ? ' (' + status.recommended.model + ')' : ''));
+  }
   console.log('------------------------------------------------------------------');
   const rows = [
+    ['Bionic / REST (1235)', status.services.bionic.online ? 'ONLINE (' + status.models.bionic.length + ' modelo(s))' : 'OFFLINE'],
     ['LM Studio (1234)', status.services.lmstudio.online ? 'ONLINE (' + status.models.lmstudio.length + ' modelo(s))' : 'OFFLINE'],
     ['Ollama (11434)', status.services.ollama.online ? 'ONLINE (' + status.models.ollama.length + ' modelo(s))' : 'OFFLINE'],
     ['ComfyUI (8188)', status.services.comfyui.online ? 'ONLINE (' + status.models.comfyuiCheckpoints.length + ' checkpoint(s))' : 'OFFLINE · ' + status.services.comfyui.hint],
@@ -428,6 +457,10 @@ function printTerminalSummary(status, bootActions) {
     console.log('  ' + spawnedBridgeToken);
   }
 
+  if (status.models.bionic.length > 0) {
+    console.log('------------------------------------------------------------------');
+    console.log('  Modelos Bionic:    ' + status.models.bionic.join(', '));
+  }
   if (status.models.lmstudio.length > 0) {
     console.log('------------------------------------------------------------------');
     console.log('  Modelos LM Studio: ' + status.models.lmstudio.join(', '));
@@ -475,6 +508,15 @@ let cachedStatus = null;
 function buildScanReport(status) {
   const s = status.services;
   const entries = [
+    {
+      name: 'Bionic / LM Studio REST',
+      category: 'LLM Local',
+      status: s.bionic.online ? 'Ativo' : 'Instalado e parado',
+      pwaUrl: s.bionic.url,
+      models: status.models.bionic || [],
+      command: 'http://127.0.0.1:1235/v1',
+      hint: s.bionic.online ? status.models.bionic.length + ' modelo(s) disponível(is)' : 'Porta 1235 parada'
+    },
     {
       name: 'LM Studio',
       category: 'LLM Local',
