@@ -262,55 +262,177 @@
   }
 
   /* ========================================================================
-     Perfis de Estilo & Modelos (Imagem e Vídeo) · v2.3.0
+     Perfis de Estilo & Modelos (Imagem e Vídeo) · v2.5.0
      ======================================================================== */
+
+  const MEDIA_ASPECT_RATIOS = {
+    '1:1': { width: 1024, height: 1024, label: '1:1 (1024×1024)' },
+    '16:9': { width: 1344, height: 768, label: '16:9 (1344×768)' },
+    '9:16': { width: 768, height: 1344, label: '9:16 (768×1344)' },
+    '4:3': { width: 1152, height: 896, label: '4:3 (1152×896)' },
+    '3:2': { width: 1216, height: 832, label: '3:2 (1216×832)' }
+  };
+
+  const MEDIA_QUALITY_PRESETS = {
+    rapido: { steps: 14, label: 'Rápido (14 steps)' },
+    equilibrado: { steps: 24, label: 'Equilibrado (24 steps)' },
+    alta: { steps: 35, label: 'Alta (35 steps)' }
+  };
 
   const DEFAULT_IMAGE_STYLE_PROFILES = [
     {
       id: 'img-realista',
       slug: 'realista',
-      name: 'Realista',
+      name: 'Realista / Fotografia',
       checkpoint: '',
-      promptPrefix: 'photorealistic, ultra detailed, natural lighting, 8k raw photo,',
-      promptSuffix: 'sharp focus, DSLR 50mm lens, realistic textures',
-      negativePrompt: 'cartoon, anime, 3d render, illustration, blurry, low quality, watermark',
-      width: 768,
+      cfg: 5.5,
+      promptPrefix: 'natural candid photograph, authentic lighting, balanced exposure, true-to-life colors,',
+      promptSuffix: 'sharp focus, fine natural skin and surface texture, 50mm lens, subtle depth of field',
+      negativePrompt: 'oversaturated, overexposed, harsh HDR, burnt highlights, plastic skin, cartoon, anime, 3d render, illustration, blurry, deformed, watermark, text',
+      width: 1024,
+      height: 1024,
+      steps: 24
+    },
+    {
+      id: 'img-cinematografico',
+      slug: 'cinematografico',
+      name: 'Cinematográfico',
+      checkpoint: '',
+      cfg: 5.8,
+      promptPrefix: 'cinematic film still, anamorphic lens, atmospheric volumetric lighting, subtle color grading,',
+      promptSuffix: '35mm film texture, shallow depth of field, movie production quality',
+      negativePrompt: 'oversaturated, cartoon, anime, flat lighting, blurry, low quality, watermark, text',
+      width: 1344,
       height: 768,
       steps: 24
     },
     {
       id: 'img-cartoon',
       slug: 'cartoon',
-      name: 'Cartoon',
+      name: 'Cartoon / Ilustração',
       checkpoint: '',
-      promptPrefix: 'stylized cartoon illustration, bold clean outlines, vibrant colors,',
-      promptSuffix: 'expressive character design, smooth cel shading, high quality art',
-      negativePrompt: 'photorealistic, grainy photo, blurry, low quality, watermark',
-      width: 768,
-      height: 768,
-      steps: 20
+      cfg: 6.5,
+      promptPrefix: 'stylized cartoon illustration, clean expressive linework, harmonious colors,',
+      promptSuffix: 'smooth cel shading, appealing character design, editorial illustration quality',
+      negativePrompt: 'photorealistic, noisy photo, blurry, muddy colors, deformed, watermark',
+      width: 1024,
+      height: 1024,
+      steps: 24
     },
     {
       id: 'img-anime',
       slug: 'anime',
-      name: 'Anime',
+      name: 'Anime / Mangá',
       checkpoint: '',
-      promptPrefix: 'masterpiece, best quality, anime key visual, detailed anime style,',
-      promptSuffix: 'crisp lineart, studio anime lighting, rich colors',
-      negativePrompt: 'photorealistic, 3d cgi, western cartoon, blurry, bad anatomy, watermark',
-      width: 768,
-      height: 768,
-      steps: 22
+      cfg: 6.5,
+      promptPrefix: 'high quality anime key visual, refined cel-shaded anime art style, crisp lineart,',
+      promptSuffix: 'expressive anime lighting, studio animation detail, balanced palette',
+      negativePrompt: 'photorealistic, 3d cgi, western cartoon, blurry, bad anatomy, extra fingers, watermark',
+      width: 1024,
+      height: 1024,
+      steps: 24
     },
     {
       id: 'img-3d',
       slug: '3d',
-      name: '3D',
+      name: '3D / Render',
       checkpoint: '',
-      promptPrefix: '3d octane render, Pixar and Unreal Engine 5 style, soft global illumination,',
-      promptSuffix: 'subsurface scattering, studio rim light, ultra clean 3d model',
-      negativePrompt: '2d flat sketch, blurry, low poly noise, watermark',
-      width: 768,
+      cfg: 6.0,
+      promptPrefix: 'clean 3d studio render, physically based materials, soft global illumination,',
+      promptSuffix: 'subsurface scattering, subtle rim light, Octane and Blender Cycles quality',
+      negativePrompt: '2d flat sketch, noisy low poly, oversaturated, blurry, watermark',
+      width: 1024,
+      height: 1024,
+      steps: 24
+    },
+    {
+      id: 'img-arte-digital',
+      slug: 'arte-digital',
+      name: 'Arte Digital',
+      checkpoint: '',
+      cfg: 6.5,
+      promptPrefix: 'detailed digital concept art, painterly brushstrokes, rich atmospheric composition,',
+      promptSuffix: 'ArtStation featured quality, balanced lighting and depth',
+      negativePrompt: 'blurry, amateur sketch, oversaturated neon burn, watermark, text',
+      width: 1024,
+      height: 1024,
+      steps: 24
+    },
+    {
+      id: 'img-pixel-art',
+      slug: 'pixel-art',
+      name: 'Pixel Art',
+      checkpoint: '',
+      cfg: 7.0,
+      promptPrefix: 'crisp 16-bit pixel art sprite scene, clean pixel grid, limited retro color palette,',
+      promptSuffix: 'sharp pixel edges, classic indie game aesthetic, no anti-aliasing blur',
+      negativePrompt: 'photorealistic, smooth 3d render, blurry, muddy gradients, watermark',
+      width: 1024,
+      height: 1024,
+      steps: 24
+    },
+    {
+      id: 'img-aquarela',
+      slug: 'aquarela',
+      name: 'Aquarela / Pintura',
+      checkpoint: '',
+      cfg: 6.0,
+      promptPrefix: 'delicate watercolor painting on textured cold-press paper, soft pigment washes,',
+      promptSuffix: 'organic brush strokes, gentle translucent layers, fine art gallery piece',
+      negativePrompt: '3d render, harsh digital neon, plastic sheen, blurry photo, watermark',
+      width: 1024,
+      height: 1024,
+      steps: 24
+    },
+    {
+      id: 'img-produto',
+      slug: 'produto',
+      name: 'Produto / Estúdio',
+      checkpoint: '',
+      cfg: 5.5,
+      promptPrefix: 'commercial studio product photography, softbox diffused lighting, clean minimalist backdrop,',
+      promptSuffix: 'razor sharp focus, natural reflections, luxury advertising shot',
+      negativePrompt: 'cluttered background, harsh glare, oversaturated, blurry, distorted logo, watermark',
+      width: 1024,
+      height: 1024,
+      steps: 24
+    },
+    {
+      id: 'img-logo',
+      slug: 'logo',
+      name: 'Logo / Vetor Minimalista',
+      checkpoint: '',
+      cfg: 6.5,
+      promptPrefix: 'minimalist modern vector logo design, clean geometric shapes, flat solid background,',
+      promptSuffix: 'balanced negative space, professional brand identity, crisp vector edges',
+      negativePrompt: 'photorealistic, cluttered texture, 3d bevels, messy gradients, blurry, watermark',
+      width: 1024,
+      height: 1024,
+      steps: 24
+    },
+    {
+      id: 'img-arquitetura',
+      slug: 'arquitetura',
+      name: 'Arquitetura / Interiores',
+      checkpoint: '',
+      cfg: 5.5,
+      promptPrefix: 'architectural photography, balanced natural daylight, clean vertical lines, realistic materials,',
+      promptSuffix: '24mm tilt-shift lens, magazine editorial interior design, crisp detail',
+      negativePrompt: 'warped perspective, oversaturated, cartoon, blurry, messy artifacts, watermark',
+      width: 1216,
+      height: 832,
+      steps: 24
+    },
+    {
+      id: 'img-cyberpunk',
+      slug: 'cyberpunk',
+      name: 'Cyberpunk / Sci-Fi',
+      checkpoint: '',
+      cfg: 6.2,
+      promptPrefix: 'futuristic cyberpunk sci-fi scene, moody rain-slicked reflections, atmospheric neon accents,',
+      promptSuffix: 'high-tech detail, cinematic composition, sharp focus, controlled contrast',
+      negativePrompt: 'washed out, muddy blur, amateur drawing, deformed, watermark, text',
+      width: 1344,
       height: 768,
       steps: 24
     }
@@ -322,26 +444,79 @@
       slug: 'cinematografico',
       name: 'Realista / Cinematográfico',
       checkpoint: '',
-      promptPrefix: 'cinematic film shot, smooth camera motion, photorealistic, natural lighting,',
-      promptSuffix: 'shallow depth of field, 24fps film grain, ultra detailed',
+      cfg: 5.5,
+      promptPrefix: 'cinematic live-action film shot, smooth steady camera motion, natural balanced lighting,',
+      promptSuffix: 'shallow depth of field, 24fps realistic motion, crisp textures',
       workflowJson: ''
     },
     {
       id: 'vid-anime',
       slug: 'anime',
-      name: 'Anime',
+      name: 'Anime / 2D',
       checkpoint: '',
-      promptPrefix: 'high quality anime animation, fluid motion, studio anime sakuga,',
-      promptSuffix: 'vibrant anime palette, dramatic lighting, clean lineart',
+      cfg: 6.5,
+      promptPrefix: 'high quality 2d anime animation, fluid sakuga motion, clean cel shading,',
+      promptSuffix: 'expressive studio lighting, crisp lineart, harmonious colors',
       workflowJson: ''
     },
     {
       id: 'vid-3d',
       slug: '3d',
-      name: '3D',
+      name: '3D / Pixar',
       checkpoint: '',
-      promptPrefix: '3d cgi animation, Unreal Engine 5 cinematic render, smooth camera pan,',
-      promptSuffix: 'volumetric lighting, high detail 3d textures, ray tracing',
+      cfg: 6.0,
+      promptPrefix: 'stylized 3d animated film shot, Pixar and Unreal Engine 5 quality, smooth camera movement,',
+      promptSuffix: 'soft global illumination, expressive lighting, detailed 3d materials',
+      workflowJson: ''
+    },
+    {
+      id: 'vid-stop-motion',
+      slug: 'stop-motion',
+      name: 'Stop Motion',
+      checkpoint: '',
+      cfg: 6.2,
+      promptPrefix: 'handcrafted claymation stop-motion animation, miniature physical set, tactile textures,',
+      promptSuffix: 'warm studio lighting, charming frame-by-frame motion feel',
+      workflowJson: ''
+    },
+    {
+      id: 'vid-cyberpunk',
+      slug: 'cyberpunk',
+      name: 'Cyberpunk / Sci-Fi',
+      checkpoint: '',
+      cfg: 6.2,
+      promptPrefix: 'futuristic cyberpunk sci-fi film shot, gliding camera, rainy neon reflections,',
+      promptSuffix: 'volumetric fog, cinematic sci-fi atmosphere, sharp detail',
+      workflowJson: ''
+    },
+    {
+      id: 'vid-produto',
+      slug: 'produto',
+      name: 'Produto / Comercial',
+      checkpoint: '',
+      cfg: 5.5,
+      promptPrefix: 'sleek commercial product video, slow smooth studio turntable camera move, softbox lighting,',
+      promptSuffix: 'clean minimalist backdrop, razor sharp luxury advertisement aesthetic',
+      workflowJson: ''
+    },
+    {
+      id: 'vid-natureza',
+      slug: 'natureza',
+      name: 'Natureza / Timelapse',
+      checkpoint: '',
+      cfg: 5.5,
+      promptPrefix: 'breathtaking nature documentary timelapse, smooth shifting light and clouds, true-to-life colors,',
+      promptSuffix: 'National Geographic cinematography, crisp landscape detail',
+      workflowJson: ''
+    },
+    {
+      id: 'vid-motion-graphics',
+      slug: 'motion-graphics',
+      name: 'Motion Graphics',
+      checkpoint: '',
+      cfg: 6.5,
+      promptPrefix: 'modern sleek 2d/3d motion graphics animation, clean geometric transitions, smooth easing,',
+      promptSuffix: 'high-end broadcast design, crisp shapes, balanced studio palette',
       workflowJson: ''
     }
   ];
@@ -363,15 +538,59 @@
     };
   }
 
-  function parseMediaStyleFlag(rawPrompt) {
-    const str = String(rawPrompt || '').trim();
-    const match = str.match(/(?:^|\s)--(?:estilo|style)(?:=|\s+)([a-zA-Z0-9_-]+)/i);
-    if (!match) {
-      return { styleSlug: '', cleanPrompt: str };
+  function parseMediaCommandFlags(rawPrompt) {
+    let working = String(rawPrompt || '').trim();
+    let styleSlug = '';
+    let aspectRatio = '';
+    let width = 0;
+    let height = 0;
+    let quality = '';
+    let steps = 0;
+
+    // --estilo=<slug> ou --style=<slug>
+    const styleMatch = working.match(/(?:^|\s)--(?:estilo|style)(?:=|\s+)([a-zA-Z0-9_-]+)/i);
+    if (styleMatch) {
+      styleSlug = slugifyStyle(styleMatch[1]);
+      working = working.replace(styleMatch[0], ' ');
     }
-    const styleSlug = slugifyStyle(match[1]);
-    const cleanPrompt = str.replace(match[0], ' ').replace(/\s+/g, ' ').trim();
-    return { styleSlug, cleanPrompt };
+
+    // --res=16:9 (ou 1:1, 9:16, 4:3, 3:2)
+    const resMatch = working.match(/(?:^|\s)--res(?:=|\s+)(\d+:\d+)/i);
+    if (resMatch && MEDIA_ASPECT_RATIOS[resMatch[1]]) {
+      aspectRatio = resMatch[1];
+      width = MEDIA_ASPECT_RATIOS[aspectRatio].width;
+      height = MEDIA_ASPECT_RATIOS[aspectRatio].height;
+      working = working.replace(resMatch[0], ' ');
+    }
+
+    // --size=1280x720
+    const sizeMatch = working.match(/(?:^|\s)--size(?:=|\s+)(\d{3,4})[x×](\d{3,4})/i);
+    if (sizeMatch) {
+      const w = Math.min(1536, Math.max(256, Math.round(Number(sizeMatch[1]) / 8) * 8));
+      const h = Math.min(1536, Math.max(256, Math.round(Number(sizeMatch[2]) / 8) * 8));
+      width = w;
+      height = h;
+      working = working.replace(sizeMatch[0], ' ');
+    }
+
+    // --qualidade=rapido|equilibrado|alta (ou --quality=...)
+    const qualMatch = working.match(/(?:^|\s)--(?:qualidade|quality)(?:=|\s+)([a-zA-ZÀ-ÿ0-9_-]+)/i);
+    if (qualMatch) {
+      const qSlug = slugifyStyle(qualMatch[1]);
+      if (MEDIA_QUALITY_PRESETS[qSlug]) {
+        quality = qSlug;
+        steps = MEDIA_QUALITY_PRESETS[qSlug].steps;
+      }
+      working = working.replace(qualMatch[0], ' ');
+    }
+
+    const cleanPrompt = working.replace(/\s+/g, ' ').trim();
+    return { styleSlug, aspectRatio, width, height, quality, steps, cleanPrompt };
+  }
+
+  function parseMediaStyleFlag(rawPrompt) {
+    const parsed = parseMediaCommandFlags(rawPrompt);
+    return { styleSlug: parsed.styleSlug, cleanPrompt: parsed.cleanPrompt };
   }
 
   function applyStyleToPrompt(prompt, profile) {
@@ -386,15 +605,16 @@
     return parts.join(' ').trim();
   }
 
-  function buildDefaultComfyImageWorkflow(prompt, width, height, steps, ckptName, negativePrompt) {
+  function buildDefaultComfyImageWorkflow(prompt, width, height, steps, ckptName, negativePrompt, cfg) {
     const seed = Math.floor(Math.random() * 1e9);
+    const balancedCfg = Math.min(12, Math.max(3, Number(cfg) || 5.8));
     return {
       '3': {
         class_type: 'KSampler',
         inputs: {
           seed,
           steps,
-          cfg: 7,
+          cfg: balancedCfg,
           sampler_name: 'euler',
           scheduler: 'normal',
           denoise: 1,
@@ -418,7 +638,7 @@
       },
       '7': {
         class_type: 'CLIPTextEncode',
-        inputs: { text: String(negativePrompt || 'blurry, low quality, watermark'), clip: ['4', 1] }
+        inputs: { text: String(negativePrompt || 'oversaturated, blurry, low quality, watermark'), clip: ['4', 1] }
       },
       '8': {
         class_type: 'VAEDecode',
@@ -477,9 +697,10 @@
     const profile = config && config.profile && typeof config.profile === 'object' ? config.profile : null;
     const styledPrompt = applyStyleToPrompt(prompt, profile);
     const negativePrompt = String((profile && profile.negativePrompt) || (config && config.negativePrompt) || '').trim();
-    const width = Math.min(1536, Math.max(256, Number((profile && profile.width) || (config && config.width)) || 768));
-    const height = Math.min(1536, Math.max(256, Number((profile && profile.height) || (config && config.height)) || 768));
-    const steps = Math.min(80, Math.max(1, Number((profile && profile.steps) || (config && config.steps)) || 20));
+    const width = Math.min(1536, Math.max(256, Number((config && config.overrideWidth) || (profile && profile.width) || (config && config.width)) || 1024));
+    const height = Math.min(1536, Math.max(256, Number((config && config.overrideHeight) || (profile && profile.height) || (config && config.height)) || 1024));
+    const steps = Math.min(80, Math.max(1, Number((config && config.overrideSteps) || (profile && profile.steps) || (config && config.steps)) || 24));
+    const cfg = Math.min(12, Math.max(3, Number((config && config.cfg) || (profile && profile.cfg)) || 5.8));
     const checkpoint = String((profile && profile.checkpoint) || (config && config.checkpoint) || '').trim();
 
     if (engine === 'a1111') {
@@ -488,6 +709,7 @@
         width,
         height,
         steps,
+        cfg_scale: cfg,
         negative_prompt: negativePrompt
       };
       if (checkpoint) {
@@ -533,7 +755,7 @@
 
     // ComfyUI (/object_info + /prompt + polling /history/{prompt_id} + /view)
     const ckptName = checkpoint || (await getComfyFirstCheckpoint(baseUrl, signal));
-    const workflow = buildDefaultComfyImageWorkflow(styledPrompt, width, height, steps, ckptName, negativePrompt);
+    const workflow = buildDefaultComfyImageWorkflow(styledPrompt, width, height, steps, ckptName, negativePrompt, cfg);
     const submitRes = await fetchWithSignalTimeout(
       baseUrl + '/prompt',
       {
@@ -718,10 +940,23 @@
     try {
       workflow = injectPromptIntoWorkflow(rawTemplate, styledPrompt);
       const ckptOverride = String((profile && profile.checkpoint) || '').trim();
-      if (ckptOverride && workflow && typeof workflow === 'object') {
+      const overrideW = Number(config && config.overrideWidth) || 0;
+      const overrideH = Number(config && config.overrideHeight) || 0;
+      const overrideSteps = Number(config && config.overrideSteps) || 0;
+      const overrideCfg = Number((config && config.cfg) || (profile && profile.cfg)) || 0;
+      if (workflow && typeof workflow === 'object') {
         for (const node of Object.values(workflow)) {
-          if (node && node.class_type === 'CheckpointLoaderSimple' && node.inputs) {
+          if (!node || !node.inputs) continue;
+          if (ckptOverride && node.class_type === 'CheckpointLoaderSimple') {
             node.inputs.ckpt_name = ckptOverride;
+          }
+          if (node.class_type === 'EmptyLatentImage') {
+            if (overrideW >= 256) node.inputs.width = Math.min(1536, Math.round(overrideW / 8) * 8);
+            if (overrideH >= 256) node.inputs.height = Math.min(1536, Math.round(overrideH / 8) * 8);
+          }
+          if (node.class_type === 'KSampler') {
+            if (overrideSteps >= 1) node.inputs.steps = Math.min(80, overrideSteps);
+            if (overrideCfg >= 3) node.inputs.cfg = Math.min(12, overrideCfg);
           }
         }
       }
@@ -926,8 +1161,11 @@
   }
 
   global.DihMediaLocal = {
+    MEDIA_ASPECT_RATIOS,
+    MEDIA_QUALITY_PRESETS,
     getDefaultMediaProfiles,
     slugifyStyle,
+    parseMediaCommandFlags,
     parseMediaStyleFlag,
     applyStyleToPrompt,
     buildComfyViewUrl,

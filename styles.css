@@ -3564,3 +3564,41 @@ code {
   gap: 6px;
   flex-wrap: wrap;
 }
+
+/* v2.5.0: Controles compactos de Proporção, Qualidade e Refinamento no Composer */
+.composer-media-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.composer-media-bar[hidden] {
+  display: none !important;
+}
+
+.composer-media-label {
+  font-weight: 600;
+  color: var(--accent-light);
+  white-space: nowrap;
+}
+
+.composer-media-refine {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.composer-media-refine input {
+  accent-color: var(--accent);
+}

@@ -127,14 +127,17 @@
     localImageEnabled: false,
     localImageEngine: 'a1111',
     localImageUrl: 'http://127.0.0.1:7860',
-    localImageWidth: 768,
-    localImageHeight: 768,
-    localImageSteps: 20,
+    localImageWidth: 1024,
+    localImageHeight: 1024,
+    localImageSteps: 24,
     localVideoEnabled: false,
     localVideoUrl: 'http://127.0.0.1:8188',
     localVideoWorkflow: '',
     activeImageStyle: 'realista',
-    activeVideoStyle: 'cinematografico'
+    activeVideoStyle: 'cinematografico',
+    mediaAspectRatio: '1:1',
+    mediaQuality: 'equilibrado',
+    mediaPromptRefine: true
   };
 
   const DEFAULT_AGENTS = [
@@ -177,6 +180,7 @@
     profiles: [],
     mediaProfiles: { image: [], video: [] },
     activeMediaStyleTab: 'image',
+    composerMediaOptionsOpen: false,
     activeProfileId: '',
     agents: [],
     conversations: [],
@@ -345,6 +349,11 @@
     testLocalVideoBtn: document.getElementById('testLocalVideoBtn'),
     localVideoFeedback: document.getElementById('localVideoFeedback'),
     composerMediaStyleSelect: document.getElementById('composerMediaStyleSelect'),
+    composerMediaOptionsBtn: document.getElementById('composerMediaOptionsBtn'),
+    composerMediaBar: document.getElementById('composerMediaBar'),
+    composerMediaRatioSelect: document.getElementById('composerMediaRatioSelect'),
+    composerMediaQualitySelect: document.getElementById('composerMediaQualitySelect'),
+    composerMediaRefineToggle: document.getElementById('composerMediaRefineToggle'),
     mediaStyleTabImageBtn: document.getElementById('mediaStyleTabImageBtn'),
     mediaStyleTabVideoBtn: document.getElementById('mediaStyleTabVideoBtn'),
     mediaStyleSelect: document.getElementById('mediaStyleSelect'),
@@ -800,9 +809,9 @@
         localImageEnabled: Boolean(savedSettings.localImageEnabled),
         localImageEngine: savedSettings.localImageEngine === 'comfyui' ? 'comfyui' : 'a1111',
         localImageUrl: normalizeBaseUrl(savedSettings.localImageUrl) || DEFAULT_SETTINGS.localImageUrl,
-        localImageWidth: clampNumber(savedSettings.localImageWidth, 256, 1536, 768),
-        localImageHeight: clampNumber(savedSettings.localImageHeight, 256, 1536, 768),
-        localImageSteps: clampNumber(savedSettings.localImageSteps, 1, 80, 20),
+        localImageWidth: clampNumber(savedSettings.localImageWidth, 256, 1536, 1024),
+        localImageHeight: clampNumber(savedSettings.localImageHeight, 256, 1536, 1024),
+        localImageSteps: clampNumber(savedSettings.localImageSteps, 1, 80, 24),
         localVideoEnabled: Boolean(savedSettings.localVideoEnabled),
         localVideoUrl: normalizeBaseUrl(savedSettings.localVideoUrl) || DEFAULT_SETTINGS.localVideoUrl,
         localVideoWorkflow: typeof savedSettings.localVideoWorkflow === 'string' ? savedSettings.localVideoWorkflow.slice(0, 64000) : '',
@@ -811,7 +820,16 @@
           : DEFAULT_SETTINGS.activeImageStyle,
         activeVideoStyle: typeof savedSettings.activeVideoStyle === 'string' && savedSettings.activeVideoStyle.trim()
           ? savedSettings.activeVideoStyle.trim().slice(0, 40)
-          : DEFAULT_SETTINGS.activeVideoStyle
+          : DEFAULT_SETTINGS.activeVideoStyle,
+        mediaAspectRatio: typeof savedSettings.mediaAspectRatio === 'string' && ['1:1', '16:9', '9:16', '4:3', '3:2'].includes(savedSettings.mediaAspectRatio)
+          ? savedSettings.mediaAspectRatio
+          : DEFAULT_SETTINGS.mediaAspectRatio,
+        mediaQuality: typeof savedSettings.mediaQuality === 'string' && ['rapido', 'equilibrado', 'alta'].includes(savedSettings.mediaQuality)
+          ? savedSettings.mediaQuality
+          : DEFAULT_SETTINGS.mediaQuality,
+        mediaPromptRefine: typeof savedSettings.mediaPromptRefine === 'boolean'
+          ? savedSettings.mediaPromptRefine
+          : DEFAULT_SETTINGS.mediaPromptRefine
       };
     }
 
@@ -820,13 +838,24 @@
       : { image: [], video: [] };
     const savedMediaProfiles = safeStorageGet(STORAGE_KEYS.mediaProfiles, null);
     if (savedMediaProfiles && typeof savedMediaProfiles === 'object') {
+      const mergeBucket = (savedList, defaultsList) => {
+        const list = Array.isArray(savedList) && savedList.length > 0 ? savedList.map((p) => ({ ...p })) : [];
+        const existingSlugs = new Set(list.map((p) => p && p.slug));
+        for (const def of defaultsList) {
+          if (!existingSlugs.has(def.slug)) {
+            list.push({ ...def });
+          } else if (def.slug === 'realista') {
+            const idx = list.findIndex((p) => p && p.slug === 'realista');
+            if (idx >= 0 && list[idx].cfg == null) {
+              list[idx] = { ...def, checkpoint: list[idx].checkpoint || def.checkpoint };
+            }
+          }
+        }
+        return list.length > 0 ? list : defaultsList.map((p) => ({ ...p }));
+      };
       state.mediaProfiles = {
-        image: Array.isArray(savedMediaProfiles.image) && savedMediaProfiles.image.length > 0
-          ? savedMediaProfiles.image
-          : defaultMedia.image,
-        video: Array.isArray(savedMediaProfiles.video) && savedMediaProfiles.video.length > 0
-          ? savedMediaProfiles.video
-          : defaultMedia.video
+        image: mergeBucket(savedMediaProfiles.image, defaultMedia.image),
+        video: mergeBucket(savedMediaProfiles.video, defaultMedia.video)
       };
     } else {
       state.mediaProfiles = defaultMedia;
@@ -3382,6 +3411,98 @@
     }
   }
 
+  async function refineMediaPromptWithLocalLLM(kind, userPrompt, profile, parentSignal) {
+    if (!state.settings.mediaPromptRefine) return userPrompt;
+    const baseUrl = normalizeBaseUrl(state.settings.baseUrl);
+    const model = String(state.settings.model || '').trim();
+    if (!baseUrl || !model) return userPrompt;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 18000);
+    const onParentAbort = () => controller.abort();
+    if (parentSignal) {
+      if (parentSignal.aborted) {
+        clearTimeout(timer);
+        return userPrompt;
+      }
+      parentSignal.addEventListener('abort', onParentAbort, { once: true });
+    }
+
+    const styleHint = profile && profile.name ? 'Target style: ' + profile.name + '. ' : '';
+    const sysPrompt =
+      'You are an expert prompt engineer for ' + (kind === 'video' ? 'text-to-video' : 'text-to-image') + ' diffusion models (ComfyUI / SDXL / Flux). ' +
+      'Translate the user request to natural English and enrich technical visual details (framing, lighting, materials, textures, depth of field, sharpness' +
+      (kind === 'video' ? ', smooth camera movement' : '') + ') WITHOUT changing or omitting the main subject, scene, or intent requested by the user. ' +
+      styleHint +
+      'Output ONLY the final single-paragraph English prompt, with no quotes, no markdown, no preamble, and under 90 words.';
+
+    try {
+      let rawText = '';
+      if (state.settings.provider === 'ollama') {
+        const res = await fetch(baseUrl + '/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            model,
+            stream: false,
+            options: { temperature: 0.4 },
+            messages: [
+              { role: 'system', content: sysPrompt },
+              { role: 'user', content: userPrompt }
+            ]
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          rawText = String((data && data.message && data.message.content) || '').trim();
+        }
+      } else {
+        const headers = { 'Content-Type': 'application/json' };
+        if (state.settings.apiKey) {
+          headers.Authorization = 'Bearer ' + state.settings.apiKey;
+        }
+        const endpoint = baseUrl.endsWith('/chat/completions') ? baseUrl : baseUrl + '/chat/completions';
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers,
+          signal: controller.signal,
+          body: JSON.stringify({
+            model,
+            stream: false,
+            temperature: 0.4,
+            max_tokens: 180,
+            messages: [
+              { role: 'system', content: sysPrompt },
+              { role: 'user', content: userPrompt }
+            ]
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const choice = data && Array.isArray(data.choices) && data.choices[0];
+          rawText = String((choice && choice.message && choice.message.content) || '').trim();
+        }
+      }
+
+      // Remove blocos <think>...</think> e aspas externas caso o modelo inclua
+      const cleaned = rawText
+        .replace(/<think>[\s\S]*?<\/think>/gi, '')
+        .replace(/^["'`]+|["'`]+$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (cleaned && cleaned.length >= 6) {
+        return cleaned;
+      }
+      return userPrompt;
+    } catch (_) {
+      return userPrompt;
+    } finally {
+      clearTimeout(timer);
+      if (parentSignal) parentSignal.removeEventListener('abort', onParentAbort);
+    }
+  }
+
   async function handleDirectMediaCommand(kind, promptText, rawCommand) {
     if (!window.DihMediaLocal) {
       showErrorBanner('Módulo de mídia indisponível', 'Verifique se media-local.js foi carregado corretamente.');
@@ -3389,19 +3510,37 @@
     }
 
     const isVideo = kind === 'video';
-    const parsedStyle = window.DihMediaLocal && typeof window.DihMediaLocal.parseMediaStyleFlag === 'function'
-      ? window.DihMediaLocal.parseMediaStyleFlag(promptText)
-      : { styleSlug: '', cleanPrompt: promptText };
-    const effectivePrompt = parsedStyle.cleanPrompt;
-    const activeStyleProfile = resolveMediaStyleProfile(kind, parsedStyle.styleSlug);
+    const parsedFlags = typeof window.DihMediaLocal.parseMediaCommandFlags === 'function'
+      ? window.DihMediaLocal.parseMediaCommandFlags(promptText)
+      : { styleSlug: '', aspectRatio: '', width: 0, height: 0, quality: '', steps: 0, cleanPrompt: promptText };
+    const effectivePrompt = parsedFlags.cleanPrompt;
+    const activeStyleProfile = resolveMediaStyleProfile(kind, parsedFlags.styleSlug);
 
     if (!effectivePrompt) {
       showErrorBanner(
         isVideo ? 'Informe um prompt para /video' : 'Informe um prompt para /imagem',
-        isVideo ? 'Exemplo: /video --estilo=3d robô caminhando na chuva neon' : 'Exemplo: /imagem --estilo=anime gato samurai ao pôr do sol'
+        isVideo
+          ? 'Exemplo: /video --estilo=3d --res=16:9 --qualidade=alta robô caminhando na chuva neon'
+          : 'Exemplo: /imagem --estilo=anime --res=16:9 --qualidade=alta gato samurai ao pôr do sol'
       );
       return;
     }
+
+    // Resolve dimensões e steps: flags no comando > controles do composer > perfil > default
+    const ratioMap = window.DihMediaLocal.MEDIA_ASPECT_RATIOS || {};
+    const qualityMap = window.DihMediaLocal.MEDIA_QUALITY_PRESETS || {};
+    const selectedRatio = ratioMap[state.settings.mediaAspectRatio] || ratioMap['1:1'] || { width: 1024, height: 1024 };
+    const selectedQuality = qualityMap[state.settings.mediaQuality] || qualityMap.equilibrado || { steps: 24, label: 'Equilibrado' };
+
+    const resolvedWidth = parsedFlags.width || selectedRatio.width;
+    const resolvedHeight = parsedFlags.height || selectedRatio.height;
+    const resolvedSteps = parsedFlags.steps || selectedQuality.steps;
+    const resolvedRatioLabel = parsedFlags.width
+      ? (parsedFlags.aspectRatio || (resolvedWidth + '×' + resolvedHeight))
+      : (state.settings.mediaAspectRatio || '1:1');
+    const resolvedQualityLabel = parsedFlags.quality && qualityMap[parsedFlags.quality]
+      ? qualityMap[parsedFlags.quality].label
+      : selectedQuality.label;
 
     const targetUrl = isVideo ? state.settings.localVideoUrl : state.settings.localImageUrl;
     const chat = ensureActiveChat(rawCommand);
@@ -3421,14 +3560,19 @@
     clearPendingImages();
     autoResizeTextarea();
     updateSendButtonState();
+    updateComposerMediaBarVisibility();
 
     const styleTag = activeStyleProfile ? ' · Estilo ' + activeStyleProfile.name : '';
+    const specTag = ' · ' + resolvedRatioLabel + ' · ' + resolvedSteps + ' steps';
+    const willRefine = Boolean(state.settings.mediaPromptRefine && state.settings.baseUrl && state.settings.model);
     const assistantMsg = {
       id: generateId('msg'),
       role: 'assistant',
-      content: isVideo
-        ? '_Gerando vídeo local via ComfyUI' + styleTag + '..._'
-        : '_Gerando imagem local' + styleTag + '..._',
+      content: willRefine
+        ? '_Refinando prompt com IA local' + styleTag + '..._'
+        : (isVideo
+          ? '_Gerando vídeo local via ComfyUI' + styleTag + specTag + '..._'
+          : '_Gerando imagem local' + styleTag + specTag + '..._'),
       thinking: '',
       thinkingMs: 0,
       toolCalls: [],
@@ -3453,18 +3597,36 @@
     scrollToBottom(true);
 
     try {
+      let finalPrompt = effectivePrompt;
+      let wasRefined = false;
+      if (willRefine) {
+        const refined = await refineMediaPromptWithLocalLLM(kind, effectivePrompt, activeStyleProfile, state.abortController.signal);
+        if (refined && refined !== effectivePrompt) {
+          finalPrompt = refined;
+          wasRefined = true;
+        }
+        assistantMsg.content = isVideo
+          ? '_Gerando vídeo local via ComfyUI' + styleTag + specTag + '..._'
+          : '_Gerando imagem local' + styleTag + specTag + '..._';
+        const msgEl = dom.messagesList.querySelector('[data-msg-id="' + assistantMsg.id + '"] .md-content');
+        if (msgEl) renderAssistantMessageBody(msgEl, assistantMsg, true);
+      }
+
       if (isVideo) {
         const generated = await window.DihMediaLocal.generateLocalVideo(
-          effectivePrompt,
+          finalPrompt,
           {
             url: state.settings.localVideoUrl,
             workflowJson: state.settings.localVideoWorkflow,
-            profile: activeStyleProfile
+            profile: activeStyleProfile,
+            overrideWidth: resolvedWidth,
+            overrideHeight: resolvedHeight,
+            overrideSteps: resolvedSteps
           },
           {
             signal: state.abortController.signal,
             onProgress: (sec) => {
-              assistantMsg.content = '_Gerando vídeo local via ComfyUI' + styleTag + ' (' + sec + 's)..._';
+              assistantMsg.content = '_Gerando vídeo local via ComfyUI' + styleTag + specTag + ' (' + sec + 's)..._';
               const msgEl = dom.messagesList.querySelector('[data-msg-id="' + assistantMsg.id + '"] .md-content');
               if (msgEl) renderAssistantMessageBody(msgEl, assistantMsg, true);
             }
@@ -3487,16 +3649,21 @@
         persistGeneratedMedia(mediaMeta, generated.blob || null, generated.blobUrl);
         assistantMsg.content =
           'Vídeo gerado localmente via **' + generated.engine + '**' +
-          (activeStyleProfile ? ' · Estilo **' + activeStyleProfile.name + '**' : '') + '.';
+          (activeStyleProfile ? ' · Estilo **' + activeStyleProfile.name + '**' : '') +
+          ' · ' + resolvedRatioLabel + ' · ' + resolvedQualityLabel + ' (' + resolvedSteps + ' steps)' +
+          (wasRefined ? ' · ✨ Prompt refinado' : '') + '.';
       } else {
         const generated = await window.DihMediaLocal.generateLocalImage(
-          effectivePrompt,
+          finalPrompt,
           {
             engine: state.settings.localImageEngine,
             url: state.settings.localImageUrl,
             width: state.settings.localImageWidth,
             height: state.settings.localImageHeight,
             steps: state.settings.localImageSteps,
+            overrideWidth: resolvedWidth,
+            overrideHeight: resolvedHeight,
+            overrideSteps: resolvedSteps,
             profile: activeStyleProfile
           },
           state.abortController.signal
@@ -3518,7 +3685,9 @@
         persistGeneratedMedia(mediaMeta, generated.blob || null, generated.dataUrl);
         assistantMsg.content =
           'Imagem gerada localmente (' + generated.width + '×' + generated.height + ' · **' + generated.engine + '**' +
-          (activeStyleProfile ? ' · Estilo **' + activeStyleProfile.name + '**' : '') + ').';
+          (activeStyleProfile ? ' · Estilo **' + activeStyleProfile.name + '**' : '') +
+          ' · ' + resolvedQualityLabel + ' · ' + resolvedSteps + ' steps' +
+          (wasRefined ? ' · ✨ Prompt refinado' : '') + ').';
       }
     } catch (err) {
       if (err && err.name === 'AbortError') {
@@ -3608,13 +3777,13 @@
     hideErrorBanner();
     if (dom.errorSettingsBtn) dom.errorSettingsBtn.textContent = 'Configurações';
 
-    // Comandos rápidos de mídia local: /imagem <prompt> e /video <prompt> (interceptados sempre, inclusive em retry)
-    const imgCmd = rawContent.match(/^\/imagem(?:\s+([\s\S]+))?$/i);
+    // Comandos rápidos de mídia local: /imagem <prompt> e /video <prompt> (aceita espaço opcional após '/')
+    const imgCmd = rawContent.match(/^\/\s*imagem\b(?:\s+([\s\S]+))?$/i);
     if (imgCmd) {
       await handleDirectMediaCommand('image', (imgCmd[1] || '').trim(), rawContent);
       return;
     }
-    const vidCmd = rawContent.match(/^\/v[ií]deo(?:\s+([\s\S]+))?$/i);
+    const vidCmd = rawContent.match(/^\/\s*v[ií]deo\b(?:\s+([\s\S]+))?$/i);
     if (vidCmd) {
       await handleDirectMediaCommand('video', (vidCmd[1] || '').trim(), rawContent);
       return;
@@ -4897,6 +5066,7 @@
     hideSlashMenu();
     autoResizeTextarea();
     updateSendButtonState();
+    updateComposerMediaBarVisibility();
     dom.messageInput.focus();
   }
 
@@ -6302,14 +6472,19 @@
       localImageEnabled: dom.localImageEnabledToggle.checked,
       localImageEngine: dom.localImageEngineSelect.value === 'comfyui' ? 'comfyui' : 'a1111',
       localImageUrl: normalizeBaseUrl(dom.localImageUrlInput.value) || DEFAULT_SETTINGS.localImageUrl,
-      localImageWidth: clampNumber(dom.localImageWidthInput.value, 256, 1536, 768),
-      localImageHeight: clampNumber(dom.localImageHeightInput.value, 256, 1536, 768),
-      localImageSteps: clampNumber(dom.localImageStepsInput.value, 1, 80, 20),
+      localImageWidth: clampNumber(dom.localImageWidthInput.value, 256, 1536, 1024),
+      localImageHeight: clampNumber(dom.localImageHeightInput.value, 256, 1536, 1024),
+      localImageSteps: clampNumber(dom.localImageStepsInput.value, 1, 80, 24),
       localVideoEnabled: dom.localVideoEnabledToggle.checked,
       localVideoUrl: normalizeBaseUrl(dom.localVideoUrlInput.value) || DEFAULT_SETTINGS.localVideoUrl,
       localVideoWorkflow: dom.localVideoWorkflowInput.value.trim().slice(0, 64000),
       activeImageStyle: state.settings.activeImageStyle || DEFAULT_SETTINGS.activeImageStyle,
       activeVideoStyle: state.settings.activeVideoStyle || DEFAULT_SETTINGS.activeVideoStyle,
+      mediaAspectRatio: state.settings.mediaAspectRatio || DEFAULT_SETTINGS.mediaAspectRatio,
+      mediaQuality: state.settings.mediaQuality || DEFAULT_SETTINGS.mediaQuality,
+      mediaPromptRefine: typeof state.settings.mediaPromptRefine === 'boolean'
+        ? state.settings.mediaPromptRefine
+        : DEFAULT_SETTINGS.mediaPromptRefine,
       bridgeEnabled: dom.bridgeEnabledToggle.checked,
       bridgeUrl: normalizedBridgeUrl,
       bridgeToken: dom.bridgeTokenInput.value.trim().slice(0, 256),
@@ -7263,6 +7438,7 @@
       autoResizeTextarea();
       updateSendButtonState();
       updateSlashMenu();
+      updateComposerMediaBarVisibility();
     });
 
     dom.messageInput.addEventListener('keydown', (e) => {
@@ -7352,6 +7528,35 @@
           const prof = resolveMediaStyleProfile('image', slug);
           showToast('Estilo de imagem ativo: ' + (prof ? prof.name : slug));
         }
+      });
+    }
+    if (dom.composerMediaOptionsBtn) {
+      dom.composerMediaOptionsBtn.addEventListener('click', () => {
+        state.composerMediaOptionsOpen = !state.composerMediaOptionsOpen;
+        updateComposerMediaBarVisibility();
+      });
+    }
+    if (dom.composerMediaRatioSelect) {
+      dom.composerMediaRatioSelect.addEventListener('change', () => {
+        const val = dom.composerMediaRatioSelect.value || '1:1';
+        state.settings.mediaAspectRatio = val;
+        saveSettings();
+        showToast('Proporção de mídia: ' + val);
+      });
+    }
+    if (dom.composerMediaQualitySelect) {
+      dom.composerMediaQualitySelect.addEventListener('change', () => {
+        const val = dom.composerMediaQualitySelect.value || 'equilibrado';
+        state.settings.mediaQuality = val;
+        saveSettings();
+        showToast('Qualidade de mídia: ' + val);
+      });
+    }
+    if (dom.composerMediaRefineToggle) {
+      dom.composerMediaRefineToggle.addEventListener('change', () => {
+        state.settings.mediaPromptRefine = dom.composerMediaRefineToggle.checked;
+        saveSettings();
+        showToast(state.settings.mediaPromptRefine ? 'Refinamento de prompt com IA ativado.' : 'Refinamento de prompt com IA desativado.');
       });
     }
     if (dom.mediaStyleTabImageBtn) {
@@ -7914,6 +8119,29 @@
     }
   }
 
+  function syncComposerMediaControls() {
+    if (dom.composerMediaRatioSelect) {
+      dom.composerMediaRatioSelect.value = state.settings.mediaAspectRatio || '1:1';
+    }
+    if (dom.composerMediaQualitySelect) {
+      dom.composerMediaQualitySelect.value = state.settings.mediaQuality || 'equilibrado';
+    }
+    if (dom.composerMediaRefineToggle) {
+      dom.composerMediaRefineToggle.checked = state.settings.mediaPromptRefine !== false;
+    }
+  }
+
+  function updateComposerMediaBarVisibility() {
+    if (!dom.composerMediaBar) return;
+    const text = dom.messageInput ? String(dom.messageInput.value || '').trim() : '';
+    const isMediaCmd = /^\/\s*(imagem|v[ií]deo)\b/i.test(text);
+    const shouldShow = Boolean(state.composerMediaOptionsOpen || isMediaCmd);
+    dom.composerMediaBar.hidden = !shouldShow;
+    if (dom.composerMediaOptionsBtn) {
+      dom.composerMediaOptionsBtn.setAttribute('aria-pressed', shouldShow ? 'true' : 'false');
+    }
+  }
+
   async function init() {
     const hadStoredAgents = Array.isArray(safeStorageGet(STORAGE_KEYS.agents, null));
     loadState();
@@ -7923,6 +8151,8 @@
     renderOrchestratorToggle();
     renderProfilesUI();
     renderComposerMediaStyleSelect();
+    syncComposerMediaControls();
+    updateComposerMediaBarVisibility();
     updateGalleryBadge();
     updateSendButtonState();
     initVoiceCapabilities();

@@ -26,7 +26,7 @@
         <div class="brand">
           <img src="./icons/icon.svg" alt="" class="brand-icon" width="24" height="24">
           <span class="brand-name">dih-agents</span>
-          <span class="brand-version">v2.4.0</span>
+          <span class="brand-version">v2.5.0</span>
         </div>
         <button type="button" class="icon-btn sidebar-close-btn" id="sidebarCloseBtn" aria-label="Fechar menu">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -275,6 +275,27 @@
             <!-- Barra compacta de documentos locais anexados (TXT, MD, PDF) -->
             <div class="attached-docs-bar" id="attachedDocsBar" hidden></div>
 
+            <!-- Barra compacta de opções para /imagem e /video -->
+            <div class="composer-media-bar" id="composerMediaBar" hidden>
+              <span class="composer-media-label">Mídia:</span>
+              <select id="composerMediaRatioSelect" class="composer-style-select" aria-label="Proporção da mídia" title="Proporção / resolução (ou use --res=16:9 / --size=1280x720)">
+                <option value="1:1">1:1 (1024×1024)</option>
+                <option value="16:9">16:9 (1344×768)</option>
+                <option value="9:16">9:16 (768×1344)</option>
+                <option value="4:3">4:3 (1152×896)</option>
+                <option value="3:2">3:2 (1216×832)</option>
+              </select>
+              <select id="composerMediaQualitySelect" class="composer-style-select" aria-label="Qualidade da geração" title="Qualidade / steps (ou use --qualidade=rapido|equilibrado|alta)">
+                <option value="rapido">Rápido (14 steps)</option>
+                <option value="equilibrado" selected>Equilibrado (24 steps)</option>
+                <option value="alta">Alta (35 steps)</option>
+              </select>
+              <label class="composer-media-refine" title="Usa a IA local para traduzir para inglês e enriquecer detalhes técnicos antes de enviar ao ComfyUI">
+                <input type="checkbox" id="composerMediaRefineToggle" checked>
+                <span>Refinar prompt com IA</span>
+              </label>
+            </div>
+
             <textarea
               id="messageInput"
               class="composer-input"
@@ -309,6 +330,10 @@
                 </button>
 
                 <select id="composerMediaStyleSelect" class="composer-style-select" aria-label="Estilo padrão para /imagem e /video" title="Estilo ativo para /imagem e /video (ou use --estilo=slug)"></select>
+
+                <button type="button" class="icon-btn-sm" id="composerMediaOptionsBtn" aria-pressed="false" title="Proporção, qualidade e refinamento de prompt (/imagem e /video)" aria-label="Opções de resolução e qualidade">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="21" y2="21"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="3" y2="3"/><circle cx="9" cy="21" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="3" r="2"/></svg>
+                </button>
 
                 <div class="composer-meta">
                   <span class="meta-item" id="composerTempBadge" title="Temperatura do agente ativo">Temp 0.7</span>
