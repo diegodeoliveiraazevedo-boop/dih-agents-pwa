@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>dih-radar · IAs Locais no Windows</title>
+  <style>
+    :root {
+      --bg: #0b0b0e;
+      --surface: #131318;
+      --surface-hover: #18181f;
+      --border: #23232d;
+      --border-strong: #323242;
+      --text: #f3f4f6;
+      --text-muted: #9ca3af;
+      --text-dim: #6b7280;
+      --accent: #818cf8;
+      --accent-hover: #6366f1;
+      --active: #34d399;
+      --active-bg: rgba(52, 211, 153, 0.1);
+      --stopped: #fbbf24;
+      --stopped-bg: rgba(251, 191, 36, 0.1);
+      --missing: #9ca3af;
+      --missing-bg: rgba(156, 163, 175, 0.08);
+      --radius: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 40px 20px 64px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      padding-bottom: 28px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 28px;
+    }
+
+    .brand h1 {
+      font-size: 1.65rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge-local {
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-family: var(--mono);
+    }
+
+    .brand p {
+      color: var(--text-muted);
+      font-size: 0.92rem;
+      margin-top: 6px;
+    }
+
+    .scan-btn {
+      appearance: none;
+      border: 1px solid rgba(129, 140, 248, 0.35);
+      background: var(--accent);
+      color: #0b0b0e;
+      font-weight: 600;
+      font-size: 0.92rem;
+      padding: 11px 20px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+    }
+
+    .scan-btn:hover:not(:disabled) {
+      background: #939dff;
+    }
+
+    .scan-btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .scan-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .summary-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 28px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .pill.active {
+      color: var(--active);
+      background: var(--active-bg);
+      border-color: rgba(52, 211, 153, 0.25);
+    }
+
+    .pill.stopped {
+      color: var(--stopped);
+      background: var(--stopped-bg);
+      border-color: rgba(251, 191, 36, 0.25);
+    }
+
+    .section {
+      margin-bottom: 34px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(390px, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 480px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .card:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-hover);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-name {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .card-meta {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .status-tag {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .status-tag.active {
+      color: var(--active);
+      background: var(--active-bg);
+    }
+
+    .status-tag.stopped {
+      color: var(--stopped);
+      background: var(--stopped-bg);
+    }
+
+    .status-tag.missing {
+      color: var(--missing);
+      background: var(--missing-bg);
+    }
+
+    .info-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 0.83rem;
+    }
+
+    .info-row {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .info-label {
+      font-size: 0.72rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .info-code {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: #e5e7eb;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 9px;
+      word-break: break-all;
+    }
+
+    .tab-badge {
+      display: inline-block;
+      width: fit-content;
+      font-size: 0.78rem;
+      color: #c7d2fe;
+      background: rgba(129, 140, 248, 0.12);
+      border: 1px solid rgba(129, 140, 248, 0.25);
+      border-radius: 6px;
+      padding: 2px 8px;
+    }
+
+    .cors-note {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: auto;
+      padding-top: 4px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: transparent;
+      color: var(--text);
+      font-size: 0.8rem;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: #4b4b63;
+    }
+
+    .btn.copied {
+      color: var(--active);
+      border-color: rgba(52, 211, 153, 0.45);
+      background: var(--active-bg);
+    }
+
+    .empty-state {
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      color: var(--text-dim);
+      font-size: 0.88rem;
+      text-align: center;
+    }
+
+    details.missing-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(19, 19, 24, 0.5);
+      padding: 14px 16px;
+    }
+
+    details.missing-box summary {
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      list-style: none;
+      user-select: none;
+    }
+
+    details.missing-box[open] summary {
+      margin-bottom: 14px;
+    }
+
+    .error-banner {
+      display: none;
+      margin-bottom: 20px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      background: rgba(248, 113, 113, 0.1);
+      color: #fca5a5;
+      font-size: 0.86rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>
+          <span>dih-radar</span>
+          <span class="badge-local">127.0.0.1:47830</span>
+        </h1>
+        <p>Descoberta 100% local de IAs no Windows para o dih-agents-pwa v1.9.0</p>
+      </div>
+      <button id="scanBtn" class="scan-btn" type="button">Escanear meu PC agora</button>
+    </header>
+
+    <div id="errorBanner" class="error-banner" role="alert"></div>
+
+    <div class="summary-bar">
+      <div id="summaryPills" class="pills"></div>
+      <div id="scanTimestamp">Pronto para escanear</div>
+    </div>
+
+    <section class="section">
+      <div class="section-header">
+        <h2 class="section-title">Ativos</h2>
+      </div>
+      <div id="activeList" class="grid"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-header">
+        <h2 class="section-title">Instalados (parados)</h2>
+      </div>
+      <div id="stoppedList" class="grid"></div>
+    </section>
+
+    <details id="missingDetails" class="missing-box">
+      <summary id="missingSummary">Não encontrados (0)</summary>
+      <div id="missingList" class="grid"></div>
+    </details>
+  </div>
+
+  <script>
+    'use strict';
+
+    const scanBtn = document.getElementById('scanBtn');
+    const errorBanner = document.getElementById('errorBanner');
+    const summaryPills = document.getElementById('summaryPills');
+    const scanTimestamp = document.getElementById('scanTimestamp');
+    const activeList = document.getElementById('activeList');
+    const stoppedList = document.getElementById('stoppedList');
+    const missingList = document.getElementById('missingList');
+    const missingSummary = document.getElementById('missingSummary');
+
+    function clearElement(el) {
+      while (el.firstChild) {
+        el.removeChild(el.firstChild);
+      }
+    }
+
+    function createEl(tag, className, text) {
+      const el = document.createElement(tag);
+      if (className) el.className = className;
+      if (text !== undefined && text !== null) el.textContent = String(text);
+      return el;
+    }
+
+    async function copyText(text, buttonEl, originalLabel) {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      buttonEl.textContent = 'Copiado!';
+      buttonEl.classList.add('copied');
+      window.setTimeout(() => {
+        buttonEl.textContent = originalLabel;
+        buttonEl.classList.remove('copied');
+      }, 1500);
+    }
+
+    function buildCard(service) {
+      const card = createEl('article', 'card');
+
+      const top = createEl('div', 'card-top');
+      const titleBox = createEl('div');
+      titleBox.appendChild(createEl('div', 'card-name', service.name));
+      titleBox.appendChild(
+        createEl('div', 'card-meta', `${service.category} · Porta ${service.port}`)
+      );
+
+      let statusClass = 'missing';
+      if (service.status === 'Ativo') statusClass = 'active';
+      else if (service.status === 'Instalado e parado') statusClass = 'stopped';
+
+      const statusTag = createEl('span', `status-tag ${statusClass}`, service.status);
+      top.appendChild(titleBox);
+      top.appendChild(statusTag);
+      card.appendChild(top);
+
+      const rows = createEl('div', 'info-rows');
+
+      const urlRow = createEl('div', 'info-row');
+      urlRow.appendChild(createEl('span', 'info-label', 'URL para colar no PWA'));
+      urlRow.appendChild(createEl('code', 'info-code', service.url));
+      rows.appendChild(urlRow);
+
+      const tabRow = createEl('div', 'info-row');
+      tabRow.appendChild(createEl('span', 'info-label', 'Aba em Configurações v1.9.0'));
+      tabRow.appendChild(createEl('span', 'tab-badge', service.tab));
+      rows.appendChild(tabRow);
+
+      if (service.detectedAt) {
+        const pathRow = createEl('div', 'info-row');
+        pathRow.appendChild(createEl('span', 'info-label', 'Detectado em'));
+        pathRow.appendChild(createEl('code', 'info-code', service.detectedAt));
+        rows.appendChild(pathRow);
+      }
+
+      const cmdRow = createEl('div', 'info-row');
+      cmdRow.appendChild(createEl('span', 'info-label', 'Comando / CORS recomendado'));
+      cmdRow.appendChild(createEl('code', 'info-code', service.startCommand));
+      const corsText = service.corsDetected
+        ? `CORS ativo na resposta: ${service.corsDetected}`
+        : service.corsNote;
+      cmdRow.appendChild(createEl('div', 'cors-note', corsText));
+      rows.appendChild(cmdRow);
+
+      card.appendChild(rows);
+
+      const actions = createEl('div', 'actions');
+
+      const copyUrlBtn = createEl('button', 'btn', 'Copiar URL');
+      copyUrlBtn.type = 'button';
+      copyUrlBtn.addEventListener('click', () => {
+        copyText(service.url, copyUrlBtn, 'Copiar URL');
+      });
+
+      const copyCmdBtn = createEl('button', 'btn', 'Copiar comando/CORS');
+      copyCmdBtn.type = 'button';
+      copyCmdBtn.addEventListener('click', () => {
+        copyText(service.startCommand, copyCmdBtn, 'Copiar comando/CORS');
+      });
+
+      actions.appendChild(copyUrlBtn);
+      actions.appendChild(copyCmdBtn);
+      card.appendChild(actions);
+
+      return card;
+    }
+
+    function renderGroup(container, items, emptyMessage) {
+      clearElement(container);
+      if (items.length === 0) {
+        container.appendChild(createEl('div', 'empty-state', emptyMessage));
+        return;
+      }
+      for (const item of items) {
+        container.appendChild(buildCard(item));
+      }
+    }
+
+    function renderReport(report) {
+      clearElement(summaryPills);
+      summaryPills.appendChild(
+        createEl('span', 'pill active', `${report.summary.active} ativo(s)`)
+      );
+      summaryPills.appendChild(
+        createEl('span', 'pill stopped', `${report.summary.stopped} instalado(s) e parado(s)`)
+      );
+      summaryPills.appendChild(
+        createEl('span', 'pill', `${report.summary.notFound} não encontrado(s)`)
+      );
+
+      const timeStr = new Date(report.scannedAt).toLocaleTimeString('pt-BR');
+      scanTimestamp.textContent = `Última varredura: ${timeStr} (${report.hostname})`;
+
+      const active = report.services.filter((s) => s.status === 'Ativo');
+      const stopped = report.services.filter((s) => s.status === 'Instalado e parado');
+      const missing = report.services.filter((s) => s.status === 'Não encontrado');
+
+      renderGroup(
+        activeList,
+        active,
+        'Nenhum serviço local respondendo nas portas de IA neste momento.'
+      );
+      renderGroup(
+        stoppedList,
+        stopped,
+        'Nenhum programa instalado e parado detectado nas pastas padrão do Windows.'
+      );
+
+      missingSummary.textContent = `Não encontrados (${missing.length})`;
+      renderGroup(missingList, missing, 'Todos os serviços do catálogo foram detectados.');
+    }
+
+    async function runScan() {
+      errorBanner.style.display = 'none';
+      scanBtn.disabled = true;
+      scanBtn.textContent = 'Escaneando…';
+
+      try {
+        const res = await fetch('/api/scan', { cache: 'no-store' });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const report = await res.json();
+        renderReport(report);
+      } catch (err) {
+        errorBanner.textContent = `Não foi possível concluir a varredura local: ${err.message}`;
+        errorBanner.style.display = 'block';
+      } finally {
+        scanBtn.disabled = false;
+        scanBtn.textContent = 'Escanear meu PC agora';
+      }
+    }
+
+    scanBtn.addEventListener('click', runScan);
+    runScan();
+  </script>
+</body>
+</html>
