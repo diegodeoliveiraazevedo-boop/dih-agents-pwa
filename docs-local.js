@@ -7,10 +7,9 @@
      chunking com overlap e busca lexical/TF-IDF local (zero dependências).
      ======================================================================== */
 
-  const MAX_TEXT_BYTES = 5 * 1024 * 1024; // 5 MB para TXT/MD
-  const MAX_PDF_BYTES = 10 * 1024 * 1024; // 10 MB para PDF
   const MAX_EXTRACTED_CHARS = 500_000;
   const MAX_CHUNKS_PER_DOC = 400;
+  const MEDIA_EXTS = new Set(['mp3', 'wav', 'm4a', 'mp4', 'webm', 'mkv']);
 
   const STOP_WORDS = new Set([
     'a', 'ao', 'aos', 'as', 'ate', 'com', 'como', 'da', 'das', 'de', 'do', 'dos',
@@ -35,12 +34,26 @@
     return dot >= 0 ? clean.slice(dot + 1) : '';
   }
 
+  function isSupportedMediaFile(file) {
+    if (!file || typeof file.name !== 'string') return false;
+    const ext = getFileExtension(file.name);
+    if (MEDIA_EXTS.has(ext)) return true;
+    const type = String(file.type || '').toLowerCase();
+    return type.startsWith('audio/') || type.startsWith('video/');
+  }
+
   function isSupportedDocFile(file) {
     if (!file || typeof file.name !== 'string') return false;
     const ext = getFileExtension(file.name);
-    if (ext === 'txt' || ext === 'md' || ext === 'markdown' || ext === 'pdf') return true;
+    if (ext === 'txt' || ext === 'md' || ext === 'markdown' || ext === 'pdf' || MEDIA_EXTS.has(ext)) return true;
     const type = String(file.type || '').toLowerCase();
-    return type === 'text/plain' || type === 'text/markdown' || type === 'application/pdf';
+    return (
+      type === 'text/plain' ||
+      type === 'text/markdown' ||
+      type === 'application/pdf' ||
+      type.startsWith('audio/') ||
+      type.startsWith('video/')
+    );
   }
 
   function formatFileSize(bytes) {
@@ -511,17 +524,48 @@
     const fileName = String(file.name || 'documento.txt').trim().slice(0, 120);
     const ext = getFileExtension(fileName);
     const isPdf = ext === 'pdf' || String(file.type || '').toLowerCase() === 'application/pdf';
+    const isMedia = isSupportedMediaFile(file);
     const isText = ext === 'txt' || ext === 'md' || ext === 'markdown' || String(file.type || '').startsWith('text/');
 
-    if (!isPdf && !isText) {
-      throw new Error('Formato não suportado (' + fileName + '). Use .txt, .md ou .pdf.');
+    if (!isPdf && !isText && !isMedia) {
+      throw new Error('Formato não suportado (' + fileName + '). Use .txt, .md, .pdf, áudio ou vídeo.');
     }
 
-    const maxBytes = isPdf ? MAX_PDF_BYTES : MAX_TEXT_BYTES;
-    if (file.size > maxBytes) {
-      throw new Error(
-        fileName + ' excede o limite de ' + (isPdf ? '10 MB (PDF)' : '5 MB (TXT/MD)') + '.'
-      );
+    const docId = generateDocId();
+    let storedInIdb = false;
+
+    // Salva arquivos grandes (PDFs, áudios, vídeos ou docs > 1 MB) no IndexedDB sem limite rígido de 10 MB
+    if ((isPdf || isMedia || file.size > 1024 * 1024) && global.DihMemory && typeof global.DihMemory.saveBlobFile === 'function') {
+      try {
+        await global.DihMemory.saveBlobFile({
+          id: docId,
+          name: fileName,
+          type: file.type || (isPdf ? 'application/pdf' : 'application/octet-stream'),
+          size: file.size,
+          blob: file
+        });
+        storedInIdb = true;
+      } catch (_) {
+        // Continua em memória se IndexedDB estiver bloqueado
+      }
+    }
+
+    if (isMedia) {
+      const kind = (String(file.type || '').startsWith('audio/') || ['mp3', 'wav', 'm4a'].includes(ext)) ? 'Áudio' : 'Vídeo';
+      const summaryChunk =
+        'Arquivo de ' + kind.toLowerCase() + ' anexado localmente no IndexedDB: "' + fileName +
+        '" (' + formatFileSize(file.size) + ', formato .' + (ext || 'midia') + ').';
+      return {
+        id: docId,
+        fileName,
+        ext: ext || 'media',
+        size: file.size,
+        textLength: summaryChunk.length,
+        storedInIdb,
+        isMedia: true,
+        chunks: [{ docId, fileName, index: 0, content: summaryChunk }],
+        rawText: summaryChunk
+      };
     }
 
     let rawText = '';
@@ -535,7 +579,6 @@
       }
     }
 
-    const docId = generateDocId();
     const chunks = chunkDocumentText(rawText, 900, 120, { docId, fileName });
     if (chunks.length === 0) {
       throw new Error('Nenhum trecho legível encontrado em ' + fileName + '.');
@@ -547,6 +590,8 @@
       ext: isPdf ? 'pdf' : (ext || 'txt'),
       size: file.size,
       textLength: rawText.length,
+      storedInIdb,
+      isMedia: false,
       chunks,
       rawText
     };
@@ -567,9 +612,8 @@
   }
 
   global.DihDocsLocal = {
-    MAX_TEXT_BYTES,
-    MAX_PDF_BYTES,
     isSupportedDocFile,
+    isSupportedMediaFile,
     formatFileSize,
     extractTextFromPdfBuffer,
     chunkDocumentText,

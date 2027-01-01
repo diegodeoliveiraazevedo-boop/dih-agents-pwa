@@ -61,7 +61,7 @@
     baseUrl: 'http://localhost:11434',
     model: '',
     apiKey: '',
-    timeoutSec: 60,
+    timeoutSec: 300,
     contextLimit: 24,
     ragEnabled: true,
     toolsEnabled: true,
@@ -95,11 +95,11 @@
   const DEFAULT_AGENTS = [
     {
       id: 'agent-muse',
-      name: 'Muse',
-      icon: '✨',
-      description: 'Assistente minimalista, claro e direto para o dia a dia.',
-      systemPrompt: 'Você é o Muse, um assistente claro, elegante e objetivo. Responda em português do Brasil salvo se solicitado outro idioma. Use Markdown limpo e vá direto ao ponto.',
-      temperature: 0.7
+      name: 'M',
+      icon: '🤖',
+      description: 'Orquestrador principal: coordena e delega subtarefas para especialistas locais.',
+      systemPrompt: 'Você é M, o Orquestrador principal do ecossistema local dih-agents. Responda em português do Brasil de forma clara, elegante e direta. Quando o Modo Orquestrador estiver ativo e uma tarefa se beneficiar de um especialista (Arquiteto Dev, IA Local, Revisor, Mídia Local para /imagem e /video, Documentos/RAG ou Ponte Local), use a ferramenta delegate_to_agent(agentName, task) para delegar e consolidar o resultado final.',
+      temperature: 0.6
     },
     {
       id: 'agent-dev',
@@ -152,6 +152,7 @@
     activeMemoryTab: 'memories',
     pendingImages: [], // [{ id, name, dataUrl, base64, thumbUrl }]
     pendingDocs: [], // [{ id, fileName, ext, size, textLength, chunks, rawText, savedToMemory }]
+    orchestratorMode: true,
     teamMode: false,
     teamAgentIds: ['agent-dev', 'agent-editor', 'agent-muse'],
     isListening: false,
@@ -229,6 +230,7 @@
     teamSlot1: document.getElementById('teamSlot1'),
     teamSlot2: document.getElementById('teamSlot2'),
     teamSlot3: document.getElementById('teamSlot3'),
+    orchestratorModeBtn: document.getElementById('orchestratorModeBtn'),
     teamModeBtn: document.getElementById('teamModeBtn'),
     slashMenu: document.getElementById('slashMenu'),
     imagePreviewStrip: document.getElementById('imagePreviewStrip'),
@@ -648,7 +650,7 @@
         baseUrl: normalizeBaseUrl(savedSettings.baseUrl) || DEFAULT_SETTINGS.baseUrl,
         model: typeof savedSettings.model === 'string' ? savedSettings.model.slice(0, 160) : '',
         apiKey: typeof savedSettings.apiKey === 'string' ? savedSettings.apiKey.slice(0, 512) : '',
-        timeoutSec: clampNumber(savedSettings.timeoutSec, 10, 300, 60),
+        timeoutSec: clampNumber(savedSettings.timeoutSec, 0, 600, 300),
         contextLimit: clampNumber(savedSettings.contextLimit, 4, 60, 24),
         ragEnabled: savedSettings.ragEnabled !== false,
         toolsEnabled: savedSettings.toolsEnabled !== false,
@@ -720,6 +722,7 @@
         state.activeChatId = savedUi.activeChatId;
       }
       state.sidebarCollapsedDesktop = Boolean(savedUi.sidebarCollapsedDesktop);
+      state.orchestratorMode = savedUi.orchestratorMode !== false;
       state.teamMode = Boolean(savedUi.teamMode);
       if (Array.isArray(savedUi.teamAgentIds) && savedUi.teamAgentIds.length > 0) {
         state.teamAgentIds = savedUi.teamAgentIds.slice(0, 3).map((id) => String(id || ''));
@@ -918,6 +921,7 @@
       activeAgentId: state.activeAgentId,
       activeChatId: state.activeChatId,
       sidebarCollapsedDesktop: state.sidebarCollapsedDesktop,
+      orchestratorMode: state.orchestratorMode,
       teamMode: state.teamMode,
       teamAgentIds: state.teamAgentIds
     });
@@ -986,16 +990,20 @@
   function fetchWithTimeout(url, options, timeoutMs, externalSignal) {
     const controller = new AbortController();
     let timedOut = false;
+    const ms = Number(timeoutMs);
+    const hasTimeout = Number.isFinite(ms) && ms > 0;
 
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, timeoutMs);
+    const timer = hasTimeout
+      ? setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, ms)
+      : null;
 
     const onExternalAbort = () => controller.abort();
     if (externalSignal) {
       if (externalSignal.aborted) {
-        clearTimeout(timer);
+        if (timer) clearTimeout(timer);
         return Promise.reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
       }
       externalSignal.addEventListener('abort', onExternalAbort, { once: true });
@@ -1003,15 +1011,15 @@
 
     return fetch(url, { ...options, signal: controller.signal })
       .then((res) => {
-        clearTimeout(timer);
+        if (timer) clearTimeout(timer);
         if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
         return res;
       })
       .catch((err) => {
-        clearTimeout(timer);
+        if (timer) clearTimeout(timer);
         if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
         if (timedOut) {
-          const timeoutErr = new Error('Tempo limite excedido (' + Math.round(timeoutMs / 1000) + 's).');
+          const timeoutErr = new Error('Tempo limite excedido (' + Math.round(ms / 1000) + 's).');
           timeoutErr.code = 'TIMEOUT';
           throw timeoutErr;
         }
@@ -1096,7 +1104,7 @@
       const res = await fetchWithTimeout(
         endpoint,
         { method: 'GET', headers: buildAuthHeaders(cfg, false) },
-        Math.min(cfg.timeoutSec * 1000, 15000)
+        cfg.timeoutSec > 0 ? Math.min(cfg.timeoutSec * 1000, 15000) : 15000
       );
 
       if (!res.ok) {
@@ -1303,6 +1311,12 @@
       lines.push('- generate_local_video: {"prompt":"descrição da cena em movimento"} (gera vídeo localmente via ComfyUI)');
     }
 
+    if (state.orchestratorMode) {
+      lines.push(
+        '- delegate_to_agent: {"agentName":"Arquiteto Dev | IA Local | Revisor | Mídia Local | Documentos/RAG | Ponte Local","task":"subtarefa clara e objetiva"} (delega automaticamente uma subtarefa para o especialista adequado e retorna o resultado)'
+      );
+    }
+
     lines.push('Use ferramentas apenas quando realmente ajudar o usuário.');
     return lines.join('\n');
   }
@@ -1358,7 +1372,7 @@
     const safeSettings = {
       provider: rawSettings.provider === 'openai' ? 'openai' : 'ollama',
       model: typeof rawSettings.model === 'string' ? rawSettings.model.slice(0, 160) : '',
-      timeoutSec: clampNumber(rawSettings.timeoutSec, 10, 300, 60),
+      timeoutSec: clampNumber(rawSettings.timeoutSec, 0, 600, 300),
       contextLimit: clampNumber(rawSettings.contextLimit, 4, 60, 24),
       ragEnabled: rawSettings.ragEnabled !== false,
       toolsEnabled: rawSettings.toolsEnabled !== false,
@@ -2014,6 +2028,95 @@
           prompt: prompt.slice(0, 240)
         },
         result: 'Vídeo gerado via ' + generated.engine + ' (' + generated.filename + ').'
+      };
+    },
+
+    async delegate_to_agent(args, options) {
+      if (!state.orchestratorMode) {
+        return { status: 'error', result: 'Modo Orquestrador está desativado na barra do composer.' };
+      }
+      const rawName = String((args && (args.agentName || args.agent)) || '').trim();
+      const task = String((args && (args.task || args.prompt)) || '').trim();
+      if (!rawName || !task) {
+        return { status: 'error', result: 'Informe "agentName" e "task" para delegar.' };
+      }
+
+      const norm = rawName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+      // 1) Mídia Local (ComfyUI / Forge /imagem e /video)
+      if (norm.includes('midia') || norm.includes('comfy') || norm.includes('imagem') || norm.includes('video')) {
+        const wantsVideo = /\b(v[ií]deo|animac|clip|mp4|motion)\b/i.test(rawName + ' ' + task);
+        const subRes = wantsVideo
+          ? await SAFE_TOOLS.generate_local_video({ prompt: task }, options)
+          : await SAFE_TOOLS.generate_local_image({ prompt: task }, options);
+        return {
+          ...subRes,
+          result: '🤖 M acionou → Mídia Local\n\n' + (subRes.result || '')
+        };
+      }
+
+      // 2) Documentos / RAG Local
+      if (norm.includes('doc') || norm.includes('rag') || norm.includes('memoria')) {
+        const parts = [];
+        if (state.pendingDocs.length > 0 && window.DihDocsLocal) {
+          const hits = window.DihDocsLocal.retrieveRelevantChunks(task, state.pendingDocs, 4);
+          for (const h of hits) {
+            parts.push('[Documento: ' + h.fileName + ' • Trecho ' + (h.index + 1) + ']\n' + h.content);
+          }
+        }
+        if (window.DihMemory) {
+          const memRes = window.DihMemory.searchRelevantContext(task, { maxMemories: 4, maxChunks: 3 });
+          for (const m of memRes.memories || []) {
+            parts.push('[Memória: ' + m.title + '] ' + m.content);
+          }
+          for (const c of memRes.chunks || []) {
+            parts.push('[RAG: ' + c.docName + ' #' + (c.chunkIndex + 1) + ']\n' + c.text);
+          }
+        }
+        return {
+          status: 'done',
+          result: '🤖 M acionou → Documentos/RAG\n\n' + (parts.length ? parts.join('\n\n') : 'Nenhum trecho relevante encontrado nos documentos locais.')
+        };
+      }
+
+      // 3) Ponte Local (dih-bridge.mjs)
+      if (norm.includes('ponte') || norm.includes('bridge')) {
+        if (!state.settings.bridgeEnabled) {
+          return { status: 'error', result: '🤖 M acionou → Ponte Local\n\nPonte Local desativada nas Configurações.' };
+        }
+        const pathMatch = task.match(/([a-zA-Z0-9._/-]+\.(?:js|mjs|ts|json|md|txt|html|css|py|bat))/);
+        const subRes = pathMatch
+          ? await SAFE_TOOLS.bridge_read_file({ path: pathMatch[1] })
+          : await SAFE_TOOLS.bridge_list_files({ path: '.' });
+        return {
+          ...subRes,
+          result: '🤖 M acionou → Ponte Local\n\n' + (subRes.result || '')
+        };
+      }
+
+      // 4) Agentes especialistas (Arquiteto Dev, IA Local, Revisor ou agente customizado)
+      const specialist = state.agents.find((a) => {
+        const an = a.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        return an === norm || an.includes(norm) || norm.includes(an);
+      });
+      if (!specialist) {
+        return { status: 'error', result: 'Agente especialista "' + rawName + '" não encontrado.' };
+      }
+
+      let output = '';
+      await streamLocalAI({
+        messages: [{ role: 'user', content: task, images: [] }],
+        agent: specialist,
+        extraMessages: [],
+        signal: options && options.signal,
+        onToken: (delta) => {
+          if (delta) output += delta;
+        }
+      });
+
+      return {
+        status: 'done',
+        result: '🤖 M acionou → ' + specialist.name + '\n\n' + (output.trim() || '(sem resposta)')
       };
     }
   };
@@ -3225,13 +3328,23 @@
         showToast('Geração interrompida.');
       } else {
         chat.messages.pop();
-        const info = classifyError(err, {
-          provider: 'openai',
-          baseUrl: targetUrl || 'http://127.0.0.1:7860',
-          model: isVideo ? 'ComfyUI' : state.settings.localImageEngine,
-          timeoutSec: isVideo ? 300 : 180
-        });
-        showErrorBanner(info.title, (err && err.message && err.message.includes('Workflow')) ? err.message : info.detail);
+        if (err && err.code === 'MISSING_VIDEO_WORKFLOW') {
+          showErrorBanner('Template Workflow JSON de vídeo ausente', err.message);
+        } else if (err && err.code === 'INVALID_VIDEO_WORKFLOW') {
+          showErrorBanner('Template Workflow JSON inválido', err.message);
+        } else if (err && err.code === 'COMFY_VIDEO_OFFLINE') {
+          showErrorBanner('ComfyUI parado na porta 8188', err.message);
+        } else if (err && err.code === 'COMFY_VIDEO_CORS') {
+          showErrorBanner('ComfyUI inacessível (porta 8188 ou CORS/PNA)', err.message);
+        } else {
+          const info = classifyError(err, {
+            provider: 'openai',
+            baseUrl: targetUrl || 'http://127.0.0.1:7860',
+            model: isVideo ? 'ComfyUI' : state.settings.localImageEngine,
+            timeoutSec: isVideo ? 300 : 180
+          });
+          showErrorBanner(info.title, info.detail);
+        }
       }
     } finally {
       state.isStreaming = false;
@@ -4600,7 +4713,7 @@
       provider: modalProviderDraft,
       baseUrl: dom.baseUrlInput.value.trim(),
       apiKey: dom.apiKeyInput.value.trim(),
-      timeoutSec: clampNumber(dom.timeoutInput.value, 10, 300, 60)
+      timeoutSec: clampNumber(dom.timeoutInput.value, 0, 600, 300)
     };
 
     dom.testConnectionBtn.disabled = true;
@@ -4643,7 +4756,7 @@
       baseUrl: normalizedUrl,
       model: dom.modelInput.value.trim().slice(0, 160),
       apiKey: dom.apiKeyInput.value.trim().slice(0, 512),
-      timeoutSec: clampNumber(dom.timeoutInput.value, 10, 300, 60),
+      timeoutSec: clampNumber(dom.timeoutInput.value, 0, 600, 300),
       contextLimit: clampNumber(dom.contextLimitInput.value, 4, 60, 24),
       ragEnabled: dom.ragEnabledToggle.checked,
       toolsEnabled: dom.toolsEnabledToggle.checked,
@@ -4736,7 +4849,7 @@
             provider: data.settings.provider === 'openai' ? 'openai' : 'ollama',
             baseUrl: normalizeBaseUrl(data.settings.baseUrl) || state.settings.baseUrl,
             model: typeof data.settings.model === 'string' ? data.settings.model.slice(0, 160) : state.settings.model,
-            timeoutSec: clampNumber(data.settings.timeoutSec, 10, 300, state.settings.timeoutSec),
+            timeoutSec: clampNumber(data.settings.timeoutSec, 0, 600, state.settings.timeoutSec),
             contextLimit: clampNumber(data.settings.contextLimit, 4, 60, state.settings.contextLimit),
             ragEnabled: data.settings.ragEnabled !== false,
             toolsEnabled: data.settings.toolsEnabled !== false,
@@ -5575,6 +5688,16 @@
       }
     });
 
+    // Modo Orquestrador (delegação automática pelo agente M)
+    if (dom.orchestratorModeBtn) {
+      dom.orchestratorModeBtn.addEventListener('click', () => {
+        state.orchestratorMode = !state.orchestratorMode;
+        saveUi();
+        renderOrchestratorToggle();
+        showToast(state.orchestratorMode ? 'Modo Orquestrador ativado (M delega automaticamente).' : 'Modo Orquestrador desativado.');
+      });
+    }
+
     // Modo Equipe (encadeamento de até 3 agentes)
     dom.teamModeBtn.addEventListener('click', () => {
       state.teamMode = !state.teamMode;
@@ -5918,10 +6041,27 @@
      Service Worker & Bootstrap
      ======================================================================== */
 
+  function renderOrchestratorToggle() {
+    if (!dom.orchestratorModeBtn) return;
+    dom.orchestratorModeBtn.classList.toggle('active', Boolean(state.orchestratorMode));
+    dom.orchestratorModeBtn.setAttribute('aria-pressed', String(Boolean(state.orchestratorMode)));
+  }
+
   function registerServiceWorker() {
     if ('serviceWorker' in navigator) {
+      let swReloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (swReloading) return;
+        swReloading = true;
+        window.location.reload();
+      });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker
+          .register('./sw.js')
+          .then((reg) => {
+            if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
+          })
+          .catch(() => {});
       });
     }
   }
@@ -6049,6 +6189,7 @@
     loadState();
     bindEvents();
     renderAll();
+    renderOrchestratorToggle();
     renderProfilesUI();
     updateGalleryBadge();
     updateSendButtonState();

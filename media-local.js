@@ -494,19 +494,44 @@
     const opts = options || {};
     const baseUrl = normalizeUrl(config && config.url);
     if (!baseUrl) {
-      throw new Error('URL do servidor de Vídeo Local (ComfyUI) inválida.');
+      throw Object.assign(new Error('URL do servidor de Vídeo Local (ComfyUI) inválida.'), { code: 'INVALID_URL' });
     }
 
     const rawTemplate = String((config && config.workflowJson) || '').trim();
     if (!rawTemplate) {
-      throw new Error('Configure o JSON do workflow ComfyUI com {{PROMPT}} em Configurações → Mídia & Voz Local.');
+      throw Object.assign(
+        new Error('Template Workflow JSON de vídeo está vazio. Cole o JSON de API do workflow de vídeo do ComfyUI com {{PROMPT}} em Configurações → Mídia Local.'),
+        { code: 'MISSING_VIDEO_WORKFLOW' }
+      );
     }
 
     let workflow;
     try {
       workflow = injectPromptIntoWorkflow(rawTemplate, prompt);
     } catch (err) {
-      throw new Error('Workflow JSON inválido: ' + (err && err.message ? err.message : 'erro de sintaxe'));
+      throw Object.assign(
+        new Error('Workflow JSON inválido: ' + (err && err.message ? err.message : 'erro de sintaxe')),
+        { code: 'INVALID_VIDEO_WORKFLOW' }
+      );
+    }
+
+    // Pré-verificação de conectividade em GET /system_stats para diagnosticar ComfyUI parado vs CORS/PNA
+    try {
+      const statsRes = await fetchWithSignalTimeout(baseUrl + '/system_stats', { method: 'GET' }, 8000, opts.signal);
+      if (!statsRes.ok) {
+        const httpErr = new Error('ComfyUI respondeu HTTP ' + statsRes.status + ' em /system_stats.');
+        httpErr.httpStatus = statsRes.status;
+        throw httpErr;
+      }
+    } catch (err) {
+      if (err && (err.name === 'AbortError' || err.httpStatus)) throw err;
+      const isHttps = typeof window !== 'undefined' && window.location && window.location.protocol === 'https:';
+      const detail = isHttps
+        ? 'Não foi possível alcançar o ComfyUI em ' + baseUrl + '. Verifique se: (1) o ComfyUI Desktop está aberto na porta 8188 com --enable-cors-header; (2) o Chrome não bloqueou Private Network Access / CORS ao chamar http://127.0.0.1:8188 a partir de HTTPS.'
+        : 'ComfyUI não respondeu em ' + baseUrl + '. Verifique se o ComfyUI está aberto e escutando na porta 8188 com --enable-cors-header.';
+      throw Object.assign(new Error(detail), {
+        code: isHttps ? 'COMFY_VIDEO_CORS' : 'COMFY_VIDEO_OFFLINE'
+      });
     }
 
     const submitRes = await fetchWithSignalTimeout(

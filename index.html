@@ -26,7 +26,7 @@
         <div class="brand">
           <img src="./icons/icon.svg" alt="" class="brand-icon" width="24" height="24">
           <span class="brand-name">dih-agents</span>
-          <span class="brand-version">v1.9.0</span>
+          <span class="brand-version">v1.9.5</span>
         </div>
         <button type="button" class="icon-btn sidebar-close-btn" id="sidebarCloseBtn" aria-label="Fechar menu">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -220,10 +220,10 @@
 
             <div class="composer-bar">
               <div class="composer-tools-left">
-                <button type="button" class="icon-btn-sm" id="attachDocBtn" title="Anexar documento (.txt, .md, .pdf)" aria-label="Anexar documento">
+                <button type="button" class="icon-btn-sm" id="attachDocBtn" title="Anexar documento ou mídia (.txt, .md, .pdf, áudio, vídeo)" aria-label="Anexar documento ou mídia">
                   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
                 </button>
-                <input type="file" id="docFileInput" accept=".txt,.md,.markdown,.pdf" multiple hidden>
+                <input type="file" id="docFileInput" accept=".txt,.md,.markdown,.pdf,.mp3,.wav,.m4a,.mp4,.webm,.mkv,audio/*,video/*" multiple hidden>
 
                 <button type="button" class="icon-btn-sm" id="attachImageBtn" title="Anexar imagem (ou arraste / Ctrl+V)" aria-label="Anexar imagem">
                   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
@@ -232,6 +232,10 @@
 
                 <button type="button" class="icon-btn-sm voice-btn" id="voiceInputBtn" title="Entrada por voz (STT)" aria-label="Entrada por voz" aria-pressed="false">
                   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                </button>
+
+                <button type="button" class="team-toggle-btn" id="orchestratorModeBtn" aria-pressed="true" title="Modo Orquestrador: permite ao agente M delegar automaticamente para especialistas">
+                  <span>Orquestrador</span>
                 </button>
 
                 <button type="button" class="team-toggle-btn" id="teamModeBtn" aria-pressed="false" title="Encadear até 3 agentes em sequência">
@@ -340,8 +344,8 @@
 
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label" for="timeoutInput">Timeout (segundos)</label>
-              <input type="number" id="timeoutInput" class="form-input" min="10" max="300" step="5" value="60">
+              <label class="form-label" for="timeoutInput">Timeout (seg · 0 = sem limite)</label>
+              <input type="number" id="timeoutInput" class="form-input" min="0" max="600" step="10" value="300">
             </div>
 
             <div class="form-group">

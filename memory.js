@@ -8,17 +8,19 @@
      ======================================================================== */
 
   const DB_NAME = 'dih_agents_db_v1';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
   const STORES = {
     memories: 'memories',
     documents: 'documents',
-    notes: 'notes'
+    notes: 'notes',
+    blobs: 'blobs'
   };
 
   const FALLBACK_KEYS = {
     memories: 'dih_agents_v1_idb_memories',
     documents: 'dih_agents_v1_idb_documents',
-    notes: 'dih_agents_v1_idb_notes'
+    notes: 'dih_agents_v1_idb_notes',
+    blobs: 'dih_agents_v1_idb_blobs_meta'
   };
 
   const STOP_WORDS = new Set([
@@ -636,6 +638,62 @@
 
     searchRelevantContext,
     buildContextPrompt,
+
+    async saveBlobFile(record) {
+      if (!record || !record.id) throw new Error('Registro de arquivo inválido.');
+      const meta = {
+        id: String(record.id).slice(0, 64),
+        name: String(record.name || 'arquivo').slice(0, 140),
+        type: String(record.type || 'application/octet-stream').slice(0, 80),
+        size: Number.isFinite(Number(record.size)) ? Number(record.size) : 0,
+        savedAt: Date.now()
+      };
+      if (!useFallback && dbInstance && dbInstance.objectStoreNames.contains(STORES.blobs)) {
+        await new Promise((resolve) => {
+          try {
+            const tx = dbInstance.transaction(STORES.blobs, 'readwrite');
+            tx.objectStore(STORES.blobs).put({ ...meta, blob: record.blob || null });
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch (_) {
+            resolve(false);
+          }
+        });
+      }
+      // Mantém apenas índice/metadados leves no localStorage
+      const idx = readFallback(STORES.blobs).filter((b) => b && b.id !== meta.id);
+      idx.unshift(meta);
+      writeFallback(STORES.blobs, idx.slice(0, 100));
+      return meta;
+    },
+
+    async getBlobFile(id) {
+      if (useFallback || !dbInstance || !dbInstance.objectStoreNames.contains(STORES.blobs)) {
+        return null;
+      }
+      return new Promise((resolve) => {
+        try {
+          const tx = dbInstance.transaction(STORES.blobs, 'readonly');
+          const req = tx.objectStore(STORES.blobs).get(id);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
+      });
+    },
+
+    async deleteBlobFile(id) {
+      if (!useFallback && dbInstance && dbInstance.objectStoreNames.contains(STORES.blobs)) {
+        await idbDelete(STORES.blobs, id);
+      }
+      const idx = readFallback(STORES.blobs).filter((b) => b && b.id !== id);
+      writeFallback(STORES.blobs, idx);
+    },
+
+    listBlobFiles() {
+      return readFallback(STORES.blobs);
+    },
 
     exportData() {
       return {

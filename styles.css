@@ -2869,6 +2869,21 @@ code {
   border-radius: 6px;
 }
 
+/* v1.9.5: Orquestrador (Delegação) */
+.delegation-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  margin-bottom: 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(139, 92, 246, 0.32);
+  background: rgba(139, 92, 246, 0.14);
+  color: var(--accent-light);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
 
 
 
