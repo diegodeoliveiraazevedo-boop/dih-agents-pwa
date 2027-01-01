@@ -4838,7 +4838,9 @@
       if (dom.authGateSessionEmail) dom.authGateSessionEmail.textContent = displayEmail;
       if (dom.authGateAvatar) dom.authGateAvatar.textContent = displayEmail.charAt(0).toUpperCase() || 'U';
       if (dom.authGateContinueSessionBtn) {
-        dom.authGateContinueSessionBtn.textContent = 'Continuar como ' + displayEmail;
+        const btnLabel = 'Continuar como ' + displayEmail;
+        dom.authGateContinueSessionBtn.textContent = btnLabel;
+        dom.authGateContinueSessionBtn.title = btnLabel;
       }
     } else {
       if (dom.entryEmailInput && !dom.entryEmailInput.value && state.settings.cloudEmail) {
@@ -5198,6 +5200,7 @@
       const title = document.createElement('h3');
       title.className = 'model-card-name';
       title.textContent = model.name;
+      title.title = model.name;
 
       const desc = document.createElement('p');
       desc.className = 'model-card-desc';
@@ -5206,7 +5209,7 @@
       const specs = document.createElement('div');
       specs.className = 'model-card-specs';
       specs.textContent = model.origin === 'cloud'
-        ? 'Execução em nuvem (BYOK) · 0 GB RAM local'
+        ? 'Nuvem · 0 GB RAM local'
         : (model.sizeGb ? '~' + model.sizeGb + ' GB · ' : '') + 'Req. est.: ' + model.minRamGb + ' GB RAM';
 
       top.append(badges, title, desc, specs);
@@ -5214,38 +5217,51 @@
       const actions = document.createElement('div');
       actions.className = 'model-card-actions';
 
-      const hfLink = document.createElement('a');
-      hfLink.className = 'btn-ghost-sm';
-      hfLink.href = model.hfUrl;
-      hfLink.target = '_blank';
-      hfLink.rel = 'noopener noreferrer';
-      hfLink.textContent = 'Hugging Face';
-      actions.appendChild(hfLink);
-
-      const copyBtn = document.createElement('button');
-      copyBtn.type = 'button';
-      copyBtn.className = 'btn-secondary-sm';
-      copyBtn.textContent = 'Copiar comando';
-      copyBtn.addEventListener('click', async () => {
-        const ok = await copyToClipboard(model.command);
-        showToast(ok ? 'Comando copiado: ' + model.command : 'Não foi possível copiar o comando.');
-      });
-      actions.appendChild(copyBtn);
-
+      const primaryBtn = document.createElement('button');
+      primaryBtn.type = 'button';
+      primaryBtn.className = 'btn-primary-sm model-card-primary-action';
       if (model.modelValue) {
-        const selectBtn = document.createElement('button');
-        selectBtn.type = 'button';
-        selectBtn.className = 'btn-primary-sm';
-        selectBtn.textContent = 'Usar modelo';
-        selectBtn.addEventListener('click', () => {
+        primaryBtn.textContent = 'Usar modelo';
+        primaryBtn.addEventListener('click', () => {
           state.settings.model = model.modelValue;
           saveSettings();
           renderHeader();
           switchWorkspaceView('chat');
           showToast('Modelo ativo definido para "' + model.modelValue + '".');
         });
-        actions.appendChild(selectBtn);
+      } else {
+        primaryBtn.textContent = 'Configurar';
+        primaryBtn.addEventListener('click', () => {
+          state.activeSettingsTab = model.category === 'audio' ? 'voice' : (model.category === 'image' || model.category === 'video' ? 'media' : 'ai');
+          openSettingsModal();
+        });
       }
+      actions.appendChild(primaryBtn);
+
+      const secondaryWrap = document.createElement('div');
+      secondaryWrap.className = 'model-card-secondary-actions';
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'btn-secondary-sm';
+      copyBtn.textContent = 'Copiar';
+      copyBtn.title = 'Copiar comando: ' + model.command;
+      copyBtn.addEventListener('click', async () => {
+        const ok = await copyToClipboard(model.command);
+        showToast(ok ? 'Comando copiado: ' + model.command : 'Não foi possível copiar o comando.');
+      });
+      secondaryWrap.appendChild(copyBtn);
+
+      const hfLink = document.createElement('a');
+      hfLink.className = 'btn-ghost-sm';
+      hfLink.href = model.hfUrl;
+      hfLink.target = '_blank';
+      hfLink.rel = 'noopener noreferrer';
+      hfLink.textContent = 'HF ↗';
+      hfLink.title = 'Abrir página oficial no Hugging Face';
+      secondaryWrap.appendChild(hfLink);
+
+      actions.appendChild(secondaryWrap);
 
       card.append(top, actions);
       frag.appendChild(card);

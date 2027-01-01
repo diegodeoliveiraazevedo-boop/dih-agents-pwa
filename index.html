@@ -26,7 +26,7 @@
         <div class="brand">
           <img src="./icons/icon.svg" alt="" class="brand-icon" width="24" height="24">
           <span class="brand-name">dih-agents</span>
-          <span class="brand-version">v2.1.1</span>
+          <span class="brand-version">v2.2.0</span>
         </div>
         <button type="button" class="icon-btn sidebar-close-btn" id="sidebarCloseBtn" aria-label="Fechar menu">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -421,36 +421,36 @@
           </div>
 
           <div class="form-group" id="apiKeyGroup">
-            <label class="form-label" for="apiKeyInput">API Key (obrigatória na nuvem BYOK · opcional local)</label>
+            <label class="form-label" for="apiKeyInput">Chave de API (para nuvem · opcional no modo local)</label>
             <input type="password" id="apiKeyInput" class="form-input" placeholder="Cole sua chave (Gemini, DeepSeek, OpenRouter, OpenAI) ou deixe vazio no local" autocomplete="off">
-            <p class="form-hint">Armazenada apenas no <code>localStorage</code> deste dispositivo e omitida nos backups exportados.</p>
+            <p class="form-hint">Salva apenas neste dispositivo e nunca incluída em backups exportados.</p>
           </div>
 
           <hr class="modal-divider">
 
           <div class="form-group">
-            <label class="form-label">Memória Local, RAG &amp; Ferramentas Seguras</label>
+            <label class="form-label">Memória e Assistente Inteligente</label>
             <div class="toggle-list">
               <label class="toggle-row" for="ragEnabledToggle">
                 <div class="toggle-row-text">
-                  <span class="toggle-row-title">Injetar Memória &amp; Docs (RAG)</span>
-                  <span class="toggle-row-desc">Busca memórias ativas e chunks relevantes por TF-IDF local.</span>
+                  <span class="toggle-row-title">Usar Memória e Documentos</span>
+                  <span class="toggle-row-desc">Inclui automaticamente suas anotações e trechos relevantes nas respostas.</span>
                 </div>
                 <input type="checkbox" id="ragEnabledToggle" class="toggle-checkbox" checked>
               </label>
 
               <label class="toggle-row" for="toolsEnabledToggle">
                 <div class="toggle-row-text">
-                  <span class="toggle-row-title">Habilitar ferramentas seguras</span>
-                  <span class="toggle-row-desc">Permite <code>&lt;tool_call&gt;</code> (memória, data/hora, calc, notas).</span>
+                  <span class="toggle-row-title">Permitir ações úteis do assistente</span>
+                  <span class="toggle-row-desc">Permite salvar memórias, consultar data/hora, fazer cálculos e criar notas.</span>
                 </div>
                 <input type="checkbox" id="toolsEnabledToggle" class="toggle-checkbox" checked>
               </label>
 
               <label class="toggle-row" for="confirmToolsToggle">
                 <div class="toggle-row-text">
-                  <span class="toggle-row-title">Confirmar ações de escrita</span>
-                  <span class="toggle-row-desc">Exibe card de confirmação antes de salvar novas memórias.</span>
+                  <span class="toggle-row-title">Pedir confirmação antes de salvar</span>
+                  <span class="toggle-row-desc">Mostra um aviso rápido para aprovar novas memórias ou alterações.</span>
                 </div>
                 <input type="checkbox" id="confirmToolsToggle" class="toggle-checkbox" checked>
               </label>
@@ -461,10 +461,10 @@
         <!-- Aba 2: Voz (STT/TTS) -->
         <section class="settings-tab-panel" data-settings-panel="voice" role="tabpanel" hidden>
           <div class="form-group">
-            <label class="form-label">Voz Nativa do Navegador (Web Speech API)</label>
+            <label class="form-label">Voz do Navegador</label>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label" for="voiceLangSelect">Idioma do Microfone (STT)</label>
+                <label class="form-label" for="voiceLangSelect">Idioma do Microfone</label>
                 <select id="voiceLangSelect" class="form-input">
                   <option value="pt-BR">Português (pt-BR)</option>
                   <option value="en-US">English (en-US)</option>
@@ -472,7 +472,7 @@
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label" for="ttsVoiceSelect">Voz de Leitura (TTS)</label>
+                <label class="form-label" for="ttsVoiceSelect">Voz de Leitura</label>
                 <select id="ttsVoiceSelect" class="form-input">
                   <option value="">Padrão do navegador</option>
                 </select>
@@ -481,7 +481,7 @@
 
             <div class="form-group">
               <div class="range-header">
-                <label class="form-label" for="ttsRateInput">Velocidade da Fala (rate)</label>
+                <label class="form-label" for="ttsRateInput">Velocidade da Fala</label>
                 <span class="range-value" id="ttsRateValue">1.0x</span>
               </div>
               <input type="range" id="ttsRateInput" class="form-range" min="0.8" max="1.5" step="0.1" value="1.0">
@@ -495,84 +495,94 @@
             <div class="toggle-list">
               <label class="toggle-row" for="voiceAutoSendToggle">
                 <div class="toggle-row-text">
-                  <span class="toggle-row-title">Enviar automaticamente após ditar</span>
-                  <span class="toggle-row-desc">Dispara a mensagem ao finalizar a fala no microfone.</span>
+                  <span class="toggle-row-title">Enviar automaticamente após falar</span>
+                  <span class="toggle-row-desc">Envia a mensagem assim que você terminar de ditar no microfone.</span>
                 </div>
                 <input type="checkbox" id="voiceAutoSendToggle" class="toggle-checkbox">
               </label>
 
               <label class="toggle-row" for="ttsAutoReadToggle">
                 <div class="toggle-row-text">
-                  <span class="toggle-row-title">Ler respostas automaticamente (Auto-TTS)</span>
-                  <span class="toggle-row-desc">Lê em voz alta a resposta final do assistente automaticamente.</span>
+                  <span class="toggle-row-title">Ler respostas em voz alta automaticamente</span>
+                  <span class="toggle-row-desc">Reproduz a resposta final do assistente assim que ficar pronta.</span>
                 </div>
                 <input type="checkbox" id="ttsAutoReadToggle" class="toggle-checkbox">
               </label>
             </div>
           </div>
 
-          <!-- Voz de IA Local (TTS Neural) -->
+          <!-- Voz de IA Local -->
           <div class="media-subsection">
-            <div class="media-subsection-title">Voz de IA Local (TTS Neural · Piper / OpenAI Speech)</div>
+            <div class="media-subsection-title">Voz Neural no Computador (opcional)</div>
             <label class="toggle-row" for="localTtsEnabledToggle">
               <div class="toggle-row-text">
-                <span class="toggle-row-title">Preferir TTS Local (Piper / OpenAI Speech API)</span>
-                <span class="toggle-row-desc">Faz fallback automático para <code>speechSynthesis</code> se offline.</span>
+                <span class="toggle-row-title">Usar voz neural local (Kokoro / Piper)</span>
+                <span class="toggle-row-desc">Se estiver offline, usa automaticamente a voz do navegador.</span>
               </div>
               <input type="checkbox" id="localTtsEnabledToggle" class="toggle-checkbox">
             </label>
-            <div class="form-row">
-              <div class="form-group">
-                <label class="form-label" for="localTtsUrlInput">URL Base TTS Local</label>
-                <input type="url" id="localTtsUrlInput" class="form-input" placeholder="http://127.0.0.1:8880/v1/audio/speech" spellcheck="false" autocomplete="off">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="localTtsVoiceInput">Modelo / Voz</label>
-                <div class="input-with-action">
-                  <input type="text" id="localTtsVoiceInput" class="form-input" placeholder="pt_BR-faber-medium ou af_heart" spellcheck="false" autocomplete="off">
-                  <button type="button" class="btn-secondary-sm" id="testLocalTtsBtn">Testar Voz Local</button>
+            <details class="settings-advanced">
+              <summary>Opções avançadas (endereço e voz local)</summary>
+              <div class="settings-advanced-body">
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-label" for="localTtsUrlInput">Endereço do servidor de voz</label>
+                    <input type="url" id="localTtsUrlInput" class="form-input" placeholder="http://127.0.0.1:8880/v1/audio/speech" spellcheck="false" autocomplete="off">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="localTtsVoiceInput">Voz selecionada</label>
+                    <div class="input-with-action">
+                      <input type="text" id="localTtsVoiceInput" class="form-input" placeholder="pf_dora ou pt_BR-faber-medium" spellcheck="false" autocomplete="off">
+                      <button type="button" class="btn-secondary-sm" id="testLocalTtsBtn">Testar Voz</button>
+                    </div>
+                  </div>
                 </div>
+                <div class="connection-feedback" id="localTtsFeedback" hidden></div>
               </div>
-            </div>
-            <div class="connection-feedback" id="localTtsFeedback" hidden></div>
+            </details>
           </div>
 
-          <!-- STT Local Opcional (Whisper / /v1/audio/transcriptions) -->
+          <!-- Transcrição Local (Whisper) -->
           <div class="media-subsection">
-            <div class="media-subsection-title">STT Local Opcional (Whisper · /v1/audio/transcriptions)</div>
+            <div class="media-subsection-title">Transcrição de Áudio Local (opcional)</div>
             <label class="toggle-row" for="localSttEnabledToggle">
               <div class="toggle-row-text">
-                <span class="toggle-row-title">Preferir Whisper Local (MediaRecorder)</span>
-                <span class="toggle-row-desc">Faz fallback automático para <code>SpeechRecognition</code> nativo se offline.</span>
+                <span class="toggle-row-title">Usar Whisper no computador</span>
+                <span class="toggle-row-desc">Se estiver offline, usa automaticamente o reconhecimento de voz do navegador.</span>
               </div>
               <input type="checkbox" id="localSttEnabledToggle" class="toggle-checkbox">
             </label>
-            <div class="form-row">
-              <div class="form-group">
-                <label class="form-label" for="localSttUrlInput">Endpoint Whisper STT</label>
-                <input type="url" id="localSttUrlInput" class="form-input" placeholder="http://127.0.0.1:8000/v1/audio/transcriptions" spellcheck="false" autocomplete="off">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="localSttModelInput">Modelo Whisper</label>
-                <div class="input-with-action">
-                  <input type="text" id="localSttModelInput" class="form-input" placeholder="whisper-1 ou faster-whisper" spellcheck="false" autocomplete="off">
-                  <button type="button" class="btn-secondary-sm" id="testLocalSttBtn">Testar STT</button>
+            <details class="settings-advanced">
+              <summary>Opções avançadas (servidor Whisper)</summary>
+              <div class="settings-advanced-body">
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-label" for="localSttUrlInput">Endereço do servidor Whisper</label>
+                    <input type="url" id="localSttUrlInput" class="form-input" placeholder="http://127.0.0.1:8000/v1/audio/transcriptions" spellcheck="false" autocomplete="off">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="localSttModelInput">Modelo</label>
+                    <div class="input-with-action">
+                      <input type="text" id="localSttModelInput" class="form-input" placeholder="whisper-1 ou faster-whisper" spellcheck="false" autocomplete="off">
+                      <button type="button" class="btn-secondary-sm" id="testLocalSttBtn">Testar STT</button>
+                    </div>
+                  </div>
                 </div>
+                <div class="connection-feedback" id="localSttFeedback" hidden></div>
               </div>
-            </div>
-            <div class="connection-feedback" id="localSttFeedback" hidden></div>
+            </details>
           </div>
         </section>
 
         <!-- Aba 3: Mídia Local -->
         <section class="settings-tab-panel" data-settings-panel="media" role="tabpanel" hidden>
-          <!-- Imagem Local (Stable Diffusion / Forge / ComfyUI) -->
+          <!-- Imagem Local -->
           <div class="media-subsection">
-            <div class="media-subsection-title">Imagem Local (Stable Diffusion / Forge / ComfyUI)</div>
+            <div class="media-subsection-title">Criação de Imagens no Computador</div>
             <label class="toggle-row" for="localImageEnabledToggle">
               <div class="toggle-row-text">
-                <span class="toggle-row-title">Ativar Imagem Local</span>
-                <span class="toggle-row-desc">Habilita <code>/imagem &lt;prompt&gt;</code> e ferramenta <code>generate_local_image</code>.</span>
+                <span class="toggle-row-title">Ativar criação de imagens</span>
+                <span class="toggle-row-desc">Permite gerar imagens direto no chat usando <code>/imagem</code>.</span>
               </div>
               <input type="checkbox" id="localImageEnabledToggle" class="toggle-checkbox">
             </label>
@@ -585,51 +595,61 @@
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label" for="localImageUrlInput">URL Base</label>
+                <label class="form-label" for="localImageUrlInput">Endereço do servidor</label>
                 <div class="input-with-action">
                   <input type="url" id="localImageUrlInput" class="form-input" placeholder="http://127.0.0.1:7860" spellcheck="false" autocomplete="off">
-                  <button type="button" class="btn-secondary-sm" id="testLocalImageBtn">Testar Imagem</button>
+                  <button type="button" class="btn-secondary-sm" id="testLocalImageBtn">Testar</button>
                 </div>
               </div>
             </div>
-            <div class="form-row-3">
-              <div class="form-group">
-                <label class="form-label" for="localImageWidthInput">Largura</label>
-                <input type="number" id="localImageWidthInput" class="form-input" min="256" max="1536" step="64" value="768">
+            <details class="settings-advanced">
+              <summary>Opções avançadas (resolução e passos)</summary>
+              <div class="settings-advanced-body">
+                <div class="form-row-3">
+                  <div class="form-group">
+                    <label class="form-label" for="localImageWidthInput">Largura</label>
+                    <input type="number" id="localImageWidthInput" class="form-input" min="256" max="1536" step="64" value="768">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="localImageHeightInput">Altura</label>
+                    <input type="number" id="localImageHeightInput" class="form-input" min="256" max="1536" step="64" value="768">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="localImageStepsInput">Passos</label>
+                    <input type="number" id="localImageStepsInput" class="form-input" min="1" max="80" step="1" value="20">
+                  </div>
+                </div>
               </div>
-              <div class="form-group">
-                <label class="form-label" for="localImageHeightInput">Altura</label>
-                <input type="number" id="localImageHeightInput" class="form-input" min="256" max="1536" step="64" value="768">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="localImageStepsInput">Steps</label>
-                <input type="number" id="localImageStepsInput" class="form-input" min="1" max="80" step="1" value="20">
-              </div>
-            </div>
+            </details>
             <div class="connection-feedback" id="localImageFeedback" hidden></div>
           </div>
 
-          <!-- Vídeo Local (ComfyUI / Workflow) -->
+          <!-- Vídeo Local -->
           <div class="media-subsection">
-            <div class="media-subsection-title">Vídeo Local (ComfyUI / Workflow)</div>
+            <div class="media-subsection-title">Criação de Vídeos no Computador (ComfyUI)</div>
             <label class="toggle-row" for="localVideoEnabledToggle">
               <div class="toggle-row-text">
-                <span class="toggle-row-title">Ativar Vídeo Local</span>
-                <span class="toggle-row-desc">Habilita <code>/video &lt;prompt&gt;</code> e ferramenta <code>generate_local_video</code>.</span>
+                <span class="toggle-row-title">Ativar criação de vídeos</span>
+                <span class="toggle-row-desc">Permite gerar vídeos direto no chat usando <code>/video</code> (já inclui fluxo padrão pronto).</span>
               </div>
               <input type="checkbox" id="localVideoEnabledToggle" class="toggle-checkbox">
             </label>
             <div class="form-group">
-              <label class="form-label" for="localVideoUrlInput">URL Base ComfyUI</label>
+              <label class="form-label" for="localVideoUrlInput">Endereço do ComfyUI</label>
               <div class="input-with-action">
                 <input type="url" id="localVideoUrlInput" class="form-input" placeholder="http://127.0.0.1:8188" spellcheck="false" autocomplete="off">
                 <button type="button" class="btn-secondary-sm" id="testLocalVideoBtn">Testar Vídeo</button>
               </div>
             </div>
-            <div class="form-group">
-              <label class="form-label" for="localVideoWorkflowInput">Template Workflow JSON (use <code>{{PROMPT}}</code>)</label>
-              <textarea id="localVideoWorkflowInput" class="form-input form-textarea" rows="3" placeholder='Cole o JSON de API do ComfyUI com {{PROMPT}} no nó de texto positivo...' spellcheck="false"></textarea>
-            </div>
+            <details class="settings-advanced">
+              <summary>Opções avançadas (workflow JSON personalizado)</summary>
+              <div class="settings-advanced-body">
+                <div class="form-group">
+                  <label class="form-label" for="localVideoWorkflowInput">Fluxo ComfyUI em JSON (opcional · use <code>{{PROMPT}}</code>)</label>
+                  <textarea id="localVideoWorkflowInput" class="form-input form-textarea" rows="3" placeholder="Deixe vazio para usar o fluxo padrão integrado ou cole seu JSON de API do ComfyUI com {{PROMPT}}..." spellcheck="false"></textarea>
+                </div>
+              </div>
+            </details>
             <div class="connection-feedback" id="localVideoFeedback" hidden></div>
           </div>
         </section>
@@ -637,38 +657,21 @@
         <!-- Aba 4: Ponte & Sync -->
         <section class="settings-tab-panel" data-settings-panel="bridge" role="tabpanel" hidden>
           <div class="form-group">
-            <label class="form-label">Ponte Local (Opcional · Node.js)</label>
+            <label class="form-label">Conexão com o Computador (Ponte Local)</label>
             <label class="toggle-row" for="bridgeEnabledToggle">
               <div class="toggle-row-text">
                 <span class="toggle-row-title">Ativar Ponte Local</span>
-                <span class="toggle-row-desc">Habilita leitura/escrita segura e comandos em allowlist via <code>dih-bridge.mjs</code>.</span>
+                <span class="toggle-row-desc">Permite ler e editar pastas autorizadas do seu computador sempre com sua aprovação.</span>
               </div>
               <input type="checkbox" id="bridgeEnabledToggle" class="toggle-checkbox">
             </label>
           </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label" for="bridgeUrlInput">URL da Ponte</label>
-              <input type="url" id="bridgeUrlInput" class="form-input" placeholder="http://127.0.0.1:47821" spellcheck="false" autocomplete="off">
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="bridgeTokenInput">Token Bearer</label>
-              <div class="input-with-action">
-                <input type="password" id="bridgeTokenInput" class="form-input" placeholder="Token do terminal" autocomplete="off">
-                <button type="button" class="btn-secondary-sm" id="testBridgeBtn">Testar Ponte</button>
-              </div>
-            </div>
-          </div>
-          <p class="form-hint">Token salvo apenas no <code>localStorage</code> local e sempre omitido no Exportar JSON.</p>
-          <div class="connection-feedback" id="bridgeFeedback" hidden></div>
-
           <div class="bridge-sync-controls">
             <label class="toggle-row" for="bridgeSyncEnabledToggle">
               <div class="toggle-row-text">
-                <span class="toggle-row-title">Sincronizar automaticamente via Ponte</span>
-                <span class="toggle-row-desc">Merge idempotente (PC ↔ celular) com tombstones <code>deletedAt</code>, sem chaves ou mídias pesadas.</span>
+                <span class="toggle-row-title">Sincronizar conversas na rede local</span>
+                <span class="toggle-row-desc">Mantém histórico, agentes e notas atualizados entre computador e celular sem nuvem externa.</span>
               </div>
               <input type="checkbox" id="bridgeSyncEnabledToggle" class="toggle-checkbox">
             </label>
@@ -678,48 +681,51 @@
               <button type="button" class="btn-secondary-sm" id="syncNowBtn">Sincronizar agora</button>
             </div>
           </div>
+
+          <details class="settings-advanced">
+            <summary>Opções avançadas (endereço e token de acesso)</summary>
+            <div class="settings-advanced-body">
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="bridgeUrlInput">Endereço da Ponte</label>
+                  <input type="url" id="bridgeUrlInput" class="form-input" placeholder="http://127.0.0.1:47821" spellcheck="false" autocomplete="off">
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="bridgeTokenInput">Token de acesso</label>
+                  <div class="input-with-action">
+                    <input type="password" id="bridgeTokenInput" class="form-input" placeholder="Token exibido no terminal" autocomplete="off">
+                    <button type="button" class="btn-secondary-sm" id="testBridgeBtn">Testar Ponte</button>
+                  </div>
+                </div>
+              </div>
+              <p class="form-hint">Salvo apenas neste dispositivo e nunca incluído em backups exportados.</p>
+            </div>
+          </details>
+          <div class="connection-feedback" id="bridgeFeedback" hidden></div>
         </section>
 
         <!-- Aba 5: Dados & Backup -->
         <section class="settings-tab-panel" data-settings-panel="data" role="tabpanel" hidden>
           <div class="media-subsection">
-            <div class="media-subsection-title">Onde salvar meus dados (Storage Adapter Híbrido)</div>
+            <div class="media-subsection-title">Onde salvar seus dados</div>
             <div class="form-group">
               <label class="form-label" for="storageModeSelect">Modo de Armazenamento</label>
               <select id="storageModeSelect" class="form-input">
-                <option value="local">Local no dispositivo (padrão · IndexedDB, sem login)</option>
-                <option value="lan">Minha Rede / Servidor próprio (dih-bridge)</option>
-                <option value="cloud">Nuvem com Login (Supabase / Google Drive · BYOK)</option>
+                <option value="local">Apenas neste dispositivo (padrão · sem login)</option>
+                <option value="lan">Minha rede local (PC ↔ celular)</option>
+                <option value="cloud">Nuvem sincronizada com conta</option>
               </select>
-              <p class="form-hint" id="storageSyncStatusText">Modo atual: Local no dispositivo (offline-first, sem login).</p>
+              <p class="form-hint" id="storageSyncStatusText">Modo atual: Apenas neste dispositivo (sem login).</p>
             </div>
 
             <div class="connection-feedback" id="storageLanHint" hidden>
-              Configure a URL e o Token Bearer da sua ponte local na aba <strong>Ponte &amp; Sync</strong> para sincronizar na sua rede (LAN).
+              Configure o endereço e o token na aba <strong>Ponte &amp; Sync</strong> para sincronizar seus dispositivos na rede local.
             </div>
 
             <div id="storageCloudPanel" hidden>
-              <div class="form-row">
-                <div class="form-group">
-                  <label class="form-label" for="cloudProviderSelect">Provedor de Nuvem (BYOK)</label>
-                  <select id="cloudProviderSelect" class="form-input">
-                    <option value="supabase">Supabase (Auth + DB)</option>
-                    <option value="gdrive">Google Drive API (appDataFolder)</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="cloudEndpointInput">URL do Projeto (Supabase)</label>
-                  <input type="url" id="cloudEndpointInput" class="form-input" placeholder="https://seu-projeto.supabase.co" spellcheck="false" autocomplete="off">
-                </div>
-              </div>
-
               <div class="form-group">
-                <label class="form-label" for="cloudAnonKeyInput">Anon Key / Chave Pública (salva apenas localmente)</label>
-                <input type="password" id="cloudAnonKeyInput" class="form-input" placeholder="Sua chave pública BYOK (omitida nos backups JSON)" autocomplete="off">
-              </div>
-
-              <div class="form-group">
-                <label class="form-label">Login Social (OAuth Supabase)</label>
+                <label class="form-label">Entrar com conta social</label>
                 <div class="backup-actions">
                   <button type="button" class="btn-secondary-sm" id="cloudOAuthGoogleBtn">Entrar com Google</button>
                   <button type="button" class="btn-secondary-sm" id="cloudOAuthMicrosoftBtn">Entrar com Microsoft</button>
@@ -729,22 +735,45 @@
 
               <div class="form-row">
                 <div class="form-group">
-                  <label class="form-label" for="cloudEmailInput">E-mail (Supabase / Drive)</label>
+                  <label class="form-label" for="cloudEmailInput">E-mail</label>
                   <input type="email" id="cloudEmailInput" class="form-input" placeholder="voce@exemplo.com" autocomplete="off">
                 </div>
                 <div class="form-group">
-                  <label class="form-label" for="cloudPasswordInput">Senha (Supabase) ou OAuth Token (Drive)</label>
-                  <input type="password" id="cloudPasswordInput" class="form-input" placeholder="Senha ou Access Token" autocomplete="off">
+                  <label class="form-label" for="cloudPasswordInput">Senha (ou Token Google Drive)</label>
+                  <input type="password" id="cloudPasswordInput" class="form-input" placeholder="Sua senha ou token" autocomplete="off">
                 </div>
               </div>
 
               <div class="backup-actions">
                 <button type="button" class="btn-secondary-sm" id="cloudLoginBtn">Entrar com E-mail</button>
                 <button type="button" class="btn-ghost-sm" id="cloudLogoutBtn" hidden>Sair da Nuvem</button>
-                <button type="button" class="btn-secondary-sm" id="cloudFlushQueueBtn">Sincronizar fila</button>
+                <button type="button" class="btn-secondary-sm" id="cloudFlushQueueBtn">Sincronizar agora</button>
               </div>
-              <p class="form-hint" id="cloudAutoSyncStatus">Status de sincronização automática: Offline — salvo localmente</p>
+              <p class="form-hint" id="cloudAutoSyncStatus">Sincronização automática: Offline — salvo neste dispositivo</p>
               <div class="connection-feedback" id="cloudAuthFeedback" hidden></div>
+
+              <details class="settings-advanced">
+                <summary>Opções avançadas (servidor da nuvem e chave pública)</summary>
+                <div class="settings-advanced-body">
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label class="form-label" for="cloudProviderSelect">Serviço de Nuvem</label>
+                      <select id="cloudProviderSelect" class="form-input">
+                        <option value="supabase">Supabase (Conta + Banco)</option>
+                        <option value="gdrive">Google Drive</option>
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="cloudEndpointInput">Endereço do projeto</label>
+                      <input type="url" id="cloudEndpointInput" class="form-input" placeholder="https://seu-projeto.supabase.co" spellcheck="false" autocomplete="off">
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="cloudAnonKeyInput">Chave pública (Anon Key)</label>
+                    <input type="password" id="cloudAnonKeyInput" class="form-input" placeholder="Salva apenas neste dispositivo" autocomplete="off">
+                  </div>
+                </div>
+              </details>
             </div>
           </div>
 
