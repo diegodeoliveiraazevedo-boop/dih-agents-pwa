@@ -15,6 +15,8 @@
     profiles: 'dih_agents_v1_profiles'
   };
 
+  const ENTRY_LOCAL_SESSION_KEY = 'dih_agents_entry_local_mode';
+
   const DEFAULT_FOLDERS = ['Geral', 'Trabalho', 'Estudos', 'Código'];
 
   const DEFAULT_PROFILES = [
@@ -368,6 +370,18 @@
     clearHistoryBtn: document.getElementById('clearHistoryBtn'),
     settingsOpenMemoryBtn: document.getElementById('settingsOpenMemoryBtn'),
     saveSettingsBtn: document.getElementById('saveSettingsBtn'),
+
+    // Entry Auth Modal (Híbrido Nuvem / Local)
+    entryAuthModal: document.getElementById('entryAuthModal'),
+    entryOAuthGoogleBtn: document.getElementById('entryOAuthGoogleBtn'),
+    entryOAuthMicrosoftBtn: document.getElementById('entryOAuthMicrosoftBtn'),
+    entryOAuthAppleBtn: document.getElementById('entryOAuthAppleBtn'),
+    entryEmailInput: document.getElementById('entryEmailInput'),
+    entryPasswordInput: document.getElementById('entryPasswordInput'),
+    entryEmailLoginBtn: document.getElementById('entryEmailLoginBtn'),
+    entryOpenCloudConfigBtn: document.getElementById('entryOpenCloudConfigBtn'),
+    entryAuthFeedback: document.getElementById('entryAuthFeedback'),
+    entryContinueLocalBtn: document.getElementById('entryContinueLocalBtn'),
 
     // Agent Modal
     agentModal: document.getElementById('agentModal'),
@@ -4728,14 +4742,115 @@
     }
   }
 
-  async function handleCloudOAuth(provider) {
-    if (!window.DihStorage || !dom.cloudAuthFeedback) return;
-    const supabaseUrl = dom.cloudEndpointInput ? normalizeBaseUrl(dom.cloudEndpointInput.value) : '';
-    const supabaseAnonKey = dom.cloudAnonKeyInput ? dom.cloudAnonKeyInput.value.trim().slice(0, 512) : '';
+  function hasOptedLocalThisSession() {
+    try {
+      return window.sessionStorage && window.sessionStorage.getItem(ENTRY_LOCAL_SESSION_KEY) === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function markLocalModeForSession() {
+    try {
+      if (window.sessionStorage) window.sessionStorage.setItem(ENTRY_LOCAL_SESSION_KEY, '1');
+    } catch (_) {}
+  }
+
+  function openEntryAuthModal() {
+    if (!dom.entryAuthModal) return;
+    if (dom.entryAuthFeedback) dom.entryAuthFeedback.hidden = true;
+    if (dom.entryEmailInput && !dom.entryEmailInput.value && state.settings.cloudEmail) {
+      dom.entryEmailInput.value = state.settings.cloudEmail;
+    }
+    if (dom.entryPasswordInput) dom.entryPasswordInput.value = '';
+    openModal(dom.entryAuthModal);
+  }
+
+  function continueInLocalMode() {
+    markLocalModeForSession();
+    if (window.DihStorage && window.DihStorage.getMode() !== 'local') {
+      const sess = typeof window.DihStorage.getSession === 'function' ? window.DihStorage.getSession() : null;
+      if (!sess || !sess.authenticated) {
+        window.DihStorage.setMode('local');
+      }
+    }
+    if (dom.entryAuthModal && !dom.entryAuthModal.hidden) {
+      closeModal(dom.entryAuthModal);
+    }
+  }
+
+  let cloudHistorySyncInFlight = false;
+
+  async function syncCloudHistoryOnLogin() {
+    if (!window.DihStorage || cloudHistorySyncInFlight) return;
+    const session = typeof window.DihStorage.getSession === 'function' ? window.DihStorage.getSession() : null;
+    if (!session || !session.authenticated) return;
+    cloudHistorySyncInFlight = true;
+    try {
+      const remoteSnap = await window.DihStorage.load('dih_autosync_snapshot');
+      if (remoteSnap && typeof remoteSnap === 'object') {
+        let updated = false;
+        if (Array.isArray(remoteSnap.conversations) && remoteSnap.conversations.length > 0) {
+          const byId = new Map(state.conversations.map((c) => [c.id, c]));
+          for (const rawChat of remoteSnap.conversations) {
+            const clean = sanitizeConversation(rawChat);
+            if (!clean) continue;
+            const localChat = byId.get(clean.id);
+            if (!localChat || (clean.updatedAt || 0) > (localChat.updatedAt || 0)) {
+              byId.set(clean.id, clean);
+              updated = true;
+            }
+          }
+          if (updated) {
+            state.conversations = Array.from(byId.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+            safeStorageSet(STORAGE_KEYS.conversations, state.conversations);
+          }
+        }
+        if (Array.isArray(remoteSnap.agents) && remoteSnap.agents.length > 0) {
+          const agentById = new Map(state.agents.map((a) => [a.id, a]));
+          let agentsUpdated = false;
+          for (const rawAgent of remoteSnap.agents) {
+            const clean = sanitizeAgent(rawAgent);
+            if (!clean) continue;
+            const localAgent = agentById.get(clean.id);
+            if (!localAgent || (clean.updatedAt || 0) > (localAgent.updatedAt || 0)) {
+              agentById.set(clean.id, clean);
+              agentsUpdated = true;
+            }
+          }
+          if (agentsUpdated) {
+            state.agents = Array.from(agentById.values());
+            safeStorageSet(STORAGE_KEYS.agents, state.agents);
+            updated = true;
+          }
+        }
+        if (updated) {
+          renderAll();
+          scrollToBottom(true);
+        }
+      }
+      if (typeof window.DihStorage.flushCloudQueue === 'function') {
+        await window.DihStorage.flushCloudQueue().catch(() => {});
+      }
+      triggerCloudAutoSync();
+    } catch (_) {
+      // Mantém dados locais intactos em caso de falha na rede
+    } finally {
+      cloudHistorySyncInFlight = false;
+    }
+  }
+
+  async function handleCloudOAuth(provider, opts) {
+    const options = opts || {};
+    const feedbackEl = options.feedbackEl || dom.cloudAuthFeedback;
+    if (!window.DihStorage || !feedbackEl) return;
+    const rawUrl = (dom.cloudEndpointInput && dom.cloudEndpointInput.value.trim()) || state.settings.cloudEndpoint || '';
+    const supabaseUrl = normalizeBaseUrl(rawUrl);
+    const supabaseAnonKey = ((dom.cloudAnonKeyInput && dom.cloudAnonKeyInput.value.trim()) || state.settings.cloudAnonKey || '').slice(0, 512);
     if (!supabaseUrl || !supabaseAnonKey) {
-      dom.cloudAuthFeedback.hidden = false;
-      dom.cloudAuthFeedback.className = 'connection-feedback error';
-      dom.cloudAuthFeedback.textContent = 'Informe a URL do projeto Supabase e a Anon Key antes de iniciar o login social.';
+      feedbackEl.hidden = false;
+      feedbackEl.className = 'connection-feedback error';
+      feedbackEl.textContent = 'Configure a URL do projeto Supabase e a Anon Key em Configurações → Dados & Backup antes de iniciar o login social.';
       return;
     }
     // Persiste URL/AnonKey e modo cloud antes do redirecionamento OAuth
@@ -4747,33 +4862,37 @@
     syncStorageAdapterConfig();
 
     try {
-      dom.cloudAuthFeedback.hidden = false;
-      dom.cloudAuthFeedback.className = 'connection-feedback';
-      dom.cloudAuthFeedback.textContent = 'Redirecionando para login com ' + provider + '...';
+      feedbackEl.hidden = false;
+      feedbackEl.className = 'connection-feedback';
+      feedbackEl.textContent = 'Redirecionando para login com ' + provider + '...';
       await window.DihStorage.signInWithProvider(provider, { supabaseUrl, supabaseAnonKey });
     } catch (err) {
-      dom.cloudAuthFeedback.className = 'connection-feedback error';
-      dom.cloudAuthFeedback.textContent = err && err.message ? err.message : 'Falha ao iniciar OAuth.';
+      feedbackEl.className = 'connection-feedback error';
+      feedbackEl.textContent = err && err.message ? err.message : 'Falha ao iniciar OAuth.';
     }
   }
 
-  async function handleCloudLogin() {
-    if (!window.DihStorage || !dom.cloudAuthFeedback) return;
-    const provider = dom.cloudProviderSelect ? dom.cloudProviderSelect.value : 'supabase';
-    dom.cloudLoginBtn.disabled = true;
-    dom.cloudAuthFeedback.hidden = false;
-    dom.cloudAuthFeedback.className = 'connection-feedback';
-    dom.cloudAuthFeedback.textContent = 'Autenticando na nuvem...';
+  async function handleCloudLogin(opts) {
+    const options = opts || {};
+    const feedbackEl = options.feedbackEl || dom.cloudAuthFeedback;
+    const triggerBtn = options.triggerBtn || dom.cloudLoginBtn;
+    if (!window.DihStorage || !feedbackEl) return;
+    const provider = options.provider || (dom.cloudProviderSelect ? dom.cloudProviderSelect.value : state.settings.cloudProvider || 'supabase');
+    if (triggerBtn) triggerBtn.disabled = true;
+    feedbackEl.hidden = false;
+    feedbackEl.className = 'connection-feedback';
+    feedbackEl.textContent = 'Autenticando na nuvem...';
     try {
-      const endpointUrl = dom.cloudEndpointInput ? dom.cloudEndpointInput.value.trim() : '';
-      const anonKey = dom.cloudAnonKeyInput ? dom.cloudAnonKeyInput.value.trim() : '';
-      const email = dom.cloudEmailInput ? dom.cloudEmailInput.value.trim() : '';
-      const password = dom.cloudPasswordInput ? dom.cloudPasswordInput.value : '';
+      const endpointUrl = (dom.cloudEndpointInput && dom.cloudEndpointInput.value.trim()) || state.settings.cloudEndpoint || '';
+      const anonKey = (dom.cloudAnonKeyInput && dom.cloudAnonKeyInput.value.trim()) || state.settings.cloudAnonKey || '';
+      const email = options.email !== undefined ? String(options.email).trim() : (dom.cloudEmailInput ? dom.cloudEmailInput.value.trim() : '');
+      const password = options.password !== undefined ? String(options.password) : (dom.cloudPasswordInput ? dom.cloudPasswordInput.value : '');
       const session =
         provider === 'supabase'
           ? await window.DihStorage.signInWithEmail(email, password, { supabaseUrl: endpointUrl, supabaseAnonKey: anonKey })
           : await window.DihStorage.signInCloud({ provider, endpointUrl, anonKey, email, password });
       if (dom.cloudPasswordInput) dom.cloudPasswordInput.value = '';
+      if (dom.entryPasswordInput) dom.entryPasswordInput.value = '';
       state.settings.storageMode = 'cloud';
       state.settings.cloudProvider = provider;
       if (endpointUrl) state.settings.cloudEndpoint = normalizeBaseUrl(endpointUrl);
@@ -4781,16 +4900,19 @@
       if (session && session.email) state.settings.cloudEmail = session.email;
       saveSettings();
       syncStorageAdapterConfig();
-      dom.cloudAuthFeedback.className = 'connection-feedback ok';
-      dom.cloudAuthFeedback.textContent = 'Conectado em ' + session.provider + (session.email ? ' (' + session.email + ')' : '') + '.';
+      feedbackEl.className = 'connection-feedback ok';
+      feedbackEl.textContent = 'Conectado em ' + session.provider + (session.email ? ' (' + session.email + ')' : '') + '.';
       renderStorageModeUI('cloud');
-      triggerCloudAutoSync();
+      if (dom.entryAuthModal && !dom.entryAuthModal.hidden) {
+        closeModal(dom.entryAuthModal);
+      }
+      await syncCloudHistoryOnLogin();
       showToast('Sessão de nuvem conectada.');
     } catch (err) {
-      dom.cloudAuthFeedback.className = 'connection-feedback error';
-      dom.cloudAuthFeedback.textContent = err && err.message ? err.message : 'Falha ao conectar na nuvem.';
+      feedbackEl.className = 'connection-feedback error';
+      feedbackEl.textContent = err && err.message ? err.message : 'Falha ao conectar na nuvem.';
     } finally {
-      dom.cloudLoginBtn.disabled = false;
+      if (triggerBtn) triggerBtn.disabled = false;
     }
   }
 
@@ -6122,13 +6244,51 @@
       dom.cloudOAuthAppleBtn.addEventListener('click', () => handleCloudOAuth('apple'));
     }
     if (dom.cloudLoginBtn) {
-      dom.cloudLoginBtn.addEventListener('click', handleCloudLogin);
+      dom.cloudLoginBtn.addEventListener('click', () => handleCloudLogin());
     }
     if (dom.cloudLogoutBtn) {
       dom.cloudLogoutBtn.addEventListener('click', handleCloudLogout);
     }
     if (dom.cloudFlushQueueBtn) {
       dom.cloudFlushQueueBtn.addEventListener('click', handleCloudFlushQueue);
+    }
+
+    // Modal de Entrada Híbrida (reutiliza exatamente os mesmos handlers de Dados & Backup)
+    if (dom.entryOAuthGoogleBtn) {
+      dom.entryOAuthGoogleBtn.addEventListener('click', () => handleCloudOAuth('google', { feedbackEl: dom.entryAuthFeedback }));
+    }
+    if (dom.entryOAuthMicrosoftBtn) {
+      dom.entryOAuthMicrosoftBtn.addEventListener('click', () => handleCloudOAuth('azure', { feedbackEl: dom.entryAuthFeedback }));
+    }
+    if (dom.entryOAuthAppleBtn) {
+      dom.entryOAuthAppleBtn.addEventListener('click', () => handleCloudOAuth('apple', { feedbackEl: dom.entryAuthFeedback }));
+    }
+    if (dom.entryEmailLoginBtn) {
+      dom.entryEmailLoginBtn.addEventListener('click', () => {
+        handleCloudLogin({
+          provider: 'supabase',
+          email: dom.entryEmailInput ? dom.entryEmailInput.value : '',
+          password: dom.entryPasswordInput ? dom.entryPasswordInput.value : '',
+          feedbackEl: dom.entryAuthFeedback,
+          triggerBtn: dom.entryEmailLoginBtn
+        });
+      });
+    }
+    if (dom.entryOpenCloudConfigBtn) {
+      dom.entryOpenCloudConfigBtn.addEventListener('click', () => {
+        if (dom.entryAuthModal && !dom.entryAuthModal.hidden) {
+          closeModal(dom.entryAuthModal);
+        }
+        state.activeSettingsTab = 'data';
+        openSettingsModal();
+        if (dom.storageModeSelect) {
+          dom.storageModeSelect.value = 'cloud';
+          renderStorageModeUI('cloud');
+        }
+      });
+    }
+    if (dom.entryContinueLocalBtn) {
+      dom.entryContinueLocalBtn.addEventListener('click', continueInLocalMode);
     }
 
     dom.exportBackupBtn.addEventListener('click', exportBackupJson);
@@ -6532,6 +6692,10 @@
             if (dom.storageModeSelect) dom.storageModeSelect.value = 'cloud';
             if (dom.cloudEmailInput && session.email) dom.cloudEmailInput.value = session.email;
             renderStorageModeUI('cloud');
+            if (dom.entryAuthModal && !dom.entryAuthModal.hidden) {
+              closeModal(dom.entryAuthModal);
+            }
+            syncCloudHistoryOnLogin();
             if (eventName === 'SIGNED_IN') {
               showToast('Conectado na nuvem' + (session.email ? ' (' + session.email + ')' : '') + '.');
             }
@@ -6562,8 +6726,12 @@
         if (dom.storageModeSelect) dom.storageModeSelect.value = 'cloud';
         if (dom.cloudEmailInput && activeSession.email) dom.cloudEmailInput.value = activeSession.email;
         renderStorageModeUI('cloud');
+        syncCloudHistoryOnLogin();
       } else {
         window.DihStorage.setMode(state.settings.storageMode || 'local');
+        if (!hasOptedLocalThisSession()) {
+          openEntryAuthModal();
+        }
       }
       if (typeof window.DihStorage.onStatusChange === 'function') {
         window.DihStorage.onStatusChange(() => {
