@@ -261,7 +261,132 @@
     }
   }
 
-  function buildDefaultComfyImageWorkflow(prompt, width, height, steps, ckptName) {
+  /* ========================================================================
+     Perfis de Estilo & Modelos (Imagem e Vídeo) · v2.3.0
+     ======================================================================== */
+
+  const DEFAULT_IMAGE_STYLE_PROFILES = [
+    {
+      id: 'img-realista',
+      slug: 'realista',
+      name: 'Realista',
+      checkpoint: '',
+      promptPrefix: 'photorealistic, ultra detailed, natural lighting, 8k raw photo,',
+      promptSuffix: 'sharp focus, DSLR 50mm lens, realistic textures',
+      negativePrompt: 'cartoon, anime, 3d render, illustration, blurry, low quality, watermark',
+      width: 768,
+      height: 768,
+      steps: 24
+    },
+    {
+      id: 'img-cartoon',
+      slug: 'cartoon',
+      name: 'Cartoon',
+      checkpoint: '',
+      promptPrefix: 'stylized cartoon illustration, bold clean outlines, vibrant colors,',
+      promptSuffix: 'expressive character design, smooth cel shading, high quality art',
+      negativePrompt: 'photorealistic, grainy photo, blurry, low quality, watermark',
+      width: 768,
+      height: 768,
+      steps: 20
+    },
+    {
+      id: 'img-anime',
+      slug: 'anime',
+      name: 'Anime',
+      checkpoint: '',
+      promptPrefix: 'masterpiece, best quality, anime key visual, detailed anime style,',
+      promptSuffix: 'crisp lineart, studio anime lighting, rich colors',
+      negativePrompt: 'photorealistic, 3d cgi, western cartoon, blurry, bad anatomy, watermark',
+      width: 768,
+      height: 768,
+      steps: 22
+    },
+    {
+      id: 'img-3d',
+      slug: '3d',
+      name: '3D',
+      checkpoint: '',
+      promptPrefix: '3d octane render, Pixar and Unreal Engine 5 style, soft global illumination,',
+      promptSuffix: 'subsurface scattering, studio rim light, ultra clean 3d model',
+      negativePrompt: '2d flat sketch, blurry, low poly noise, watermark',
+      width: 768,
+      height: 768,
+      steps: 24
+    }
+  ];
+
+  const DEFAULT_VIDEO_STYLE_PROFILES = [
+    {
+      id: 'vid-cinematografico',
+      slug: 'cinematografico',
+      name: 'Realista / Cinematográfico',
+      checkpoint: '',
+      promptPrefix: 'cinematic film shot, smooth camera motion, photorealistic, natural lighting,',
+      promptSuffix: 'shallow depth of field, 24fps film grain, ultra detailed',
+      workflowJson: ''
+    },
+    {
+      id: 'vid-anime',
+      slug: 'anime',
+      name: 'Anime',
+      checkpoint: '',
+      promptPrefix: 'high quality anime animation, fluid motion, studio anime sakuga,',
+      promptSuffix: 'vibrant anime palette, dramatic lighting, clean lineart',
+      workflowJson: ''
+    },
+    {
+      id: 'vid-3d',
+      slug: '3d',
+      name: '3D',
+      checkpoint: '',
+      promptPrefix: '3d cgi animation, Unreal Engine 5 cinematic render, smooth camera pan,',
+      promptSuffix: 'volumetric lighting, high detail 3d textures, ray tracing',
+      workflowJson: ''
+    }
+  ];
+
+  function slugifyStyle(raw) {
+    return String(raw || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 32);
+  }
+
+  function getDefaultMediaProfiles() {
+    return {
+      image: DEFAULT_IMAGE_STYLE_PROFILES.map((p) => ({ ...p })),
+      video: DEFAULT_VIDEO_STYLE_PROFILES.map((p) => ({ ...p }))
+    };
+  }
+
+  function parseMediaStyleFlag(rawPrompt) {
+    const str = String(rawPrompt || '').trim();
+    const match = str.match(/(?:^|\s)--(?:estilo|style)(?:=|\s+)([a-zA-Z0-9_-]+)/i);
+    if (!match) {
+      return { styleSlug: '', cleanPrompt: str };
+    }
+    const styleSlug = slugifyStyle(match[1]);
+    const cleanPrompt = str.replace(match[0], ' ').replace(/\s+/g, ' ').trim();
+    return { styleSlug, cleanPrompt };
+  }
+
+  function applyStyleToPrompt(prompt, profile) {
+    const base = String(prompt || '').trim();
+    if (!profile || typeof profile !== 'object') return base;
+    const parts = [];
+    const prefix = String(profile.promptPrefix || '').trim();
+    const suffix = String(profile.promptSuffix || '').trim();
+    if (prefix) parts.push(prefix);
+    if (base) parts.push(base);
+    if (suffix) parts.push(suffix);
+    return parts.join(' ').trim();
+  }
+
+  function buildDefaultComfyImageWorkflow(prompt, width, height, steps, ckptName, negativePrompt) {
     const seed = Math.floor(Math.random() * 1e9);
     return {
       '3': {
@@ -293,7 +418,7 @@
       },
       '7': {
         class_type: 'CLIPTextEncode',
-        inputs: { text: 'blurry, low quality, watermark', clip: ['4', 1] }
+        inputs: { text: String(negativePrompt || 'blurry, low quality, watermark'), clip: ['4', 1] }
       },
       '8': {
         class_type: 'VAEDecode',
@@ -349,23 +474,31 @@
       throw new Error('URL do servidor de Imagem Local inválida.');
     }
 
-    const width = Math.min(1536, Math.max(256, Number(config && config.width) || 768));
-    const height = Math.min(1536, Math.max(256, Number(config && config.height) || 768));
-    const steps = Math.min(80, Math.max(1, Number(config && config.steps) || 20));
+    const profile = config && config.profile && typeof config.profile === 'object' ? config.profile : null;
+    const styledPrompt = applyStyleToPrompt(prompt, profile);
+    const negativePrompt = String((profile && profile.negativePrompt) || (config && config.negativePrompt) || '').trim();
+    const width = Math.min(1536, Math.max(256, Number((profile && profile.width) || (config && config.width)) || 768));
+    const height = Math.min(1536, Math.max(256, Number((profile && profile.height) || (config && config.height)) || 768));
+    const steps = Math.min(80, Math.max(1, Number((profile && profile.steps) || (config && config.steps)) || 20));
+    const checkpoint = String((profile && profile.checkpoint) || (config && config.checkpoint) || '').trim();
 
     if (engine === 'a1111') {
+      const payload = {
+        prompt: styledPrompt,
+        width,
+        height,
+        steps,
+        negative_prompt: negativePrompt
+      };
+      if (checkpoint) {
+        payload.override_settings = { sd_model_checkpoint: checkpoint };
+      }
       const res = await fetchWithSignalTimeout(
         baseUrl + '/sdapi/v1/txt2img',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            prompt,
-            width,
-            height,
-            steps,
-            negative_prompt: ''
-          })
+          body: JSON.stringify(payload)
         },
         180000,
         signal
@@ -390,13 +523,14 @@
         width,
         height,
         engine: 'Automatic1111 / Forge',
+        styleName: profile ? profile.name : '',
         filename: 'dih-image-' + Date.now().toString(36) + '.png'
       };
     }
 
     // ComfyUI (/object_info + /prompt + polling /history/{prompt_id} + /view)
-    const ckptName = await getComfyFirstCheckpoint(baseUrl, signal);
-    const workflow = buildDefaultComfyImageWorkflow(prompt, width, height, steps, ckptName);
+    const ckptName = checkpoint || (await getComfyFirstCheckpoint(baseUrl, signal));
+    const workflow = buildDefaultComfyImageWorkflow(styledPrompt, width, height, steps, ckptName, negativePrompt);
     const submitRes = await fetchWithSignalTimeout(
       baseUrl + '/prompt',
       {
@@ -561,7 +695,10 @@
       throw Object.assign(new Error('URL do servidor de Vídeo Local (ComfyUI) inválida.'), { code: 'INVALID_URL' });
     }
 
-    const userTemplate = String((config && config.workflowJson) || '').trim();
+    const profile = config && config.profile && typeof config.profile === 'object' ? config.profile : null;
+    const styledPrompt = applyStyleToPrompt(prompt, profile);
+    const profileTemplate = String((profile && profile.workflowJson) || '').trim();
+    const userTemplate = profileTemplate || String((config && config.workflowJson) || '').trim();
     const rawTemplate = userTemplate || DEFAULT_COMFY_VIDEO_WORKFLOW;
 
     if (userTemplate && !userTemplate.includes('{{PROMPT}}')) {
@@ -573,7 +710,15 @@
 
     let workflow;
     try {
-      workflow = injectPromptIntoWorkflow(rawTemplate, prompt);
+      workflow = injectPromptIntoWorkflow(rawTemplate, styledPrompt);
+      const ckptOverride = String((profile && profile.checkpoint) || '').trim();
+      if (ckptOverride && workflow && typeof workflow === 'object') {
+        for (const node of Object.values(workflow)) {
+          if (node && node.class_type === 'CheckpointLoaderSimple' && node.inputs) {
+            node.inputs.ckpt_name = ckptOverride;
+          }
+        }
+      }
     } catch (err) {
       throw Object.assign(
         new Error('Workflow JSON inválido: ' + (err && err.message ? err.message : 'erro de sintaxe')),
@@ -742,6 +887,10 @@
   }
 
   global.DihMediaLocal = {
+    getDefaultMediaProfiles,
+    slugifyStyle,
+    parseMediaStyleFlag,
+    applyStyleToPrompt,
     speakWithLocalTTS,
     stopLocalAudio,
     testLocalTTS,

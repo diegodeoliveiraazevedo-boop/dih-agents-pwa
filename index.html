@@ -26,7 +26,7 @@
         <div class="brand">
           <img src="./icons/icon.svg" alt="" class="brand-icon" width="24" height="24">
           <span class="brand-name">dih-agents</span>
-          <span class="brand-version">v2.2.0</span>
+          <span class="brand-version">v2.3.0</span>
         </div>
         <button type="button" class="icon-btn sidebar-close-btn" id="sidebarCloseBtn" aria-label="Fechar menu">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -307,6 +307,8 @@
                 <button type="button" class="team-toggle-btn" id="teamModeBtn" aria-pressed="false" title="Encadear até 3 agentes em sequência">
                   <span>Modo Equipe</span>
                 </button>
+
+                <select id="composerMediaStyleSelect" class="composer-style-select" aria-label="Estilo padrão para /imagem e /video" title="Estilo ativo para /imagem e /video (ou use --estilo=slug)"></select>
 
                 <div class="composer-meta">
                   <span class="meta-item" id="composerTempBadge" title="Temperatura do agente ativo">Temp 0.7</span>
@@ -651,6 +653,93 @@
               </div>
             </details>
             <div class="connection-feedback" id="localVideoFeedback" hidden></div>
+          </div>
+
+          <!-- Perfis de Estilo & Modelos (Imagem e Vídeo) -->
+          <div class="media-subsection">
+            <div class="media-style-header">
+              <div class="media-subsection-title">Perfis de Estilo &amp; Modelos</div>
+              <div class="segmented-control" role="tablist" aria-label="Tipo de perfil de mídia">
+                <button type="button" class="segmented-btn active" id="mediaStyleTabImageBtn">Imagem</button>
+                <button type="button" class="segmented-btn" id="mediaStyleTabVideoBtn">Vídeo</button>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="mediaStyleSelect">Perfil Padrão Ativo</label>
+                <select id="mediaStyleSelect" class="form-input"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Ações do Perfil</label>
+                <div class="media-style-actions">
+                  <button type="button" class="btn-secondary-sm" id="newMediaStyleBtn">Novo perfil</button>
+                  <button type="button" class="btn-ghost-sm" id="deleteMediaStyleBtn">Excluir</button>
+                </div>
+              </div>
+            </div>
+
+            <details class="settings-advanced" id="mediaStyleEditorDetails">
+              <summary>Editar detalhes do perfil selecionado</summary>
+              <div class="settings-advanced-body">
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-label" for="mediaStyleNameInput">Nome do Estilo</label>
+                    <input type="text" id="mediaStyleNameInput" class="form-input" placeholder="Ex.: Anime, Realista, 3D" maxlength="40" autocomplete="off">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="mediaStyleSlugInput">Atalho (--estilo=...)</label>
+                    <input type="text" id="mediaStyleSlugInput" class="form-input" placeholder="ex.: anime" maxlength="32" spellcheck="false" autocomplete="off">
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="mediaStyleCheckpointInput">Modelo / Checkpoint (opcional)</label>
+                  <input type="text" id="mediaStyleCheckpointInput" class="form-input" placeholder="Ex.: dreamshaper_8.safetensors (vazio = padrão)" spellcheck="false" autocomplete="off">
+                </div>
+
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-label" for="mediaStylePrefixInput">Prefixo do Prompt</label>
+                    <input type="text" id="mediaStylePrefixInput" class="form-input" placeholder="Adicionado antes do seu prompt" autocomplete="off">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="mediaStyleSuffixInput">Sufixo do Prompt</label>
+                    <input type="text" id="mediaStyleSuffixInput" class="form-input" placeholder="Adicionado depois do seu prompt" autocomplete="off">
+                  </div>
+                </div>
+
+                <div class="form-group" id="mediaStyleNegativeGroup">
+                  <label class="form-label" for="mediaStyleNegativeInput">Prompt Negativo (o que evitar)</label>
+                  <input type="text" id="mediaStyleNegativeInput" class="form-input" placeholder="blurry, low quality, watermark..." autocomplete="off">
+                </div>
+
+                <div class="form-row-3" id="mediaStyleDimsGroup">
+                  <div class="form-group">
+                    <label class="form-label" for="mediaStyleWidthInput">Largura</label>
+                    <input type="number" id="mediaStyleWidthInput" class="form-input" min="256" max="1536" step="64" value="768">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="mediaStyleHeightInput">Altura</label>
+                    <input type="number" id="mediaStyleHeightInput" class="form-input" min="256" max="1536" step="64" value="768">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="mediaStyleStepsInput">Passos</label>
+                    <input type="number" id="mediaStyleStepsInput" class="form-input" min="1" max="80" step="1" value="20">
+                  </div>
+                </div>
+
+                <div class="form-group" id="mediaStyleWorkflowGroup" hidden>
+                  <label class="form-label" for="mediaStyleWorkflowInput">Workflow JSON do ComfyUI (opcional · vazio = padrão)</label>
+                  <textarea id="mediaStyleWorkflowInput" class="form-input form-textarea" rows="3" placeholder="Cole JSON de API do ComfyUI com {{PROMPT}} ou deixe vazio para usar o padrão..." spellcheck="false"></textarea>
+                </div>
+
+                <div class="media-style-actions">
+                  <button type="button" class="btn-primary-sm" id="saveMediaStyleBtn">Salvar perfil de estilo</button>
+                </div>
+              </div>
+            </details>
+            <p class="form-hint">Dica: no chat, use o seletor de estilo ou digite <code>/imagem --estilo=anime gato samurai</code> ou <code>/video --estilo=3d robô andando</code>.</p>
           </div>
         </section>
 

@@ -12,7 +12,8 @@
     ui: 'dih_agents_v1_ui',
     tombstones: 'dih_agents_v1_tombstones',
     syncMeta: 'dih_agents_v1_sync_meta',
-    profiles: 'dih_agents_v1_profiles'
+    profiles: 'dih_agents_v1_profiles',
+    mediaProfiles: 'dih_agents_v1_media_profiles'
   };
 
   const ENTRY_LOCAL_SESSION_KEY = 'dih_agents_entry_local_mode';
@@ -131,7 +132,9 @@
     localImageSteps: 20,
     localVideoEnabled: false,
     localVideoUrl: 'http://127.0.0.1:8188',
-    localVideoWorkflow: ''
+    localVideoWorkflow: '',
+    activeImageStyle: 'realista',
+    activeVideoStyle: 'cinematografico'
   };
 
   const DEFAULT_AGENTS = [
@@ -172,6 +175,8 @@
   const state = {
     settings: { ...DEFAULT_SETTINGS },
     profiles: [],
+    mediaProfiles: { image: [], video: [] },
+    activeMediaStyleTab: 'image',
     activeProfileId: '',
     agents: [],
     conversations: [],
@@ -339,6 +344,27 @@
     localVideoWorkflowInput: document.getElementById('localVideoWorkflowInput'),
     testLocalVideoBtn: document.getElementById('testLocalVideoBtn'),
     localVideoFeedback: document.getElementById('localVideoFeedback'),
+    composerMediaStyleSelect: document.getElementById('composerMediaStyleSelect'),
+    mediaStyleTabImageBtn: document.getElementById('mediaStyleTabImageBtn'),
+    mediaStyleTabVideoBtn: document.getElementById('mediaStyleTabVideoBtn'),
+    mediaStyleSelect: document.getElementById('mediaStyleSelect'),
+    newMediaStyleBtn: document.getElementById('newMediaStyleBtn'),
+    deleteMediaStyleBtn: document.getElementById('deleteMediaStyleBtn'),
+    mediaStyleEditorDetails: document.getElementById('mediaStyleEditorDetails'),
+    mediaStyleNameInput: document.getElementById('mediaStyleNameInput'),
+    mediaStyleSlugInput: document.getElementById('mediaStyleSlugInput'),
+    mediaStyleCheckpointInput: document.getElementById('mediaStyleCheckpointInput'),
+    mediaStylePrefixInput: document.getElementById('mediaStylePrefixInput'),
+    mediaStyleSuffixInput: document.getElementById('mediaStyleSuffixInput'),
+    mediaStyleNegativeGroup: document.getElementById('mediaStyleNegativeGroup'),
+    mediaStyleNegativeInput: document.getElementById('mediaStyleNegativeInput'),
+    mediaStyleDimsGroup: document.getElementById('mediaStyleDimsGroup'),
+    mediaStyleWidthInput: document.getElementById('mediaStyleWidthInput'),
+    mediaStyleHeightInput: document.getElementById('mediaStyleHeightInput'),
+    mediaStyleStepsInput: document.getElementById('mediaStyleStepsInput'),
+    mediaStyleWorkflowGroup: document.getElementById('mediaStyleWorkflowGroup'),
+    mediaStyleWorkflowInput: document.getElementById('mediaStyleWorkflowInput'),
+    saveMediaStyleBtn: document.getElementById('saveMediaStyleBtn'),
     bridgeEnabledToggle: document.getElementById('bridgeEnabledToggle'),
     bridgeUrlInput: document.getElementById('bridgeUrlInput'),
     bridgeTokenInput: document.getElementById('bridgeTokenInput'),
@@ -779,8 +805,31 @@
         localImageSteps: clampNumber(savedSettings.localImageSteps, 1, 80, 20),
         localVideoEnabled: Boolean(savedSettings.localVideoEnabled),
         localVideoUrl: normalizeBaseUrl(savedSettings.localVideoUrl) || DEFAULT_SETTINGS.localVideoUrl,
-        localVideoWorkflow: typeof savedSettings.localVideoWorkflow === 'string' ? savedSettings.localVideoWorkflow.slice(0, 64000) : ''
+        localVideoWorkflow: typeof savedSettings.localVideoWorkflow === 'string' ? savedSettings.localVideoWorkflow.slice(0, 64000) : '',
+        activeImageStyle: typeof savedSettings.activeImageStyle === 'string' && savedSettings.activeImageStyle.trim()
+          ? savedSettings.activeImageStyle.trim().slice(0, 40)
+          : DEFAULT_SETTINGS.activeImageStyle,
+        activeVideoStyle: typeof savedSettings.activeVideoStyle === 'string' && savedSettings.activeVideoStyle.trim()
+          ? savedSettings.activeVideoStyle.trim().slice(0, 40)
+          : DEFAULT_SETTINGS.activeVideoStyle
       };
+    }
+
+    const defaultMedia = window.DihMediaLocal && typeof window.DihMediaLocal.getDefaultMediaProfiles === 'function'
+      ? window.DihMediaLocal.getDefaultMediaProfiles()
+      : { image: [], video: [] };
+    const savedMediaProfiles = safeStorageGet(STORAGE_KEYS.mediaProfiles, null);
+    if (savedMediaProfiles && typeof savedMediaProfiles === 'object') {
+      state.mediaProfiles = {
+        image: Array.isArray(savedMediaProfiles.image) && savedMediaProfiles.image.length > 0
+          ? savedMediaProfiles.image
+          : defaultMedia.image,
+        video: Array.isArray(savedMediaProfiles.video) && savedMediaProfiles.video.length > 0
+          ? savedMediaProfiles.video
+          : defaultMedia.video
+      };
+    } else {
+      state.mediaProfiles = defaultMedia;
     }
 
     const savedProfiles = safeStorageGet(STORAGE_KEYS.profiles, null);
@@ -3333,10 +3382,16 @@
     }
 
     const isVideo = kind === 'video';
-    if (!promptText) {
+    const parsedStyle = window.DihMediaLocal && typeof window.DihMediaLocal.parseMediaStyleFlag === 'function'
+      ? window.DihMediaLocal.parseMediaStyleFlag(promptText)
+      : { styleSlug: '', cleanPrompt: promptText };
+    const effectivePrompt = parsedStyle.cleanPrompt;
+    const activeStyleProfile = resolveMediaStyleProfile(kind, parsedStyle.styleSlug);
+
+    if (!effectivePrompt) {
       showErrorBanner(
         isVideo ? 'Informe um prompt para /video' : 'Informe um prompt para /imagem',
-        isVideo ? 'Exemplo: /video câmera lenta de chuva em rua neon à noite' : 'Exemplo: /imagem paisagem minimalista noturna estilo Muse'
+        isVideo ? 'Exemplo: /video --estilo=3d robô caminhando na chuva neon' : 'Exemplo: /imagem --estilo=anime gato samurai ao pôr do sol'
       );
       return;
     }
@@ -3360,10 +3415,13 @@
     autoResizeTextarea();
     updateSendButtonState();
 
+    const styleTag = activeStyleProfile ? ' · Estilo ' + activeStyleProfile.name : '';
     const assistantMsg = {
       id: generateId('msg'),
       role: 'assistant',
-      content: isVideo ? '_Gerando vídeo local via ComfyUI..._' : '_Gerando imagem local..._',
+      content: isVideo
+        ? '_Gerando vídeo local via ComfyUI' + styleTag + '..._'
+        : '_Gerando imagem local' + styleTag + '..._',
       thinking: '',
       thinkingMs: 0,
       toolCalls: [],
@@ -3390,15 +3448,16 @@
     try {
       if (isVideo) {
         const generated = await window.DihMediaLocal.generateLocalVideo(
-          promptText,
+          effectivePrompt,
           {
             url: state.settings.localVideoUrl,
-            workflowJson: state.settings.localVideoWorkflow
+            workflowJson: state.settings.localVideoWorkflow,
+            profile: activeStyleProfile
           },
           {
             signal: state.abortController.signal,
             onProgress: (sec) => {
-              assistantMsg.content = '_Gerando vídeo local via ComfyUI (' + sec + 's)..._';
+              assistantMsg.content = '_Gerando vídeo local via ComfyUI' + styleTag + ' (' + sec + 's)..._';
               const msgEl = dom.messagesList.querySelector('[data-msg-id="' + assistantMsg.id + '"] .md-content');
               if (msgEl) renderAssistantMessageBody(msgEl, assistantMsg, true);
             }
@@ -3411,18 +3470,21 @@
           kind: 'video',
           filename: generated.filename,
           engine: generated.engine,
-          prompt: promptText.slice(0, 240)
+          prompt: effectivePrompt.slice(0, 240)
         });
-        assistantMsg.content = 'Vídeo gerado localmente via **' + generated.engine + '**.';
+        assistantMsg.content =
+          'Vídeo gerado localmente via **' + generated.engine + '**' +
+          (activeStyleProfile ? ' · Estilo **' + activeStyleProfile.name + '**' : '') + '.';
       } else {
         const generated = await window.DihMediaLocal.generateLocalImage(
-          promptText,
+          effectivePrompt,
           {
             engine: state.settings.localImageEngine,
             url: state.settings.localImageUrl,
             width: state.settings.localImageWidth,
             height: state.settings.localImageHeight,
-            steps: state.settings.localImageSteps
+            steps: state.settings.localImageSteps,
+            profile: activeStyleProfile
           },
           state.abortController.signal
         );
@@ -3433,9 +3495,11 @@
           kind: 'image',
           filename: generated.filename,
           engine: generated.engine,
-          prompt: promptText.slice(0, 240)
+          prompt: effectivePrompt.slice(0, 240)
         });
-        assistantMsg.content = 'Imagem gerada localmente (' + generated.width + '×' + generated.height + ' · **' + generated.engine + '**).';
+        assistantMsg.content =
+          'Imagem gerada localmente (' + generated.width + '×' + generated.height + ' · **' + generated.engine + '**' +
+          (activeStyleProfile ? ' · Estilo **' + activeStyleProfile.name + '**' : '') + ').';
       }
     } catch (err) {
       if (err && err.name === 'AbortError') {
@@ -5508,9 +5572,221 @@
     }
   }
 
+  /* ========================================================================
+     v2.3.0: Perfis de Estilo & Modelos (Imagem e Vídeo)
+     ======================================================================== */
+
+  function saveMediaProfiles() {
+    safeStorageSet(STORAGE_KEYS.mediaProfiles, state.mediaProfiles);
+    scheduleAutoSync();
+    triggerCloudAutoSync();
+  }
+
+  function resolveMediaStyleProfile(kind, explicitSlug) {
+    const bucket = kind === 'video' ? 'video' : 'image';
+    const list = Array.isArray(state.mediaProfiles && state.mediaProfiles[bucket])
+      ? state.mediaProfiles[bucket]
+      : [];
+    if (list.length === 0) return null;
+
+    if (explicitSlug) {
+      const target = explicitSlug.toLowerCase();
+      const matched = list.find(
+        (p) =>
+          (p.slug && p.slug.toLowerCase() === target) ||
+          (p.name && p.name.toLowerCase() === target)
+      );
+      if (matched) return matched;
+    }
+
+    const activeSlug = bucket === 'video' ? state.settings.activeVideoStyle : state.settings.activeImageStyle;
+    return list.find((p) => p.slug === activeSlug) || list[0];
+  }
+
+  function renderComposerMediaStyleSelect() {
+    if (!dom.composerMediaStyleSelect) return;
+    const sel = dom.composerMediaStyleSelect;
+    sel.textContent = '';
+
+    const imgList = Array.isArray(state.mediaProfiles.image) ? state.mediaProfiles.image : [];
+    const vidList = Array.isArray(state.mediaProfiles.video) ? state.mediaProfiles.video : [];
+
+    if (imgList.length > 0) {
+      const imgGroup = document.createElement('optgroup');
+      imgGroup.label = 'Imagem (/imagem)';
+      for (const p of imgList) {
+        const opt = document.createElement('option');
+        opt.value = 'image:' + p.slug;
+        opt.textContent = '🎨 ' + p.name;
+        imgGroup.appendChild(opt);
+      }
+      sel.appendChild(imgGroup);
+    }
+
+    if (vidList.length > 0) {
+      const vidGroup = document.createElement('optgroup');
+      vidGroup.label = 'Vídeo (/video)';
+      for (const p of vidList) {
+        const opt = document.createElement('option');
+        opt.value = 'video:' + p.slug;
+        opt.textContent = '🎬 ' + p.name;
+        vidGroup.appendChild(opt);
+      }
+      sel.appendChild(vidGroup);
+    }
+
+    const preferredVal = 'image:' + (state.settings.activeImageStyle || (imgList[0] ? imgList[0].slug : 'realista'));
+    if ([...sel.options].some((o) => o.value === preferredVal)) {
+      sel.value = preferredVal;
+    }
+  }
+
+  function loadMediaStyleIntoForm(profile) {
+    const isVideo = state.activeMediaStyleTab === 'video';
+    if (dom.mediaStyleNegativeGroup) dom.mediaStyleNegativeGroup.hidden = isVideo;
+    if (dom.mediaStyleDimsGroup) dom.mediaStyleDimsGroup.hidden = isVideo;
+    if (dom.mediaStyleWorkflowGroup) dom.mediaStyleWorkflowGroup.hidden = !isVideo;
+
+    if (!profile) {
+      if (dom.mediaStyleNameInput) dom.mediaStyleNameInput.value = '';
+      if (dom.mediaStyleSlugInput) dom.mediaStyleSlugInput.value = '';
+      if (dom.mediaStyleCheckpointInput) dom.mediaStyleCheckpointInput.value = '';
+      if (dom.mediaStylePrefixInput) dom.mediaStylePrefixInput.value = '';
+      if (dom.mediaStyleSuffixInput) dom.mediaStyleSuffixInput.value = '';
+      if (dom.mediaStyleNegativeInput) dom.mediaStyleNegativeInput.value = '';
+      if (dom.mediaStyleWidthInput) dom.mediaStyleWidthInput.value = '768';
+      if (dom.mediaStyleHeightInput) dom.mediaStyleHeightInput.value = '768';
+      if (dom.mediaStyleStepsInput) dom.mediaStyleStepsInput.value = '20';
+      if (dom.mediaStyleWorkflowInput) dom.mediaStyleWorkflowInput.value = '';
+      return;
+    }
+
+    if (dom.mediaStyleNameInput) dom.mediaStyleNameInput.value = profile.name || '';
+    if (dom.mediaStyleSlugInput) dom.mediaStyleSlugInput.value = profile.slug || '';
+    if (dom.mediaStyleCheckpointInput) dom.mediaStyleCheckpointInput.value = profile.checkpoint || '';
+    if (dom.mediaStylePrefixInput) dom.mediaStylePrefixInput.value = profile.promptPrefix || '';
+    if (dom.mediaStyleSuffixInput) dom.mediaStyleSuffixInput.value = profile.promptSuffix || '';
+    if (dom.mediaStyleNegativeInput) dom.mediaStyleNegativeInput.value = profile.negativePrompt || '';
+    if (dom.mediaStyleWidthInput) dom.mediaStyleWidthInput.value = String(profile.width || 768);
+    if (dom.mediaStyleHeightInput) dom.mediaStyleHeightInput.value = String(profile.height || 768);
+    if (dom.mediaStyleStepsInput) dom.mediaStyleStepsInput.value = String(profile.steps || 20);
+    if (dom.mediaStyleWorkflowInput) dom.mediaStyleWorkflowInput.value = profile.workflowJson || '';
+  }
+
+  function renderMediaStylesEditor() {
+    if (!dom.mediaStyleSelect) return;
+    const bucket = state.activeMediaStyleTab === 'video' ? 'video' : 'image';
+    if (dom.mediaStyleTabImageBtn) dom.mediaStyleTabImageBtn.classList.toggle('active', bucket === 'image');
+    if (dom.mediaStyleTabVideoBtn) dom.mediaStyleTabVideoBtn.classList.toggle('active', bucket === 'video');
+
+    const list = Array.isArray(state.mediaProfiles[bucket]) ? state.mediaProfiles[bucket] : [];
+    dom.mediaStyleSelect.textContent = '';
+    for (const p of list) {
+      const opt = document.createElement('option');
+      opt.value = p.slug;
+      opt.textContent = p.name + ' (--estilo=' + p.slug + ')';
+      dom.mediaStyleSelect.appendChild(opt);
+    }
+
+    const activeSlug = bucket === 'video' ? state.settings.activeVideoStyle : state.settings.activeImageStyle;
+    const selected = list.find((p) => p.slug === activeSlug) || list[0] || null;
+    if (selected) {
+      dom.mediaStyleSelect.value = selected.slug;
+    }
+    loadMediaStyleIntoForm(selected);
+  }
+
+  function handleNewMediaStyle() {
+    loadMediaStyleIntoForm(null);
+    if (dom.mediaStyleEditorDetails) dom.mediaStyleEditorDetails.open = true;
+    if (dom.mediaStyleNameInput) dom.mediaStyleNameInput.focus();
+  }
+
+  function handleSaveMediaStyle() {
+    const bucket = state.activeMediaStyleTab === 'video' ? 'video' : 'image';
+    const name = dom.mediaStyleNameInput ? dom.mediaStyleNameInput.value.trim().slice(0, 40) : '';
+    if (!name) {
+      showToast('Informe um nome para o perfil de estilo.');
+      if (dom.mediaStyleNameInput) dom.mediaStyleNameInput.focus();
+      return;
+    }
+    const slugFn = window.DihMediaLocal && typeof window.DihMediaLocal.slugifyStyle === 'function'
+      ? window.DihMediaLocal.slugifyStyle
+      : (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32);
+    const rawSlug = dom.mediaStyleSlugInput ? dom.mediaStyleSlugInput.value.trim() : '';
+    const slug = slugFn(rawSlug || name) || 'estilo-' + Date.now().toString(36).slice(-4);
+
+    const record = bucket === 'video'
+      ? {
+          id: 'vid-' + slug,
+          slug,
+          name,
+          checkpoint: dom.mediaStyleCheckpointInput ? dom.mediaStyleCheckpointInput.value.trim().slice(0, 160) : '',
+          promptPrefix: dom.mediaStylePrefixInput ? dom.mediaStylePrefixInput.value.trim().slice(0, 400) : '',
+          promptSuffix: dom.mediaStyleSuffixInput ? dom.mediaStyleSuffixInput.value.trim().slice(0, 400) : '',
+          workflowJson: dom.mediaStyleWorkflowInput ? dom.mediaStyleWorkflowInput.value.trim().slice(0, 64000) : ''
+        }
+      : {
+          id: 'img-' + slug,
+          slug,
+          name,
+          checkpoint: dom.mediaStyleCheckpointInput ? dom.mediaStyleCheckpointInput.value.trim().slice(0, 160) : '',
+          promptPrefix: dom.mediaStylePrefixInput ? dom.mediaStylePrefixInput.value.trim().slice(0, 400) : '',
+          promptSuffix: dom.mediaStyleSuffixInput ? dom.mediaStyleSuffixInput.value.trim().slice(0, 400) : '',
+          negativePrompt: dom.mediaStyleNegativeInput ? dom.mediaStyleNegativeInput.value.trim().slice(0, 400) : '',
+          width: clampNumber(dom.mediaStyleWidthInput ? dom.mediaStyleWidthInput.value : 768, 256, 1536, 768),
+          height: clampNumber(dom.mediaStyleHeightInput ? dom.mediaStyleHeightInput.value : 768, 256, 1536, 768),
+          steps: clampNumber(dom.mediaStyleStepsInput ? dom.mediaStyleStepsInput.value : 20, 1, 80, 20)
+        };
+
+    const list = Array.isArray(state.mediaProfiles[bucket]) ? state.mediaProfiles[bucket] : [];
+    const idx = list.findIndex((p) => p.slug === slug);
+    if (idx >= 0) {
+      list[idx] = record;
+    } else {
+      list.push(record);
+    }
+    state.mediaProfiles[bucket] = list;
+    if (bucket === 'video') {
+      state.settings.activeVideoStyle = slug;
+    } else {
+      state.settings.activeImageStyle = slug;
+    }
+    saveSettings();
+    saveMediaProfiles();
+    renderMediaStylesEditor();
+    renderComposerMediaStyleSelect();
+    showToast('Perfil de estilo "' + name + '" (--estilo=' + slug + ') salvo.');
+  }
+
+  function handleDeleteMediaStyle() {
+    const bucket = state.activeMediaStyleTab === 'video' ? 'video' : 'image';
+    const list = Array.isArray(state.mediaProfiles[bucket]) ? state.mediaProfiles[bucket] : [];
+    if (list.length <= 1) {
+      showToast('Mantenha ao menos 1 perfil de estilo.');
+      return;
+    }
+    const slug = dom.mediaStyleSelect ? dom.mediaStyleSelect.value : '';
+    const target = list.find((p) => p.slug === slug);
+    if (!target) return;
+    state.mediaProfiles[bucket] = list.filter((p) => p.slug !== slug);
+    const nextSlug = state.mediaProfiles[bucket][0].slug;
+    if (bucket === 'video') {
+      state.settings.activeVideoStyle = nextSlug;
+    } else {
+      state.settings.activeImageStyle = nextSlug;
+    }
+    saveSettings();
+    saveMediaProfiles();
+    renderMediaStylesEditor();
+    renderComposerMediaStyleSelect();
+    showToast('Perfil "' + target.name + '" removido.');
+  }
+
   function openSettingsModal() {
     switchSettingsTab(state.activeSettingsTab || 'ai');
     renderProfilesUI();
+    renderMediaStylesEditor();
     dom.profileNameInput.value = '';
     syncProviderUI(state.settings.provider, false);
     dom.baseUrlInput.value = state.settings.baseUrl;
@@ -5748,6 +6024,8 @@
       localVideoEnabled: dom.localVideoEnabledToggle.checked,
       localVideoUrl: normalizeBaseUrl(dom.localVideoUrlInput.value) || DEFAULT_SETTINGS.localVideoUrl,
       localVideoWorkflow: dom.localVideoWorkflowInput.value.trim().slice(0, 64000),
+      activeImageStyle: state.settings.activeImageStyle || DEFAULT_SETTINGS.activeImageStyle,
+      activeVideoStyle: state.settings.activeVideoStyle || DEFAULT_SETTINGS.activeVideoStyle,
       bridgeEnabled: dom.bridgeEnabledToggle.checked,
       bridgeUrl: normalizedBridgeUrl,
       bridgeToken: dom.bridgeTokenInput.value.trim().slice(0, 256),
@@ -5765,6 +6043,7 @@
     syncStorageAdapterConfig();
     renderHeader();
     renderProfilesUI();
+    renderComposerMediaStyleSelect();
     closeModal(dom.settingsModal);
     showToast('Configurações salvas.');
     testConnectionAndListModels();
@@ -5779,10 +6058,11 @@
     const memData = window.DihMemory ? window.DihMemory.exportData() : { memories: [], documents: [], notes: [] };
     const payload = {
       app: 'dih-agents-pwa',
-      version: '2.0.0',
+      version: '2.3.0',
       exportedAt: new Date().toISOString(),
       settings: safeSettings,
       profiles: state.profiles,
+      mediaProfiles: state.mediaProfiles,
       agents: state.agents,
       conversations: state.conversations,
       memories: memData.memories,
@@ -6772,6 +7052,63 @@
     dom.testLocalSttBtn.addEventListener('click', handleTestLocalStt);
     dom.testLocalImageBtn.addEventListener('click', handleTestLocalImage);
     dom.testLocalVideoBtn.addEventListener('click', handleTestLocalVideo);
+    if (dom.composerMediaStyleSelect) {
+      dom.composerMediaStyleSelect.addEventListener('change', () => {
+        const val = dom.composerMediaStyleSelect.value || '';
+        const [kind, slug] = val.split(':');
+        if (!slug) return;
+        if (kind === 'video') {
+          state.settings.activeVideoStyle = slug;
+          saveSettings();
+          const prof = resolveMediaStyleProfile('video', slug);
+          showToast('Estilo de vídeo ativo: ' + (prof ? prof.name : slug));
+        } else {
+          state.settings.activeImageStyle = slug;
+          saveSettings();
+          const prof = resolveMediaStyleProfile('image', slug);
+          showToast('Estilo de imagem ativo: ' + (prof ? prof.name : slug));
+        }
+      });
+    }
+    if (dom.mediaStyleTabImageBtn) {
+      dom.mediaStyleTabImageBtn.addEventListener('click', () => {
+        state.activeMediaStyleTab = 'image';
+        renderMediaStylesEditor();
+      });
+    }
+    if (dom.mediaStyleTabVideoBtn) {
+      dom.mediaStyleTabVideoBtn.addEventListener('click', () => {
+        state.activeMediaStyleTab = 'video';
+        renderMediaStylesEditor();
+      });
+    }
+    if (dom.mediaStyleSelect) {
+      dom.mediaStyleSelect.addEventListener('change', () => {
+        const bucket = state.activeMediaStyleTab === 'video' ? 'video' : 'image';
+        const slug = dom.mediaStyleSelect.value;
+        const list = Array.isArray(state.mediaProfiles[bucket]) ? state.mediaProfiles[bucket] : [];
+        const found = list.find((p) => p.slug === slug) || null;
+        if (found) {
+          if (bucket === 'video') {
+            state.settings.activeVideoStyle = found.slug;
+          } else {
+            state.settings.activeImageStyle = found.slug;
+          }
+          saveSettings();
+          renderComposerMediaStyleSelect();
+          loadMediaStyleIntoForm(found);
+        }
+      });
+    }
+    if (dom.newMediaStyleBtn) {
+      dom.newMediaStyleBtn.addEventListener('click', handleNewMediaStyle);
+    }
+    if (dom.saveMediaStyleBtn) {
+      dom.saveMediaStyleBtn.addEventListener('click', handleSaveMediaStyle);
+    }
+    if (dom.deleteMediaStyleBtn) {
+      dom.deleteMediaStyleBtn.addEventListener('click', handleDeleteMediaStyle);
+    }
     dom.localImageEngineSelect.addEventListener('change', () => {
       const current = dom.localImageUrlInput.value.trim();
       if (dom.localImageEngineSelect.value === 'comfyui' && (!current || current === 'http://127.0.0.1:7860')) {
@@ -7301,6 +7638,7 @@
     scrollToBottom(true);
     renderOrchestratorToggle();
     renderProfilesUI();
+    renderComposerMediaStyleSelect();
     updateGalleryBadge();
     updateSendButtonState();
     initVoiceCapabilities();
