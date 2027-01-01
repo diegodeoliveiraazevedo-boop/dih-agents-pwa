@@ -201,7 +201,67 @@
      2. Imagem Local (Automatic1111 / Forge & ComfyUI)
      ======================================================================== */
 
-  function buildDefaultComfyImageWorkflow(prompt, width, height, steps) {
+  async function getComfyFirstCheckpoint(baseUrl, signal) {
+    const res = await fetchWithSignalTimeout(
+      baseUrl + '/object_info/CheckpointLoaderSimple',
+      { method: 'GET' },
+      8000,
+      signal
+    );
+
+    if (!res.ok) {
+      const httpErr = new Error('Falha ao consultar checkpoints no ComfyUI (HTTP ' + res.status + ').');
+      httpErr.httpStatus = res.status;
+      throw httpErr;
+    }
+
+    const data = await res.json();
+    const list = data?.CheckpointLoaderSimple?.input?.required?.ckpt_name?.[0];
+    const first = Array.isArray(list)
+      ? list.find((item) => typeof item === 'string' && item.trim().length > 0)
+      : null;
+
+    if (!first) {
+      throw new Error(
+        'Nenhum checkpoint (.safetensors) encontrado no ComfyUI. Baixe um modelo para a pasta models/checkpoints antes de usar /imagem.'
+      );
+    }
+
+    return first.trim();
+  }
+
+  async function extractComfyPromptError(res) {
+    try {
+      const body = await res.json();
+      if (!body || typeof body !== 'object') return '';
+
+      const parts = [];
+      if (body.error) {
+        if (typeof body.error === 'string') {
+          parts.push(body.error);
+        } else {
+          if (body.error.message) parts.push(String(body.error.message));
+          if (body.error.details) parts.push(String(body.error.details));
+        }
+      }
+
+      if (body.node_errors && typeof body.node_errors === 'object') {
+        for (const [nodeId, nodeErr] of Object.entries(body.node_errors)) {
+          const errs = nodeErr && Array.isArray(nodeErr.errors) ? nodeErr.errors : [];
+          for (const e of errs) {
+            const msg = [e && e.message, e && e.details].filter(Boolean).join(' - ');
+            if (msg) parts.push('Nó ' + nodeId + ': ' + msg);
+          }
+        }
+      }
+
+      return parts.join(' | ').trim();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function buildDefaultComfyImageWorkflow(prompt, width, height, steps, ckptName) {
     const seed = Math.floor(Math.random() * 1e9);
     return {
       '3': {
@@ -221,7 +281,7 @@
       },
       '4': {
         class_type: 'CheckpointLoaderSimple',
-        inputs: { ckpt_name: 'v1-5-pruned-emaonly.safetensors' }
+        inputs: { ckpt_name: ckptName }
       },
       '5': {
         class_type: 'EmptyLatentImage',
@@ -334,8 +394,9 @@
       };
     }
 
-    // ComfyUI (/prompt + polling /history/{prompt_id} + /view)
-    const workflow = buildDefaultComfyImageWorkflow(prompt, width, height, steps);
+    // ComfyUI (/object_info + /prompt + polling /history/{prompt_id} + /view)
+    const ckptName = await getComfyFirstCheckpoint(baseUrl, signal);
+    const workflow = buildDefaultComfyImageWorkflow(prompt, width, height, steps, ckptName);
     const submitRes = await fetchWithSignalTimeout(
       baseUrl + '/prompt',
       {
@@ -348,7 +409,10 @@
     );
 
     if (!submitRes.ok) {
-      const httpErr = new Error('ComfyUI retornou HTTP ' + submitRes.status);
+      const detail = submitRes.status === 400 ? await extractComfyPromptError(submitRes) : '';
+      const httpErr = new Error(
+        'ComfyUI retornou HTTP ' + submitRes.status + (detail ? ' (' + detail + ')' : '')
+      );
       httpErr.httpStatus = submitRes.status;
       throw httpErr;
     }
