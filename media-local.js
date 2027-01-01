@@ -517,9 +517,12 @@
       }
 
       const dataUrl = rawB64.startsWith('data:') ? rawB64 : 'data:image/png;base64,' + rawB64;
+      const blob = dataUrlToBlob(dataUrl);
       return {
         kind: 'image',
         dataUrl,
+        blob,
+        mimeType: (blob && blob.type) || 'image/png',
         width,
         height,
         engine: 'Automatic1111 / Forge',
@@ -570,10 +573,7 @@
       throw new Error('Nenhuma imagem encontrada na saída do ComfyUI.');
     }
 
-    const viewUrl =
-      baseUrl + '/view?filename=' + encodeURIComponent(imageMeta.filename) +
-      '&subfolder=' + encodeURIComponent(imageMeta.subfolder || '') +
-      '&type=' + encodeURIComponent(imageMeta.type || 'output');
+    const viewUrl = buildComfyViewUrl(baseUrl, imageMeta.filename, imageMeta.subfolder || '', imageMeta.type || 'output');
 
     const imgRes = await fetchWithSignalTimeout(viewUrl, { method: 'GET' }, 30000, signal);
     if (!imgRes.ok) {
@@ -587,10 +587,16 @@
     return {
       kind: 'image',
       dataUrl,
+      blob,
+      mimeType: blob.type || 'image/png',
       width,
       height,
       engine: 'ComfyUI',
-      filename: imageMeta.filename || ('dih-image-' + Date.now().toString(36) + '.png')
+      styleName: profile ? profile.name : '',
+      filename: imageMeta.filename || ('dih-image-' + Date.now().toString(36) + '.png'),
+      comfyFilename: imageMeta.filename || '',
+      comfySubfolder: imageMeta.subfolder || '',
+      comfyType: imageMeta.type || 'output'
     };
   }
 
@@ -788,10 +794,7 @@
       throw new Error('Nenhum arquivo de vídeo encontrado na saída do ComfyUI.');
     }
 
-    const viewUrl =
-      baseUrl + '/view?filename=' + encodeURIComponent(videoMeta.filename) +
-      '&subfolder=' + encodeURIComponent(videoMeta.subfolder || '') +
-      '&type=' + encodeURIComponent(videoMeta.type || 'output');
+    const viewUrl = buildComfyViewUrl(baseUrl, videoMeta.filename, videoMeta.subfolder || '', videoMeta.type || 'output');
 
     const vidRes = await fetchWithSignalTimeout(viewUrl, { method: 'GET' }, 60000, opts.signal);
     if (!vidRes.ok) {
@@ -805,10 +808,46 @@
     return {
       kind: 'video',
       blobUrl,
+      blob,
       mimeType: blob.type || 'video/mp4',
       filename: videoMeta.filename || ('dih-video-' + Date.now().toString(36) + '.mp4'),
+      comfyFilename: videoMeta.filename || '',
+      comfySubfolder: videoMeta.subfolder || '',
+      comfyType: videoMeta.type || 'output',
       engine: 'ComfyUI'
     };
+  }
+
+  function buildComfyViewUrl(baseUrl, filename, subfolder, type) {
+    const cleanBase = normalizeUrl(baseUrl || 'http://127.0.0.1:8188');
+    const cleanName = String(filename || '').trim();
+    if (!cleanBase || !cleanName) return '';
+    return (
+      cleanBase +
+      '/view?filename=' + encodeURIComponent(cleanName) +
+      '&subfolder=' + encodeURIComponent(String(subfolder || '')) +
+      '&type=' + encodeURIComponent(String(type || 'output'))
+    );
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    try {
+      const str = String(dataUrl || '');
+      const commaIdx = str.indexOf(',');
+      if (commaIdx < 0) return null;
+      const header = str.slice(0, commaIdx);
+      const b64 = str.slice(commaIdx + 1);
+      const mimeMatch = header.match(/data:([^;]+);base64/i);
+      const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+      const binStr = atob(b64);
+      const bytes = new Uint8Array(binStr.length);
+      for (let i = 0; i < binStr.length; i += 1) {
+        bytes[i] = binStr.charCodeAt(i);
+      }
+      return new Blob([bytes], { type: mime });
+    } catch (_) {
+      return null;
+    }
   }
 
   async function testVideoServer(config) {
@@ -891,6 +930,8 @@
     slugifyStyle,
     parseMediaStyleFlag,
     applyStyleToPrompt,
+    buildComfyViewUrl,
+    dataUrlToBlob,
     speakWithLocalTTS,
     stopLocalAudio,
     testLocalTTS,

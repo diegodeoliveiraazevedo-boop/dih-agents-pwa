@@ -983,7 +983,12 @@
         kind: m.kind,
         filename: String(m.filename || (m.kind === 'video' ? 'video.mp4' : 'imagem.png')).slice(0, 120),
         engine: String(m.engine || '').slice(0, 40),
-        prompt: String(m.prompt || '').slice(0, 240)
+        prompt: String(m.prompt || '').slice(0, 240),
+        storagePath: typeof m.storagePath === 'string' ? m.storagePath.slice(0, 320) : '',
+        comfyFilename: typeof m.comfyFilename === 'string' ? m.comfyFilename.slice(0, 160) : '',
+        comfySubfolder: typeof m.comfySubfolder === 'string' ? m.comfySubfolder.slice(0, 120) : '',
+        comfyType: typeof m.comfyType === 'string' ? m.comfyType.slice(0, 24) : '',
+        mimeType: typeof m.mimeType === 'string' ? m.mimeType.slice(0, 60) : ''
       }));
   }
 
@@ -2137,21 +2142,22 @@
         options && options.signal
       );
       const mediaId = generateId('med');
-      sessionMediaMap.set(mediaId, {
+      const mediaMeta = {
+        id: mediaId,
         kind: 'image',
-        url: generated.dataUrl,
-        filename: generated.filename
-      });
-      updateGalleryBadge();
+        filename: generated.filename,
+        engine: generated.engine,
+        prompt: prompt.slice(0, 240),
+        storagePath: '',
+        comfyFilename: generated.comfyFilename || '',
+        comfySubfolder: generated.comfySubfolder || '',
+        comfyType: generated.comfyType || 'output',
+        mimeType: generated.mimeType || 'image/png'
+      };
+      persistGeneratedMedia(mediaMeta, generated.blob || null, generated.dataUrl);
       return {
         status: 'done',
-        media: {
-          id: mediaId,
-          kind: 'image',
-          filename: generated.filename,
-          engine: generated.engine,
-          prompt: prompt.slice(0, 240)
-        },
+        media: mediaMeta,
         result: 'Imagem gerada (' + generated.width + 'x' + generated.height + ' · ' + generated.engine + ').'
       };
     },
@@ -2176,21 +2182,22 @@
         { signal: options && options.signal }
       );
       const mediaId = generateId('med');
-      sessionMediaMap.set(mediaId, {
+      const mediaMeta = {
+        id: mediaId,
         kind: 'video',
-        url: generated.blobUrl,
-        filename: generated.filename
-      });
-      updateGalleryBadge();
+        filename: generated.filename,
+        engine: generated.engine,
+        prompt: prompt.slice(0, 240),
+        storagePath: '',
+        comfyFilename: generated.comfyFilename || generated.filename || '',
+        comfySubfolder: generated.comfySubfolder || '',
+        comfyType: generated.comfyType || 'output',
+        mimeType: generated.mimeType || 'video/mp4'
+      };
+      persistGeneratedMedia(mediaMeta, generated.blob || null, generated.blobUrl);
       return {
         status: 'done',
-        media: {
-          id: mediaId,
-          kind: 'video',
-          filename: generated.filename,
-          engine: generated.engine,
-          prompt: prompt.slice(0, 240)
-        },
+        media: mediaMeta,
         result: 'Vídeo gerado via ' + generated.engine + ' (' + generated.filename + ').'
       };
     },
@@ -3464,14 +3471,20 @@
           }
         );
         const mediaId = generateId('med');
-        sessionMediaMap.set(mediaId, { kind: 'video', url: generated.blobUrl, filename: generated.filename });
-        assistantMsg.media.push({
+        const mediaMeta = {
           id: mediaId,
           kind: 'video',
           filename: generated.filename,
           engine: generated.engine,
-          prompt: effectivePrompt.slice(0, 240)
-        });
+          prompt: effectivePrompt.slice(0, 240),
+          storagePath: '',
+          comfyFilename: generated.comfyFilename || generated.filename || '',
+          comfySubfolder: generated.comfySubfolder || '',
+          comfyType: generated.comfyType || 'output',
+          mimeType: generated.mimeType || 'video/mp4'
+        };
+        assistantMsg.media.push(mediaMeta);
+        persistGeneratedMedia(mediaMeta, generated.blob || null, generated.blobUrl);
         assistantMsg.content =
           'Vídeo gerado localmente via **' + generated.engine + '**' +
           (activeStyleProfile ? ' · Estilo **' + activeStyleProfile.name + '**' : '') + '.';
@@ -3489,14 +3502,20 @@
           state.abortController.signal
         );
         const mediaId = generateId('med');
-        sessionMediaMap.set(mediaId, { kind: 'image', url: generated.dataUrl, filename: generated.filename });
-        assistantMsg.media.push({
+        const mediaMeta = {
           id: mediaId,
           kind: 'image',
           filename: generated.filename,
           engine: generated.engine,
-          prompt: effectivePrompt.slice(0, 240)
-        });
+          prompt: effectivePrompt.slice(0, 240),
+          storagePath: '',
+          comfyFilename: generated.comfyFilename || '',
+          comfySubfolder: generated.comfySubfolder || '',
+          comfyType: generated.comfyType || 'output',
+          mimeType: generated.mimeType || 'image/png'
+        };
+        assistantMsg.media.push(mediaMeta);
+        persistGeneratedMedia(mediaMeta, generated.blob || null, generated.dataUrl);
         assistantMsg.content =
           'Imagem gerada localmente (' + generated.width + '×' + generated.height + ' · **' + generated.engine + '**' +
           (activeStyleProfile ? ' · Estilo **' + activeStyleProfile.name + '**' : '') + ').';
@@ -4094,6 +4113,264 @@
     container.innerHTML = html;
   }
 
+  /* ========================================================================
+     v2.4.0: Persistência e Sincronização de Mídia (IndexedDB + Supabase dih-media)
+     ======================================================================== */
+
+  const mediaHydrationPromises = new Map();
+
+  function persistGeneratedMedia(mediaMeta, blobInput, localUrl) {
+    if (!mediaMeta || !mediaMeta.id) return;
+    let blob = blobInput || null;
+    if (!blob && typeof localUrl === 'string' && localUrl.startsWith('data:') && window.DihMediaLocal && typeof window.DihMediaLocal.dataUrlToBlob === 'function') {
+      blob = window.DihMediaLocal.dataUrlToBlob(localUrl);
+    }
+
+    sessionMediaMap.set(mediaMeta.id, {
+      kind: mediaMeta.kind,
+      url: localUrl || '',
+      filename: mediaMeta.filename,
+      engine: mediaMeta.engine || '',
+      prompt: mediaMeta.prompt || '',
+      storagePath: mediaMeta.storagePath || '',
+      comfyFilename: mediaMeta.comfyFilename || '',
+      comfySubfolder: mediaMeta.comfySubfolder || '',
+      comfyType: mediaMeta.comfyType || 'output'
+    });
+    updateGalleryBadge();
+
+    // 1) Sempre salva o Blob localmente no IndexedDB (offline-first e modo local)
+    if (blob && window.DihMemory && typeof window.DihMemory.saveBlobFile === 'function') {
+      window.DihMemory.saveBlobFile({
+        id: mediaMeta.id,
+        name: mediaMeta.filename,
+        type: blob.type || mediaMeta.mimeType || (mediaMeta.kind === 'video' ? 'video/mp4' : 'image/png'),
+        size: blob.size || 0,
+        blob
+      }).catch(() => {});
+    }
+
+    // 2) Se logado na nuvem (Supabase ativo), faz upload em background para o bucket privado 'dih-media'
+    if (blob && window.DihStorage && typeof window.DihStorage.uploadMediaBlob === 'function') {
+      const sess = typeof window.DihStorage.getSession === 'function' ? window.DihStorage.getSession() : null;
+      if (sess && sess.authenticated && sess.provider === 'supabase') {
+        window.DihStorage.uploadMediaBlob(blob, mediaMeta.filename, {
+          bucket: 'dih-media',
+          contentType: blob.type || mediaMeta.mimeType || (mediaMeta.kind === 'video' ? 'video/mp4' : 'image/png')
+        })
+          .then((uploaded) => {
+            if (!uploaded || !uploaded.storagePath) return;
+            mediaMeta.storagePath = uploaded.storagePath;
+            const entry = sessionMediaMap.get(mediaMeta.id);
+            if (entry) entry.storagePath = uploaded.storagePath;
+            saveConversations();
+          })
+          .catch(() => {
+            // Mantém cópia local no IndexedDB sem interromper o usuário
+          });
+      }
+    }
+  }
+
+  async function hydrateMediaItem(item) {
+    if (!item || !item.id) return null;
+    const existing = sessionMediaMap.get(item.id);
+    if (existing && existing.url) return existing;
+
+    if (mediaHydrationPromises.has(item.id)) {
+      return mediaHydrationPromises.get(item.id);
+    }
+
+    const promise = (async () => {
+      // 1) Tenta carregar primeiro do IndexedDB (rápido e offline)
+      if (window.DihMemory && typeof window.DihMemory.getBlobFile === 'function') {
+        try {
+          const rec = await window.DihMemory.getBlobFile(item.id);
+          if (rec && rec.blob) {
+            const url = URL.createObjectURL(rec.blob);
+            const entry = {
+              kind: item.kind,
+              url,
+              filename: item.filename,
+              engine: item.engine || '',
+              prompt: item.prompt || '',
+              storagePath: item.storagePath || ''
+            };
+            sessionMediaMap.set(item.id, entry);
+            return entry;
+          }
+        } catch (_) {}
+      }
+
+      // 2) Se não existir localmente e houver storagePath no Supabase, gera signed URL e faz cache no IndexedDB
+      if (item.storagePath && window.DihStorage && typeof window.DihStorage.getSignedMediaUrl === 'function') {
+        try {
+          const signedUrl = await window.DihStorage.getSignedMediaUrl(item.storagePath, 3600, { bucket: 'dih-media' });
+          if (signedUrl) {
+            let finalUrl = signedUrl;
+            try {
+              const resp = await fetchWithTimeout(signedUrl, { method: 'GET' }, 30000);
+              if (resp.ok) {
+                const downloadedBlob = await resp.blob();
+                finalUrl = URL.createObjectURL(downloadedBlob);
+                if (window.DihMemory && typeof window.DihMemory.saveBlobFile === 'function') {
+                  window.DihMemory.saveBlobFile({
+                    id: item.id,
+                    name: item.filename,
+                    type: downloadedBlob.type || item.mimeType || (item.kind === 'video' ? 'video/mp4' : 'image/png'),
+                    size: downloadedBlob.size || 0,
+                    blob: downloadedBlob
+                  }).catch(() => {});
+                }
+              }
+            } catch (_) {
+              // Se CORS impedir fetch do blob, exibe diretamente pela signedUrl temporária
+            }
+            const entry = {
+              kind: item.kind,
+              url: finalUrl,
+              filename: item.filename,
+              engine: item.engine || '',
+              prompt: item.prompt || '',
+              storagePath: item.storagePath
+            };
+            sessionMediaMap.set(item.id, entry);
+            return entry;
+          }
+        } catch (_) {}
+      }
+
+      // 3) Fallback: tenta reconstruir a URL local do ComfyUI (/view?filename=<nome>&type=output)
+      const comfyName = item.comfyFilename || ((item.engine || '').toLowerCase().includes('comfy') ? item.filename : '');
+      if (comfyName && window.DihMediaLocal && typeof window.DihMediaLocal.buildComfyViewUrl === 'function') {
+        const baseUrl = item.kind === 'video'
+          ? (state.settings.localVideoUrl || 'http://127.0.0.1:8188')
+          : (state.settings.localImageUrl || 'http://127.0.0.1:8188');
+        const viewUrl = window.DihMediaLocal.buildComfyViewUrl(
+          baseUrl,
+          comfyName,
+          item.comfySubfolder || '',
+          item.comfyType || 'output'
+        );
+        if (viewUrl) {
+          try {
+            const resp = await fetchWithTimeout(viewUrl, { method: 'GET' }, 8000);
+            if (resp.ok) {
+              const blob = await resp.blob();
+              const objUrl = URL.createObjectURL(blob);
+              if (window.DihMemory && typeof window.DihMemory.saveBlobFile === 'function') {
+                window.DihMemory.saveBlobFile({
+                  id: item.id,
+                  name: item.filename,
+                  type: blob.type || item.mimeType || (item.kind === 'video' ? 'video/mp4' : 'image/png'),
+                  size: blob.size || 0,
+                  blob
+                }).catch(() => {});
+              }
+              const entry = {
+                kind: item.kind,
+                url: objUrl,
+                filename: item.filename,
+                engine: item.engine || 'ComfyUI',
+                prompt: item.prompt || '',
+                storagePath: item.storagePath || ''
+              };
+              sessionMediaMap.set(item.id, entry);
+              return entry;
+            }
+          } catch (_) {}
+        }
+      }
+
+      return null;
+    })();
+
+    mediaHydrationPromises.set(item.id, promise);
+    try {
+      return await promise;
+    } finally {
+      mediaHydrationPromises.delete(item.id);
+    }
+  }
+
+  async function hydrateChatMedia(chat) {
+    if (!chat || !Array.isArray(chat.messages)) return;
+    const missing = [];
+    for (const msg of chat.messages) {
+      if (!Array.isArray(msg.media)) continue;
+      for (const item of msg.media) {
+        if (item && item.id && !sessionMediaMap.has(item.id)) {
+          missing.push({ msg, item });
+        }
+      }
+    }
+    if (missing.length === 0) return;
+
+    let hydratedAny = false;
+    await Promise.all(
+      missing.map(async ({ item }) => {
+        const res = await hydrateMediaItem(item);
+        if (res && res.url) {
+          hydratedAny = true;
+          const cardEl = dom.messagesList && dom.messagesList.querySelector('[data-media-card-id="' + item.id + '"]');
+          if (cardEl) {
+            const safeMeta = escapeHtml((item.engine || 'Local') + (item.filename ? ' · ' + item.filename : ''));
+            const safeUrl = escapeHtml(res.url);
+            if (item.kind === 'video') {
+              cardEl.innerHTML =
+                '<video class="media-result-video" controls playsinline src="' + safeUrl + '"></video>' +
+                '<div class="media-result-footer">' +
+                  '<span class="media-result-meta">' + safeMeta + '</span>' +
+                  '<button type="button" class="btn-secondary-sm" data-download-media="' + escapeHtml(item.id) + '">Baixar</button>' +
+                '</div>';
+            } else {
+              cardEl.innerHTML =
+                '<img class="media-result-image" src="' + safeUrl + '" alt="' + escapeHtml(item.prompt || 'Imagem gerada localmente') + '">' +
+                '<div class="media-result-footer">' +
+                  '<span class="media-result-meta">' + safeMeta + '</span>' +
+                  '<button type="button" class="btn-secondary-sm" data-download-media="' + escapeHtml(item.id) + '">Baixar PNG</button>' +
+                '</div>';
+            }
+          }
+        } else {
+          const cardEl = dom.messagesList && dom.messagesList.querySelector('[data-media-card-id="' + item.id + '"]');
+          if (cardEl) {
+            const safeMeta = escapeHtml((item.engine || 'Local') + (item.filename ? ' · ' + item.filename : ''));
+            cardEl.innerHTML =
+              '<div class="media-result-footer">' +
+                '<span class="media-result-meta">' + safeMeta + ' (mídia indisponível offline/local)</span>' +
+              '</div>';
+          }
+        }
+      })
+    );
+    if (hydratedAny) {
+      updateGalleryBadge();
+      scrollToBottom(false);
+    }
+  }
+
+  async function hydrateAllGalleryMedia() {
+    const seen = new Set();
+    const toHydrate = [];
+    for (const chat of state.conversations) {
+      for (const msg of chat.messages || []) {
+        for (const item of msg.media || []) {
+          if (item && item.id && !seen.has(item.id)) {
+            seen.add(item.id);
+            if (!sessionMediaMap.has(item.id)) {
+              toHydrate.push(item);
+            }
+          }
+        }
+      }
+    }
+    if (toHydrate.length > 0) {
+      await Promise.all(toHydrate.map((item) => hydrateMediaItem(item)));
+    }
+    updateGalleryBadge();
+  }
+
   function renderGeneratedMediaHtml(msg) {
     if (!Array.isArray(msg.media) || msg.media.length === 0) return '';
     return msg.media
@@ -4102,9 +4379,9 @@
         const safeMeta = escapeHtml((item.engine || 'Local') + (item.filename ? ' · ' + item.filename : ''));
         if (!mem || !mem.url) {
           return (
-            '<div class="media-result-card">' +
+            '<div class="media-result-card" data-media-card-id="' + escapeHtml(item.id) + '">' +
               '<div class="media-result-footer">' +
-                '<span class="media-result-meta">' + safeMeta + ' (mídia da sessão anterior)</span>' +
+                '<span class="media-result-meta">' + safeMeta + ' · Carregando mídia...</span>' +
               '</div>' +
             '</div>'
           );
@@ -4113,7 +4390,7 @@
         const safeUrl = escapeHtml(mem.url);
         if (item.kind === 'video') {
           return (
-            '<div class="media-result-card">' +
+            '<div class="media-result-card" data-media-card-id="' + escapeHtml(item.id) + '">' +
               '<video class="media-result-video" controls playsinline src="' + safeUrl + '"></video>' +
               '<div class="media-result-footer">' +
                 '<span class="media-result-meta">' + safeMeta + '</span>' +
@@ -4124,7 +4401,7 @@
         }
 
         return (
-          '<div class="media-result-card">' +
+          '<div class="media-result-card" data-media-card-id="' + escapeHtml(item.id) + '">' +
             '<img class="media-result-image" src="' + safeUrl + '" alt="' + escapeHtml(item.prompt || 'Imagem gerada localmente') + '">' +
             '<div class="media-result-footer">' +
               '<span class="media-result-meta">' + safeMeta + '</span>' +
@@ -4261,6 +4538,8 @@
 
       dom.messagesList.appendChild(article);
     });
+
+    hydrateChatMedia(chat);
   }
 
   function updateStreamingUI(streaming) {
@@ -4751,6 +5030,11 @@
   function openGalleryModal() {
     renderGalleryModal();
     openModal(dom.galleryModal);
+    hydrateAllGalleryMedia().then(() => {
+      if (dom.galleryModal && !dom.galleryModal.hidden) {
+        renderGalleryModal();
+      }
+    }).catch(() => {});
   }
 
   function triggerCloudAutoSync() {
@@ -7745,6 +8029,7 @@
         window.DihMemory.saveAgentsBackup(state.agents).catch(() => {});
       }
       updateMemoryBadge();
+      hydrateAllGalleryMedia().then(() => hydrateChatMedia(getActiveChat())).catch(() => {});
     }
     updateBridgeSyncStatusUI();
     await autoDiscoverFromRadar();

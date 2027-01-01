@@ -36,7 +36,8 @@
       endpointUrl: '',
       anonKey: '',
       accessToken: '',
-      email: ''
+      email: '',
+      userId: ''
     }
   };
 
@@ -578,12 +579,29 @@
     });
   }
 
+  function extractUserIdFromJwt(jwt) {
+    try {
+      const parts = String(jwt || '').split('.');
+      if (parts.length < 2) return '';
+      const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+      const json = JSON.parse(atob(padded));
+      return json && typeof json.sub === 'string' ? json.sub.slice(0, 128) : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
   function applySupabaseSession(session, eventName) {
     if (session && session.access_token) {
       runtimeConfig.cloud.provider = 'supabase';
       runtimeConfig.cloud.accessToken = String(session.access_token).slice(0, 2048);
       if (session.user && session.user.email) {
         runtimeConfig.cloud.email = String(session.user.email).slice(0, 160);
+      }
+      const uid = (session.user && session.user.id) || extractUserIdFromJwt(session.access_token);
+      if (uid) {
+        runtimeConfig.cloud.userId = String(uid).slice(0, 128);
       }
       persistCloudSession();
       persistSupabaseTokenToLocalStorage(session);
@@ -602,6 +620,7 @@
     if (eventName === 'SIGNED_OUT') {
       runtimeConfig.cloud.accessToken = '';
       runtimeConfig.cloud.email = '';
+      runtimeConfig.cloud.userId = '';
       try {
         localStorage.removeItem(CLOUD_SESSION_KEY);
       } catch (_) {}
@@ -1132,6 +1151,7 @@
     signOutCloud() {
       runtimeConfig.cloud.accessToken = '';
       runtimeConfig.cloud.email = '';
+      runtimeConfig.cloud.userId = '';
       try {
         localStorage.removeItem(CLOUD_SESSION_KEY);
       } catch (_) {}
@@ -1145,16 +1165,102 @@
     },
 
     getSession() {
+      const uid = runtimeConfig.cloud.userId || extractUserIdFromJwt(runtimeConfig.cloud.accessToken);
+      if (uid && !runtimeConfig.cloud.userId) runtimeConfig.cloud.userId = uid;
       return {
         authenticated: Boolean(runtimeConfig.cloud.accessToken),
         provider: runtimeConfig.cloud.provider,
         email: runtimeConfig.cloud.email || '',
+        userId: runtimeConfig.cloud.userId || '',
         mode: currentMode
       };
     },
 
     getCloudSession() {
       return this.getSession();
+    },
+
+    async uploadMediaBlob(blob, filename, options) {
+      const cfg = runtimeConfig.cloud;
+      if (!blob || cfg.provider !== 'supabase' || !cfg.accessToken) return null;
+      const base = normalizeUrl(cfg.endpointUrl);
+      if (!base || !cfg.anonKey) return null;
+
+      const userId = cfg.userId || extractUserIdFromJwt(cfg.accessToken);
+      if (!userId) return null;
+      cfg.userId = userId;
+
+      const bucket = (options && options.bucket) || 'dih-media';
+      const safeName = String(filename || ('media-' + Date.now() + '.bin'))
+        .replace(/[^a-zA-Z0-9._-]/g, '_')
+        .slice(0, 120);
+      const storagePath = userId + '/' + Date.now() + '_' + safeName;
+      const contentType = blob.type || (options && options.contentType) || 'application/octet-stream';
+
+      const client = getSupabaseClient();
+      if (client && client.storage && typeof client.storage.from === 'function') {
+        const { error } = await client.storage
+          .from(bucket)
+          .upload(storagePath, blob, { contentType, upsert: true });
+        if (error) {
+          throw new Error(error.message || 'Falha no upload para Supabase Storage.');
+        }
+        return { bucket, storagePath };
+      }
+
+      const encodedPath = storagePath.split('/').map(encodeURIComponent).join('/');
+      const res = await fetch(base + '/storage/v1/object/' + encodeURIComponent(bucket) + '/' + encodedPath, {
+        method: 'POST',
+        headers: {
+          apikey: cfg.anonKey,
+          Authorization: 'Bearer ' + cfg.accessToken,
+          'Content-Type': contentType,
+          'x-upsert': 'true'
+        },
+        body: blob
+      });
+      if (!res.ok) {
+        throw new Error('Supabase Storage HTTP ' + res.status);
+      }
+      return { bucket, storagePath };
+    },
+
+    async getSignedMediaUrl(storagePath, expiresInSec, options) {
+      const cfg = runtimeConfig.cloud;
+      const cleanPath = String(storagePath || '').trim().replace(/^\/+/, '');
+      if (!cleanPath || cfg.provider !== 'supabase' || !cfg.accessToken) return null;
+      const base = normalizeUrl(cfg.endpointUrl);
+      if (!base || !cfg.anonKey) return null;
+
+      const bucket = (options && options.bucket) || 'dih-media';
+      const ttl = Math.min(86400, Math.max(60, Number(expiresInSec) || 3600));
+
+      const client = getSupabaseClient();
+      if (client && client.storage && typeof client.storage.from === 'function') {
+        const { data, error } = await client.storage
+          .from(bucket)
+          .createSignedUrl(cleanPath, ttl);
+        if (!error && data && data.signedUrl) {
+          return data.signedUrl;
+        }
+      }
+
+      const encodedPath = cleanPath.split('/').map(encodeURIComponent).join('/');
+      const res = await fetch(base + '/storage/v1/object/sign/' + encodeURIComponent(bucket) + '/' + encodedPath, {
+        method: 'POST',
+        headers: {
+          apikey: cfg.anonKey,
+          Authorization: 'Bearer ' + cfg.accessToken,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ expiresIn: ttl })
+      });
+      if (!res.ok) return null;
+      const body = await res.json().catch(() => null);
+      const signedPath = body && (body.signedURL || body.signedUrl);
+      if (!signedPath) return null;
+      if (/^https?:\/\//i.test(signedPath)) return signedPath;
+      return base + '/storage/v1' + (signedPath.startsWith('/') ? signedPath : '/' + signedPath);
     },
 
     syncStatus() {
