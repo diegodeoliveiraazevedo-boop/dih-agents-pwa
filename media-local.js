@@ -480,6 +480,70 @@
      3. Vídeo Local (ComfyUI / Workflow com {{PROMPT}})
      ======================================================================== */
 
+  const DEFAULT_COMFY_VIDEO_WORKFLOW = JSON.stringify({
+    '1': {
+      class_type: 'CheckpointLoaderSimple',
+      inputs: {
+        ckpt_name: 'v1-5-pruned-emaonly.safetensors'
+      }
+    },
+    '2': {
+      class_type: 'CLIPTextEncode',
+      inputs: {
+        text: '{{PROMPT}}',
+        clip: ['1', 1]
+      }
+    },
+    '3': {
+      class_type: 'CLIPTextEncode',
+      inputs: {
+        text: 'blurry, low quality, distorted, watermark, text',
+        clip: ['1', 1]
+      }
+    },
+    '4': {
+      class_type: 'EmptyLatentImage',
+      inputs: {
+        width: 512,
+        height: 512,
+        batch_size: 16
+      }
+    },
+    '5': {
+      class_type: 'KSampler',
+      inputs: {
+        seed: 42,
+        steps: 18,
+        cfg: 7,
+        sampler_name: 'euler',
+        scheduler: 'normal',
+        denoise: 1,
+        model: ['1', 0],
+        positive: ['2', 0],
+        negative: ['3', 0],
+        latent_image: ['4', 0]
+      }
+    },
+    '6': {
+      class_type: 'VAEDecode',
+      inputs: {
+        samples: ['5', 0],
+        vae: ['1', 2]
+      }
+    },
+    '7': {
+      class_type: 'SaveAnimatedWEBP',
+      inputs: {
+        filename_prefix: 'dih_video',
+        fps: 8,
+        lossless: false,
+        quality: 85,
+        method: 'default',
+        images: ['6', 0]
+      }
+    }
+  });
+
   function injectPromptIntoWorkflow(workflowJsonStr, prompt) {
     const escapedPrompt = JSON.stringify(String(prompt || '')).slice(1, -1);
     const replaced = String(workflowJsonStr || '').replace(/\{\{PROMPT\}\}/g, escapedPrompt);
@@ -492,22 +556,18 @@
 
   async function generateLocalVideo(prompt, config, options) {
     const opts = options || {};
-    const baseUrl = normalizeUrl(config && config.url);
+    const baseUrl = normalizeUrl((config && config.url) || 'http://127.0.0.1:8188');
     if (!baseUrl) {
       throw Object.assign(new Error('URL do servidor de Vídeo Local (ComfyUI) inválida.'), { code: 'INVALID_URL' });
     }
 
-    const rawTemplate = String((config && config.workflowJson) || '').trim();
-    if (!rawTemplate) {
+    const userTemplate = String((config && config.workflowJson) || '').trim();
+    const rawTemplate = userTemplate || DEFAULT_COMFY_VIDEO_WORKFLOW;
+
+    if (userTemplate && !userTemplate.includes('{{PROMPT}}')) {
       throw Object.assign(
-        new Error('Template Workflow JSON de vídeo está vazio. Cole o JSON de API do workflow de vídeo do ComfyUI com {{PROMPT}} em Configurações → Mídia Local.'),
-        { code: 'MISSING_VIDEO_WORKFLOW' }
-      );
-    }
-    if (!rawTemplate.includes('{{PROMPT}}')) {
-      throw Object.assign(
-        new Error('Template Workflow JSON de vídeo precisa conter o marcador {{PROMPT}} no campo de prompt positivo (Configurações → Mídia Local).'),
-        { code: 'MISSING_VIDEO_WORKFLOW' }
+        new Error('Template Workflow JSON customizado precisa conter o marcador {{PROMPT}} no campo de prompt positivo (Configurações → Mídia Local).'),
+        { code: 'INVALID_VIDEO_WORKFLOW' }
       );
     }
 

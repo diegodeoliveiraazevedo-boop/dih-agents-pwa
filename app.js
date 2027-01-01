@@ -3443,18 +3443,21 @@
         showToast('Geração interrompida.');
       } else {
         chat.messages.pop();
+        state.lastFailedMessage = rawCommand;
+        state.activeSettingsTab = 'media';
+        if (dom.errorSettingsBtn) dom.errorSettingsBtn.textContent = 'Configurações → Mídia Local';
         if (err && err.code === 'MISSING_VIDEO_WORKFLOW') {
           showErrorBanner('Template Workflow JSON de vídeo ausente', err.message);
         } else if (err && err.code === 'INVALID_VIDEO_WORKFLOW') {
           showErrorBanner('Template Workflow JSON inválido', err.message);
         } else if (err && err.code === 'COMFY_VIDEO_OFFLINE') {
-          showErrorBanner('ComfyUI parado na porta 8188', err.message);
+          showErrorBanner('ComfyUI offline na porta 8188', err.message);
         } else if (err && err.code === 'COMFY_VIDEO_CORS') {
           showErrorBanner('ComfyUI inacessível (porta 8188 ou CORS/PNA)', err.message);
         } else {
           const info = classifyError(err, {
             provider: 'openai',
-            baseUrl: targetUrl || 'http://127.0.0.1:7860',
+            baseUrl: targetUrl || 'http://127.0.0.1:8188',
             model: isVideo ? 'ComfyUI' : state.settings.localImageEngine,
             timeoutSec: isVideo ? 300 : 180
           });
@@ -3520,19 +3523,18 @@
     const rawContent = trimmed || (docsNow.length > 0 ? 'Resuma os pontos principais dos documentos anexados.' : '');
 
     hideErrorBanner();
+    if (dom.errorSettingsBtn) dom.errorSettingsBtn.textContent = 'Configurações';
 
-    // Comandos rápidos de mídia local: /imagem <prompt> e /video <prompt>
-    if (!isRetry) {
-      const imgCmd = rawContent.match(/^\/imagem(?:\s+([\s\S]+))?$/i);
-      if (imgCmd) {
-        await handleDirectMediaCommand('image', (imgCmd[1] || '').trim(), rawContent);
-        return;
-      }
-      const vidCmd = rawContent.match(/^\/v[ií]deo(?:\s+([\s\S]+))?$/i);
-      if (vidCmd) {
-        await handleDirectMediaCommand('video', (vidCmd[1] || '').trim(), rawContent);
-        return;
-      }
+    // Comandos rápidos de mídia local: /imagem <prompt> e /video <prompt> (interceptados sempre, inclusive em retry)
+    const imgCmd = rawContent.match(/^\/imagem(?:\s+([\s\S]+))?$/i);
+    if (imgCmd) {
+      await handleDirectMediaCommand('image', (imgCmd[1] || '').trim(), rawContent);
+      return;
+    }
+    const vidCmd = rawContent.match(/^\/v[ií]deo(?:\s+([\s\S]+))?$/i);
+    if (vidCmd) {
+      await handleDirectMediaCommand('video', (vidCmd[1] || '').trim(), rawContent);
+      return;
     }
 
     const content = isRetry ? rawContent : expandPromptSlashCommand(rawContent);
@@ -4767,42 +4769,20 @@
     }
   }
 
-  const ENTRY_SESSION_CONFIRMED_KEY = 'dih_agents_entry_session_confirmed';
+  const AUTH_GATE_PASSED_KEY = 'dih_auth_gate_passed';
 
-  function hasOptedLocalThisSession() {
+  function hasPassedAuthGate() {
     try {
-      return window.sessionStorage && window.sessionStorage.getItem(ENTRY_LOCAL_SESSION_KEY) === '1';
+      return window.sessionStorage && window.sessionStorage.getItem(AUTH_GATE_PASSED_KEY) === '1';
     } catch (_) {
       return false;
     }
   }
 
-  function hasConfirmedGateThisSession() {
-    try {
-      return (
-        window.sessionStorage &&
-        (window.sessionStorage.getItem(ENTRY_LOCAL_SESSION_KEY) === '1' ||
-          window.sessionStorage.getItem(ENTRY_SESSION_CONFIRMED_KEY) === '1')
-      );
-    } catch (_) {
-      return false;
-    }
-  }
-
-  function markLocalModeForSession() {
+  function markAuthGatePassed() {
     try {
       if (window.sessionStorage) {
-        window.sessionStorage.setItem(ENTRY_LOCAL_SESSION_KEY, '1');
-        window.sessionStorage.removeItem(ENTRY_SESSION_CONFIRMED_KEY);
-      }
-    } catch (_) {}
-  }
-
-  function markCloudSessionConfirmed() {
-    try {
-      if (window.sessionStorage) {
-        window.sessionStorage.setItem(ENTRY_SESSION_CONFIRMED_KEY, '1');
-        window.sessionStorage.removeItem(ENTRY_LOCAL_SESSION_KEY);
+        window.sessionStorage.setItem(AUTH_GATE_PASSED_KEY, '1');
       }
     } catch (_) {}
   }
@@ -4810,10 +4790,18 @@
   function clearGateSessionFlags() {
     try {
       if (window.sessionStorage) {
+        window.sessionStorage.removeItem(AUTH_GATE_PASSED_KEY);
         window.sessionStorage.removeItem(ENTRY_LOCAL_SESSION_KEY);
-        window.sessionStorage.removeItem(ENTRY_SESSION_CONFIRMED_KEY);
       }
     } catch (_) {}
+  }
+
+  function markLocalModeForSession() {
+    markAuthGatePassed();
+  }
+
+  function markCloudSessionConfirmed() {
+    markAuthGatePassed();
   }
 
   function renderSidebarAccountCard() {
@@ -7301,6 +7289,10 @@
     updateSendButtonState();
     initVoiceCapabilities();
     if (window.DihStorage) {
+      const returnedFromOAuth =
+        /access_token=|refresh_token=/.test(String(window.location.hash || '')) ||
+        /code=/.test(String(window.location.search || ''));
+
       if (typeof window.DihStorage.onAuthStateChange === 'function') {
         window.DihStorage.onAuthStateChange((eventName, session) => {
           if (session && session.authenticated) {
@@ -7311,11 +7303,13 @@
             if (dom.cloudEmailInput && session.email) dom.cloudEmailInput.value = session.email;
             renderStorageModeUI('cloud');
             renderSidebarAccountCard();
-            if (eventName === 'SIGNED_IN') {
-              markCloudSessionConfirmed();
+            if (eventName === 'SIGNED_IN' && returnedFromOAuth) {
+              markAuthGatePassed();
               closeAuthGate();
               syncCloudHistoryOnLogin();
               showToast('Conectado na nuvem' + (session.email ? ' (' + session.email + ')' : '') + '.');
+            } else if (!hasPassedAuthGate() && dom.authGateScreen && !dom.authGateScreen.hidden) {
+              openAuthGate();
             }
           } else if (eventName === 'SIGNED_OUT') {
             renderStorageModeUI(dom.storageModeSelect ? dom.storageModeSelect.value : state.settings.storageMode);
@@ -7346,7 +7340,11 @@
         if (dom.cloudEmailInput && activeSession.email) dom.cloudEmailInput.value = activeSession.email;
         renderStorageModeUI('cloud');
         renderSidebarAccountCard();
-        if (!hasConfirmedGateThisSession()) {
+        if (returnedFromOAuth) {
+          markAuthGatePassed();
+          closeAuthGate();
+          syncCloudHistoryOnLogin();
+        } else if (!hasPassedAuthGate()) {
           openAuthGate();
         } else {
           syncCloudHistoryOnLogin();
@@ -7354,7 +7352,7 @@
       } else {
         window.DihStorage.setMode(state.settings.storageMode || 'local');
         renderSidebarAccountCard();
-        if (!hasOptedLocalThisSession()) {
+        if (!hasPassedAuthGate()) {
           openAuthGate();
         }
       }
