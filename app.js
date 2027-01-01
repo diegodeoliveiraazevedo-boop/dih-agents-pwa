@@ -5926,6 +5926,99 @@
     }
   }
 
+  async function autoDiscoverFromRadar() {
+    let radarBase = 'http://127.0.0.1:47830';
+    let fromParam = false;
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      const paramUrl = params.get('radar');
+      if (paramUrl) {
+        const parsed = new URL(paramUrl);
+        if (
+          parsed.protocol === 'http:' &&
+          (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost')
+        ) {
+          radarBase = parsed.origin;
+          fromParam = true;
+        }
+      }
+    } catch (_) {
+      // Ignora parâmetro inválido
+    }
+
+    try {
+      const res = await fetchWithTimeout(radarBase + '/api/status', { method: 'GET' }, fromParam ? 3000 : 1400);
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (!data || data.ok !== true || !data.services || !data.recommended) return false;
+
+      const rec = data.recommended;
+      const svc = data.services;
+      let changed = false;
+
+      // LLM ativo (LM Studio ou Ollama)
+      if ((svc.ollama && svc.ollama.online) || (svc.lmstudio && svc.lmstudio.online)) {
+        const llmUrl = normalizeBaseUrl(rec.baseUrl);
+        if (llmUrl) {
+          state.settings.provider = rec.provider === 'openai' ? 'openai' : 'ollama';
+          state.settings.baseUrl = llmUrl;
+          if (!state.settings.model && typeof rec.model === 'string' && rec.model.trim()) {
+            state.settings.model = rec.model.trim().slice(0, 160);
+          }
+          changed = true;
+        }
+      }
+
+      // Kokoro-FastAPI (TTS local com pf_dora)
+      if (svc.kokoro && svc.kokoro.online) {
+        const ttsUrl = normalizeBaseUrl(rec.localTtsUrl);
+        if (ttsUrl) {
+          state.settings.localTtsEnabled = true;
+          state.settings.localTtsUrl = ttsUrl;
+          state.settings.localTtsVoice = String(rec.localTtsVoice || 'pf_dora').slice(0, 120);
+          changed = true;
+        }
+      }
+
+      // ComfyUI (Imagem e Vídeo local)
+      if (svc.comfyui && svc.comfyui.online) {
+        const comfyUrl = normalizeBaseUrl(rec.localImageUrl || svc.comfyui.url);
+        if (comfyUrl) {
+          state.settings.localImageEnabled = true;
+          state.settings.localImageEngine = 'comfyui';
+          state.settings.localImageUrl = comfyUrl;
+          state.settings.localVideoEnabled = true;
+          state.settings.localVideoUrl = comfyUrl;
+          changed = true;
+        }
+      }
+
+      // dih-bridge (preserva bridgeToken existente do usuário)
+      if (svc.bridge && svc.bridge.online) {
+        const bUrl = normalizeBaseUrl(rec.bridgeUrl || svc.bridge.url);
+        if (bUrl) {
+          state.settings.bridgeUrl = bUrl;
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        saveSettings();
+        renderHeader();
+        renderProfilesUI();
+        showToast('Ecossistema local conectado automaticamente via Radar.');
+      }
+
+      if (fromParam && window.history && typeof window.history.replaceState === 'function') {
+        const cleanUrl = window.location.pathname + window.location.hash;
+        window.history.replaceState({}, document.title, cleanUrl);
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   async function init() {
     loadState();
     bindEvents();
@@ -5940,6 +6033,7 @@
       updateMemoryBadge();
     }
     updateBridgeSyncStatusUI();
+    await autoDiscoverFromRadar();
     testConnectionAndListModels();
     if (state.settings.bridgeEnabled && state.settings.bridgeSyncEnabled && state.settings.bridgeToken) {
       syncWithBridge({ manual: false });
