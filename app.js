@@ -19,18 +19,53 @@
 
   const DEFAULT_PROFILES = [
     {
-      id: 'prof-ollama-local',
-      name: 'Ollama Local',
-      provider: 'ollama',
-      baseUrl: 'http://localhost:11434',
+      id: 'prof-local-bionic',
+      name: 'Local — Bionic',
+      provider: 'openai',
+      baseUrl: 'http://127.0.0.1:1235/v1',
       model: ''
     },
     {
-      id: 'prof-lmstudio-local',
-      name: 'LM Studio',
+      id: 'prof-local-lmstudio',
+      name: 'Local — LM Studio',
       provider: 'openai',
-      baseUrl: 'http://localhost:1234/v1',
+      baseUrl: 'http://127.0.0.1:1234/v1',
       model: ''
+    },
+    {
+      id: 'prof-local-ollama',
+      name: 'Local — Ollama',
+      provider: 'openai',
+      baseUrl: 'http://127.0.0.1:11434/v1',
+      model: ''
+    },
+    {
+      id: 'prof-cloud-gemini',
+      name: 'Nuvem — Google Gemini',
+      provider: 'openai',
+      baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+      model: 'gemini-2.5-flash'
+    },
+    {
+      id: 'prof-cloud-deepseek',
+      name: 'Nuvem — DeepSeek',
+      provider: 'openai',
+      baseUrl: 'https://api.deepseek.com/v1',
+      model: 'deepseek-chat'
+    },
+    {
+      id: 'prof-cloud-openrouter',
+      name: 'Nuvem — OpenRouter',
+      provider: 'openai',
+      baseUrl: 'https://openrouter.ai/api/v1',
+      model: ''
+    },
+    {
+      id: 'prof-cloud-openai',
+      name: 'Nuvem — OpenAI',
+      provider: 'openai',
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'gpt-4o-mini'
     }
   ];
 
@@ -50,9 +85,9 @@
       hintHtml: 'Padrão Ollama: <code>http://localhost:11434</code> (requer <code>OLLAMA_ORIGINS</code>).'
     },
     openai: {
-      label: 'LM Studio',
+      label: 'OpenAI / LM Studio',
       defaultUrl: 'http://localhost:1234/v1',
-      hintHtml: 'Padrão LM Studio / OpenAI-Compatible: <code>http://localhost:1234/v1</code> (ative <strong>Enable CORS</strong>).'
+      hintHtml: 'Compatível com Bionic (<code>:1235/v1</code>), LM Studio (<code>:1234/v1</code>), Ollama (<code>:11434/v1</code>) e APIs na nuvem (BYOK).'
     }
   };
 
@@ -70,6 +105,11 @@
     bridgeUrl: 'http://127.0.0.1:47821',
     bridgeToken: '',
     bridgeSyncEnabled: false,
+    storageMode: 'local',
+    cloudProvider: 'supabase',
+    cloudEndpoint: '',
+    cloudAnonKey: '',
+    cloudEmail: '',
     voiceLang: 'pt-BR',
     voiceAutoSend: false,
     ttsAutoRead: false,
@@ -305,6 +345,19 @@
     bridgeSyncEnabledToggle: document.getElementById('bridgeSyncEnabledToggle'),
     bridgeSyncStatus: document.getElementById('bridgeSyncStatus'),
     syncNowBtn: document.getElementById('syncNowBtn'),
+    storageModeSelect: document.getElementById('storageModeSelect'),
+    storageSyncStatusText: document.getElementById('storageSyncStatusText'),
+    storageLanHint: document.getElementById('storageLanHint'),
+    storageCloudPanel: document.getElementById('storageCloudPanel'),
+    cloudProviderSelect: document.getElementById('cloudProviderSelect'),
+    cloudEndpointInput: document.getElementById('cloudEndpointInput'),
+    cloudAnonKeyInput: document.getElementById('cloudAnonKeyInput'),
+    cloudEmailInput: document.getElementById('cloudEmailInput'),
+    cloudPasswordInput: document.getElementById('cloudPasswordInput'),
+    cloudLoginBtn: document.getElementById('cloudLoginBtn'),
+    cloudLogoutBtn: document.getElementById('cloudLogoutBtn'),
+    cloudFlushQueueBtn: document.getElementById('cloudFlushQueueBtn'),
+    cloudAuthFeedback: document.getElementById('cloudAuthFeedback'),
     exportBackupBtn: document.getElementById('exportBackupBtn'),
     importBackupBtn: document.getElementById('importBackupBtn'),
     importFileInput: document.getElementById('importFileInput'),
@@ -659,6 +712,11 @@
         bridgeUrl: normalizeBaseUrl(savedSettings.bridgeUrl) || DEFAULT_SETTINGS.bridgeUrl,
         bridgeToken: typeof savedSettings.bridgeToken === 'string' ? savedSettings.bridgeToken.slice(0, 256) : '',
         bridgeSyncEnabled: Boolean(savedSettings.bridgeSyncEnabled),
+        storageMode: ['local', 'lan', 'cloud'].includes(savedSettings.storageMode) ? savedSettings.storageMode : 'local',
+        cloudProvider: savedSettings.cloudProvider === 'gdrive' ? 'gdrive' : 'supabase',
+        cloudEndpoint: normalizeBaseUrl(savedSettings.cloudEndpoint) || '',
+        cloudAnonKey: typeof savedSettings.cloudAnonKey === 'string' ? savedSettings.cloudAnonKey.slice(0, 512) : '',
+        cloudEmail: typeof savedSettings.cloudEmail === 'string' ? savedSettings.cloudEmail.slice(0, 160) : '',
         voiceLang: ['pt-BR', 'en-US', 'es-ES'].includes(savedSettings.voiceLang) ? savedSettings.voiceLang : 'pt-BR',
         voiceAutoSend: Boolean(savedSettings.voiceAutoSend),
         ttsAutoRead: Boolean(savedSettings.ttsAutoRead),
@@ -688,6 +746,15 @@
     }
     if (state.profiles.length === 0) {
       state.profiles = DEFAULT_PROFILES.map((p) => ({ ...p }));
+    } else {
+      // Garante que presets oficiais Local & Nuvem (BYOK) estejam disponíveis sem remover perfis do usuário
+      const existingIds = new Set(state.profiles.map((p) => p.id));
+      const existingUrls = new Set(state.profiles.map((p) => (p.baseUrl || '').toLowerCase()));
+      for (const preset of DEFAULT_PROFILES) {
+        if (!existingIds.has(preset.id) && !existingUrls.has(preset.baseUrl.toLowerCase())) {
+          state.profiles.push({ ...preset });
+        }
+      }
     }
 
     const savedAgents = safeStorageGet(STORAGE_KEYS.agents, null);
@@ -4575,6 +4642,118 @@
     openModal(dom.galleryModal);
   }
 
+  function syncStorageAdapterConfig() {
+    if (!window.DihStorage) return;
+    window.DihStorage.configure({
+      lan: {
+        bridgeUrl: state.settings.bridgeUrl,
+        bridgeToken: state.settings.bridgeToken
+      },
+      cloud: {
+        provider: state.settings.cloudProvider || 'supabase',
+        endpointUrl: state.settings.cloudEndpoint || '',
+        anonKey: state.settings.cloudAnonKey || '',
+        email: state.settings.cloudEmail || ''
+      }
+    });
+    window.DihStorage.setMode(state.settings.storageMode || 'local');
+  }
+
+  function renderStorageModeUI(selectedMode) {
+    if (!dom.storageModeSelect) return;
+    const mode = ['local', 'lan', 'cloud'].includes(selectedMode)
+      ? selectedMode
+      : (dom.storageModeSelect.value || 'local');
+    if (dom.storageLanHint) dom.storageLanHint.hidden = mode !== 'lan';
+    if (dom.storageCloudPanel) dom.storageCloudPanel.hidden = mode !== 'cloud';
+
+    const status = window.DihStorage ? window.DihStorage.syncStatus() : {
+      mode,
+      backend: 'IndexedDB',
+      state: 'local',
+      pendingQueue: 0,
+      cloudAuthenticated: false,
+      cloudEmail: ''
+    };
+
+    if (dom.cloudLogoutBtn) {
+      dom.cloudLogoutBtn.hidden = !status.cloudAuthenticated;
+    }
+
+    if (dom.storageSyncStatusText) {
+      if (mode === 'local') {
+        dom.storageSyncStatusText.textContent =
+          'Modo atual: Local no dispositivo (' + status.backend + ', sem login · padrão v1.9.x).';
+      } else if (mode === 'lan') {
+        const lanReady = Boolean(state.settings.bridgeUrl && state.settings.bridgeToken);
+        dom.storageSyncStatusText.textContent = lanReady
+          ? 'Modo atual: Minha Rede (dih-bridge · ' + state.settings.bridgeUrl + ').'
+          : 'Modo atual: Minha Rede — configure URL e Token na aba Ponte & Sync.';
+      } else {
+        const queueNote = status.pendingQueue > 0 ? ' · ' + status.pendingQueue + ' pendente(s) na fila offline' : '';
+        dom.storageSyncStatusText.textContent = status.cloudAuthenticated
+          ? 'Modo atual: Nuvem (' + status.cloudProvider + ' · ' + (status.cloudEmail || 'conectado') + ')' + queueNote + '.'
+          : 'Modo atual: Nuvem (BYOK) — faça login abaixo ou continue offline com fila no IndexedDB' + queueNote + '.';
+      }
+    }
+  }
+
+  async function handleCloudLogin() {
+    if (!window.DihStorage || !dom.cloudAuthFeedback) return;
+    const provider = dom.cloudProviderSelect ? dom.cloudProviderSelect.value : 'supabase';
+    dom.cloudLoginBtn.disabled = true;
+    dom.cloudAuthFeedback.hidden = false;
+    dom.cloudAuthFeedback.className = 'connection-feedback';
+    dom.cloudAuthFeedback.textContent = 'Autenticando na nuvem...';
+    try {
+      const session = await window.DihStorage.signInCloud({
+        provider,
+        endpointUrl: dom.cloudEndpointInput ? dom.cloudEndpointInput.value.trim() : '',
+        anonKey: dom.cloudAnonKeyInput ? dom.cloudAnonKeyInput.value.trim() : '',
+        email: dom.cloudEmailInput ? dom.cloudEmailInput.value.trim() : '',
+        password: dom.cloudPasswordInput ? dom.cloudPasswordInput.value : ''
+      });
+      if (dom.cloudPasswordInput) dom.cloudPasswordInput.value = '';
+      dom.cloudAuthFeedback.className = 'connection-feedback ok';
+      dom.cloudAuthFeedback.textContent = 'Conectado em ' + session.provider + (session.email ? ' (' + session.email + ')' : '') + '.';
+      renderStorageModeUI('cloud');
+      showToast('Sessão de nuvem conectada.');
+    } catch (err) {
+      dom.cloudAuthFeedback.className = 'connection-feedback error';
+      dom.cloudAuthFeedback.textContent = err && err.message ? err.message : 'Falha ao conectar na nuvem.';
+    } finally {
+      dom.cloudLoginBtn.disabled = false;
+    }
+  }
+
+  function handleCloudLogout() {
+    if (!window.DihStorage) return;
+    window.DihStorage.signOutCloud();
+    if (dom.cloudAuthFeedback) {
+      dom.cloudAuthFeedback.hidden = false;
+      dom.cloudAuthFeedback.className = 'connection-feedback';
+      dom.cloudAuthFeedback.textContent = 'Sessão de nuvem encerrada. Dados locais preservados.';
+    }
+    renderStorageModeUI(dom.storageModeSelect ? dom.storageModeSelect.value : 'cloud');
+    showToast('Sessão de nuvem encerrada.');
+  }
+
+  async function handleCloudFlushQueue() {
+    if (!window.DihStorage) return;
+    dom.cloudFlushQueueBtn.disabled = true;
+    try {
+      const res = await window.DihStorage.flushCloudQueue();
+      renderStorageModeUI(dom.storageModeSelect ? dom.storageModeSelect.value : 'cloud');
+      showToast(
+        res.flushed > 0
+          ? res.flushed + ' alteração(ões) enviada(s) para a nuvem.'
+          : (res.remaining > 0 ? res.remaining + ' item(ns) aguardando conexão/login.' : 'Fila offline vazia.')
+      );
+    } finally {
+      dom.cloudFlushQueueBtn.disabled = false;
+    }
+  }
+
   function openSettingsModal() {
     switchSettingsTab(state.activeSettingsTab || 'ai');
     renderProfilesUI();
@@ -4613,6 +4792,14 @@
     dom.bridgeUrlInput.value = state.settings.bridgeUrl;
     dom.bridgeTokenInput.value = state.settings.bridgeToken;
     dom.bridgeSyncEnabledToggle.checked = state.settings.bridgeSyncEnabled;
+    if (dom.storageModeSelect) dom.storageModeSelect.value = state.settings.storageMode || 'local';
+    if (dom.cloudProviderSelect) dom.cloudProviderSelect.value = state.settings.cloudProvider || 'supabase';
+    if (dom.cloudEndpointInput) dom.cloudEndpointInput.value = state.settings.cloudEndpoint || '';
+    if (dom.cloudAnonKeyInput) dom.cloudAnonKeyInput.value = state.settings.cloudAnonKey || '';
+    if (dom.cloudEmailInput) dom.cloudEmailInput.value = state.settings.cloudEmail || '';
+    if (dom.cloudPasswordInput) dom.cloudPasswordInput.value = '';
+    if (dom.cloudAuthFeedback) dom.cloudAuthFeedback.hidden = true;
+    renderStorageModeUI(state.settings.storageMode || 'local');
     updateBridgeSyncStatusUI();
     dom.connectionFeedback.hidden = true;
     dom.bridgeFeedback.hidden = true;
@@ -4810,10 +4997,18 @@
       bridgeEnabled: dom.bridgeEnabledToggle.checked,
       bridgeUrl: normalizedBridgeUrl,
       bridgeToken: dom.bridgeTokenInput.value.trim().slice(0, 256),
-      bridgeSyncEnabled: dom.bridgeSyncEnabledToggle.checked
+      bridgeSyncEnabled: dom.bridgeSyncEnabledToggle.checked,
+      storageMode: dom.storageModeSelect && ['local', 'lan', 'cloud'].includes(dom.storageModeSelect.value)
+        ? dom.storageModeSelect.value
+        : 'local',
+      cloudProvider: dom.cloudProviderSelect && dom.cloudProviderSelect.value === 'gdrive' ? 'gdrive' : 'supabase',
+      cloudEndpoint: dom.cloudEndpointInput ? normalizeBaseUrl(dom.cloudEndpointInput.value) : '',
+      cloudAnonKey: dom.cloudAnonKeyInput ? dom.cloudAnonKeyInput.value.trim().slice(0, 512) : '',
+      cloudEmail: dom.cloudEmailInput ? dom.cloudEmailInput.value.trim().slice(0, 160) : ''
     };
 
     saveSettings();
+    syncStorageAdapterConfig();
     renderHeader();
     renderProfilesUI();
     closeModal(dom.settingsModal);
@@ -4825,12 +5020,12 @@
   }
 
   function exportBackupJson() {
-    // Omite apiKey e bridgeToken por segurança ao exportar backup
-    const safeSettings = { ...state.settings, apiKey: '', bridgeToken: '' };
+    // Omite apiKey, bridgeToken e cloudAnonKey por segurança ao exportar backup
+    const safeSettings = { ...state.settings, apiKey: '', bridgeToken: '', cloudAnonKey: '' };
     const memData = window.DihMemory ? window.DihMemory.exportData() : { memories: [], documents: [], notes: [] };
     const payload = {
       app: 'dih-agents-pwa',
-      version: '1.9.0',
+      version: '2.0.0',
       exportedAt: new Date().toISOString(),
       settings: safeSettings,
       profiles: state.profiles,
@@ -5844,6 +6039,21 @@
     });
     dom.saveSettingsBtn.addEventListener('click', handleSaveSettings);
 
+    if (dom.storageModeSelect) {
+      dom.storageModeSelect.addEventListener('change', () => {
+        renderStorageModeUI(dom.storageModeSelect.value);
+      });
+    }
+    if (dom.cloudLoginBtn) {
+      dom.cloudLoginBtn.addEventListener('click', handleCloudLogin);
+    }
+    if (dom.cloudLogoutBtn) {
+      dom.cloudLogoutBtn.addEventListener('click', handleCloudLogout);
+    }
+    if (dom.cloudFlushQueueBtn) {
+      dom.cloudFlushQueueBtn.addEventListener('click', handleCloudFlushQueue);
+    }
+
     dom.exportBackupBtn.addEventListener('click', exportBackupJson);
     dom.importBackupBtn.addEventListener('click', () => dom.importFileInput.click());
     dom.importFileInput.addEventListener('change', (e) => {
@@ -6256,6 +6466,21 @@
         window.DihMemory.saveAgentsBackup(state.agents).catch(() => {});
       }
       updateMemoryBadge();
+    }
+    if (window.DihStorage) {
+      await window.DihStorage.init({
+        lan: {
+          bridgeUrl: state.settings.bridgeUrl,
+          bridgeToken: state.settings.bridgeToken
+        },
+        cloud: {
+          provider: state.settings.cloudProvider || 'supabase',
+          endpointUrl: state.settings.cloudEndpoint || '',
+          anonKey: state.settings.cloudAnonKey || '',
+          email: state.settings.cloudEmail || ''
+        }
+      });
+      window.DihStorage.setMode(state.settings.storageMode || 'local');
     }
     updateBridgeSyncStatusUI();
     await autoDiscoverFromRadar();
