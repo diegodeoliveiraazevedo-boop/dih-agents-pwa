@@ -503,8 +503,51 @@
 
   const VALID_OAUTH_PROVIDERS = ['google', 'azure', 'apple'];
   const statusListeners = new Set();
+  const authListeners = new Set();
   let autoSyncTimer = null;
   let pendingAutoSyncData = null;
+  let supabaseClient = null;
+  let supabaseClientSig = '';
+  let supabaseAuthSub = null;
+
+  function extractSupabaseProjectRef(urlStr) {
+    try {
+      const host = new URL(urlStr).hostname || '';
+      const first = host.split('.')[0] || '';
+      return first.replace(/[^a-zA-Z0-9_-]/g, '');
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function getSupabaseStorageKey(urlStr) {
+    const ref = extractSupabaseProjectRef(urlStr || runtimeConfig.cloud.endpointUrl);
+    return ref ? 'sb-' + ref + '-auth-token' : '';
+  }
+
+  function persistSupabaseTokenToLocalStorage(sessionObj) {
+    const sbKey = getSupabaseStorageKey(runtimeConfig.cloud.endpointUrl);
+    if (!sbKey || !sessionObj || !sessionObj.access_token) return;
+    writeLocalJson(sbKey, sessionObj);
+  }
+
+  function loadSupabaseTokenFromLocalStorage() {
+    const sbKey = getSupabaseStorageKey(runtimeConfig.cloud.endpointUrl);
+    if (!sbKey) return null;
+    const raw = readLocalJson(sbKey, null);
+    if (raw && typeof raw === 'object' && typeof raw.access_token === 'string' && raw.access_token) {
+      return raw;
+    }
+    return null;
+  }
+
+  function removeSupabaseTokenFromLocalStorage() {
+    const sbKey = getSupabaseStorageKey(runtimeConfig.cloud.endpointUrl);
+    if (!sbKey) return;
+    try {
+      localStorage.removeItem(sbKey);
+    } catch (_) {}
+  }
 
   function notifyStatusChange() {
     const snap = DihStorage.syncStatus();
@@ -515,7 +558,122 @@
     });
   }
 
-  async function captureOAuthCallback() {
+  function notifyAuthChange(eventName, session) {
+    const current = DihStorage.getSession();
+    authListeners.forEach((fn) => {
+      try {
+        fn(eventName, current, session || null);
+      } catch (_) {}
+    });
+  }
+
+  function applySupabaseSession(session, eventName) {
+    if (session && session.access_token) {
+      runtimeConfig.cloud.provider = 'supabase';
+      runtimeConfig.cloud.accessToken = String(session.access_token).slice(0, 2048);
+      if (session.user && session.user.email) {
+        runtimeConfig.cloud.email = String(session.user.email).slice(0, 160);
+      }
+      persistCloudSession();
+      persistSupabaseTokenToLocalStorage(session);
+      if (currentMode !== 'cloud') {
+        currentMode = 'cloud';
+        try {
+          localStorage.setItem(MODE_KEY, 'cloud');
+        } catch (_) {}
+      }
+      statusState.state = statusState.pendingQueue > 0 ? 'pending' : 'synced';
+      statusState.lastError = '';
+      notifyStatusChange();
+      notifyAuthChange(eventName || 'SIGNED_IN', session);
+      return true;
+    }
+    if (eventName === 'SIGNED_OUT') {
+      runtimeConfig.cloud.accessToken = '';
+      runtimeConfig.cloud.email = '';
+      try {
+        localStorage.removeItem(CLOUD_SESSION_KEY);
+      } catch (_) {}
+      removeSupabaseTokenFromLocalStorage();
+      if (currentMode === 'cloud') {
+        statusState.state = 'unconfigured';
+      }
+      notifyStatusChange();
+      notifyAuthChange('SIGNED_OUT', null);
+    }
+    return false;
+  }
+
+  function getSupabaseClient() {
+    const base = normalizeUrl(runtimeConfig.cloud.endpointUrl);
+    const anonKey = String(runtimeConfig.cloud.anonKey || '').trim();
+    if (!base || !anonKey) return null;
+    const sdk = typeof global !== 'undefined' && global.supabase && typeof global.supabase.createClient === 'function'
+      ? global.supabase
+      : null;
+    if (!sdk) return null;
+
+    const sig = base + '::' + anonKey;
+    if (supabaseClient && supabaseClientSig === sig) {
+      return supabaseClient;
+    }
+
+    if (supabaseAuthSub && typeof supabaseAuthSub.unsubscribe === 'function') {
+      try {
+        supabaseAuthSub.unsubscribe();
+      } catch (_) {}
+      supabaseAuthSub = null;
+    }
+
+    const storageObj = typeof window !== 'undefined' && window.localStorage ? window.localStorage : undefined;
+    supabaseClient = sdk.createClient(base, anonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        storage: storageObj
+      }
+    });
+    supabaseClientSig = sig;
+
+    if (supabaseClient && supabaseClient.auth && typeof supabaseClient.auth.onAuthStateChange === 'function') {
+      const subRes = supabaseClient.auth.onAuthStateChange((event, session) => {
+        if (session && session.access_token) {
+          applySupabaseSession(session, event);
+          if (statusState.pendingQueue > 0) {
+            DihStorage.flushCloudQueue().catch(() => {});
+          }
+        } else if (event === 'SIGNED_OUT') {
+          applySupabaseSession(null, 'SIGNED_OUT');
+        }
+      });
+      supabaseAuthSub = subRes && subRes.data ? subRes.data.subscription : null;
+    }
+
+    return supabaseClient;
+  }
+
+  function hasOAuthParamsInUrl() {
+    if (typeof window === 'undefined' || !window.location) return false;
+    const hash = String(window.location.hash || '');
+    const search = String(window.location.search || '');
+    return hash.includes('access_token=') || hash.includes('refresh_token=') || search.includes('code=');
+  }
+
+  function cleanOAuthUrlParams() {
+    if (typeof window === 'undefined' || !window.location || !window.history || typeof window.history.replaceState !== 'function') {
+      return;
+    }
+    if (!hasOAuthParamsInUrl()) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('code');
+    url.searchParams.delete('state');
+    const cleanSearch = url.searchParams.toString();
+    const nextUrl = url.pathname + (cleanSearch ? '?' + cleanSearch : '');
+    window.history.replaceState({}, document.title, nextUrl);
+  }
+
+  async function captureOAuthCallbackFallback() {
     if (typeof window === 'undefined' || !window.location) return false;
     const hash = String(window.location.hash || '');
     if (!hash.includes('access_token=')) return false;
@@ -524,10 +682,14 @@
     const accessToken = params.get('access_token');
     if (!accessToken) return false;
 
+    const refreshToken = params.get('refresh_token') || '';
+    const expiresIn = Number(params.get('expires_in') || 3600);
+    const tokenType = params.get('token_type') || 'bearer';
+
     runtimeConfig.cloud.provider = 'supabase';
     runtimeConfig.cloud.accessToken = String(accessToken).slice(0, 2048);
 
-    // Tenta buscar o e-mail do usuário via Supabase Auth /auth/v1/user
+    let userObj = null;
     const base = normalizeUrl(runtimeConfig.cloud.endpointUrl);
     if (base && runtimeConfig.cloud.anonKey) {
       try {
@@ -539,28 +701,25 @@
           }
         });
         if (res.ok) {
-          const user = await res.json().catch(() => null);
-          if (user && user.email) {
-            runtimeConfig.cloud.email = String(user.email).slice(0, 160);
+          userObj = await res.json().catch(() => null);
+          if (userObj && userObj.email) {
+            runtimeConfig.cloud.email = String(userObj.email).slice(0, 160);
           }
         }
       } catch (_) {}
     }
 
-    persistCloudSession();
-    if (currentMode !== 'cloud') {
-      currentMode = 'cloud';
-      try {
-        localStorage.setItem(MODE_KEY, 'cloud');
-      } catch (_) {}
-    }
-    statusState.state = statusState.pendingQueue > 0 ? 'pending' : 'synced';
-    statusState.lastError = '';
+    const sessionPayload = {
+      access_token: runtimeConfig.cloud.accessToken,
+      refresh_token: refreshToken,
+      token_type: tokenType,
+      expires_in: expiresIn,
+      expires_at: Math.floor(Date.now() / 1000) + (Number.isFinite(expiresIn) ? expiresIn : 3600),
+      user: userObj || (runtimeConfig.cloud.email ? { email: runtimeConfig.cloud.email } : null)
+    };
 
-    // Limpa tokens da barra de endereço por segurança
-    if (window.history && typeof window.history.replaceState === 'function') {
-      window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
-    }
+    applySupabaseSession(sessionPayload, 'SIGNED_IN');
+    cleanOAuthUrlParams();
     return true;
   }
 
@@ -571,7 +730,36 @@
       if (config) this.configure(config);
       await openDb();
       await refreshQueueCount();
-      const capturedOAuth = await captureOAuthCallback();
+
+      // 1) Inicializa cliente Supabase (persistSession + autoRefreshToken + detectSessionInUrl)
+      //    e executa getSession() + onAuthStateChange() ANTES de qualquer limpeza de hash/search.
+      let capturedOAuth = false;
+      const client = getSupabaseClient();
+      if (client && client.auth && typeof client.auth.getSession === 'function') {
+        try {
+          const res = await client.auth.getSession();
+          const session = res && res.data ? res.data.session : null;
+          if (session && session.access_token) {
+            applySupabaseSession(session, 'INITIAL_SESSION');
+            capturedOAuth = true;
+            cleanOAuthUrlParams();
+          }
+        } catch (_) {}
+      }
+
+      // 2) Fallback: se ainda houver #access_token na URL (ex.: CDN offline), captura manualmente e persiste sb-<ref>-auth-token
+      if (!capturedOAuth && hasOAuthParamsInUrl()) {
+        capturedOAuth = await captureOAuthCallbackFallback();
+      }
+
+      // 3) Restaura chave padrão sb-<ref>-auth-token do localStorage se existir
+      if (!runtimeConfig.cloud.accessToken) {
+        const storedSb = loadSupabaseTokenFromLocalStorage();
+        if (storedSb && storedSb.access_token) {
+          applySupabaseSession(storedSb, 'INITIAL_SESSION');
+        }
+      }
+
       if (currentMode === 'local') {
         statusState.state = 'local';
       } else if (statusState.pendingQueue > 0) {
@@ -604,6 +792,16 @@
       if (typeof listener !== 'function') return () => {};
       statusListeners.add(listener);
       return () => statusListeners.delete(listener);
+    },
+
+    onAuthStateChange(listener) {
+      if (typeof listener !== 'function') return () => {};
+      authListeners.add(listener);
+      return () => authListeners.delete(listener);
+    },
+
+    getSupabaseClient() {
+      return getSupabaseClient();
     },
 
     getMode() {
@@ -767,7 +965,7 @@
       return { flushed, remaining: left.length };
     },
 
-    signInWithProvider(provider, options) {
+    async signInWithProvider(provider, options) {
       const cleanProvider = String(provider || '').toLowerCase().trim();
       if (!VALID_OAUTH_PROVIDERS.includes(cleanProvider)) {
         throw new Error('Provedor OAuth não suportado. Use: google, azure (Microsoft) ou apple.');
@@ -799,6 +997,23 @@
       if (opts.dryRun) {
         return { provider: cleanProvider, authUrl };
       }
+
+      // Usa cliente oficial Supabase se carregado (garante PKCE/implicit + persistSession)
+      const client = getSupabaseClient();
+      if (client && client.auth && typeof client.auth.signInWithOAuth === 'function') {
+        const { data, error } = await client.auth.signInWithOAuth({
+          provider: cleanProvider,
+          options: {
+            redirectTo: redirectTo || undefined,
+            scopes: cleanProvider === 'azure' ? 'email' : undefined
+          }
+        });
+        if (error) {
+          throw new Error(error.message || 'Falha ao iniciar OAuth no Supabase.');
+        }
+        return { provider: cleanProvider, authUrl: (data && data.url) || authUrl };
+      }
+
       if (typeof window !== 'undefined' && window.location) {
         window.location.assign(authUrl);
       }
@@ -829,6 +1044,20 @@
         if (!base || !anonKey || !email || !password) {
           throw new Error('Informe URL do projeto Supabase, Anon Key, e-mail e senha.');
         }
+
+        runtimeConfig.cloud.endpointUrl = base;
+        runtimeConfig.cloud.anonKey = anonKey;
+
+        const client = getSupabaseClient();
+        if (client && client.auth && typeof client.auth.signInWithPassword === 'function') {
+          const { data, error } = await client.auth.signInWithPassword({ email, password });
+          if (error || !data || !data.session) {
+            throw new Error((error && error.message) || 'Falha ao autenticar no Supabase.');
+          }
+          applySupabaseSession(data.session, 'SIGNED_IN');
+          return this.getSession();
+        }
+
         const res = await fetch(base + '/auth/v1/token?grant_type=password', {
           method: 'POST',
           headers: {
@@ -841,14 +1070,7 @@
         if (!res.ok || !body.access_token) {
           throw new Error(body.error_description || body.msg || 'Falha ao autenticar no Supabase (HTTP ' + res.status + ').');
         }
-        runtimeConfig.cloud.endpointUrl = base;
-        runtimeConfig.cloud.anonKey = anonKey;
-        runtimeConfig.cloud.email = (body.user && body.user.email) || email;
-        runtimeConfig.cloud.accessToken = body.access_token;
-        persistCloudSession();
-        statusState.state = statusState.pendingQueue > 0 ? 'pending' : 'synced';
-        statusState.lastError = '';
-        notifyStatusChange();
+        applySupabaseSession(body, 'SIGNED_IN');
         return this.getSession();
       }
 
@@ -874,17 +1096,24 @@
     },
 
     async signOut() {
-      const cfg = runtimeConfig.cloud;
-      if (cfg.provider === 'supabase' && cfg.endpointUrl && cfg.anonKey && cfg.accessToken) {
+      const client = getSupabaseClient();
+      if (client && client.auth && typeof client.auth.signOut === 'function') {
         try {
-          await fetch(cfg.endpointUrl + '/auth/v1/logout', {
-            method: 'POST',
-            headers: {
-              apikey: cfg.anonKey,
-              Authorization: 'Bearer ' + cfg.accessToken
-            }
-          });
+          await client.auth.signOut();
         } catch (_) {}
+      } else {
+        const cfg = runtimeConfig.cloud;
+        if (cfg.provider === 'supabase' && cfg.endpointUrl && cfg.anonKey && cfg.accessToken) {
+          try {
+            await fetch(cfg.endpointUrl + '/auth/v1/logout', {
+              method: 'POST',
+              headers: {
+                apikey: cfg.anonKey,
+                Authorization: 'Bearer ' + cfg.accessToken
+              }
+            });
+          } catch (_) {}
+        }
       }
       return this.signOutCloud();
     },
@@ -895,10 +1124,12 @@
       try {
         localStorage.removeItem(CLOUD_SESSION_KEY);
       } catch (_) {}
+      removeSupabaseTokenFromLocalStorage();
       if (currentMode === 'cloud') {
         statusState.state = 'unconfigured';
       }
       notifyStatusChange();
+      notifyAuthChange('SIGNED_OUT', null);
       return this.getSession();
     },
 

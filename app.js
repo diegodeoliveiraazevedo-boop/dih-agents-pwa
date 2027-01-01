@@ -4728,7 +4728,7 @@
     }
   }
 
-  function handleCloudOAuth(provider) {
+  async function handleCloudOAuth(provider) {
     if (!window.DihStorage || !dom.cloudAuthFeedback) return;
     const supabaseUrl = dom.cloudEndpointInput ? normalizeBaseUrl(dom.cloudEndpointInput.value) : '';
     const supabaseAnonKey = dom.cloudAnonKeyInput ? dom.cloudAnonKeyInput.value.trim().slice(0, 512) : '';
@@ -4750,7 +4750,7 @@
       dom.cloudAuthFeedback.hidden = false;
       dom.cloudAuthFeedback.className = 'connection-feedback';
       dom.cloudAuthFeedback.textContent = 'Redirecionando para login com ' + provider + '...';
-      window.DihStorage.signInWithProvider(provider, { supabaseUrl, supabaseAnonKey });
+      await window.DihStorage.signInWithProvider(provider, { supabaseUrl, supabaseAnonKey });
     } catch (err) {
       dom.cloudAuthFeedback.className = 'connection-feedback error';
       dom.cloudAuthFeedback.textContent = err && err.message ? err.message : 'Falha ao iniciar OAuth.';
@@ -6366,6 +6366,11 @@
       let swReloading = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (swReloading) return;
+        const hash = String(window.location.hash || '');
+        const search = String(window.location.search || '');
+        if (hash.includes('access_token=') || hash.includes('refresh_token=') || search.includes('code=')) {
+          return;
+        }
         const modalOpen =
           (dom.settingsModal && !dom.settingsModal.hidden) ||
           (dom.agentModal && !dom.agentModal.hidden);
@@ -6517,6 +6522,57 @@
     updateGalleryBadge();
     updateSendButtonState();
     initVoiceCapabilities();
+    if (window.DihStorage) {
+      if (typeof window.DihStorage.onAuthStateChange === 'function') {
+        window.DihStorage.onAuthStateChange((eventName, session) => {
+          if (session && session.authenticated) {
+            state.settings.storageMode = 'cloud';
+            if (session.email) state.settings.cloudEmail = session.email;
+            saveSettings();
+            if (dom.storageModeSelect) dom.storageModeSelect.value = 'cloud';
+            if (dom.cloudEmailInput && session.email) dom.cloudEmailInput.value = session.email;
+            renderStorageModeUI('cloud');
+            if (eventName === 'SIGNED_IN') {
+              showToast('Conectado na nuvem' + (session.email ? ' (' + session.email + ')' : '') + '.');
+            }
+          } else if (eventName === 'SIGNED_OUT') {
+            renderStorageModeUI(dom.storageModeSelect ? dom.storageModeSelect.value : state.settings.storageMode);
+          }
+        });
+      }
+      await window.DihStorage.init({
+        lan: {
+          bridgeUrl: state.settings.bridgeUrl,
+          bridgeToken: state.settings.bridgeToken
+        },
+        cloud: {
+          provider: state.settings.cloudProvider || 'supabase',
+          supabaseUrl: state.settings.cloudEndpoint || '',
+          supabaseAnonKey: state.settings.cloudAnonKey || '',
+          email: state.settings.cloudEmail || ''
+        }
+      });
+      const activeSession = typeof window.DihStorage.getSession === 'function' ? window.DihStorage.getSession() : null;
+      if (activeSession && activeSession.authenticated) {
+        if (state.settings.storageMode !== 'cloud' || (activeSession.email && state.settings.cloudEmail !== activeSession.email)) {
+          state.settings.storageMode = 'cloud';
+          if (activeSession.email) state.settings.cloudEmail = activeSession.email;
+          saveSettings();
+        }
+        if (dom.storageModeSelect) dom.storageModeSelect.value = 'cloud';
+        if (dom.cloudEmailInput && activeSession.email) dom.cloudEmailInput.value = activeSession.email;
+        renderStorageModeUI('cloud');
+      } else {
+        window.DihStorage.setMode(state.settings.storageMode || 'local');
+      }
+      if (typeof window.DihStorage.onStatusChange === 'function') {
+        window.DihStorage.onStatusChange(() => {
+          if (dom.settingsModal && !dom.settingsModal.hidden) {
+            renderStorageModeUI(dom.storageModeSelect ? dom.storageModeSelect.value : state.settings.storageMode);
+          }
+        });
+      }
+    }
     registerServiceWorker();
     if (window.DihMemory) {
       await window.DihMemory.init();
@@ -6543,35 +6599,6 @@
         window.DihMemory.saveAgentsBackup(state.agents).catch(() => {});
       }
       updateMemoryBadge();
-    }
-    if (window.DihStorage) {
-      await window.DihStorage.init({
-        lan: {
-          bridgeUrl: state.settings.bridgeUrl,
-          bridgeToken: state.settings.bridgeToken
-        },
-        cloud: {
-          provider: state.settings.cloudProvider || 'supabase',
-          supabaseUrl: state.settings.cloudEndpoint || '',
-          supabaseAnonKey: state.settings.cloudAnonKey || '',
-          email: state.settings.cloudEmail || ''
-        }
-      });
-      const activeSession = typeof window.DihStorage.getSession === 'function' ? window.DihStorage.getSession() : null;
-      if (activeSession && activeSession.authenticated && state.settings.storageMode !== 'cloud') {
-        state.settings.storageMode = 'cloud';
-        if (activeSession.email) state.settings.cloudEmail = activeSession.email;
-        saveSettings();
-      } else {
-        window.DihStorage.setMode(state.settings.storageMode || 'local');
-      }
-      if (typeof window.DihStorage.onStatusChange === 'function') {
-        window.DihStorage.onStatusChange(() => {
-          if (dom.settingsModal && !dom.settingsModal.hidden) {
-            renderStorageModeUI(dom.storageModeSelect ? dom.storageModeSelect.value : state.settings.storageMode);
-          }
-        });
-      }
     }
     updateBridgeSyncStatusUI();
     await autoDiscoverFromRadar();
