@@ -543,9 +543,20 @@
 
   function removeSupabaseTokenFromLocalStorage() {
     const sbKey = getSupabaseStorageKey(runtimeConfig.cloud.endpointUrl);
-    if (!sbKey) return;
     try {
-      localStorage.removeItem(sbKey);
+      if (sbKey) localStorage.removeItem(sbKey);
+      if (typeof localStorage !== 'undefined' && typeof localStorage.length === 'number') {
+        const toRemove = [];
+        for (let i = 0; i < localStorage.length; i += 1) {
+          const k = localStorage.key(i);
+          if (k && /^sb-[a-zA-Z0-9_-]+-auth-token$/.test(k)) {
+            toRemove.push(k);
+          }
+        }
+        for (const k of toRemove) {
+          localStorage.removeItem(k);
+        }
+      }
     } catch (_) {}
   }
 

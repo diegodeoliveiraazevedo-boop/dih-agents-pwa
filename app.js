@@ -371,8 +371,14 @@
     settingsOpenMemoryBtn: document.getElementById('settingsOpenMemoryBtn'),
     saveSettingsBtn: document.getElementById('saveSettingsBtn'),
 
-    // Entry Auth Modal (Híbrido Nuvem / Local)
-    entryAuthModal: document.getElementById('entryAuthModal'),
+    // Auth Gate Full-Screen & Conta/Sessão
+    authGateScreen: document.getElementById('authGateScreen'),
+    authGateSessionBox: document.getElementById('authGateSessionBox'),
+    authGateAvatar: document.getElementById('authGateAvatar'),
+    authGateSessionEmail: document.getElementById('authGateSessionEmail'),
+    authGateContinueSessionBtn: document.getElementById('authGateContinueSessionBtn'),
+    authGateSwitchAccountBtn: document.getElementById('authGateSwitchAccountBtn'),
+    authGateLoginSection: document.getElementById('authGateLoginSection'),
     entryOAuthGoogleBtn: document.getElementById('entryOAuthGoogleBtn'),
     entryOAuthMicrosoftBtn: document.getElementById('entryOAuthMicrosoftBtn'),
     entryOAuthAppleBtn: document.getElementById('entryOAuthAppleBtn'),
@@ -382,6 +388,25 @@
     entryOpenCloudConfigBtn: document.getElementById('entryOpenCloudConfigBtn'),
     entryAuthFeedback: document.getElementById('entryAuthFeedback'),
     entryContinueLocalBtn: document.getElementById('entryContinueLocalBtn'),
+    sidebarAccountCard: document.getElementById('sidebarAccountCard'),
+    sidebarAccountStatus: document.getElementById('sidebarAccountStatus'),
+    sidebarAccountEmail: document.getElementById('sidebarAccountEmail'),
+    sidebarSignOutBtn: document.getElementById('sidebarSignOutBtn'),
+
+    // Navegação Principal & Biblioteca de Modelos
+    openModelsHubBtn: document.getElementById('openModelsHubBtn'),
+    navChatBtn: document.getElementById('navChatBtn'),
+    navModelsBtn: document.getElementById('navModelsBtn'),
+    composerDock: document.getElementById('composerDock'),
+    modelsHubView: document.getElementById('modelsHubView'),
+    hwCompatBanner: document.getElementById('hwCompatBanner'),
+    hwCompatText: document.getElementById('hwCompatText'),
+    modelsSearchInput: document.getElementById('modelsSearchInput'),
+    modelsHfSearchBtn: document.getElementById('modelsHfSearchBtn'),
+    modelsCategoryFilters: document.getElementById('modelsCategoryFilters'),
+    modelsOriginFilters: document.getElementById('modelsOriginFilters'),
+    modelsHubStatus: document.getElementById('modelsHubStatus'),
+    modelsHubGrid: document.getElementById('modelsHubGrid'),
 
     // Agent Modal
     agentModal: document.getElementById('agentModal'),
@@ -4742,6 +4767,8 @@
     }
   }
 
+  const ENTRY_SESSION_CONFIRMED_KEY = 'dih_agents_entry_session_confirmed';
+
   function hasOptedLocalThisSession() {
     try {
       return window.sessionStorage && window.sessionStorage.getItem(ENTRY_LOCAL_SESSION_KEY) === '1';
@@ -4750,20 +4777,100 @@
     }
   }
 
+  function hasConfirmedGateThisSession() {
+    try {
+      return (
+        window.sessionStorage &&
+        (window.sessionStorage.getItem(ENTRY_LOCAL_SESSION_KEY) === '1' ||
+          window.sessionStorage.getItem(ENTRY_SESSION_CONFIRMED_KEY) === '1')
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
   function markLocalModeForSession() {
     try {
-      if (window.sessionStorage) window.sessionStorage.setItem(ENTRY_LOCAL_SESSION_KEY, '1');
+      if (window.sessionStorage) {
+        window.sessionStorage.setItem(ENTRY_LOCAL_SESSION_KEY, '1');
+        window.sessionStorage.removeItem(ENTRY_SESSION_CONFIRMED_KEY);
+      }
     } catch (_) {}
   }
 
-  function openEntryAuthModal() {
-    if (!dom.entryAuthModal) return;
-    if (dom.entryAuthFeedback) dom.entryAuthFeedback.hidden = true;
-    if (dom.entryEmailInput && !dom.entryEmailInput.value && state.settings.cloudEmail) {
-      dom.entryEmailInput.value = state.settings.cloudEmail;
+  function markCloudSessionConfirmed() {
+    try {
+      if (window.sessionStorage) {
+        window.sessionStorage.setItem(ENTRY_SESSION_CONFIRMED_KEY, '1');
+        window.sessionStorage.removeItem(ENTRY_LOCAL_SESSION_KEY);
+      }
+    } catch (_) {}
+  }
+
+  function clearGateSessionFlags() {
+    try {
+      if (window.sessionStorage) {
+        window.sessionStorage.removeItem(ENTRY_LOCAL_SESSION_KEY);
+        window.sessionStorage.removeItem(ENTRY_SESSION_CONFIRMED_KEY);
+      }
+    } catch (_) {}
+  }
+
+  function renderSidebarAccountCard() {
+    if (!dom.sidebarAccountCard) return;
+    const sess = window.DihStorage && typeof window.DihStorage.getSession === 'function'
+      ? window.DihStorage.getSession()
+      : { authenticated: false, email: '' };
+    const isAuth = Boolean(sess && sess.authenticated);
+    if (dom.sidebarAccountStatus) {
+      dom.sidebarAccountStatus.textContent = isAuth ? 'Nuvem conectada' : 'Modo local';
+      dom.sidebarAccountStatus.classList.toggle('is-online', isAuth);
     }
-    if (dom.entryPasswordInput) dom.entryPasswordInput.value = '';
-    openModal(dom.entryAuthModal);
+    if (dom.sidebarAccountEmail) {
+      dom.sidebarAccountEmail.textContent = isAuth ? (sess.email || 'Conta conectada') : 'Sem conta conectada';
+    }
+    if (dom.sidebarSignOutBtn) {
+      dom.sidebarSignOutBtn.textContent = isAuth ? 'Sair da conta' : 'Entrar / Trocar';
+    }
+  }
+
+  function openAuthGate() {
+    if (!dom.authGateScreen) return;
+    if (dom.entryAuthFeedback) dom.entryAuthFeedback.hidden = true;
+    const sess = window.DihStorage && typeof window.DihStorage.getSession === 'function'
+      ? window.DihStorage.getSession()
+      : { authenticated: false, email: '' };
+    const hasActiveSession = Boolean(sess && sess.authenticated);
+
+    if (dom.authGateSessionBox) dom.authGateSessionBox.hidden = !hasActiveSession;
+    if (dom.authGateLoginSection) dom.authGateLoginSection.hidden = hasActiveSession;
+
+    if (hasActiveSession) {
+      const displayEmail = sess.email || state.settings.cloudEmail || 'Usuário conectado';
+      if (dom.authGateSessionEmail) dom.authGateSessionEmail.textContent = displayEmail;
+      if (dom.authGateAvatar) dom.authGateAvatar.textContent = displayEmail.charAt(0).toUpperCase() || 'U';
+      if (dom.authGateContinueSessionBtn) {
+        dom.authGateContinueSessionBtn.textContent = 'Continuar como ' + displayEmail;
+      }
+    } else {
+      if (dom.entryEmailInput && !dom.entryEmailInput.value && state.settings.cloudEmail) {
+        dom.entryEmailInput.value = state.settings.cloudEmail;
+      }
+      if (dom.entryPasswordInput) dom.entryPasswordInput.value = '';
+    }
+
+    dom.authGateScreen.hidden = false;
+  }
+
+  function closeAuthGate() {
+    if (dom.authGateScreen) dom.authGateScreen.hidden = true;
+  }
+
+  async function continueWithActiveSession() {
+    markCloudSessionConfirmed();
+    closeAuthGate();
+    renderSidebarAccountCard();
+    await syncCloudHistoryOnLogin();
   }
 
   function continueInLocalMode() {
@@ -4774,8 +4881,461 @@
         window.DihStorage.setMode('local');
       }
     }
-    if (dom.entryAuthModal && !dom.entryAuthModal.hidden) {
-      closeModal(dom.entryAuthModal);
+    closeAuthGate();
+    renderSidebarAccountCard();
+  }
+
+  async function handleExplicitSignOut() {
+    clearGateSessionFlags();
+    if (window.DihStorage && typeof window.DihStorage.signOut === 'function') {
+      await window.DihStorage.signOut();
+    }
+    renderStorageModeUI(dom.storageModeSelect ? dom.storageModeSelect.value : 'local');
+    renderSidebarAccountCard();
+    openAuthGate();
+    showToast('Sessão encerrada. Escolha como deseja entrar.');
+  }
+
+  /* ========================================================================
+     v2.1.0: Navegação Principal & Biblioteca de Modelos (Hugging Face + Local + Nuvem)
+     ======================================================================== */
+
+  const MODELS_HUB_CACHE_KEY = 'dih_agents_v2_hf_cache';
+
+  const CURATED_AI_MODELS = [
+    {
+      id: 'meta-llama/Llama-3.2-3B-Instruct',
+      name: 'Llama 3.2 3B Instruct',
+      category: 'text',
+      origin: 'local',
+      sizeGb: 2.2,
+      minRamGb: 4,
+      desc: 'Modelo rápido e leve da Meta ideal para notebooks, respostas ágeis e uso 100% offline.',
+      command: 'ollama run llama3.2:3b',
+      modelValue: 'llama3.2:3b',
+      hfUrl: 'https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct'
+    },
+    {
+      id: 'Qwen/Qwen2.5-7B-Instruct',
+      name: 'Qwen 2.5 7B Instruct',
+      category: 'text',
+      origin: 'local',
+      sizeGb: 4.7,
+      minRamGb: 8,
+      desc: 'Excelente equilíbrio entre raciocínio multilíngue (ótimo em português) e velocidade local.',
+      command: 'ollama run qwen2.5:7b',
+      modelValue: 'qwen2.5:7b',
+      hfUrl: 'https://huggingface.co/Qwen/Qwen2.5-7B-Instruct'
+    },
+    {
+      id: 'deepseek-ai/DeepSeek-R1-Distill-Qwen-14B',
+      name: 'DeepSeek R1 Distill 14B',
+      category: 'text',
+      origin: 'local',
+      sizeGb: 9.0,
+      minRamGb: 16,
+      desc: 'Raciocínio passo a passo (<think>) de alta qualidade para análise complexa local.',
+      command: 'ollama run deepseek-r1:14b',
+      modelValue: 'deepseek-r1:14b',
+      hfUrl: 'https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-14B'
+    },
+    {
+      id: 'Qwen/Qwen2.5-Coder-7B-Instruct',
+      name: 'Qwen 2.5 Coder 7B',
+      category: 'code',
+      origin: 'local',
+      sizeGb: 4.7,
+      minRamGb: 8,
+      desc: 'Especialista em geração, refatoração e depuração de código em múltiplas linguagens.',
+      command: 'ollama run qwen2.5-coder:7b',
+      modelValue: 'qwen2.5-coder:7b',
+      hfUrl: 'https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct'
+    },
+    {
+      id: 'Qwen/Qwen2.5-Coder-32B-Instruct',
+      name: 'Qwen 2.5 Coder 32B',
+      category: 'code',
+      origin: 'local',
+      sizeGb: 19.8,
+      minRamGb: 32,
+      desc: 'Arquitetura de software avançada; exige workstation com 32 GB+ RAM ou GPU dedicada forte.',
+      command: 'ollama run qwen2.5-coder:32b',
+      modelValue: 'qwen2.5-coder:32b',
+      hfUrl: 'https://huggingface.co/Qwen/Qwen2.5-Coder-32B-Instruct'
+    },
+    {
+      id: 'black-forest-labs/FLUX.1-schnell',
+      name: 'FLUX.1 Schnell',
+      category: 'image',
+      origin: 'local',
+      sizeGb: 12.0,
+      minRamGb: 16,
+      desc: 'Geração de imagens fotorrealistas em 4 passos no ComfyUI ou Stable Diffusion Forge.',
+      command: 'ComfyUI / Forge · FLUX.1-schnell (FP8)',
+      modelValue: '',
+      hfUrl: 'https://huggingface.co/black-forest-labs/FLUX.1-schnell'
+    },
+    {
+      id: 'stabilityai/sdxl-turbo',
+      name: 'SDXL Turbo',
+      category: 'image',
+      origin: 'local',
+      sizeGb: 6.5,
+      minRamGb: 8,
+      desc: 'Criação rápida de imagens em 1–4 passos com menor consumo de VRAM.',
+      command: 'ComfyUI / Forge · sdxl-turbo',
+      modelValue: '',
+      hfUrl: 'https://huggingface.co/stabilityai/sdxl-turbo'
+    },
+    {
+      id: 'Wan-AI/Wan2.1-T2V-1.3B',
+      name: 'Wan 2.1 T2V 1.3B',
+      category: 'video',
+      origin: 'local',
+      sizeGb: 8.5,
+      minRamGb: 16,
+      desc: 'Geração de vídeo texto-para-vídeo otimizada para ComfyUI em GPUs domésticas (8–12 GB VRAM).',
+      command: 'ComfyUI Workflow · Wan2.1-T2V-1.3B',
+      modelValue: '',
+      hfUrl: 'https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B'
+    },
+    {
+      id: 'hexgrad/Kokoro-82M',
+      name: 'Kokoro 82M (TTS Neural)',
+      category: 'audio',
+      origin: 'local',
+      sizeGb: 0.35,
+      minRamGb: 4,
+      desc: 'Síntese de voz neural ultra-rápida com vozes em português (ex.: pf_dora) via Kokoro-FastAPI.',
+      command: 'Kokoro-FastAPI · voz pf_dora (porta 8880)',
+      modelValue: '',
+      hfUrl: 'https://huggingface.co/hexgrad/Kokoro-82M'
+    },
+    {
+      id: 'openai/whisper-large-v3-turbo',
+      name: 'Whisper Large v3 Turbo',
+      category: 'audio',
+      origin: 'local',
+      sizeGb: 1.6,
+      minRamGb: 4,
+      desc: 'Transcrição de áudio (STT) de altíssima precisão em português e dezenas de idiomas.',
+      command: 'faster-whisper · large-v3-turbo',
+      modelValue: '',
+      hfUrl: 'https://huggingface.co/openai/whisper-large-v3-turbo'
+    },
+    {
+      id: 'BAAI/bge-m3',
+      name: 'BGE-M3 (RAG & Documentos)',
+      category: 'docs',
+      origin: 'local',
+      sizeGb: 1.2,
+      minRamGb: 4,
+      desc: 'Embeddings multilíngues de alta precisão para busca semântica em PDFs, Markdown e notas.',
+      command: 'ollama pull bge-m3',
+      modelValue: 'bge-m3',
+      hfUrl: 'https://huggingface.co/BAAI/bge-m3'
+    },
+    {
+      id: 'google/gemini-2.5-flash',
+      name: 'Google Gemini 2.5 Flash',
+      category: 'text',
+      origin: 'cloud',
+      sizeGb: 0,
+      minRamGb: 0,
+      desc: 'API em nuvem (BYOK) ultrarrápida com janela longa, multimodalidade e baixo custo.',
+      command: 'Preset: Nuvem — Google Gemini (gemini-2.5-flash)',
+      modelValue: 'gemini-2.5-flash',
+      hfUrl: 'https://ai.google.dev/'
+    },
+    {
+      id: 'deepseek/deepseek-chat',
+      name: 'DeepSeek V3 / Chat',
+      category: 'code',
+      origin: 'cloud',
+      sizeGb: 0,
+      minRamGb: 0,
+      desc: 'API em nuvem (BYOK) de alto desempenho para programação, raciocínio e documentos.',
+      command: 'Preset: Nuvem — DeepSeek (deepseek-chat)',
+      modelValue: 'deepseek-chat',
+      hfUrl: 'https://huggingface.co/deepseek-ai'
+    },
+    {
+      id: 'openai/gpt-4o-mini',
+      name: 'OpenAI GPT-4o Mini',
+      category: 'docs',
+      origin: 'cloud',
+      sizeGb: 0,
+      minRamGb: 0,
+      desc: 'Modelo em nuvem (BYOK) versátil para resumo de documentos, visão e produtividade.',
+      command: 'Preset: Nuvem — OpenAI (gpt-4o-mini)',
+      modelValue: 'gpt-4o-mini',
+      hfUrl: 'https://platform.openai.com/docs/models'
+    }
+  ];
+
+  const modelsHubState = {
+    activeView: 'chat',
+    category: 'all',
+    origin: 'all',
+    query: '',
+    hfResults: [],
+    hwProfile: null
+  };
+
+  function detectHardwareProfile() {
+    if (modelsHubState.hwProfile) return modelsHubState.hwProfile;
+    const ramGb = typeof navigator !== 'undefined' && Number.isFinite(Number(navigator.deviceMemory))
+      ? Number(navigator.deviceMemory)
+      : 8;
+    const hasWebGpu = typeof navigator !== 'undefined' && Boolean(navigator.gpu);
+    let hasWebGl = false;
+    try {
+      const c = document.createElement('canvas');
+      hasWebGl = Boolean(c.getContext('webgl2') || c.getContext('webgl'));
+    } catch (_) {}
+    const cores = typeof navigator !== 'undefined' && Number.isFinite(Number(navigator.hardwareConcurrency))
+      ? Number(navigator.hardwareConcurrency)
+      : 4;
+    modelsHubState.hwProfile = { ramGb, hasWebGpu, hasWebGl, cores };
+    return modelsHubState.hwProfile;
+  }
+
+  function evaluateModelCompatibility(model, hw) {
+    if (model.origin === 'cloud') {
+      return { label: 'Recomendado', cls: 'is-recommended' };
+    }
+    const req = Number(model.minRamGb) || 8;
+    const effectiveRam = hw.ramGb + (hw.hasWebGpu ? 4 : 0);
+    if (req <= effectiveRam * 0.75) {
+      return { label: 'Recomendado', cls: 'is-recommended' };
+    }
+    if (req <= effectiveRam * 1.15) {
+      return { label: 'No limite', cls: 'is-limit' };
+    }
+    return { label: 'Requer nuvem/GPU forte', cls: 'is-cloud' };
+  }
+
+  function inferHfCategory(pipelineTag, id) {
+    const tag = String(pipelineTag || '').toLowerCase();
+    const lowId = String(id || '').toLowerCase();
+    if (tag.includes('image') || lowId.includes('flux') || lowId.includes('sdxl') || lowId.includes('diffusion')) return 'image';
+    if (tag.includes('video') || lowId.includes('wan2') || lowId.includes('hunyuanvideo') || lowId.includes('cogvideo')) return 'video';
+    if (tag.includes('audio') || tag.includes('speech') || lowId.includes('whisper') || lowId.includes('kokoro') || lowId.includes('tts')) return 'audio';
+    if (lowId.includes('coder') || lowId.includes('code')) return 'code';
+    if (tag.includes('feature-extraction') || tag.includes('sentence-similarity') || lowId.includes('bge') || lowId.includes('embed')) return 'docs';
+    return 'text';
+  }
+
+  function inferEstimatedRamFromName(id) {
+    const m = String(id || '').match(/(\d+(?:\.\d+)?)\s*b\b/i);
+    if (!m) return 8;
+    const billions = parseFloat(m[1]);
+    if (billions <= 4) return 4;
+    if (billions <= 9) return 8;
+    if (billions <= 16) return 16;
+    return 32;
+  }
+
+  function renderHardwareBanner() {
+    if (!dom.hwCompatText) return;
+    const hw = detectHardwareProfile();
+    const gpuLabel = hw.hasWebGpu ? 'WebGPU ativo' : (hw.hasWebGl ? 'WebGL ativo' : 'Sem GPU Web');
+    dom.hwCompatText.textContent = '~' + hw.ramGb + ' GB RAM · ' + hw.cores + ' núcleos · ' + gpuLabel;
+  }
+
+  function renderModelsHub() {
+    if (!dom.modelsHubGrid) return;
+    renderHardwareBanner();
+    const hw = detectHardwareProfile();
+    const q = modelsHubState.query.trim().toLowerCase();
+
+    const combined = [...CURATED_AI_MODELS];
+    const seen = new Set(combined.map((m) => m.id.toLowerCase()));
+    for (const item of modelsHubState.hfResults) {
+      if (!seen.has(item.id.toLowerCase())) {
+        seen.add(item.id.toLowerCase());
+        combined.push(item);
+      }
+    }
+
+    const filtered = combined.filter((m) => {
+      if (modelsHubState.category !== 'all' && m.category !== modelsHubState.category) return false;
+      if (modelsHubState.origin !== 'all' && m.origin !== modelsHubState.origin) return false;
+      if (q && !(m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q))) {
+        return false;
+      }
+      return true;
+    });
+
+    const catLabels = {
+      text: 'Texto/Chat',
+      image: 'Imagem',
+      video: 'Vídeo',
+      audio: 'Áudio/Voz',
+      code: 'Código/Apps',
+      docs: 'Documentos'
+    };
+
+    dom.modelsHubGrid.textContent = '';
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'models-status-bar';
+      empty.textContent = 'Nenhum modelo encontrado com estes filtros. Clique em "Buscar no Hugging Face" para pesquisar online.';
+      dom.modelsHubGrid.appendChild(empty);
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const model of filtered) {
+      const compat = evaluateModelCompatibility(model, hw);
+      const card = document.createElement('article');
+      card.className = 'model-card';
+
+      const top = document.createElement('div');
+      top.className = 'model-card-top';
+
+      const badges = document.createElement('div');
+      badges.className = 'model-card-badges';
+
+      const metaPill = document.createElement('span');
+      metaPill.className = 'model-meta-pill';
+      metaPill.textContent = (catLabels[model.category] || 'IA') + ' · ' + (model.origin === 'cloud' ? 'Nuvem' : 'Local');
+
+      const compatBadge = document.createElement('span');
+      compatBadge.className = 'compat-badge ' + compat.cls;
+      compatBadge.textContent = compat.label;
+
+      badges.append(metaPill, compatBadge);
+
+      const title = document.createElement('h3');
+      title.className = 'model-card-name';
+      title.textContent = model.name;
+
+      const desc = document.createElement('p');
+      desc.className = 'model-card-desc';
+      desc.textContent = model.desc;
+
+      const specs = document.createElement('div');
+      specs.className = 'model-card-specs';
+      specs.textContent = model.origin === 'cloud'
+        ? 'Execução em nuvem (BYOK) · 0 GB RAM local'
+        : (model.sizeGb ? '~' + model.sizeGb + ' GB · ' : '') + 'Req. est.: ' + model.minRamGb + ' GB RAM';
+
+      top.append(badges, title, desc, specs);
+
+      const actions = document.createElement('div');
+      actions.className = 'model-card-actions';
+
+      const hfLink = document.createElement('a');
+      hfLink.className = 'btn-ghost-sm';
+      hfLink.href = model.hfUrl;
+      hfLink.target = '_blank';
+      hfLink.rel = 'noopener noreferrer';
+      hfLink.textContent = 'Hugging Face';
+      actions.appendChild(hfLink);
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'btn-secondary-sm';
+      copyBtn.textContent = 'Copiar comando';
+      copyBtn.addEventListener('click', async () => {
+        const ok = await copyToClipboard(model.command);
+        showToast(ok ? 'Comando copiado: ' + model.command : 'Não foi possível copiar o comando.');
+      });
+      actions.appendChild(copyBtn);
+
+      if (model.modelValue) {
+        const selectBtn = document.createElement('button');
+        selectBtn.type = 'button';
+        selectBtn.className = 'btn-primary-sm';
+        selectBtn.textContent = 'Usar modelo';
+        selectBtn.addEventListener('click', () => {
+          state.settings.model = model.modelValue;
+          saveSettings();
+          renderHeader();
+          switchWorkspaceView('chat');
+          showToast('Modelo ativo definido para "' + model.modelValue + '".');
+        });
+        actions.appendChild(selectBtn);
+      }
+
+      card.append(top, actions);
+      frag.appendChild(card);
+    }
+    dom.modelsHubGrid.appendChild(frag);
+  }
+
+  async function searchHuggingFaceModels() {
+    if (!dom.modelsHubStatus) return;
+    const query = (dom.modelsSearchInput ? dom.modelsSearchInput.value.trim() : '') || 'llama';
+    modelsHubState.query = query;
+    if (dom.modelsHfSearchBtn) dom.modelsHfSearchBtn.disabled = true;
+    dom.modelsHubStatus.textContent = 'Buscando "' + query + '" na API pública do Hugging Face...';
+
+    try {
+      const url = 'https://huggingface.co/api/models?search=' + encodeURIComponent(query) + '&limit=12&sort=downloads&direction=-1';
+      const res = await fetchWithTimeout(url, { method: 'GET' }, 10000);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (!Array.isArray(data)) throw new Error('Resposta inesperada da API');
+
+      const mapped = data
+        .filter((item) => item && typeof item.id === 'string')
+        .map((item) => {
+          const cat = inferHfCategory(item.pipeline_tag, item.id);
+          const minRamGb = inferEstimatedRamFromName(item.id);
+          return {
+            id: item.id,
+            name: item.id,
+            category: cat,
+            origin: 'local',
+            sizeGb: 0,
+            minRamGb,
+            desc: (item.pipeline_tag ? 'Pipeline: ' + item.pipeline_tag + ' · ' : '') +
+              (item.downloads ? Number(item.downloads).toLocaleString('pt-BR') + ' downloads' : 'Modelo público no Hugging Face'),
+            command: 'lms get ' + item.id,
+            modelValue: cat === 'text' || cat === 'code' ? item.id : '',
+            hfUrl: 'https://huggingface.co/' + encodeURIComponent(item.id).replace(/%2F/g, '/')
+          };
+        });
+
+      modelsHubState.hfResults = mapped;
+      safeStorageSet(MODELS_HUB_CACHE_KEY, mapped);
+      dom.modelsHubStatus.textContent = mapped.length + ' modelo(s) carregado(s) do Hugging Face para "' + query + '".';
+      renderModelsHub();
+    } catch (_) {
+      const cached = safeStorageGet(MODELS_HUB_CACHE_KEY, []);
+      if (Array.isArray(cached) && cached.length > 0) {
+        modelsHubState.hfResults = cached;
+      }
+      dom.modelsHubStatus.textContent = 'Modo offline / cache local: exibindo catálogo curado e último cache salvo.';
+      renderModelsHub();
+    } finally {
+      if (dom.modelsHfSearchBtn) dom.modelsHfSearchBtn.disabled = false;
+    }
+  }
+
+  function switchWorkspaceView(viewName) {
+    const target = viewName === 'models' ? 'models' : 'chat';
+    modelsHubState.activeView = target;
+    const showModels = target === 'models';
+
+    if (dom.messagesViewport) dom.messagesViewport.hidden = showModels;
+    if (dom.composerDock) dom.composerDock.hidden = showModels;
+    if (dom.modelsHubView) dom.modelsHubView.hidden = !showModels;
+
+    if (dom.navChatBtn) {
+      dom.navChatBtn.classList.toggle('active', !showModels);
+      dom.navChatBtn.setAttribute('aria-selected', String(!showModels));
+    }
+    if (dom.navModelsBtn) {
+      dom.navModelsBtn.classList.toggle('active', showModels);
+      dom.navModelsBtn.setAttribute('aria-selected', String(showModels));
+    }
+    if (showModels) {
+      renderModelsHub();
+    } else {
+      scrollToBottom(true);
     }
   }
 
@@ -4903,9 +5463,9 @@
       feedbackEl.className = 'connection-feedback ok';
       feedbackEl.textContent = 'Conectado em ' + session.provider + (session.email ? ' (' + session.email + ')' : '') + '.';
       renderStorageModeUI('cloud');
-      if (dom.entryAuthModal && !dom.entryAuthModal.hidden) {
-        closeModal(dom.entryAuthModal);
-      }
+      renderSidebarAccountCard();
+      markCloudSessionConfirmed();
+      closeAuthGate();
       await syncCloudHistoryOnLogin();
       showToast('Sessão de nuvem conectada.');
     } catch (err) {
@@ -6253,7 +6813,16 @@
       dom.cloudFlushQueueBtn.addEventListener('click', handleCloudFlushQueue);
     }
 
-    // Modal de Entrada Híbrida (reutiliza exatamente os mesmos handlers de Dados & Backup)
+    // Auth Gate Full-Screen & Conta/Sessão
+    if (dom.authGateContinueSessionBtn) {
+      dom.authGateContinueSessionBtn.addEventListener('click', continueWithActiveSession);
+    }
+    if (dom.authGateSwitchAccountBtn) {
+      dom.authGateSwitchAccountBtn.addEventListener('click', handleExplicitSignOut);
+    }
+    if (dom.sidebarSignOutBtn) {
+      dom.sidebarSignOutBtn.addEventListener('click', handleExplicitSignOut);
+    }
     if (dom.entryOAuthGoogleBtn) {
       dom.entryOAuthGoogleBtn.addEventListener('click', () => handleCloudOAuth('google', { feedbackEl: dom.entryAuthFeedback }));
     }
@@ -6276,9 +6845,7 @@
     }
     if (dom.entryOpenCloudConfigBtn) {
       dom.entryOpenCloudConfigBtn.addEventListener('click', () => {
-        if (dom.entryAuthModal && !dom.entryAuthModal.hidden) {
-          closeModal(dom.entryAuthModal);
-        }
+        closeAuthGate();
         state.activeSettingsTab = 'data';
         openSettingsModal();
         if (dom.storageModeSelect) {
@@ -6289,6 +6856,57 @@
     }
     if (dom.entryContinueLocalBtn) {
       dom.entryContinueLocalBtn.addEventListener('click', continueInLocalMode);
+    }
+
+    // Navegação Principal & Biblioteca de Modelos (Modelos & IA)
+    if (dom.navChatBtn) {
+      dom.navChatBtn.addEventListener('click', () => switchWorkspaceView('chat'));
+    }
+    if (dom.navModelsBtn) {
+      dom.navModelsBtn.addEventListener('click', () => switchWorkspaceView('models'));
+    }
+    if (dom.openModelsHubBtn) {
+      dom.openModelsHubBtn.addEventListener('click', () => {
+        switchWorkspaceView('models');
+        closeMobileSidebar();
+      });
+    }
+    if (dom.modelsSearchInput) {
+      dom.modelsSearchInput.addEventListener('input', () => {
+        modelsHubState.query = dom.modelsSearchInput.value;
+        renderModelsHub();
+      });
+      dom.modelsSearchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          searchHuggingFaceModels();
+        }
+      });
+    }
+    if (dom.modelsHfSearchBtn) {
+      dom.modelsHfSearchBtn.addEventListener('click', searchHuggingFaceModels);
+    }
+    if (dom.modelsCategoryFilters) {
+      dom.modelsCategoryFilters.addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-model-cat]');
+        if (!chip) return;
+        modelsHubState.category = chip.dataset.modelCat || 'all';
+        dom.modelsCategoryFilters.querySelectorAll('[data-model-cat]').forEach((btn) => {
+          btn.classList.toggle('active', btn === chip);
+        });
+        renderModelsHub();
+      });
+    }
+    if (dom.modelsOriginFilters) {
+      dom.modelsOriginFilters.addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-model-origin]');
+        if (!chip) return;
+        modelsHubState.origin = chip.dataset.modelOrigin || 'all';
+        dom.modelsOriginFilters.querySelectorAll('[data-model-origin]').forEach((btn) => {
+          btn.classList.toggle('active', btn === chip);
+        });
+        renderModelsHub();
+      });
     }
 
     dom.exportBackupBtn.addEventListener('click', exportBackupJson);
@@ -6692,15 +7310,16 @@
             if (dom.storageModeSelect) dom.storageModeSelect.value = 'cloud';
             if (dom.cloudEmailInput && session.email) dom.cloudEmailInput.value = session.email;
             renderStorageModeUI('cloud');
-            if (dom.entryAuthModal && !dom.entryAuthModal.hidden) {
-              closeModal(dom.entryAuthModal);
-            }
-            syncCloudHistoryOnLogin();
+            renderSidebarAccountCard();
             if (eventName === 'SIGNED_IN') {
+              markCloudSessionConfirmed();
+              closeAuthGate();
+              syncCloudHistoryOnLogin();
               showToast('Conectado na nuvem' + (session.email ? ' (' + session.email + ')' : '') + '.');
             }
           } else if (eventName === 'SIGNED_OUT') {
             renderStorageModeUI(dom.storageModeSelect ? dom.storageModeSelect.value : state.settings.storageMode);
+            renderSidebarAccountCard();
           }
         });
       }
@@ -6726,15 +7345,22 @@
         if (dom.storageModeSelect) dom.storageModeSelect.value = 'cloud';
         if (dom.cloudEmailInput && activeSession.email) dom.cloudEmailInput.value = activeSession.email;
         renderStorageModeUI('cloud');
-        syncCloudHistoryOnLogin();
+        renderSidebarAccountCard();
+        if (!hasConfirmedGateThisSession()) {
+          openAuthGate();
+        } else {
+          syncCloudHistoryOnLogin();
+        }
       } else {
         window.DihStorage.setMode(state.settings.storageMode || 'local');
+        renderSidebarAccountCard();
         if (!hasOptedLocalThisSession()) {
-          openEntryAuthModal();
+          openAuthGate();
         }
       }
       if (typeof window.DihStorage.onStatusChange === 'function') {
         window.DihStorage.onStatusChange(() => {
+          renderSidebarAccountCard();
           if (dom.settingsModal && !dom.settingsModal.hidden) {
             renderStorageModeUI(dom.storageModeSelect ? dom.storageModeSelect.value : state.settings.storageMode);
           }

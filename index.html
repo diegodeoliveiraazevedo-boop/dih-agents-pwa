@@ -26,7 +26,7 @@
         <div class="brand">
           <img src="./icons/icon.svg" alt="" class="brand-icon" width="24" height="24">
           <span class="brand-name">dih-agents</span>
-          <span class="brand-version">v2.0.3</span>
+          <span class="brand-version">v2.1.0</span>
         </div>
         <button type="button" class="icon-btn sidebar-close-btn" id="sidebarCloseBtn" aria-label="Fechar menu">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -67,6 +67,14 @@
 
       <!-- Rodapé da Sidebar -->
       <div class="sidebar-footer">
+        <button type="button" class="sidebar-settings-btn" id="openModelsHubBtn">
+          <div class="settings-btn-left">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+            <span>Modelos &amp; IA</span>
+          </div>
+          <span class="provider-chip">HF</span>
+        </button>
+
         <button type="button" class="sidebar-settings-btn" id="openGalleryBtn">
           <div class="settings-btn-left">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
@@ -90,6 +98,15 @@
           </div>
           <span class="provider-chip" id="sidebarProviderChip">Ollama</span>
         </button>
+
+        <!-- Controle explícito de Perfil / Sessão -->
+        <div class="sidebar-account-card" id="sidebarAccountCard">
+          <div class="sidebar-account-info">
+            <span class="sidebar-account-status" id="sidebarAccountStatus">Modo local</span>
+            <span class="sidebar-account-email" id="sidebarAccountEmail">Sem conta conectada</span>
+          </div>
+          <button type="button" class="sidebar-signout-btn" id="sidebarSignOutBtn" title="Sair da conta ou trocar acesso">Sair da conta</button>
+        </div>
       </div>
     </aside>
 
@@ -101,6 +118,11 @@
           <button type="button" class="icon-btn" id="sidebarToggleBtn" aria-label="Alternar menu lateral" aria-expanded="false">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
           </button>
+
+          <div class="workspace-nav-tabs" role="tablist" aria-label="Navegação principal">
+            <button type="button" class="workspace-nav-btn active" id="navChatBtn" role="tab" aria-selected="true">Chat</button>
+            <button type="button" class="workspace-nav-btn" id="navModelsBtn" role="tab" aria-selected="false">Modelos &amp; IA</button>
+          </div>
 
           <button type="button" class="active-agent-pill" id="headerAgentBtn" title="Editar agente ativo">
             <span class="active-agent-icon" id="headerAgentIcon">✨</span>
@@ -169,8 +191,52 @@
         </div>
       </section>
 
+      <!-- Aba Dedicada: Biblioteca de Modelos & Ecossistema de IA -->
+      <section class="models-hub-view" id="modelsHubView" aria-label="Biblioteca de Modelos e Ecossistema de IA" hidden>
+        <div class="models-hub-inner">
+          <div class="models-hub-header">
+            <div>
+              <h1 class="models-hub-title">Modelos &amp; IA</h1>
+              <p class="models-hub-subtitle">Explore modelos do Hugging Face, ecossistema local (Ollama / LM Studio) e provedores em nuvem.</p>
+            </div>
+            <div class="hw-compat-banner" id="hwCompatBanner" title="Estimativa de hardware baseada em navigator.deviceMemory e WebGPU/WebGL">
+              <span class="hw-compat-dot" aria-hidden="true"></span>
+              <span id="hwCompatText">Detectando hardware...</span>
+            </div>
+          </div>
+
+          <div class="models-toolbar">
+            <div class="models-search-row">
+              <input type="search" id="modelsSearchInput" class="form-input models-search-input" placeholder="Buscar no catálogo ou Hugging Face (ex.: llama, qwen, flux, whisper, deepseek)..." autocomplete="off">
+              <button type="button" class="btn-primary" id="modelsHfSearchBtn">Buscar no Hugging Face</button>
+            </div>
+
+            <div class="models-filter-row">
+              <div class="models-chip-group" id="modelsCategoryFilters" role="tablist" aria-label="Filtrar por categoria">
+                <button type="button" class="models-chip active" data-model-cat="all">Todos</button>
+                <button type="button" class="models-chip" data-model-cat="text">Texto/Chat</button>
+                <button type="button" class="models-chip" data-model-cat="image">Imagem</button>
+                <button type="button" class="models-chip" data-model-cat="video">Vídeo</button>
+                <button type="button" class="models-chip" data-model-cat="audio">Áudio/Voz</button>
+                <button type="button" class="models-chip" data-model-cat="code">Código/Apps</button>
+                <button type="button" class="models-chip" data-model-cat="docs">Documentos</button>
+              </div>
+
+              <div class="models-chip-group" id="modelsOriginFilters" role="tablist" aria-label="Filtrar por origem">
+                <button type="button" class="models-chip active" data-model-origin="all">Todos</button>
+                <button type="button" class="models-chip" data-model-origin="local">Local</button>
+                <button type="button" class="models-chip" data-model-origin="cloud">Nuvem</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="models-status-bar" id="modelsHubStatus">Catálogo pronto (modo offline-first + Hugging Face API).</div>
+          <div class="models-grid" id="modelsHubGrid"></div>
+        </div>
+      </section>
+
       <!-- Composer fixo na base -->
-      <footer class="composer-dock">
+      <footer class="composer-dock" id="composerDock">
         <div class="composer-wrapper">
           <!-- Banner de erro resiliente -->
           <div class="error-banner" id="errorBanner" role="alert" hidden>
@@ -912,31 +978,44 @@
     </div>
   </div>
 
-  <!-- Modal de Entrada Híbrida (Nuvem / Modo Local) -->
-  <div class="modal-overlay" id="entryAuthModal" role="dialog" aria-modal="true" aria-labelledby="entryAuthModalTitle" hidden>
-    <div class="modal-card">
-      <div class="modal-header">
-        <div>
-          <h2 class="modal-title" id="entryAuthModalTitle">Bem-vindo ao dih-agents</h2>
-          <p class="modal-subtitle">Entre na nuvem para sincronizar seu histórico ou continue localmente neste dispositivo</p>
+  <!-- Auth Gate em Tela Cheia (Controle Explícito de Login / Sessão / Modo Local) -->
+  <div class="auth-gate-screen" id="authGateScreen" role="dialog" aria-modal="true" aria-labelledby="authGateTitle" hidden>
+    <div class="auth-gate-card">
+      <div class="auth-gate-brand">
+        <div class="auth-gate-logo">
+          <img src="./icons/icon.svg" alt="" width="28" height="28">
+        </div>
+        <h1 class="auth-gate-title" id="authGateTitle">dih-agents</h1>
+        <p class="auth-gate-subtitle">Escolha como deseja iniciar: sincronize com sua conta na nuvem ou use 100% local no dispositivo.</p>
+      </div>
+
+      <!-- Bloco exibido quando já existe sessão salva (sem pular silenciosamente) -->
+      <div class="auth-gate-session-box" id="authGateSessionBox" hidden>
+        <div class="auth-gate-session-user">
+          <div class="auth-gate-avatar" id="authGateAvatar">U</div>
+          <div class="auth-gate-session-meta">
+            <span class="auth-gate-session-label">Sessão ativa detectada</span>
+            <span class="auth-gate-session-email" id="authGateSessionEmail">usuario@exemplo.com</span>
+          </div>
+        </div>
+        <div class="auth-gate-session-actions">
+          <button type="button" class="btn-primary" id="authGateContinueSessionBtn">Continuar como usuário</button>
+          <button type="button" class="btn-secondary-sm" id="authGateSwitchAccountBtn">Trocar / Sair da conta</button>
         </div>
       </div>
 
-      <div class="modal-body">
-        <div class="form-group">
-          <label class="form-label">Login Social (Nuvem sincronizada)</label>
-          <div class="backup-actions">
-            <button type="button" class="btn-secondary-sm" id="entryOAuthGoogleBtn">Entrar com Google</button>
-            <button type="button" class="btn-secondary-sm" id="entryOAuthMicrosoftBtn">Entrar com Microsoft</button>
-            <button type="button" class="btn-secondary-sm" id="entryOAuthAppleBtn">Entrar com Apple / iCloud</button>
-          </div>
+      <!-- Bloco de Login (Social + E-mail/Senha) -->
+      <div id="authGateLoginSection">
+        <div class="auth-gate-social-grid">
+          <button type="button" class="auth-gate-social-btn" id="entryOAuthGoogleBtn">Entrar com Google</button>
+          <button type="button" class="auth-gate-social-btn" id="entryOAuthMicrosoftBtn">Entrar com Microsoft</button>
+          <button type="button" class="auth-gate-social-btn" id="entryOAuthAppleBtn">Apple / iCloud</button>
         </div>
 
-        <hr class="modal-divider">
+        <div class="auth-gate-divider">ou entre com e-mail e senha</div>
 
-        <div class="form-group">
-          <label class="form-label">Entrar com E-mail e senha</label>
-          <div class="form-row">
+        <div class="auth-gate-form">
+          <div class="auth-gate-form-grid">
             <div class="form-group">
               <label class="form-label" for="entryEmailInput">E-mail</label>
               <input type="email" id="entryEmailInput" class="form-input" placeholder="voce@exemplo.com" autocomplete="email">
@@ -946,18 +1025,19 @@
               <input type="password" id="entryPasswordInput" class="form-input" placeholder="Sua senha" autocomplete="current-password">
             </div>
           </div>
-          <div class="backup-actions">
+
+          <div class="auth-gate-actions-row">
             <button type="button" class="btn-primary" id="entryEmailLoginBtn">Entrar com E-mail e senha</button>
             <button type="button" class="btn-ghost-sm" id="entryOpenCloudConfigBtn">Configurar URL / Anon Key</button>
           </div>
         </div>
-
-        <div class="connection-feedback" id="entryAuthFeedback" hidden></div>
-        <p class="form-hint">Você pode gerenciar BYOK, trocar de modo ou sair da nuvem a qualquer momento em <strong>Configurações → Dados &amp; Backup</strong>.</p>
       </div>
 
-      <div class="modal-footer">
-        <button type="button" class="btn-ghost" id="entryContinueLocalBtn">Continuar no modo local</button>
+      <div class="connection-feedback" id="entryAuthFeedback" hidden></div>
+
+      <div class="auth-gate-footer">
+        <span class="auth-gate-local-note">Privacidade local sem exigir conta</span>
+        <button type="button" class="btn-secondary-sm" id="entryContinueLocalBtn">Continuar no modo local</button>
       </div>
     </div>
   </div>
