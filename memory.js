@@ -8,19 +8,21 @@
      ======================================================================== */
 
   const DB_NAME = 'dih_agents_db_v1';
-  const DB_VERSION = 2;
+  const DB_VERSION = 3;
   const STORES = {
     memories: 'memories',
     documents: 'documents',
     notes: 'notes',
-    blobs: 'blobs'
+    blobs: 'blobs',
+    agents: 'agents'
   };
 
   const FALLBACK_KEYS = {
     memories: 'dih_agents_v1_idb_memories',
     documents: 'dih_agents_v1_idb_documents',
     notes: 'dih_agents_v1_idb_notes',
-    blobs: 'dih_agents_v1_idb_blobs_meta'
+    blobs: 'dih_agents_v1_idb_blobs_meta',
+    agents: 'dih_agents_v1_idb_agents'
   };
 
   const STOP_WORDS = new Set([
@@ -693,6 +695,28 @@
 
     listBlobFiles() {
       return readFallback(STORES.blobs);
+    },
+
+    async saveAgentsBackup(agentsList) {
+      if (!Array.isArray(agentsList)) return false;
+      const cleanList = agentsList
+        .filter((a) => a && typeof a === 'object' && typeof a.id === 'string' && a.id.trim())
+        .map((a) => stripUnsafeKeys(a));
+      if (!useFallback && dbInstance && dbInstance.objectStoreNames.contains(STORES.agents)) {
+        await idbReplaceAll(STORES.agents, cleanList);
+      } else {
+        writeFallback(STORES.agents, cleanList);
+      }
+      return true;
+    },
+
+    async loadAgentsBackup() {
+      if (!useFallback && dbInstance && dbInstance.objectStoreNames.contains(STORES.agents)) {
+        const rows = await idbGetAll(STORES.agents);
+        if (Array.isArray(rows) && rows.length > 0) return rows;
+      }
+      const fb = readFallback(STORES.agents);
+      return Array.isArray(fb) ? fb : [];
     },
 
     exportData() {

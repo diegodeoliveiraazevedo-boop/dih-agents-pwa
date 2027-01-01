@@ -504,6 +504,12 @@
         { code: 'MISSING_VIDEO_WORKFLOW' }
       );
     }
+    if (!rawTemplate.includes('{{PROMPT}}')) {
+      throw Object.assign(
+        new Error('Template Workflow JSON de vídeo precisa conter o marcador {{PROMPT}} no campo de prompt positivo (Configurações → Mídia Local).'),
+        { code: 'MISSING_VIDEO_WORKFLOW' }
+      );
+    }
 
     let workflow;
     try {

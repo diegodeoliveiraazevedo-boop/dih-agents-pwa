@@ -900,6 +900,9 @@
 
   function saveAgents() {
     safeStorageSet(STORAGE_KEYS.agents, state.agents);
+    if (window.DihMemory && typeof window.DihMemory.saveAgentsBackup === 'function') {
+      window.DihMemory.saveAgentsBackup(state.agents).catch(() => {});
+    }
   }
 
   function saveConversations() {
@@ -4121,10 +4124,33 @@
   }
 
   function scrollToBottom(instant) {
-    dom.messagesViewport.scrollTo({
-      top: dom.messagesViewport.scrollHeight,
-      behavior: instant ? 'auto' : 'smooth'
+    const container = dom.messagesViewport;
+    if (!container) return;
+    if (instant) {
+      container.scrollTop = container.scrollHeight;
+    } else {
+      container.scrollTo({
+        top: container.scrollHeight,
+        behavior: 'smooth'
+      });
+    }
+    requestAnimationFrame(() => {
+      container.scrollTop = container.scrollHeight;
     });
+    setTimeout(() => {
+      container.scrollTop = container.scrollHeight;
+    }, 120);
+
+    if (dom.messagesList) {
+      dom.messagesList.querySelectorAll('img').forEach((img) => {
+        if (!img.complete && !img.dataset.scrollBound) {
+          img.dataset.scrollBound = '1';
+          img.addEventListener('load', () => {
+            container.scrollTop = container.scrollHeight;
+          }, { once: true });
+        }
+      });
+    }
   }
 
   function autoResizeTextarea() {
@@ -5448,6 +5474,7 @@
       hideErrorBanner();
       saveUi();
       renderAll();
+      scrollToBottom(true);
       closeMobileSidebar();
     });
 
@@ -6052,6 +6079,13 @@
       let swReloading = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (swReloading) return;
+        const modalOpen =
+          (dom.settingsModal && !dom.settingsModal.hidden) ||
+          (dom.agentModal && !dom.agentModal.hidden);
+        if (modalOpen) {
+          showToast('Nova versão disponível! Salve suas configurações e recarregue depois.');
+          return;
+        }
         swReloading = true;
         window.location.reload();
       });
@@ -6186,9 +6220,11 @@
   }
 
   async function init() {
+    const hadStoredAgents = Array.isArray(safeStorageGet(STORAGE_KEYS.agents, null));
     loadState();
     bindEvents();
     renderAll();
+    scrollToBottom(true);
     renderOrchestratorToggle();
     renderProfilesUI();
     updateGalleryBadge();
@@ -6197,6 +6233,28 @@
     registerServiceWorker();
     if (window.DihMemory) {
       await window.DihMemory.init();
+      if (!hadStoredAgents && typeof window.DihMemory.loadAgentsBackup === 'function') {
+        try {
+          const backedUp = await window.DihMemory.loadAgentsBackup();
+          if (Array.isArray(backedUp) && backedUp.length > 0) {
+            const restored = backedUp.map(sanitizeAgent).filter(Boolean);
+            if (restored.length > 0) {
+              state.agents = restored;
+              if (!state.agents.some((a) => a.id === state.activeAgentId)) {
+                state.activeAgentId = state.agents[0].id;
+              }
+              safeStorageSet(STORAGE_KEYS.agents, state.agents);
+              renderAgentList();
+              renderHeader();
+              renderTeamControls();
+            }
+          }
+        } catch (_) {
+          // Ignora erro ao restaurar agentes do IndexedDB
+        }
+      } else if (typeof window.DihMemory.saveAgentsBackup === 'function') {
+        window.DihMemory.saveAgentsBackup(state.agents).catch(() => {});
+      }
       updateMemoryBadge();
     }
     updateBridgeSyncStatusUI();
