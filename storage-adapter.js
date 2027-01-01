@@ -501,6 +501,69 @@
      API Pública (window.DihStorage)
      ======================================================================== */
 
+  const VALID_OAUTH_PROVIDERS = ['google', 'azure', 'apple'];
+  const statusListeners = new Set();
+  let autoSyncTimer = null;
+  let pendingAutoSyncData = null;
+
+  function notifyStatusChange() {
+    const snap = DihStorage.syncStatus();
+    statusListeners.forEach((fn) => {
+      try {
+        fn(snap);
+      } catch (_) {}
+    });
+  }
+
+  async function captureOAuthCallback() {
+    if (typeof window === 'undefined' || !window.location) return false;
+    const hash = String(window.location.hash || '');
+    if (!hash.includes('access_token=')) return false;
+
+    const params = new URLSearchParams(hash.replace(/^#/, ''));
+    const accessToken = params.get('access_token');
+    if (!accessToken) return false;
+
+    runtimeConfig.cloud.provider = 'supabase';
+    runtimeConfig.cloud.accessToken = String(accessToken).slice(0, 2048);
+
+    // Tenta buscar o e-mail do usuário via Supabase Auth /auth/v1/user
+    const base = normalizeUrl(runtimeConfig.cloud.endpointUrl);
+    if (base && runtimeConfig.cloud.anonKey) {
+      try {
+        const res = await fetch(base + '/auth/v1/user', {
+          method: 'GET',
+          headers: {
+            apikey: runtimeConfig.cloud.anonKey,
+            Authorization: 'Bearer ' + runtimeConfig.cloud.accessToken
+          }
+        });
+        if (res.ok) {
+          const user = await res.json().catch(() => null);
+          if (user && user.email) {
+            runtimeConfig.cloud.email = String(user.email).slice(0, 160);
+          }
+        }
+      } catch (_) {}
+    }
+
+    persistCloudSession();
+    if (currentMode !== 'cloud') {
+      currentMode = 'cloud';
+      try {
+        localStorage.setItem(MODE_KEY, 'cloud');
+      } catch (_) {}
+    }
+    statusState.state = statusState.pendingQueue > 0 ? 'pending' : 'synced';
+    statusState.lastError = '';
+
+    // Limpa tokens da barra de endereço por segurança
+    if (window.history && typeof window.history.replaceState === 'function') {
+      window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+    }
+    return true;
+  }
+
   const DihStorage = {
     async init(config) {
       currentMode = loadPersistedMode();
@@ -508,19 +571,39 @@
       if (config) this.configure(config);
       await openDb();
       await refreshQueueCount();
+      const capturedOAuth = await captureOAuthCallback();
       if (currentMode === 'local') {
         statusState.state = 'local';
       } else if (statusState.pendingQueue > 0) {
         statusState.state = 'pending';
+      } else if (currentMode === 'cloud' && runtimeConfig.cloud.accessToken) {
+        statusState.state = 'synced';
+      }
+      if (capturedOAuth && statusState.pendingQueue > 0) {
+        this.flushCloudQueue().catch(() => {});
       }
       if (typeof window !== 'undefined') {
         window.addEventListener('online', () => {
           if (currentMode === 'cloud' && statusState.pendingQueue > 0) {
             this.flushCloudQueue().catch(() => {});
           }
+          notifyStatusChange();
+        });
+        window.addEventListener('offline', () => {
+          if (currentMode === 'cloud') {
+            statusState.state = 'offline';
+            notifyStatusChange();
+          }
         });
       }
+      notifyStatusChange();
       return this.syncStatus();
+    },
+
+    onStatusChange(listener) {
+      if (typeof listener !== 'function') return () => {};
+      statusListeners.add(listener);
+      return () => statusListeners.delete(listener);
     },
 
     getMode() {
@@ -541,6 +624,7 @@
       } else {
         statusState.state = runtimeConfig.cloud.accessToken ? (statusState.pendingQueue > 0 ? 'pending' : 'synced') : 'unconfigured';
       }
+      notifyStatusChange();
       return currentMode;
     },
 
@@ -554,8 +638,10 @@
         if (opts.cloud.provider === 'supabase' || opts.cloud.provider === 'gdrive') {
           runtimeConfig.cloud.provider = opts.cloud.provider;
         }
-        if (opts.cloud.endpointUrl !== undefined) runtimeConfig.cloud.endpointUrl = normalizeUrl(opts.cloud.endpointUrl);
-        if (opts.cloud.anonKey !== undefined) runtimeConfig.cloud.anonKey = String(opts.cloud.anonKey || '').trim();
+        const rawUrl = opts.cloud.supabaseUrl !== undefined ? opts.cloud.supabaseUrl : opts.cloud.endpointUrl;
+        const rawKey = opts.cloud.supabaseAnonKey !== undefined ? opts.cloud.supabaseAnonKey : opts.cloud.anonKey;
+        if (rawUrl !== undefined) runtimeConfig.cloud.endpointUrl = normalizeUrl(rawUrl);
+        if (rawKey !== undefined) runtimeConfig.cloud.anonKey = String(rawKey || '').trim();
         if (opts.cloud.email !== undefined) runtimeConfig.cloud.email = String(opts.cloud.email || '').trim().slice(0, 160);
         if (opts.cloud.accessToken !== undefined) {
           runtimeConfig.cloud.accessToken = String(opts.cloud.accessToken || '').trim();
@@ -580,6 +666,7 @@
       } else {
         statusState.state = 'local';
       }
+      notifyStatusChange();
       return true;
     },
 
@@ -615,7 +702,46 @@
           await enqueueCloudOp(safeKey, 'remove', null);
         }
       }
+      notifyStatusChange();
       return true;
+    },
+
+    autoSyncConversation(data, options) {
+      const opts = options || {};
+      const delayMs = Number.isFinite(Number(opts.debounceMs)) ? Math.max(0, Number(opts.debounceMs)) : 2000;
+      const syncKey = sanitizeKey(opts.key || 'dih_autosync_snapshot');
+      pendingAutoSyncData = stripSecretsDeep(data);
+
+      if (autoSyncTimer) {
+        clearTimeout(autoSyncTimer);
+      }
+
+      return new Promise((resolve) => {
+        autoSyncTimer = setTimeout(async () => {
+          autoSyncTimer = null;
+          const payload = pendingAutoSyncData;
+          pendingAutoSyncData = null;
+          if (!payload) {
+            resolve({ ok: false, state: statusState.state });
+            return;
+          }
+
+          // Sempre mantém cópia local no IndexedDB
+          await idbPut(STORE_KV, { key: syncKey, value: payload, updatedAt: Date.now() });
+
+          if (currentMode === 'cloud' && runtimeConfig.cloud.accessToken) {
+            const pushed = await cloudPushSingle(syncKey, 'save', payload);
+            if (!pushed) {
+              await enqueueCloudOp(syncKey, 'save', payload);
+            }
+          } else if (currentMode === 'lan' && runtimeConfig.lan.bridgeUrl && runtimeConfig.lan.bridgeToken) {
+            await lanSave(syncKey, payload);
+          }
+
+          notifyStatusChange();
+          resolve({ ok: statusState.state === 'synced' || statusState.state === 'local', state: statusState.state });
+        }, delayMs);
+      });
     },
 
     async flushCloudQueue() {
@@ -624,6 +750,7 @@
         if (currentMode === 'cloud' && runtimeConfig.cloud.accessToken) {
           statusState.state = 'synced';
         }
+        notifyStatusChange();
         return { flushed: 0, remaining: 0 };
       }
       let flushed = 0;
@@ -636,7 +763,57 @@
       }
       const left = await refreshQueueCount();
       statusState.state = left.length === 0 ? 'synced' : 'pending';
+      notifyStatusChange();
       return { flushed, remaining: left.length };
+    },
+
+    signInWithProvider(provider, options) {
+      const cleanProvider = String(provider || '').toLowerCase().trim();
+      if (!VALID_OAUTH_PROVIDERS.includes(cleanProvider)) {
+        throw new Error('Provedor OAuth não suportado. Use: google, azure (Microsoft) ou apple.');
+      }
+      const opts = options || {};
+      const base = normalizeUrl(opts.supabaseUrl || opts.endpointUrl || runtimeConfig.cloud.endpointUrl);
+      const anonKey = String(opts.supabaseAnonKey || opts.anonKey || runtimeConfig.cloud.anonKey || '').trim();
+      if (!base || !anonKey) {
+        throw new Error('Informe a URL do projeto Supabase e a Anon Key antes de entrar com ' + cleanProvider + '.');
+      }
+
+      runtimeConfig.cloud.provider = 'supabase';
+      runtimeConfig.cloud.endpointUrl = base;
+      runtimeConfig.cloud.anonKey = anonKey;
+
+      const redirectTo =
+        opts.redirectTo ||
+        (typeof window !== 'undefined' && window.location
+          ? window.location.origin + window.location.pathname
+          : '');
+
+      const authUrl =
+        base +
+        '/auth/v1/authorize?provider=' +
+        encodeURIComponent(cleanProvider) +
+        (redirectTo ? '&redirect_to=' + encodeURIComponent(redirectTo) : '') +
+        (cleanProvider === 'azure' ? '&scopes=email' : '');
+
+      if (opts.dryRun) {
+        return { provider: cleanProvider, authUrl };
+      }
+      if (typeof window !== 'undefined' && window.location) {
+        window.location.assign(authUrl);
+      }
+      return { provider: cleanProvider, authUrl };
+    },
+
+    async signInWithEmail(email, password, options) {
+      const opts = options || {};
+      return this.signInCloud({
+        provider: 'supabase',
+        endpointUrl: opts.supabaseUrl || opts.endpointUrl || runtimeConfig.cloud.endpointUrl,
+        anonKey: opts.supabaseAnonKey || opts.anonKey || runtimeConfig.cloud.anonKey,
+        email,
+        password
+      });
     },
 
     async signInCloud(credentials) {
@@ -645,8 +822,8 @@
       runtimeConfig.cloud.provider = provider;
 
       if (provider === 'supabase') {
-        const base = normalizeUrl(cred.endpointUrl || runtimeConfig.cloud.endpointUrl);
-        const anonKey = String(cred.anonKey || runtimeConfig.cloud.anonKey || '').trim();
+        const base = normalizeUrl(cred.supabaseUrl || cred.endpointUrl || runtimeConfig.cloud.endpointUrl);
+        const anonKey = String(cred.supabaseAnonKey || cred.anonKey || runtimeConfig.cloud.anonKey || '').trim();
         const email = String(cred.email || '').trim();
         const password = String(cred.password || '');
         if (!base || !anonKey || !email || !password) {
@@ -671,7 +848,8 @@
         persistCloudSession();
         statusState.state = statusState.pendingQueue > 0 ? 'pending' : 'synced';
         statusState.lastError = '';
-        return this.getCloudSession();
+        notifyStatusChange();
+        return this.getSession();
       }
 
       // Google Drive API (OAuth access token informado pelo usuário)
@@ -691,7 +869,24 @@
       persistCloudSession();
       statusState.state = statusState.pendingQueue > 0 ? 'pending' : 'synced';
       statusState.lastError = '';
-      return this.getCloudSession();
+      notifyStatusChange();
+      return this.getSession();
+    },
+
+    async signOut() {
+      const cfg = runtimeConfig.cloud;
+      if (cfg.provider === 'supabase' && cfg.endpointUrl && cfg.anonKey && cfg.accessToken) {
+        try {
+          await fetch(cfg.endpointUrl + '/auth/v1/logout', {
+            method: 'POST',
+            headers: {
+              apikey: cfg.anonKey,
+              Authorization: 'Bearer ' + cfg.accessToken
+            }
+          });
+        } catch (_) {}
+      }
+      return this.signOutCloud();
     },
 
     signOutCloud() {
@@ -703,15 +898,21 @@
       if (currentMode === 'cloud') {
         statusState.state = 'unconfigured';
       }
-      return this.getCloudSession();
+      notifyStatusChange();
+      return this.getSession();
     },
 
-    getCloudSession() {
+    getSession() {
       return {
         authenticated: Boolean(runtimeConfig.cloud.accessToken),
         provider: runtimeConfig.cloud.provider,
-        email: runtimeConfig.cloud.email || ''
+        email: runtimeConfig.cloud.email || '',
+        mode: currentMode
       };
+    },
+
+    getCloudSession() {
+      return this.getSession();
     },
 
     syncStatus() {
