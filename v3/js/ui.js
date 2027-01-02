@@ -1,0 +1,185 @@
+import { detectIntent } from './router.js';
+
+const STORAGE_KEYS = {
+  theme: 'meu_assistente_v3_theme',
+  config: 'meu_assistente_v3_config',
+};
+
+const VALID_THEMES = new Set(['dark', 'light', 'adaptive']);
+
+const elements = {
+  shell: document.getElementById('app-shell'),
+  sidebarBackdrop: document.getElementById('sidebar-backdrop'),
+  toggleSidebarBtn: document.getElementById('toggle-sidebar-btn'),
+  newChatBtn: document.getElementById('new-chat-btn'),
+  sidebarSettingsBtn: document.getElementById('sidebar-settings-btn'),
+  topbarSettingsBtn: document.getElementById('topbar-settings-btn'),
+  emptyState: document.getElementById('empty-state'),
+  messages: document.getElementById('messages'),
+  conversationArea: document.getElementById('conversation-area'),
+  composerForm: document.getElementById('composer-form'),
+  composerInput: document.getElementById('composer-input'),
+  attachBtn: document.getElementById('attach-btn'),
+  attachInput: document.getElementById('attach-input'),
+  settingsModal: document.getElementById('settings-modal'),
+  settingsForm: document.getElementById('settings-form'),
+  closeSettingsBtn: document.getElementById('close-settings-btn'),
+  cancelSettingsBtn: document.getElementById('cancel-settings-btn'),
+  cfgApiUrl: document.getElementById('cfg-api-url'),
+  cfgApiKey: document.getElementById('cfg-api-key'),
+  cfgModel: document.getElementById('cfg-model'),
+  themeOptions: Array.from(document.querySelectorAll('.theme-option')),
+};
+
+let pendingTheme = 'adaptive';
+
+function loadTheme() {
+  const saved = localStorage.getItem(STORAGE_KEYS.theme);
+  return VALID_THEMES.has(saved) ? saved : 'adaptive';
+}
+
+function applyTheme(theme) {
+  const next = VALID_THEMES.has(theme) ? theme : 'adaptive';
+  document.documentElement.setAttribute('data-theme', next);
+  pendingTheme = next;
+  elements.themeOptions.forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.themeValue === next);
+  });
+}
+
+function saveTheme(theme) {
+  const next = VALID_THEMES.has(theme) ? theme : 'adaptive';
+  localStorage.setItem(STORAGE_KEYS.theme, next);
+  applyTheme(next);
+}
+
+function loadConfig() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEYS.config) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+function saveConfig(config) {
+  localStorage.setItem(STORAGE_KEYS.config, JSON.stringify(config));
+}
+
+function toggleSidebar(forceCollapsed) {
+  if (typeof forceCollapsed === 'boolean') {
+    elements.shell.classList.toggle('sidebar-collapsed', forceCollapsed);
+    return;
+  }
+  elements.shell.classList.toggle('sidebar-collapsed');
+}
+
+function openSettings() {
+  const cfg = loadConfig();
+  elements.cfgApiUrl.value = cfg.apiUrl || '';
+  elements.cfgApiKey.value = cfg.apiKey || '';
+  elements.cfgModel.value = cfg.model || '';
+  applyTheme(loadTheme());
+  elements.settingsModal.hidden = false;
+}
+
+function closeSettings() {
+  elements.settingsModal.hidden = true;
+  applyTheme(loadTheme());
+}
+
+export function renderMessage(role, text) {
+  if (elements.emptyState) {
+    elements.emptyState.hidden = true;
+  }
+
+  const wrapper = document.createElement('div');
+  wrapper.className = `message is-${role}`;
+
+  const bubble = document.createElement('div');
+  bubble.className = 'message-bubble';
+  bubble.textContent = text;
+
+  wrapper.appendChild(bubble);
+  elements.messages.appendChild(wrapper);
+  elements.conversationArea.scrollTop = elements.conversationArea.scrollHeight;
+}
+
+function clearConversation() {
+  elements.messages.innerHTML = '';
+  if (elements.emptyState) {
+    elements.emptyState.hidden = false;
+  }
+}
+
+function autoResizeInput() {
+  const input = elements.composerInput;
+  input.style.height = 'auto';
+  input.style.height = `${Math.min(input.scrollHeight, 180)}px`;
+}
+
+function bindEvents() {
+  if (window.matchMedia('(max-width: 768px)').matches) {
+    toggleSidebar(true);
+  }
+
+  elements.toggleSidebarBtn.addEventListener('click', () => toggleSidebar());
+  elements.sidebarBackdrop.addEventListener('click', () => toggleSidebar(true));
+  elements.newChatBtn.addEventListener('click', clearConversation);
+
+  elements.sidebarSettingsBtn.addEventListener('click', openSettings);
+  elements.topbarSettingsBtn.addEventListener('click', openSettings);
+  elements.closeSettingsBtn.addEventListener('click', closeSettings);
+  elements.cancelSettingsBtn.addEventListener('click', closeSettings);
+
+  elements.settingsModal.addEventListener('click', (event) => {
+    if (event.target === elements.settingsModal) {
+      closeSettings();
+    }
+  });
+
+  elements.themeOptions.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyTheme(btn.dataset.themeValue);
+    });
+  });
+
+  elements.settingsForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    saveConfig({
+      apiUrl: elements.cfgApiUrl.value.trim(),
+      apiKey: elements.cfgApiKey.value.trim(),
+      model: elements.cfgModel.value.trim(),
+    });
+    saveTheme(pendingTheme);
+    elements.settingsModal.hidden = true;
+  });
+
+  elements.attachBtn.addEventListener('click', () => {
+    elements.attachInput.click();
+  });
+
+  elements.composerInput.addEventListener('input', autoResizeInput);
+
+  elements.composerInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      elements.composerForm.requestSubmit();
+    }
+  });
+
+  elements.composerForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const text = elements.composerInput.value.trim();
+    if (!text) return;
+
+    renderMessage('user', text);
+    elements.composerInput.value = '';
+    autoResizeInput();
+
+    const intent = detectIntent(text);
+    renderMessage('assistant', `[intent: ${intent}]`);
+  });
+}
+
+applyTheme(loadTheme());
+bindEvents();
