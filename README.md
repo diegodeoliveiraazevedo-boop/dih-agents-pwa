@@ -2,31 +2,31 @@
 
 **dih-agents-pwa** é um Progressive Web App (PWA) minimalista em estilo **Muse** — moderno, dark mode elegante e responsivo *mobile-first* — projetado para conversar com modelos de **IA Local** usando **Ollama** ou servidores **compatíveis com OpenAI / LM Studio**.
 
-Construído em **HTML, CSS e JavaScript puros** (zero build, zero dependências externas obrigatórias), 100% compatível com **GitHub Pages** e com armazenamento exclusivamente local (`localStorage`).
+Construído em **HTML, CSS e JavaScript puros** (zero build, zero dependências externas obrigatórias), 100% compatível com **GitHub Pages**, com funcionamento *offline-first* (`IndexedDB` / `localStorage`) e sincronização opcional via **Ponte Local (LAN)** ou **Nuvem (Supabase)**.
 
 ---
 
-## Principais Recursos (v1.9.0)
+## Principais Recursos (v2.6.0)
 
-- **Interface estilo Muse & Configurações em 5 Abas**: dark mode refinado, sidebar retrátil no mobile e modal de Configurações organizado em 5 abas horizontais (**IA & Geral**, **Voz (STT/TTS)**, **Mídia Local**, **Ponte & Sync**, **Dados & Backup**) com rodapé fixo.
-- **Sidebar Organizada (Busca, Fixadas e Pastas/Tags)**: busca instantânea por título, pasta ou trecho das mensagens (`#sidebarSearchInput`), seção **Fixadas** acima de **Recentes** e chips clicáveis de pastas/tags (`Geral`, `Trabalho`, `Estudos`, `Código` ou personalizada) preservados no sync da ponte.
-- **Perfis Rápidos de IA & Atalhos `/`**: salve e alterne em 1 clique entre perfis de servidor/modelo (`Ollama Local`, `LM Studio`, etc.) pelo header ou Configurações, e use o menu popup ao digitar **`/`** no composer (`/resumir`, `/revisar`, `/explicar`, `/traduzir`, `/imagem`, `/video`).
-- **Documentos Locais no Chat (TXT, MD e PDF com RAG · `docs-local.js`)**: anexe arquivos `.txt`, `.md` (até **5 MB**) e `.pdf` (até **10 MB**) pelo botão de documento ou via *drag & drop*, com extração 100% local, *chunking*, busca TF-IDF (`[Documento: nome • Trecho N]`) e botão `+ RAG`.
-- **Sincronização Segura via Ponte Local (PC ↔ Celular)**: sincronização leve, idempotente e 100% local via `.dih-sync.json` (`GET /sync` e `POST /sync`, limite 5 MB), preservando `pinned` e `folder`, com **tombstones (`deletedAt`)** e remoção automática de segredos (`apiKey`, `bridgeToken`) e mídias/anexos pesados.
-- **Voz Nativa, TTS Neural & STT Local (Whisper)**: microfone no composer com suporte opcional a **Whisper local (`/v1/audio/transcriptions`)** via `MediaRecorder` e fallback automático para `SpeechRecognition` nativo; leitura em voz alta via **Piper / OpenAI Speech API** com fallback para `speechSynthesis`.
-- **Criação de Imagem/Vídeo Local & Galeria da Sessão (`media-local.js`)**: conectores opcionais para **Automatic1111 / Forge** e **ComfyUI** (`/imagem`, `/video`) e modal **Galeria** na sidebar exibindo em grade todas as mídias geradas na sessão com visualização ampliada e download.
-- **Agentes / Personas, Modo Equipe & Multimodalidade**: até **3 agentes em sequência**, anexo de imagens (`canvas` máx. `1280px`), raciocínio `<think>` colapsável e preview seguro de `html`/`svg` em `<iframe sandbox="allow-scripts">`.
-- **PWA instalável**: `manifest.json` + Service Worker (`sw.js`) com cache versionado (`dih-agents-v1.9.0`) e bypass explícito para `localhost`, `127.0.0.1` e endpoints `/sync`.
+- **Auth Gate & Armazenamento Híbrido (`storage-adapter.js`)**: tela de entrada por sessão de aba permitindo entrar com **Google, Microsoft, Apple/iCloud ou E-mail/Senha** (via Supabase) ou **Continuar no modo local** sem conta, com opção de sincronizar via **Ponte Local (LAN)** ou **Nuvem** e fila offline em IndexedDB.
+- **Interface estilo Muse & Configurações em 5 Abas**: dark mode simétrico, sidebar com busca instantânea, conversas **Fixadas** e chips de pastas/tags, modal de Configurações em 5 abas (**IA & Geral**, **Voz**, **Mídia Local**, **Ponte & Sync**, **Dados & Backup**) com blocos recolhíveis *Opções avançadas*.
+- **Aba Modelos & IA (Hugging Face + Local + Nuvem)**: catálogo integrado à API pública do Hugging Face com fallback offline, filtros por categoria/origem, estimativa de compatibilidade de hardware (`deviceMemory` + WebGPU/WebGL) e presets prontos Local (**Bionic `:1235`**, **LM Studio `:1234`**, **Ollama `:11434`**) e Nuvem BYOK (**Gemini**, **DeepSeek**, **OpenRouter**, **OpenAI**).
+- **Modo Orquestrador, Modo Equipe & Timeout Flexível**: agente principal **M** com delegação automática (`delegate_to_agent`), encadeamento de até 3 agentes no Modo Equipe, raciocínio `<think>` colapsável, preview seguro de `html`/`svg` em `<iframe sandbox="allow-scripts">` e timeout configurável até `600s` (ou `0` = sem limite; padrão `300s`).
+- **Estúdio de Imagem e Vídeo Local (`media-local.js`)**: conectores para **Automatic1111 / Forge** e **ComfyUI** (`/imagem`, `/video`) com **12 estilos de imagem**, **8 estilos de vídeo**, workflow padrão de vídeo integrado, seletores humanos de proporção (`1:1`, `16:9`, `9:16`, `4:3`, `3:2`), qualidade (`Rápido`/`Equilibrado`/`Alta`), **upscale `2x`/`4x`** (ComfyUI `ImageScaleBy` ou canvas progressivo), refinamento automático de prompt via LLM local, flags (`--estilo`, `--res`, `--size`, `--qualidade`, `--escala`) e persistência na **Galeria** (IndexedDB + bucket privado `dih-media` no Supabase Storage).
+- **Anexos Locais & RAG sem limite rígido (`docs-local.js`, `memory.js`)**: anexe `.txt`, `.md`, `.pdf` (extração local via `DecompressionStream`) e arquivos grandes de áudio/vídeo (`.mp3`, `.wav`, `.m4a`, `.mp4`, `.webm`, `.mkv`) persistidos no **IndexedDB**, com chunking e busca lexical local.
+- **Voz Nativa, TTS Neural & STT Local (Whisper)**: microfone no composer com suporte opcional a **Whisper local (`/v1/audio/transcriptions`)** + fallback `SpeechRecognition`, e leitura em voz alta via **Kokoro / Piper / OpenAI Speech API** com fallback `speechSynthesis`.
+- **Radar & Launcher Windows (`radar/`)**: inicialização em 2 cliques (`radar/Iniciar Ecossistema.bat`) que sobe serviços locais, detecta modelos instalados (incluindo Bionic `:1235` e LM Studio `:1234`) e conecta o PWA automaticamente.
+- **PWA instalável**: `manifest.json` + Service Worker (`sw.js`) com cache versionado (`dih-agents-v2.6.0`), atualização automática segura e bypass explícito para `localhost`, `127.0.0.1` e endpoints `/sync`.
 
 ---
 
 ## Mídia & Voz Local (Opcional)
 
-Em **Configurações → Mídia & Voz Local (Opcional)**:
+Em **Configurações → Mídia Local** e na barra compacta do composer:
 
-- **Voz de IA Local (TTS Neural)**: ative **Preferir TTS Local** apontando para **Piper** (`http://127.0.0.1:5000`) ou **OpenAI Speech API / Kokoro** (`http://127.0.0.1:8880/v1/audio/speech`) e defina o modelo/voz (ex.: `pt_BR-faber-medium` ou `af_heart`). Se o servidor estiver offline, o app faz fallback automático para `window.speechSynthesis`.
-- **Imagem Local**: selecione **Automatic1111 / Forge** (`http://127.0.0.1:7860`) ou **ComfyUI** (`http://127.0.0.1:8188`), ajuste largura, altura e *steps* e digite `/imagem <descrição>` no composer (ou deixe o agente acionar `generate_local_image`). As imagens aparecem em card estilo Muse com botão **Baixar PNG**.
-- **Vídeo Local**: aponte para o **ComfyUI** (`http://127.0.0.1:8188`), cole o JSON do workflow de API usando `{{PROMPT}}` no campo de texto positivo e digite `/video <descrição>` no composer (ou via `generate_local_video`). Os vídeos são exibidos em `<video controls>` com botão **Baixar**.
+- **Voz de IA Local (TTS Neural)**: ative **Preferir TTS Local** apontando para **Kokoro / OpenAI Speech API** (`http://127.0.0.1:8880/v1/audio/speech`, ex.: voz `pf_dora`) ou **Piper** (`http://127.0.0.1:5000`). Se o servidor estiver offline, o app faz fallback automático para `window.speechSynthesis`.
+- **Imagem Local (`/imagem`)**: selecione **Automatic1111 / Forge** (`http://127.0.0.1:7860`) ou **ComfyUI** (`http://127.0.0.1:8188`). Escolha estilo (12 presets), proporção (`1:1`, `16:9`, `9:16`, `4:3`, `3:2`), qualidade (`Rápido`, `Equilibrado`, `Alta`) e escala final (`Nativa ~1 MP`, `HD / Full HD 2x`, `4K 4x`), ou use flags direto no chat (ex.: `/imagem --estilo=anime --res=16:9 --qualidade=alta --escala=2x gato samurai`).
+- **Vídeo Local (`/video`)**: aponte para o **ComfyUI** (`http://127.0.0.1:8188`). Funciona direto com o workflow padrão integrado (ou com um JSON de API customizado contendo `{{PROMPT}}`), 8 estilos de vídeo e player `<video controls>` com download e persistência na Galeria.
 
 ---
 

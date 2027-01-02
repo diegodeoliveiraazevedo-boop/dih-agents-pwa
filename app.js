@@ -5281,7 +5281,7 @@
     if (dom.storageSyncStatusText) {
       if (mode === 'local') {
         dom.storageSyncStatusText.textContent =
-          'Modo atual: Local no dispositivo (' + status.backend + ', sem login · padrão v1.9.x).';
+          'Modo atual: Local no dispositivo (' + status.backend + ', sem login).';
       } else if (mode === 'lan') {
         const lanReady = Boolean(state.settings.bridgeUrl && state.settings.bridgeToken);
         dom.storageSyncStatusText.textContent = lanReady
