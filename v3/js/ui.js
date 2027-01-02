@@ -1,3 +1,4 @@
+import { listModels } from './llm.js';
 import { detectIntent, routeMessage } from './router.js';
 
 const STORAGE_KEYS = {
@@ -42,6 +43,10 @@ const elements = {
   cfgApiUrl: document.getElementById('cfg-api-url'),
   cfgApiKey: document.getElementById('cfg-api-key'),
   cfgModel: document.getElementById('cfg-model'),
+  cfgMediaUrl: document.getElementById('cfg-media-url'),
+  fetchModelsBtn: document.getElementById('fetch-models-btn'),
+  modelsList: document.getElementById('models-list'),
+  modelsStatus: document.getElementById('models-status'),
   themeOptions: Array.from(document.querySelectorAll('.theme-option')),
 };
 
@@ -89,13 +94,62 @@ function toggleSidebar(forceCollapsed) {
   elements.shell.classList.toggle('sidebar-collapsed');
 }
 
+function setModelsStatus(text) {
+  if (elements.modelsStatus) {
+    elements.modelsStatus.textContent = text;
+  }
+}
+
+async function refreshModels() {
+  const baseUrl = elements.cfgApiUrl.value.trim();
+  const apiKey = elements.cfgApiKey.value.trim();
+
+  if (!baseUrl) {
+    setModelsStatus('Informe a URL do motor/API primeiro.');
+    return;
+  }
+
+  elements.fetchModelsBtn.disabled = true;
+  setModelsStatus('Buscando modelos...');
+
+  try {
+    const models = await listModels({ baseUrl, apiKey });
+    elements.modelsList.innerHTML = '';
+    models.forEach((id) => {
+      const option = document.createElement('option');
+      option.value = id;
+      elements.modelsList.appendChild(option);
+    });
+
+    if (models.length === 0) {
+      setModelsStatus('Nenhum modelo encontrado.');
+    } else if (models.length === 1) {
+      setModelsStatus('1 modelo encontrado.');
+    } else {
+      setModelsStatus(`${models.length} modelos encontrados.`);
+    }
+  } catch (error) {
+    setModelsStatus(`Falha ao buscar modelos (CORS ou conexão): ${error?.message || 'erro desconhecido'}`);
+  } finally {
+    elements.fetchModelsBtn.disabled = false;
+  }
+}
+
 function openSettings() {
   const cfg = loadConfig();
   elements.cfgApiUrl.value = cfg.apiUrl || '';
   elements.cfgApiKey.value = cfg.apiKey || '';
   elements.cfgModel.value = cfg.model || '';
+  if (elements.cfgMediaUrl) {
+    elements.cfgMediaUrl.value = cfg.mediaUrl || '';
+  }
+  setModelsStatus('');
   applyTheme(loadTheme());
   elements.settingsModal.hidden = false;
+
+  if (cfg.apiUrl?.trim()) {
+    refreshModels();
+  }
 }
 
 function closeSettings() {
@@ -134,6 +188,15 @@ export function renderMessage(role, text) {
   elements.messages.appendChild(wrapper);
   elements.conversationArea.scrollTop = elements.conversationArea.scrollHeight;
   return bubble;
+}
+
+function renderMediaInBubble(bubble, media) {
+  bubble.textContent = '';
+  const img = document.createElement('img');
+  img.className = 'generated-image';
+  img.src = media.url;
+  img.alt = media.prompt || 'Imagem gerada';
+  bubble.appendChild(img);
 }
 
 function clearConversation() {
@@ -179,7 +242,8 @@ async function handleSend() {
     return;
   }
 
-  const assistantBubble = renderMessage('assistant', '...');
+  const placeholder = intent === 'image' ? 'Gerando imagem...' : intent === 'video' ? 'Processando vídeo...' : '...';
+  const assistantBubble = renderMessage('assistant', placeholder);
   const controller = new AbortController();
   activeAbortController = controller;
   setGeneratingState(true);
@@ -199,14 +263,18 @@ async function handleSend() {
       },
     });
 
-    const finalText = result?.text || streamedText || '(sem resposta)';
-    assistantBubble.textContent = finalText;
+    if (result?.media?.type === 'image' && result.media.url) {
+      renderMediaInBubble(assistantBubble, result.media);
+    } else {
+      const finalText = result?.text || streamedText || '(sem resposta)';
+      assistantBubble.textContent = finalText;
 
-    if (intent === 'chat') {
-      conversationHistory.push(
-        { role: 'user', content: text },
-        { role: 'assistant', content: finalText }
-      );
+      if (intent === 'chat') {
+        conversationHistory.push(
+          { role: 'user', content: text },
+          { role: 'assistant', content: finalText }
+        );
+      }
     }
   } catch (error) {
     if (error?.name === 'AbortError') {
@@ -214,7 +282,9 @@ async function handleSend() {
         ? `${streamedText}\n\n[Geração interrompida]`
         : '[Geração interrompida]';
     } else {
-      assistantBubble.textContent = `Erro ao consultar o modelo: ${error?.message || 'falha de conexão.'}`;
+      assistantBubble.textContent = intent === 'image' || intent === 'video'
+        ? error?.message || 'Erro ao gerar mídia.'
+        : `Erro ao consultar o modelo: ${error?.message || 'falha de conexão.'}`;
     }
   } finally {
     if (activeAbortController === controller) {
@@ -238,6 +308,7 @@ function bindEvents() {
   elements.topbarSettingsBtn.addEventListener('click', openSettings);
   elements.closeSettingsBtn.addEventListener('click', closeSettings);
   elements.cancelSettingsBtn.addEventListener('click', closeSettings);
+  elements.fetchModelsBtn.addEventListener('click', refreshModels);
 
   elements.settingsModal.addEventListener('click', (event) => {
     if (event.target === elements.settingsModal) {
@@ -257,6 +328,7 @@ function bindEvents() {
       apiUrl: elements.cfgApiUrl.value.trim(),
       apiKey: elements.cfgApiKey.value.trim(),
       model: elements.cfgModel.value.trim(),
+      mediaUrl: elements.cfgMediaUrl ? elements.cfgMediaUrl.value.trim() : '',
     });
     saveTheme(pendingTheme);
     elements.settingsModal.hidden = true;

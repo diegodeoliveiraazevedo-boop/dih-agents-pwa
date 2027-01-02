@@ -120,7 +120,17 @@
 
         <label class="field">
           <span>Nome do modelo</span>
-          <input id="cfg-model" type="text" placeholder="gemini-2.5-flash" autocomplete="off" />
+          <div class="input-with-action">
+            <input id="cfg-model" type="text" list="models-list" placeholder="gemini-2.5-flash" autocomplete="off" />
+            <button class="btn-compact" id="fetch-models-btn" type="button">Buscar modelos</button>
+          </div>
+          <datalist id="models-list"></datalist>
+          <small class="field-status" id="models-status" aria-live="polite"></small>
+        </label>
+
+        <label class="field">
+          <span>URL de mídia (opcional)</span>
+          <input id="cfg-media-url" type="url" placeholder="http://localhost:7860 ou http://localhost:8188" autocomplete="off" />
         </label>
 
         <div class="field">

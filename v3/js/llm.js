@@ -6,6 +6,53 @@ function resolveChatEndpoint(baseUrl) {
   return `${clean}/v1/chat/completions`;
 }
 
+function resolveModelsEndpoint(baseUrl) {
+  const clean = String(baseUrl || '').trim().replace(/\/+$/, '');
+  if (!clean) return '';
+  if (/\/models$/i.test(clean)) return clean;
+  if (/\/chat\/completions$/i.test(clean)) {
+    return clean.replace(/\/chat\/completions$/i, '/models');
+  }
+  if (/\/v\d+[a-z0-9_-]*$/i.test(clean)) return `${clean}/models`;
+  return `${clean}/v1/models`;
+}
+
+export async function listModels({ baseUrl, apiKey = '', signal } = {}) {
+  const endpoint = resolveModelsEndpoint(baseUrl);
+  if (!endpoint) {
+    throw new Error('URL do motor / API não configurada.');
+  }
+
+  const headers = {};
+  const trimmedKey = String(apiKey || '').trim();
+  if (trimmedKey) {
+    headers.Authorization = `Bearer ${trimmedKey}`;
+  }
+
+  const response = await fetch(endpoint, {
+    method: 'GET',
+    headers,
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new Error(`Erro HTTP ${response.status} ao buscar modelos.`);
+  }
+
+  const data = await response.json();
+  const rawList = Array.isArray(data?.data)
+    ? data.data
+    : Array.isArray(data?.models)
+      ? data.models
+      : Array.isArray(data)
+        ? data
+        : [];
+
+  return rawList
+    .map((item) => (typeof item === 'string' ? item : item?.id || item?.name || ''))
+    .filter(Boolean);
+}
+
 function extractDeltaText(payload) {
   const choice = payload?.choices?.[0];
   if (!choice) return '';

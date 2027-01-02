@@ -399,6 +399,54 @@ textarea {
   border-color: var(--text-muted);
 }
 
+.input-with-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.input-with-action input {
+  flex: 1;
+  min-width: 0;
+}
+
+.btn-compact {
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-compact:hover {
+  background: var(--surface);
+}
+
+.btn-compact:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.field-status {
+  font-size: 12px;
+  color: var(--text-muted);
+  min-height: 16px;
+}
+
+.generated-image {
+  display: block;
+  max-width: min(100%, 420px);
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  margin-top: 4px;
+}
+
 .theme-segmented {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

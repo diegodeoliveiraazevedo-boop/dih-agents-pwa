@@ -1,4 +1,5 @@
 import { callLLM } from './llm.js';
+import { generateMedia } from './media.js';
 
 export function detectIntent(text = '') {
   const normalized = String(text).trim().toLowerCase();
@@ -11,7 +12,7 @@ export function detectIntent(text = '') {
     return 'video';
   }
 
-  if (/\b(imagem|foto|ilustração|desenho|gerar imagem|criar imagem|render)\b/.test(normalized)) {
+  if (/\b(imagem|foto|ilustração|ilustracao|desenho|desenha|desenhar|capa|gerar imagem|gera uma imagem|criar imagem|cria uma|render)\b/.test(normalized)) {
     return 'image';
   }
 
@@ -47,13 +48,18 @@ export async function routeMessage({
     return { intent, text: reply };
   }
 
-  const stubLabels = {
-    image: '[image] Geração de imagem será conectada na próxima fase.',
-    video: '[video] Geração de vídeo será conectada na próxima fase.',
-    memory: '[memory] Memória persistente será conectada na próxima fase.',
-  };
+  if (intent === 'image' || intent === 'video') {
+    const media = await generateMedia({
+      type: intent,
+      prompt: text,
+      mediaUrl: config.mediaUrl,
+      apiKey: config.apiKey,
+      signal,
+    });
+    return { intent, media };
+  }
 
-  const reply = stubLabels[intent] || `[intent: ${intent}]`;
+  const reply = '[memory] Memória persistente será conectada na próxima fase.';
   if (typeof onToken === 'function') {
     onToken(reply, reply);
   }
