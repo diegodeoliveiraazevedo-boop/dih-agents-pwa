@@ -444,13 +444,19 @@ textarea {
   min-height: 16px;
 }
 
+.generated-image-link {
+  display: inline-block;
+  max-width: 100%;
+  text-decoration: none;
+}
+
 .generated-image {
   display: block;
   max-width: min(100%, 420px);
   height: auto;
-  border-radius: 12px;
+  border-radius: 14px;
   border: 1px solid var(--border);
-  margin-top: 4px;
+  margin-top: 8px;
 }
 
 .theme-segmented {

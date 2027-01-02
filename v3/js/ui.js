@@ -192,11 +192,23 @@ export function renderMessage(role, text) {
 
 function renderMediaInBubble(bubble, media) {
   bubble.textContent = '';
+  const link = document.createElement('a');
+  link.className = 'generated-image-link';
+  link.href = media.url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.title = 'Clique para abrir ou baixar a imagem';
+  if (typeof media.url === 'string' && media.url.startsWith('data:image/')) {
+    link.download = `imagem-${Date.now()}.png`;
+  }
+
   const img = document.createElement('img');
   img.className = 'generated-image';
   img.src = media.url;
   img.alt = media.prompt || 'Imagem gerada';
-  bubble.appendChild(img);
+
+  link.appendChild(img);
+  bubble.appendChild(link);
 }
 
 function clearConversation() {
@@ -282,9 +294,13 @@ async function handleSend() {
         ? `${streamedText}\n\n[Geração interrompida]`
         : '[Geração interrompida]';
     } else {
+      const msg = error?.message || 'falha de conexão.';
+      const isNetworkOrCors = error?.name === 'TypeError' || /failed to fetch/i.test(msg);
       assistantBubble.textContent = intent === 'image' || intent === 'video'
-        ? error?.message || 'Erro ao gerar mídia.'
-        : `Erro ao consultar o modelo: ${error?.message || 'falha de conexão.'}`;
+        ? (isNetworkOrCors
+            ? `Erro de conexão ou CORS ao gerar mídia (${msg}). Verifique se o servidor está ativo e com CORS habilitado.`
+            : msg)
+        : `Erro ao consultar o modelo: ${msg}`;
     }
   } finally {
     if (activeAbortController === controller) {

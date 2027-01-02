@@ -12,7 +12,7 @@ export function detectIntent(text = '') {
     return 'video';
   }
 
-  if (/\b(imagem|foto|ilustração|ilustracao|desenho|desenha|desenhar|capa|gerar imagem|gera uma imagem|criar imagem|cria uma|render)\b/.test(normalized)) {
+  if (/\b(gera uma imagem|gerar imagem|cria uma imagem|criar imagem|cria uma capa|criar capa|faz uma ilustração|faz uma ilustracao|mostra uma foto de|imagem|foto|ilustração|ilustracao|desenho|desenha|desenhar|capa|render)\b/.test(normalized)) {
     return 'image';
   }
 
