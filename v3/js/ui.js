@@ -1,4 +1,4 @@
-import { detectIntent } from './router.js';
+import { detectIntent, routeMessage } from './router.js';
 
 const STORAGE_KEYS = {
   theme: 'meu_assistente_v3_theme',
@@ -6,6 +6,18 @@ const STORAGE_KEYS = {
 };
 
 const VALID_THEMES = new Set(['dark', 'light', 'adaptive']);
+
+const SEND_ICON_SVG = `
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 19V5M5 12l7-7 7 7" />
+  </svg>
+`;
+
+const STOP_ICON_SVG = `
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+    <rect x="6" y="6" width="12" height="12" rx="2" />
+  </svg>
+`;
 
 const elements = {
   shell: document.getElementById('app-shell'),
@@ -21,6 +33,8 @@ const elements = {
   composerInput: document.getElementById('composer-input'),
   attachBtn: document.getElementById('attach-btn'),
   attachInput: document.getElementById('attach-input'),
+  voiceBtn: document.getElementById('voice-btn'),
+  sendBtn: document.getElementById('send-btn'),
   settingsModal: document.getElementById('settings-modal'),
   settingsForm: document.getElementById('settings-form'),
   closeSettingsBtn: document.getElementById('close-settings-btn'),
@@ -32,6 +46,8 @@ const elements = {
 };
 
 let pendingTheme = 'adaptive';
+let conversationHistory = [];
+let activeAbortController = null;
 
 function loadTheme() {
   const saved = localStorage.getItem(STORAGE_KEYS.theme);
@@ -87,6 +103,21 @@ function closeSettings() {
   applyTheme(loadTheme());
 }
 
+function setGeneratingState(isGenerating) {
+  if (!elements.sendBtn) return;
+  if (isGenerating) {
+    elements.sendBtn.innerHTML = STOP_ICON_SVG;
+    elements.sendBtn.title = 'Parar geração';
+    elements.sendBtn.setAttribute('aria-label', 'Parar geração');
+    elements.sendBtn.dataset.state = 'generating';
+  } else {
+    elements.sendBtn.innerHTML = SEND_ICON_SVG;
+    elements.sendBtn.title = 'Enviar';
+    elements.sendBtn.setAttribute('aria-label', 'Enviar');
+    elements.sendBtn.dataset.state = 'idle';
+  }
+}
+
 export function renderMessage(role, text) {
   if (elements.emptyState) {
     elements.emptyState.hidden = true;
@@ -102,9 +133,16 @@ export function renderMessage(role, text) {
   wrapper.appendChild(bubble);
   elements.messages.appendChild(wrapper);
   elements.conversationArea.scrollTop = elements.conversationArea.scrollHeight;
+  return bubble;
 }
 
 function clearConversation() {
+  if (activeAbortController) {
+    activeAbortController.abort();
+    activeAbortController = null;
+    setGeneratingState(false);
+  }
+  conversationHistory = [];
   elements.messages.innerHTML = '';
   if (elements.emptyState) {
     elements.emptyState.hidden = false;
@@ -115,6 +153,76 @@ function autoResizeInput() {
   const input = elements.composerInput;
   input.style.height = 'auto';
   input.style.height = `${Math.min(input.scrollHeight, 180)}px`;
+}
+
+async function handleSend() {
+  if (activeAbortController) {
+    activeAbortController.abort();
+    return;
+  }
+
+  const text = elements.composerInput.value.trim();
+  if (!text) return;
+
+  renderMessage('user', text);
+  elements.composerInput.value = '';
+  autoResizeInput();
+
+  const intent = detectIntent(text);
+  const cfg = loadConfig();
+
+  if (intent === 'chat' && (!cfg.apiUrl?.trim() || !cfg.model?.trim())) {
+    renderMessage(
+      'assistant',
+      'Configure a URL do motor/API e o Nome do modelo clicando no ícone de engrenagem (Configurações) para iniciar o chat.'
+    );
+    return;
+  }
+
+  const assistantBubble = renderMessage('assistant', '...');
+  const controller = new AbortController();
+  activeAbortController = controller;
+  setGeneratingState(true);
+
+  let streamedText = '';
+
+  try {
+    const result = await routeMessage({
+      text,
+      history: conversationHistory,
+      config: cfg,
+      signal: controller.signal,
+      onToken: (_token, fullText) => {
+        streamedText = fullText;
+        assistantBubble.textContent = fullText;
+        elements.conversationArea.scrollTop = elements.conversationArea.scrollHeight;
+      },
+    });
+
+    const finalText = result?.text || streamedText || '(sem resposta)';
+    assistantBubble.textContent = finalText;
+
+    if (intent === 'chat') {
+      conversationHistory.push(
+        { role: 'user', content: text },
+        { role: 'assistant', content: finalText }
+      );
+    }
+  } catch (error) {
+    if (error?.name === 'AbortError') {
+      assistantBubble.textContent = streamedText
+        ? `${streamedText}\n\n[Geração interrompida]`
+        : '[Geração interrompida]';
+    } else {
+      assistantBubble.textContent = `Erro ao consultar o modelo: ${error?.message || 'falha de conexão.'}`;
+    }
+  } finally {
+    if (activeAbortController === controller) {
+      activeAbortController = null;
+    }
+    setGeneratingState(false);
+    elements.conversationArea.scrollTop = elements.conversationArea.scrollHeight;
+  }
 }
 
 function bindEvents() {
@@ -158,26 +266,38 @@ function bindEvents() {
     elements.attachInput.click();
   });
 
+  elements.voiceBtn.addEventListener('click', () => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      renderMessage('assistant', 'Entrada por voz indisponível neste navegador.');
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'pt-BR';
+    recognition.onresult = (e) => {
+      const transcript = e.results?.[0]?.[0]?.transcript || '';
+      if (transcript) {
+        elements.composerInput.value = `${elements.composerInput.value} ${transcript}`.trim();
+        autoResizeInput();
+      }
+    };
+    recognition.start();
+  });
+
   elements.composerInput.addEventListener('input', autoResizeInput);
 
   elements.composerInput.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
-      elements.composerForm.requestSubmit();
+      if (!activeAbortController) {
+        elements.composerForm.requestSubmit();
+      }
     }
   });
 
   elements.composerForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    const text = elements.composerInput.value.trim();
-    if (!text) return;
-
-    renderMessage('user', text);
-    elements.composerInput.value = '';
-    autoResizeInput();
-
-    const intent = detectIntent(text);
-    renderMessage('assistant', `[intent: ${intent}]`);
+    handleSend();
   });
 }
 
